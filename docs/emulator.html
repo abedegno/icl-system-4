@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4 · Check letter emulator</title>
+  <link rel="stylesheet" href="emulator.css" />
+  <script type="module" src="panel.js"></script>
+  <header>
+    <a href="./">← Calculator</a><span>GB DRIVER NUMBER LAB</span
+    ><a href="https://github.com/abedegno/gb-licence-check">Source ↗</a>
+  </header>
+  <main>
+    <div class="title">
+      <h1>System 4 <em>/</em> Check letters</h1>
+      <span>Instruction emulator · Reconstruction</span>
+    </div>
+    <p>
+      Follow 14 EBCDIC bytes through a reconstructed mainframe routine. The highlighted instruction
+      runs next.
+    </p>
+    <section class="deck">
+      <div class="rack">
+        <div>
+          <label for="prefix">Input · 14 characters</label
+          ><input
+            id="prefix"
+            autocomplete="off"
+            spellcheck="false"
+            value="EXAMP002290QZ9"
+            aria-describedby="error"
+          />
+        </div>
+        <div class="controls">
+          <button id="reset">Reset</button><button id="back">Back</button
+          ><button id="step">Step</button><button id="play">Run</button
+          ><button id="finish">Finish</button>
+          <select id="rate" aria-label="Instructions per second">
+            <option value="1">1 / sec</option>
+            <option selected value="5">5 / sec</option>
+            <option value="25">25 / sec</option>
+          </select>
+        </div>
+        <div><label>Output</label><output id="result" aria-live="polite">··</output></div>
+      </div>
+      <div id="error" role="alert"></div>
+      <div class="status">
+        <span id="state"></span><span id="stepno"></span><span id="pc"></span><span id="cc"></span>
+      </div>
+    </section>
+    <div class="grid">
+      <section class="listing">
+        <h2>Program <span>Address & bytes in hex</span></h2>
+        <div id="note"></div>
+        <div id="code"></div>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Memory <span>EBCDIC · hex</span></h2>
+          <h3>0100 &nbsp; Input</h3>
+          <div id="data"></div>
+          <h3>0120 &nbsp; Alphabet</h3>
+          <div id="alphabet"></div>
+          <h3>0140 &nbsp; Check letters</h3>
+          <div id="letters"></div>
+        </section>
+        <section>
+          <h2>Registers <button id="format">Show hex</button></h2>
+          <div id="registers"></div>
+        </section>
+      </div>
+    </div>
+    <details>
+      <summary>How this reconstruction works</summary>
+      <p>
+        The program starts with cleared registers. IC reads a byte, AR updates the two sums and BCT
+        repeats the loop. DR divides the signed value in R8 and R9, leaving the remainder in R8 and
+        quotient in R9. STC writes the letters to memory. Execution stops at the end of the listing.
+      </p>
+      <p>
+        This is a new program in IBM System/360 notation. The
+        <a href="https://www.computerconservationsociety.org/resurrection/res98.htm"
+          >Computer Conservation Society</a
+        >
+        describes the similarity to ICL System 4 Usercode. The original Swansea code remains
+        unknown. This emulator implements only the eight instructions used here. The controls set a
+        viewing speed, not a historical processor speed.
+      </p>
+      <p>
+        Input stays in this browser. Use fictional examples. The emulator accepts any 14 letters or
+        digits for experiments and makes no check of licence format or issuance.
+      </p>
+    </details>
+  </main>
+</html>

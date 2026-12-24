@@ -67,13 +67,15 @@ export class Machine {
         if (this.done)
             return;
         const m = this.memory, r = this.regs, p = this.pc, code = m[p];
+        if (p + (code >= 0x40 ? 4 : 2) > m.length)
+            throw Error('Unmapped instruction address');
         const a = m[p + 1] >> 4, b = m[p + 1] & 15;
         let next = p + 2;
         if (code >= 0x40) {
             const base = m[p + 2] >> 4;
             const addr = ((base ? r[base] : 0) + (b ? r[b] : 0) + (m[p + 2] & 15) * 256 + m[p + 3]) & 0xffffff;
             next += 2;
-            if (code !== op.LA && addr >= m.length)
+            if ((code === op.IC || code === op.STC) && addr >= m.length)
                 throw Error('Unmapped address');
             switch (code) {
                 case op.LA:

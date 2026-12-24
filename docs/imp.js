@@ -1,5 +1,5 @@
-import { Machine } from './machine.js';
-import { integerBlock } from './imp-integers.js';
+import { Machine } from './machine.js?v=898c76e3e2dd';
+import { integerBlock } from './imp-integers.js?v=b9195aa338e6';
 export const programStart = 3000;
 function check(ok) {
     if (!ok)

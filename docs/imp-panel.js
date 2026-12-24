@@ -1,7 +1,7 @@
-import { imp, examples } from './imp-browser.js';
-import { programStart } from './imp.js';
-import { hex } from './machine.js';
-import { mnemonic } from './usercode.js';
+import { imp, examples } from './imp-browser.js?v=3a393f2cf78f';
+import { programStart } from './imp.js?v=483f5d1fe5f0';
+import { hex } from './machine.js?v=898c76e3e2dd';
+import { mnemonic } from './usercode.js?v=bfde4b745a11';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const text = (id, s) => (el(id).textContent = s);

@@ -1,0 +1,235 @@
+import { imp, examples } from './imp-browser.js';
+import { programStart } from './imp.js';
+import { hex } from './machine.js';
+import { mnemonic } from './usercode.js';
+
+const el = (id: string) => document.getElementById(id)!;
+const button = (id: string) => el(id) as HTMLButtonElement;
+const text = (id: string, s: string) => (el(id).textContent = s);
+const input = el('prefix') as HTMLInputElement;
+const source = el('source') as HTMLTextAreaElement;
+const example = el('example') as HTMLSelectElement;
+const start = programStart;
+type Program = ReturnType<typeof imp.compile>;
+type Run = ReturnType<typeof imp.run>;
+let program: Program | undefined;
+let run: Run | undefined;
+let current: ReturnType<Run['next']> | undefined;
+let timer: number | undefined;
+let useHex = false;
+let history: HTMLElement[] = [];
+const gla = imp.addressOf('USERGLA');
+const labels = new Map(
+  ['P19', 'RTI1', 'LINKUP', 'P14', 'PC0', 'P30', 'NPT1', 'P4', 'W0', 'BETA', 'P6'].map((name) => [
+    imp.addressOf(name),
+    name,
+  ]),
+);
+function stop() {
+  window.clearInterval(timer);
+  timer = undefined;
+}
+function field(name: string, value: string) {
+  const row = document.createElement('div');
+  row.className = 'reg';
+  const b = document.createElement('b');
+  b.textContent = value;
+  row.append(name, b);
+  return row;
+}
+function trace() {
+  if (!current || current.done) return;
+  const { pc, memory } = current.value.cpu;
+  const op = memory[pc];
+  const size = op < 64 ? 2 : op < 192 ? 4 : 6;
+  const row = document.createElement('div');
+  row.className = 'row';
+  const parts = [
+    hex(pc, 4),
+    [...memory.slice(pc, pc + size)].map((n) => hex(n)).join(''),
+    mnemonic(op) + ' ' + (labels.get(pc) ?? ''),
+  ];
+  for (const [i, s] of parts.entries()) {
+    const cell = document.createElement(i === 2 ? 'b' : 'span');
+    cell.textContent = s;
+    row.append(cell);
+  }
+  return row;
+}
+function render() {
+  const frame = current?.value,
+    cpu = frame?.cpu;
+  const done = !!current?.done;
+  const live = !!frame && !done;
+  const running = timer !== undefined;
+  text(
+    'state',
+    !cpu
+      ? program
+        ? 'Check input'
+        : 'Compile source'
+      : done
+        ? 'Complete'
+        : running
+          ? 'Running'
+          : cpu.steps
+            ? 'Paused'
+            : 'Ready',
+  );
+  text('stepno', 'Steps ' + (cpu?.steps ?? 0));
+  text('pc', 'PC ' + (cpu ? hex(cpu.pc, 4) : '—'));
+  text('cc', 'CC ' + (cpu?.cc ?? '—'));
+  text('reads', 'Reads ' + (frame?.reads ?? 0));
+  text('result', frame?.output || '··');
+  el('result').classList.toggle('wide', (frame?.output.length ?? 0) > 2);
+  button('play').textContent = running ? 'Pause' : 'Run';
+  for (const id of ['play', 'step', 'finish']) button(id).disabled = !live;
+  button('back').disabled = !cpu?.steps;
+  button('reset').disabled = !program;
+  const next = trace();
+  next?.classList.add('active');
+  el('trace').replaceChildren(...history, ...(next ? [next] : []));
+  text('phase', !cpu ? '' : done ? 'Stopped' : cpu.pc < start ? 'MINPERM' : 'Compiled IMP');
+  let note = 'Compile the source and enter a valid input to begin.';
+  if (cpu && program && frame) {
+    const stmt = program.statements
+      .slice()
+      .reverse()
+      .find((s) => s.offset <= cpu.pc - start);
+    note = done
+      ? 'Complete. ' + frame.calls + ' output calls, ' + frame.divisions + ' divisions.'
+      : cpu.pc < start
+        ? 'MINPERM · ' +
+          (labels.get(cpu.pc) ?? 'runtime instruction') +
+          ' · ' +
+          mnemonic(cpu.memory[cpu.pc])
+        : (stmt?.text ?? 'Program entry');
+    const v = new DataView(cpu.memory.buffer);
+    const variables = [...program.slots].map(([name, addr]) =>
+      field(name, String(v.getInt32(gla + addr))),
+    );
+    el('variables').replaceChildren(...(variables.length ? variables : ['No integer variables.']));
+    el('registers').replaceChildren(
+      ...Array.from(cpu.regs, (n, i) => field('R' + i, useHex ? hex(n, 8) : String(n))),
+    );
+  } else {
+    el('variables').replaceChildren();
+    el('registers').replaceChildren();
+  }
+  text('note', note);
+}
+function fail(e: unknown) {
+  stop();
+  current = undefined;
+  run = undefined;
+  history = [];
+  text('error', e instanceof Error ? e.message : String(e));
+  render();
+}
+function reset() {
+  stop();
+  history = [];
+  current = undefined;
+  run = undefined;
+  text('error', '');
+  if (program) {
+    const stream = input.value.trim().toUpperCase();
+    if (example.value === 'checksum' && !/^[A-Z0-9]{14}$/.test(stream))
+      return fail(Error('Enter 14 letters (A–Z) or digits (0–9).'));
+    run = imp.run(program.bytes, stream, program.slots);
+    current = run.next();
+  }
+  render();
+}
+function compile() {
+  program = undefined;
+  try {
+    const built = imp.compile(source.value);
+    if (built.bytes.length > 1080) throw Error('Program exceeds 1,080 bytes');
+    program = built;
+    text(
+      'buildinfo',
+      built.bytes.length +
+        ' bytes · ' +
+        built.steps.toLocaleString('en-GB') +
+        ' compiler steps · ' +
+        built.grammarSteps +
+        ' grammar steps',
+    );
+    reset();
+  } catch (e) {
+    text('buildinfo', 'Compilation failed');
+    fail(e);
+  }
+}
+function advance() {
+  if (!run || !current || current.done) return;
+  history.push(trace()!);
+  if (history.length > 5) history.shift();
+  current = run.next();
+  if (current.done) stop();
+}
+function move(count: number) {
+  try {
+    for (let i = 0; i < count && current && !current.done; i++) {
+      if (i < count - 6) current = run!.next();
+      else advance();
+    }
+    render();
+  } catch (e) {
+    fail(e);
+  }
+}
+function finish() {
+  stop();
+  try {
+    while (current && !current.done) advance();
+    render();
+  } catch (e) {
+    fail(e);
+  }
+}
+function load() {
+  source.value = examples[example.value as keyof typeof examples];
+  input.parentElement!.hidden = example.value !== 'checksum';
+  compile();
+}
+input.oninput = reset;
+source.oninput = () => {
+  program = undefined;
+  text('buildinfo', 'Edited · compile to update the program');
+  reset();
+};
+example.onchange = load;
+button('restore').onclick = load;
+button('compile').onclick = () => {
+  compile();
+  if (current) finish();
+};
+button('build').onclick = compile;
+button('reset').onclick = reset;
+button('step').onclick = () => {
+  stop();
+  move(1);
+};
+button('back').onclick = () => {
+  const n = current!.value.cpu.steps - 1;
+  reset();
+  move(n);
+};
+button('play').onclick = () => {
+  if (timer !== undefined) stop();
+  else timer = window.setInterval(() => move(1), 40);
+  render();
+};
+button('finish').onclick = finish;
+button('format').onclick = () => {
+  useHex = !useHex;
+  text('format', useHex ? 'Show decimal' : 'Show hex');
+  render();
+};
+window.addEventListener('pagehide', () => {
+  input.value = input.defaultValue;
+  load();
+});
+load();

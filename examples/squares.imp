@@ -1,0 +1,9 @@
+%begin
+    %integer i,total
+    total = 0
+    %cycle i = 1,1,10
+        total = total + i*i
+    %repeat
+    %printtext 'Sum of squares ='
+    write(total,0)
+%endofprogram

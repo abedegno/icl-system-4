@@ -1,0 +1,32 @@
+%begin
+    ! Read 14 ISO characters. Translate digits and capital letters to EBCDIC.
+    %constbyteintegerarray ebcdic(0:90) = 0(48),
+        240,241,242,243,244,245,246,247,248,249,0(7),
+        193,194,195,196,197,198,199,200,201,
+        209,210,211,212,213,214,215,216,217,
+        226,227,228,229,230,231,232,233
+    %constbyteintegerarray letters(0:22) = 'A','B','C','D','E','F','G','H','J','K','L',
+        'M','N','P','R','S','T','U','V','W','X','Y','Z'
+    %integer i,ch,running,total,rem,value,high,low
+
+    ! The extra addition gives the first byte weight 15 and the last weight 2.
+    running = 0
+    total = 0
+    %cycle i = 1,1,14
+        readsymbol(ch)
+        running = running + ebcdic(ch)
+        total = total + running
+    %repeat
+    total = total + running
+
+    ! Complement modulo 523, including the zero remainder.
+    rem = total - (total//523)*523
+    value = 523 - rem
+    value = value - (value//523)*523
+
+    ! Print the least significant base-23 digit first.
+    high = value//23
+    low = value - high*23
+    printsymbol(letters(low))
+    printsymbol(letters(high))
+%endofprogram

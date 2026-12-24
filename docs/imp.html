@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4 · IMP and MINPERM</title>
+  <link rel="stylesheet" href="emulator.css" />
+  <script type="module" src="imp-panel.js"></script>
+  <header>
+    <a href="./">← Calculator</a><span>GB DRIVER NUMBER LAB</span
+    ><a href="https://github.com/abedegno/gb-licence-check">Source ↗</a>
+  </header>
+  <main>
+    <div class="title">
+      <h1>System 4 <em>/</em> Check letters</h1>
+      <nav aria-label="Emulator mode">
+        <a href="emulator.html">Assembly</a
+        ><a href="imp.html" aria-current="page">IMP &amp; MINPERM</a>
+      </nav>
+    </div>
+    <p>
+      Compile the IMP source in your browser. Step through the machine instructions or run to the
+      result.
+    </p>
+    <section class="deck">
+      <div class="rack">
+        <div>
+          <label for="prefix">Input · 14 characters</label
+          ><input
+            id="prefix"
+            autocomplete="off"
+            spellcheck="false"
+            value="EXAMP002290QZ9"
+            aria-describedby="error"
+          />
+        </div>
+        <div class="controls">
+          <button id="compile">Compile &amp; run</button><button id="reset">Reset</button
+          ><button id="back">Back</button><button id="step">Step</button
+          ><button id="play">Run</button><button id="finish">Finish</button>
+        </div>
+        <div>
+          <label for="result">Output</label><output id="result" aria-live="polite">··</output>
+        </div>
+      </div>
+      <div id="error" role="alert"></div>
+      <div class="status">
+        <span id="state"></span><span id="stepno"></span><span id="pc"></span><span id="cc"></span
+        ><span id="reads"></span>
+      </div>
+    </section>
+    <div class="grid imp-grid">
+      <section class="editor">
+        <h2>
+          <label for="source">IMP source</label
+          ><select id="example" aria-label="Example program">
+            <option value="checksum">Check letters</option>
+            <option value="squares">Sum of squares</option>
+            <option value="hello">Hello, Swansea!</option>
+          </select>
+        </h2>
+        <textarea
+          id="source"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          maxlength="16000"
+        ></textarea>
+        <div class="controls">
+          <button id="build">Compile</button><button id="restore">Restore example</button>
+        </div>
+        <div id="buildinfo" role="status"></div>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Execution <span id="phase"></span></h2>
+          <div id="note"></div>
+          <div id="trace" aria-label="Instruction history and next instruction"></div>
+        </section>
+        <section>
+          <h2>Variables <span>Signed integers</span></h2>
+          <div id="variables"></div>
+        </section>
+        <section>
+          <h2>Registers <button id="format">Show hex</button></h2>
+          <div id="registers"></div>
+        </section>
+      </div>
+    </div>
+    <details>
+      <summary>What runs in the browser?</summary>
+      <p>
+        This is a reconstruction using part of Edinburgh’s IMP Release 9 version 18 compiler. The
+        TypeScript front end selects instructions. The emulated compiler emits machine code, which
+        runs alongside the assembled MINPERM runtime. Input and output devices are simulated.
+      </p>
+      <p>
+        The checksum example reads 14 uppercase letters or digits, converts them to EBCDIC and
+        prints two letters through MINPERM. The original Swansea source and its programming language
+        remain unknown. A match cannot confirm that a licence was issued.
+      </p>
+      <p>
+        Try editing the source and pressing Compile. The subset supports a single block, integer
+        expressions, constant byte arrays, counted loops with literal bounds, symbol I/O, literal
+        text and WRITE. Use one statement per line. The generated program must fit in 1,080 bytes.
+      </p>
+      <p>
+        Use fictional examples. Input and edits stay in this tab.
+        <a href="https://github.com/abedegno/gb-licence-check/blob/main/VERIFICATION.md"
+          >Read the verification notes ↗</a
+        >
+      </p>
+    </details>
+  </main>
+</html>

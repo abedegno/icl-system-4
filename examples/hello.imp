@@ -1,0 +1,4 @@
+%begin
+    %printtext 'Hello, '
+    %printtext 'Swansea!'
+%endofprogram

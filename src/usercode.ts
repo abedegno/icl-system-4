@@ -1,0 +1,315 @@
+// Flat, zero-origin subset of EMAS ASSS. Format numbers follow SW in asss.txt.
+type Operation = { code: number; format: number };
+const formats: Record<number, Record<string, number>> = {
+  0: {
+    LCR: 19,
+    NR: 20,
+    OR: 22,
+    CR: 25,
+    MR: 28,
+    BALR: 5,
+    BCTR: 6,
+    BCR: 7,
+    LTR: 0x12,
+    LR: 0x18,
+    AR: 0x1a,
+    SR: 0x1b,
+    DR: 0x1d,
+  },
+  1: { SPM: 4, BR: 0xf0 },
+  2: { SRL: 0x88, SLL: 0x89, SRDA: 0x8e },
+  3: { BXLE: 0x87, STM: 0x90, LM: 0x98 },
+  4: {
+    STH: 0x40,
+    BAL: 0x45,
+    AH: 0x4a,
+    LH: 0x48,
+    SH: 0x4b,
+    MH: 0x4c,
+    CVD: 0x4e,
+    ST: 0x50,
+    L: 0x58,
+    C: 0x59,
+    A: 0x5a,
+    S: 0x5b,
+    LA: 0x41,
+    STC: 0x42,
+    IC: 0x43,
+    EX: 0x44,
+    BCT: 0x46,
+    BC: 0x47,
+    N: 0x54,
+  },
+  5: { BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
+  6: { IDL: 0x80, TM: 0x91, MVI: 0x92, CLI: 0x95 },
+  8: { MVC: 0xd2, NC: 0xd4, TR: 0xdc, TRT: 0xdd, EDMK: 0xdf, CLC: 0xd5 },
+  17: { EQU: 0 },
+};
+const defaults = new Map<string, Operation>();
+for (const [format, entries] of Object.entries(formats))
+  for (const [name, code] of Object.entries(entries))
+    defaults.set(name, { code, format: Number(format) });
+
+// Import the supported rows directly from the surviving IMP source.
+export function emasOperations(imp: string) {
+  function array(name: string) {
+    const entries = imp
+      .split(name + '(0:255)=%C')[1]
+      ?.split('%CONST')[0]
+      .trim()
+      .split(',')
+      .map((x) => x.trim());
+    if (entries?.length !== 256) throw Error('Missing or invalid ' + name);
+    return entries;
+  }
+  const names = array('OPS'),
+    codes = array('CODE'),
+    types = array('TYPE');
+  const result = new Map<string, Operation>();
+  for (const [name, expected] of defaults) {
+    const i = names.indexOf("M'" + name + "'");
+    const code = Number(codes[i]?.replace(/^X'([0-9A-F]+)'$/, '0x$1')),
+      format = Number(types[i]);
+    if (code !== expected.code || format !== expected.format)
+      throw Error('EMAS table mismatch for ' + name);
+    result.set(name, { code, format });
+  }
+  return result;
+}
+
+function range(n: number, max: number) {
+  if (!Number.isInteger(n) || n < 0 || n > max) throw Error('Out of range ' + n);
+  return n;
+}
+
+export function assemble(source: string, operations: ReadonlyMap<string, Operation> = defaults) {
+  const symbols = new Map<string, number>(),
+    literals = new Map<string, number>();
+  const bases = new Map<number, string>();
+  const data: {
+    at: number;
+    line: number;
+    size: number;
+    count: number;
+    type: string;
+    body: string;
+  }[] = [];
+  let ended = false;
+  function align(n: number) {
+    pc = Math.ceil(pc / n) * n;
+  }
+  function pool() {
+    if ([...literals.values()].includes(-1)) align(8);
+    for (const [key, pos] of literals) {
+      if (pos !== -1) continue;
+      const size = key[1] === 'F' ? 4 : 2;
+      align(size);
+      literals.set(key, pc);
+      data.push({ at: pc, line: 0, size, count: 1, type: key[1], body: key.slice(3, -1) });
+      pc += size;
+    }
+  }
+  const rows: {
+    bases: Map<number, string>;
+    pc: number;
+    line: number;
+    op: Operation;
+    args: string[];
+  }[] = [];
+  let pc = 0;
+  function value(expr: string, at: number): number {
+    const diff = /^([A-Z][A-Z0-9]*)-([A-Z][A-Z0-9]*)$/.exec(expr);
+    if (diff) return value(diff[1], at) - value(diff[2], at);
+    const match = /^(\*|[A-Z][A-Z0-9]*|\d+)([+-]\d+)?$/.exec(expr);
+    if (!match) throw Error('Invalid expression ' + expr);
+    const [, term, delta] = match;
+    const n = term === '*' ? at : /^\d+$/.test(term) ? Number(term) : symbols.get(term);
+    if (n === undefined) throw Error('Unknown symbol ' + term);
+    return n + Number(delta ?? 0);
+  }
+  function onLine(line: number, fn: () => void) {
+    try {
+      fn();
+    } catch (e) {
+      throw Error('Line ' + line + ' ' + String(e));
+    }
+  }
+  source.split(/\r?\n/).forEach((raw, i) =>
+    onLine(i + 1, () => {
+      if (!raw.trim() || raw.startsWith('*')) return;
+      const [label, name, operand] = raw.toUpperCase().split(/\s+/);
+      if (ended) throw Error('Statement after END');
+      if (symbols.has(label)) throw Error('Duplicate symbol ' + label);
+      if (name === 'TITLE' || name === 'EJECT') return;
+      if (name === 'START' && !pc && !operand) {
+        if (label) symbols.set(label, pc);
+        return;
+      }
+      if (name === 'END') {
+        ended = true;
+        return;
+      }
+      if (name === 'ORG') {
+        const target = value(operand, pc);
+        if (target < pc) throw Error('Overlapping ORG');
+        pc = target;
+        return;
+      }
+      if (name === 'LTORG') {
+        pool();
+        return;
+      }
+      if (name === 'USING') {
+        const [base, r] = operand.split(',');
+        bases.set(range(value(r, pc), 15), base === '*' ? String(pc) : base);
+        return;
+      }
+      if (name === 'DROP') {
+        if (!bases.delete(value(operand, pc))) throw Error('Inactive base');
+        return;
+      }
+      if (name === 'DC' || name === 'DS') {
+        const m = /^(\d*)([FDHBCXA])(?:'([^']+)'|\(([^()]+)\))?$/.exec(operand);
+        if (!m) throw Error('Invalid storage ' + operand);
+        const [, repeat, type, quoted, expr] = m;
+        const count = repeat ? Number(repeat) : 1;
+        const body = expr ?? quoted;
+        if (name === 'DC' ? (type === 'A' ? !expr : !quoted) : body !== undefined)
+          throw Error('Invalid storage');
+        const unit = type === 'D' ? 8 : type === 'F' || type === 'A' ? 4 : type === 'H' ? 2 : 1;
+        align(unit);
+        if (label) symbols.set(label, pc);
+        const size = type === 'X' && body ? body.length / 2 : unit;
+        if (name === 'DC') data.push({ at: pc, line: i + 1, size, count, type, body });
+        pc += size * count;
+        return;
+      }
+      const op = operations.get(name);
+      if (!op || !operand || (label && !/^[A-Z][A-Z0-9]*$/.test(label)))
+        throw Error('Unsupported statement ' + raw);
+      if (op.format !== 17) align(2);
+      if (label) symbols.set(label, op.format === 17 ? value(operand, pc) : pc);
+      if (op.format === 17) {
+        if (!label) throw Error('EQU requires a name');
+        return;
+      }
+      const args = operand.split(/,(?![^()]*\))/);
+      for (const arg of args)
+        if (/^=[FH]'-?\d+'$/.test(arg) && !literals.has(arg)) literals.set(arg, -1);
+      rows.push({ bases: new Map(bases), pc, line: i + 1, op, args });
+      pc += op.format <= 1 ? 2 : op.format === 8 ? 6 : 4;
+    }),
+  );
+  const codeEnd = pc;
+  pool();
+  const bytes = new Uint8Array(range(pc, 4096));
+  const view = new DataView(bytes.buffer);
+  for (const { at, line, size, count, type, body } of data)
+    onLine(line, () => {
+      for (let j = 0; j < count; j++) {
+        const pos = at + j * size;
+        if (type === 'A') view.setInt32(pos, value(body, pos));
+        else if (type === 'X') {
+          if (!/^([0-9A-F]{2})+$/.test(body)) throw Error('Invalid hex');
+          for (let k = 0; k < size; k++)
+            bytes[pos + k] = parseInt(body.slice(k * 2, k * 2 + 2), 16);
+        } else if (type === 'D') {
+          // Exact hexadecimal floating point constants used by MINPERM.
+          const words: Record<string, number> = {
+            '0': 0,
+            '0.5': 0x40800000,
+            '1': 0x41100000,
+            '2': 0x41200000,
+          };
+          if (!(body in words)) throw Error('Unsupported double');
+          view.setUint32(pos, words[body]);
+        } else if (type === 'H' || type === 'F') {
+          const n = Number(body),
+            limit = 2 ** (8 * size - 1);
+          range(n + limit, 2 * limit - 1);
+          if (size === 2) view.setInt16(pos, n);
+          else view.setInt32(pos, n);
+        } else throw Error('Unsupported constant');
+      }
+    });
+  for (const {
+    pc: at,
+    bases: active,
+    line,
+    op: { code, format },
+    args,
+  } of rows)
+    onLine(line, () => {
+      const reg = (s: string) => range(value(s, at), 15);
+      const [a, b, c] = args;
+      if (args.length !== (format === 1 || format === 5 ? 1 : format === 3 ? 3 : 2))
+        throw Error('Wrong operand count');
+      function address(s: string, kind: 'RX' | 'DB' | 'DLB') {
+        const match = /^([^()]+)(?:\(([^(),]+)(?:,([^(),]+))?\))?$/.exec(s);
+        if (!match) throw Error('Invalid address ' + s);
+        const [, term, x, y] = match;
+        const target = literals.get(term) ?? value(term, at);
+        if ((kind === 'DB' && y) || (kind === 'DLB' && !x)) throw Error('Invalid address ' + s);
+        const explicit = y ?? (kind === 'DB' ? x : undefined);
+        let base = explicit ? reg(explicit) : 0,
+          d = target;
+        if (!explicit && active.size && !/^\d+$/.test(term)) {
+          d = 4096;
+          for (const [r, symbol] of active) {
+            const delta = target - value(symbol, at);
+            if (delta >= 0 && delta < d) {
+              base = r;
+              d = delta;
+            }
+          }
+        }
+        range(d, 4095);
+        const field =
+          kind === 'DLB'
+            ? Math.max(0, range(value(x, at), 256) - 1)
+            : kind === 'RX' && x
+              ? reg(x)
+              : 0;
+        return { field, db: [(base << 4) | (d >> 8), d & 255] };
+      }
+      const emit = (...data: number[]) => bytes.set(data, at);
+      switch (format) {
+        case 0:
+          return emit(code, (reg(a) << 4) | reg(b));
+        case 1:
+          return code === 4 ? emit(code, reg(a) << 4) : emit(7, code | reg(a));
+        case 2:
+          return emit(code, reg(a) << 4, ...address(b, 'DB').db);
+        case 3:
+          return emit(code, (reg(a) << 4) | reg(b), ...address(c, 'DB').db);
+        case 4:
+        case 5: {
+          const branch = format === 5;
+          const { field, db } = address(branch ? a : b, 'RX');
+          return emit(branch ? 0x47 : code, ((branch ? code : reg(a)) << 4) | field, ...db);
+        }
+        case 6: {
+          const imm = /^X'([0-9A-F]{2})'$/.exec(b);
+          return emit(
+            code,
+            imm ? parseInt(imm[1], 16) : range(value(b, at), 255),
+            ...address(a, 'DB').db,
+          );
+        }
+        case 8: {
+          const { field, db } = address(a, 'DLB');
+          return emit(code, field, ...db, ...address(b, 'DB').db);
+        }
+        default:
+          throw Error('Unsupported format');
+      }
+    });
+  return { bytes, codeEnd, symbols, literals, instructions: rows.map((r) => r.pc) };
+}
+
+// Reverse the assembler's machine formats for the instruction trace.
+export function mnemonic(code: number) {
+  for (const [name, op] of defaults)
+    if (op.code === code && op.format !== 5 && op.format !== 17 && name !== 'BR') return name;
+  return '?';
+}

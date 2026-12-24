@@ -1,5 +1,5 @@
 // Small System/360-compatible instruction interpreter.
-// 4 KiB of mapped memory. No privileged operations, interrupts or I/O.
+// 4 KiB by default. No privileged operations, interrupts or I/O.
 const op = { LR: 0x18, AR: 0x1a, SR: 0x1b, DR: 0x1d, LA: 0x41, STC: 0x42, IC: 0x43, BCT: 0x46 };
 type Mnemonic = keyof typeof op;
 export const input = 0x100,
@@ -53,8 +53,85 @@ export const program = source.map(([name, r, n, note, x = 0]) => {
 });
 
 export class Machine {
-  memory = new Uint8Array(4096);
+  memory: Uint8Array;
   regs = new Int32Array(16);
+  // Keep the raw long hexadecimal floating-point bits, including
+  // unnormalised operands used during fixed-to-floating conversion.
+  fp = new BigUint64Array(4);
+  private fpIndex(r: number) {
+    if (r & 1 || r > 6) throw Error('Invalid floating-point register');
+    return r >> 1;
+  }
+  private longOp(opcode: number, reg: number, right: bigint) {
+    const i = this.fpIndex(reg),
+      left = this.fp[i];
+    const fraction = (v: bigint) => BigInt.asUintN(56, v) * (v >> 63n ? -1n : 1n);
+    const characteristic = (v: bigint) => Number((v >> 56n) & 127n);
+    const x = fraction(left),
+      y = fraction(right);
+    const xe = characteristic(left),
+      ye = characteristic(right);
+    if (opcode === 12 || opcode === 13) {
+      // Keep the exact ratio until the characteristic is normalised.
+      // MD and DD preserve the condition code.
+      const divide = opcode === 13;
+      if (divide && !y) throw Error('Floating-point division by zero');
+      const a = x < 0n ? -x : x,
+        b = y < 0n ? -y : y;
+      let numerator = divide ? a << 56n : a * b;
+      const denominator = divide ? b : 1n << 56n;
+      let exponent = divide ? 64 + xe - ye : xe + ye - 64;
+      while (numerator && numerator < denominator << 52n) {
+        numerator <<= 4n;
+        exponent--;
+      }
+      while (numerator >= denominator << 56n) {
+        numerator >>= 4n;
+        exponent++;
+      }
+      if (!numerator || exponent < 0) {
+        this.fp[i] = 0n;
+        return;
+      }
+      if (exponent > 127) throw Error('Floating-point overflow');
+      const sign = x < 0n !== y < 0n ? 128 : 0;
+      this.fp[i] = (BigInt(exponent + sign) << 56n) | (numerator / denominator);
+      return;
+    }
+    if (opcode === 9) {
+      const a = x << BigInt(4 * xe),
+        b = y << BigInt(4 * ye);
+      this.cc = a === b ? 0 : a < b ? 1 : 2;
+      return;
+    }
+    // Align the fractions with one hexadecimal guard digit. Shift the
+    // magnitudes so truncation is toward zero for both signs.
+    let e = x === 0n ? ye : y === 0n ? xe : Math.max(xe, ye);
+    const align = (v: bigint, exp: number) => {
+      const n = ((v < 0n ? -v : v) << 4n) >> BigInt(4 * (e - exp));
+      return v < 0n ? -n : n;
+    };
+    const sum = align(x, xe) + (opcode === 11 ? -1n : 1n) * align(y, ye);
+    let mag = sum < 0n ? -sum : sum;
+    if (mag >= 1n << 60n) {
+      mag >>= 4n;
+      e++;
+    }
+    if (opcode !== 14)
+      while (mag && mag < 1n << 56n) {
+        mag <<= 4n;
+        e--;
+      }
+    if (e > 127) throw Error('Floating-point overflow');
+    mag >>= 4n;
+    if (e < 0 || mag === 0n) {
+      this.fp[i] = 0n;
+      this.cc = 0;
+      return;
+    }
+    this.fp[i] = (BigInt(e + (sum < 0n ? 128 : 0)) << 56n) | mag;
+    this.cc = sum < 0n ? 1 : 2;
+  }
   pc = 0;
   steps = 0;
   cc = 0;
@@ -65,7 +142,10 @@ export class Machine {
     return decode(this.memory[output]) + decode(this.memory[output + 1]);
   }
   private readonly stop = end;
-  constructor(prefix: string | { bytes: Uint8Array; codeEnd: number }) {
+  constructor(prefix: string | { bytes: Uint8Array; codeEnd: number }, memorySize = 4096) {
+    if (!Number.isInteger(memorySize) || memorySize < 4096 || memorySize > 0x1000000)
+      throw Error('Invalid memory size');
+    this.memory = new Uint8Array(memorySize);
     if (typeof prefix !== 'string') {
       this.memory.set(prefix.bytes);
       this.stop = prefix.codeEnd;
@@ -82,10 +162,31 @@ export class Machine {
         base,
       );
   }
+  private multiply(a: number, operand: number) {
+    const r = this.regs;
+    if (a % 2) throw Error('Invalid register pair');
+    const product = BigInt(r[a + 1]) * BigInt(operand);
+    r[a] = Number(product >> 32n);
+    r[a + 1] = Number(BigInt.asIntN(32, product));
+  }
+  private divide(a: number, operand: number) {
+    const r = this.regs;
+    if (a % 2 || !operand) throw Error('Invalid register pair or divisor');
+    const dividend = (BigInt(r[a]) << 32n) + BigInt(r[a + 1] >>> 0),
+      divisor = BigInt(operand);
+    const q = dividend / divisor;
+    if (BigInt.asIntN(32, q) !== q) throw Error('Quotient overflow');
+    r[a] = Number(dividend % divisor);
+    r[a + 1] = Number(q);
+  }
   private mask = 0;
   private storage(at: number, modifier = 0) {
     const m = this.memory;
-    if (at % 2 || at + 6 > m.length || ![0xd2, 0xd4, 0xd5, 0xdc, 0xdd, 0xdf].includes(m[at]))
+    if (
+      at % 2 ||
+      at + 6 > m.length ||
+      ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xdf, 0xf2, 0xf3].includes(m[at])
+    )
       throw Error('Unsupported storage instruction');
     const length = (m[at + 1] | (modifier & 255)) + 1;
     const address = (i: number) => {
@@ -96,6 +197,29 @@ export class Machine {
       y = address(at + 4);
     const op = m[at],
       r = this.regs;
+    if (op === 0xf2 || op === 0xf3) {
+      const left = ((length - 1) >> 4) + 1,
+        right = ((length - 1) & 15) + 1;
+      if (x + left > m.length || y + right > m.length) throw Error('Unmapped packed field');
+      const digits = m.slice(y, y + right);
+      let n = right - 1;
+      m[x + left - 1] = (digits[n] << 4) | (digits[n] >> 4);
+      if (op === 0xf3) {
+        // UNPK swaps the final sign and digit. Earlier digits get zone F.
+        for (let i = left - 2; i >= 0; i -= 2) {
+          const pair = n > 0 ? digits[--n] : 0;
+          m[x + i] = 0xf0 | (pair & 15);
+          if (i > 0) m[x + i - 1] = 0xf0 | (pair >> 4);
+        }
+        return;
+      }
+      for (let i = left - 2; i >= 0; i--) {
+        const lo = n > 0 ? digits[--n] & 15 : 0,
+          hi = n > 0 ? digits[--n] & 15 : 0;
+        m[x + i] = (hi << 4) | lo;
+      }
+      return;
+    }
     if (x + length > m.length || y >= m.length) throw Error('Unmapped storage');
     if (op === 0xdf) {
       // MINPERM edit pattern. Eleven digit selectors followed by a sign field.
@@ -124,13 +248,24 @@ export class Machine {
       return;
     }
     if (op !== 0xdc && op !== 0xdd && y + length > m.length) throw Error('Unmapped operand');
-    if (op !== 0xd2 && op !== 0xdc) this.cc = 0;
+    // Bulk moves in the parser overlay switch are disjoint. Keep the
+    // byte loop for overlapping MVC, which can propagate a single byte.
+    if (op === 0xd2 && Math.abs(x - y) >= length) {
+      m.copyWithin(x, y, y + length);
+      return;
+    }
+    if (op !== 0xd1 && op !== 0xd2 && op !== 0xdc) this.cc = 0;
     for (let i = 0; i < length; i++) {
       const left = m[x + i];
-      if (op === 0xd2)
+      if (op === 0xd1) m[x + i] = (left & 240) | (m[y + i] & 15);
+      else if (op === 0xd2)
         m[x + i] = m[y + i]; // MVC copies left to right even on overlap.
       else if (op === 0xd4) {
         if ((m[x + i] &= m[y + i])) this.cc = 1;
+      } else if (op === 0xd6) {
+        if ((m[x + i] |= m[y + i])) this.cc = 1;
+      } else if (op === 0xd7) {
+        if ((m[x + i] ^= m[y + i])) this.cc = 1;
       } else if (op === 0xd5) {
         if (left !== m[y + i]) {
           this.cc = left < m[y + i] ? 1 : 2;
@@ -176,7 +311,7 @@ export class Machine {
       if ((code === op.IC || code === op.STC) && addr >= m.length) throw Error('Unmapped address');
       const view = new DataView(m.buffer),
         imm = m[p + 1];
-      if (code >= 0x91 && code <= 0x95 && addr >= m.length) throw Error('Unmapped byte');
+      if (code >= 0x91 && code <= 0x97 && addr >= m.length) throw Error('Unmapped byte');
       switch (code) {
         case 0x80:
           throw Error('IDL reached');
@@ -190,6 +325,11 @@ export class Machine {
         case 0x48:
           r[a] = view.getInt16(addr);
           break;
+        case 0x49: {
+          const n = view.getInt16(addr);
+          this.cc = r[a] === n ? 0 : r[a] < n ? 1 : 2;
+          break;
+        }
         case 0x4a:
           this.result(a, r[a] + view.getInt16(addr));
           break;
@@ -199,6 +339,14 @@ export class Machine {
         case 0x4c:
           r[a] = Math.imul(r[a], view.getInt16(addr));
           break;
+        case 0x4f: {
+          const packed = view.getBigUint64(addr).toString(16);
+          if (!/^[0-9]*[a-f]$/.test(packed)) throw Error('Invalid packed decimal');
+          const n = Number(packed.slice(0, -1)) * (/[bd]$/.test(packed) ? -1 : 1);
+          if ((n | 0) !== n) throw Error('Conversion overflow');
+          r[a] = n;
+          break;
+        }
         case 0x4e: {
           const digits = Math.abs(r[a]).toString().padStart(15, '0');
           view.setBigUint64(addr, BigInt('0x' + digits + (r[a] < 0 ? 'd' : 'c')));
@@ -221,12 +369,22 @@ export class Machine {
         case 0x5b:
           this.result(a, r[a] - view.getInt32(addr));
           break;
-        case 0x87: { // BXLE adds a signed increment without changing the condition code.
+        case 0x5c:
+          this.multiply(a, view.getInt32(addr));
+          break;
+        case 0x5d:
+          this.divide(a, view.getInt32(addr));
+          break;
+        case 0x87: {
+          // BXLE adds a signed increment without changing the condition code.
           const limit = r[b | 1];
           r[a] += r[b];
           if (r[a] <= limit) next = addr;
           break;
         }
+        case 0x8a:
+          this.result(a, r[a] >> Math.min(31, addr & 63));
+          break;
         case 0x88:
           r[a] = (addr & 63) >= 32 ? 0 : r[a] >>> (addr & 63);
           break;
@@ -241,14 +399,57 @@ export class Machine {
         case 0x92:
           m[addr] = imm;
           break;
+        case 0x94:
+          this.cc = (m[addr] &= imm) ? 1 : 0;
+          break;
+        case 0x96:
+        case 0x97:
+          m[addr] = code === 0x96 ? m[addr] | imm : m[addr] ^ imm;
+          this.cc = m[addr] ? 1 : 0;
+          break;
         case 0x95:
           this.cc = m[addr] === imm ? 0 : m[addr] < imm ? 1 : 2;
           break;
-        case 0x44: // EX, storage instructions
-          this.storage(addr, a ? r[a] : 0);
+        case 0x44: {
+          // EX. The IMP grammar contains BR 3, BC and CLC.
+          if (addr % 2 || addr + 2 > m.length) throw Error('Invalid EX address');
+          const modifier = a ? r[a] & 255 : 0;
+          const field = m[addr + 1] | modifier,
+            reg = field & 15;
+          if (m[addr] === 7) {
+            if (reg && (field >> 4) & (8 >> this.cc)) next = r[reg] & 0xffffff;
+          } else if (m[addr] === 0x47) {
+            const db = view.getUint16(addr + 2),
+              base = db >> 12;
+            if ((field >> 4) & (8 >> this.cc))
+              next = ((reg ? r[reg] : 0) + (base ? r[base] : 0) + (db & 4095)) & 0xffffff;
+          } else this.storage(addr, modifier);
           break;
+        }
         case 0x47: // BC
           if (a & (8 >> this.cc)) next = addr;
+          break;
+        case 0x60: // STD
+          view.setBigUint64(addr, this.fp[this.fpIndex(a)]);
+          break;
+        case 0x68: // LD
+          this.fp[this.fpIndex(a)] = view.getBigUint64(addr);
+          break;
+        case 0x69: // CD
+        case 0x6a: // AD
+        case 0x6b: // SD
+        case 0x6c: // MD
+        case 0x6d: // DD
+        case 0x6e: // AW
+          this.longOp(code & 15, a, view.getBigUint64(addr));
+          break;
+        case 0x57:
+          r[a] ^= view.getInt32(addr);
+          this.cc = r[a] ? 1 : 0;
+          break;
+        case 0x56: // O
+          r[a] |= view.getInt32(addr);
+          this.cc = r[a] ? 1 : 0;
           break;
         case 0x54: // N
           r[a] &= new DataView(m.buffer).getInt32(addr);
@@ -291,16 +492,25 @@ export class Machine {
         default:
           throw Error('Unsupported RX opcode');
       }
-    } else if (code === 0x13) this.result(a, -r[b]);
-    else if (code === 0x14 || code === 0x16) {
-      r[a] = code === 0x14 ? r[a] & r[b] : r[a] | r[b];
+    } else if (code === 0x10) this.result(a, Math.abs(r[b]));
+    else if (code === 0x28) this.fp[this.fpIndex(a)] = this.fp[this.fpIndex(b)];
+    else if (code >= 0x29 && code <= 0x2b) this.longOp(code & 15, a, this.fp[this.fpIndex(b)]);
+    else if (code === 0x1e) {
+      const sum = (r[a] >>> 0) + (r[b] >>> 0);
+      r[a] = sum;
+      this.cc = (sum > 0xffffffff ? 2 : 0) + (r[a] ? 1 : 0);
+    } else if (code === 0x1f) {
+      const diff = (r[a] >>> 0) - (r[b] >>> 0);
+      r[a] = diff;
+      this.cc = (diff >= 0 ? 2 : 0) + (r[a] ? 1 : 0);
+    } else if (code === 0x11) this.result(a, -Math.abs(r[b]));
+    else if (code === 0x13) this.result(a, -r[b]);
+    else if (code === 0x14 || code === 0x16 || code === 0x17) {
+      r[a] = code === 0x14 ? r[a] & r[b] : code === 0x16 ? r[a] | r[b] : r[a] ^ r[b];
       this.cc = r[a] ? 1 : 0;
     } else if (code === 0x19) this.cc = r[a] === r[b] ? 0 : r[a] < r[b] ? 1 : 2;
     else if (code === 0x1c) {
-      if (a % 2) throw Error('Invalid register pair');
-      const product = BigInt(r[a + 1]) * BigInt(r[b]);
-      r[a] = Number(product >> 32n);
-      r[a + 1] = Number(BigInt.asIntN(32, product));
+      this.multiply(a, r[b]);
     } else if (code === 4) {
       // SPM
       this.cc = (r[a] >>> 28) & 3;
@@ -327,13 +537,7 @@ export class Machine {
       r[a] = result;
       this.cc = r[a] !== result ? 3 : result === 0 ? 0 : result < 0 ? 1 : 2;
     } else if (code === op.DR) {
-      if (a % 2 || !r[b]) throw Error('Invalid register pair or divisor');
-      const dividend = (BigInt(r[a]) << 32n) + BigInt(r[a + 1] >>> 0),
-        divisor = BigInt(r[b]);
-      const q = dividend / divisor;
-      if (BigInt.asIntN(32, q) !== q) throw Error('Quotient overflow');
-      r[a] = Number(dividend % divisor);
-      r[a + 1] = Number(q);
+      this.divide(a, r[b]);
     } else throw Error('Unsupported RR opcode');
     this.pc = next;
     this.steps++;

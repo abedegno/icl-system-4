@@ -2,6 +2,14 @@
 type Operation = { code: number; format: number };
 const formats: Record<number, Record<string, number>> = {
   0: {
+    LPR: 0x10,
+    LDR: 0x28,
+    CDR: 0x29,
+    ADR: 0x2a,
+    SDR: 0x2b,
+    ALR: 0x1e,
+    SLR: 0x1f,
+    LNR: 17,
     LCR: 19,
     NR: 20,
     OR: 22,
@@ -17,15 +25,29 @@ const formats: Record<number, Record<string, number>> = {
     DR: 0x1d,
   },
   1: { SPM: 4, BR: 0xf0 },
-  2: { SRL: 0x88, SLL: 0x89, SRDA: 0x8e },
+  2: { SRA: 0x8a, SRL: 0x88, SLL: 0x89, SRDA: 0x8e },
   3: { BXLE: 0x87, STM: 0x90, LM: 0x98 },
   4: {
+    O: 0x56,
+    X: 0x57,
+    M: 0x5c,
+    D: 0x5d,
+    STD: 0x60,
+    LD: 0x68,
+    CD: 0x69,
+    AD: 0x6a,
+    SD: 0x6b,
+    MD: 0x6c,
+    DD: 0x6d,
+    AW: 0x6e,
     STH: 0x40,
     BAL: 0x45,
+    CH: 0x49,
     AH: 0x4a,
     LH: 0x48,
     SH: 0x4b,
     MH: 0x4c,
+    CVB: 0x4f,
     CVD: 0x4e,
     ST: 0x50,
     L: 0x58,
@@ -41,8 +63,19 @@ const formats: Record<number, Record<string, number>> = {
     N: 0x54,
   },
   5: { BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
-  6: { IDL: 0x80, TM: 0x91, MVI: 0x92, CLI: 0x95 },
-  8: { MVC: 0xd2, NC: 0xd4, TR: 0xdc, TRT: 0xdd, EDMK: 0xdf, CLC: 0xd5 },
+  6: { IDL: 0x80, NI: 0x94, TM: 0x91, MVI: 0x92, CLI: 0x95, OI: 0x96, XI: 0x97 },
+  7: { PACK: 0xf2, UNPK: 0xf3 },
+  8: {
+    MVN: 0xd1,
+    MVC: 0xd2,
+    OC: 0xd6,
+    XC: 0xd7,
+    NC: 0xd4,
+    TR: 0xdc,
+    TRT: 0xdd,
+    EDMK: 0xdf,
+    CLC: 0xd5,
+  },
   17: { EQU: 0 },
 };
 const defaults = new Map<string, Operation>();
@@ -197,7 +230,7 @@ export function assemble(source: string, operations: ReadonlyMap<string, Operati
       for (const arg of args)
         if (/^=[FH]'-?\d+'$/.test(arg) && !literals.has(arg)) literals.set(arg, -1);
       rows.push({ bases: new Map(bases), pc, line: i + 1, op, args });
-      pc += op.format <= 1 ? 2 : op.format === 8 ? 6 : 4;
+      pc += op.format <= 1 ? 2 : op.format === 7 || op.format === 8 ? 6 : 4;
     }),
   );
   const codeEnd = pc;
@@ -295,6 +328,11 @@ export function assemble(source: string, operations: ReadonlyMap<string, Operati
             imm ? parseInt(imm[1], 16) : range(value(b, at), 255),
             ...address(a, 'DB').db,
           );
+        }
+        case 7: {
+          const x = address(a, 'DLB'),
+            y = address(b, 'DLB');
+          return emit(code, (range(x.field, 15) << 4) | range(y.field, 15), ...x.db, ...y.db);
         }
         case 8: {
           const { field, db } = address(a, 'DLB');

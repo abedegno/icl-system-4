@@ -5,7 +5,8 @@
         193,194,195,196,197,198,199,200,201,
         209,210,211,212,213,214,215,216,217,
         226,227,228,229,230,231,232,233
-    %constbyteintegerarray letters(0:22) = 'A','B','C','D','E','F','G','H','J','K','L',
+    %constbyteintegerarray letters(0:22) = 'A','B','C','D','E','F',
+        'G','H','J','K','L',
         'M','N','P','R','S','T','U','V','W','X','Y','Z'
     %integer i,ch,running,total,rem,value,high,low
 

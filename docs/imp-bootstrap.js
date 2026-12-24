@@ -1,6 +1,6 @@
 // Cross-compile selected Release 9/18 paths with static storage and no live user registers.
 // The driver checks the exact archive revision before selecting these line numbers.
-export function bootstrap(compiler) {
+export function bootstrap(compiler, includeStorageEmitters = false) {
     const source = compiler.split(/\r?\n/);
     const line = (n) => source[n - 1].split(/;\s*!/)[0].replace(/\s/g, '');
     const out = [];
@@ -21,6 +21,8 @@ export function bootstrap(compiler) {
     const links = {
         PRR: 14,
         PRX: 14,
+        PSI: 14,
+        PSS: 14,
         PCONST: 13,
         PLANT: 13,
         PPJ: 12,
@@ -163,6 +165,18 @@ export function bootstrap(compiler) {
     const rx = routine(806);
     lines(825, 830);
     rx();
+    if (includeStorageEmitters) {
+        const si = routine(832);
+        lines(833, 838);
+        si();
+        const ss = routine(840);
+        lines(841);
+        emit('L 1,N', 'LTR 1,1', 'BZ STORELENGTH');
+        statement(line(842).split('%UNLESS')[0]);
+        mark('STORELENGTH');
+        lines(843, 848);
+        ss();
+    }
     mark('ASCEND');
     lines(1504);
     emit('BR 15');

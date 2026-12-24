@@ -1,4 +1,6 @@
 import { imp, examples } from './imp-browser.js';
+import { compile918, run918 } from './imp-self.js';
+import { origin, frame as mainFrame, base } from './imp-object.js';
 import { programStart } from './imp.js';
 import { hex } from './machine.js';
 import { mnemonic } from './usercode.js';
@@ -9,9 +11,22 @@ const text = (id: string, s: string) => (el(id).textContent = s);
 const input = el('prefix') as HTMLInputElement;
 const source = el('source') as HTMLTextAreaElement;
 const example = el('example') as HTMLSelectElement;
-const start = programStart;
-type Program = ReturnType<typeof imp.compile>;
-type Run = ReturnType<typeof imp.run>;
+const engine = el('engine') as HTMLSelectElement;
+const selfHosted = () => engine.value === 'self';
+const startAddress = () => (selfHosted() ? origin : programStart);
+type Program = ReturnType<typeof imp.compile> | ReturnType<typeof compileNative>;
+function compileNative(source: string) {
+  const built = compile918(source);
+  // These are the main-frame offsets in the unedited OPT examples.
+  const names =
+    source === examples.checksum
+      ? ['I', 'CH', 'RUNNING', 'TOTAL', 'REM', 'VALUE', 'HIGH', 'LOW']
+      : source === examples.squares
+        ? ['I', 'TOTAL']
+        : [];
+  return { ...built, slots: new Map(names.map((n, i) => [n, 76 + i * 4])) };
+}
+type Run = ReturnType<typeof imp.run> | ReturnType<typeof run918>;
 let program: Program | undefined;
 let run: Run | undefined;
 let current: ReturnType<Run['next']> | undefined;
@@ -25,6 +40,16 @@ const labels = new Map(
     name,
   ]),
 );
+const nativeLabels = new Map<number, string>([
+  [base + 76, 'RTI1'],
+  [base + 1850, 'IOCP'],
+  [base + 1900, 'Read'],
+  [base + 1512, 'Print'],
+  [base + 24, 'Stop'],
+  [base + 16, 'WRITE'],
+  [base + 120, 'Text'],
+]);
+const label = (pc: number) => (selfHosted() ? nativeLabels.get(pc) : labels.get(pc));
 function stop() {
   window.clearInterval(timer);
   timer = undefined;
@@ -47,7 +72,7 @@ function trace() {
   const parts = [
     hex(pc, 4),
     [...memory.slice(pc, pc + size)].map((n) => hex(n)).join(''),
-    mnemonic(op) + ' ' + (labels.get(pc) ?? ''),
+    mnemonic(op) + ' ' + (label(pc) ?? ''),
   ];
   for (const [i, s] of parts.entries()) {
     const cell = document.createElement(i === 2 ? 'b' : 'span');
@@ -89,26 +114,35 @@ function render() {
   const next = trace();
   next?.classList.add('active');
   el('trace').replaceChildren(...history, ...(next ? [next] : []));
-  text('phase', !cpu ? '' : done ? 'Stopped' : cpu.pc < start ? 'MINPERM' : 'Compiled IMP');
+  const start = startAddress(),
+    runtime = selfHosted() ? 'Runtime' : 'MINPERM';
+  text('phase', !cpu ? '' : done ? 'Stopped' : cpu.pc < start ? runtime : 'Compiled IMP');
   let note = 'Compile the source and enter a valid input to begin.';
   if (cpu && program && frame) {
-    const stmt = program.statements
-      .slice()
-      .reverse()
-      .find((s) => s.offset <= cpu.pc - start);
+    const stmt =
+      'sections' in program
+        ? undefined
+        : program.statements
+            .slice()
+            .reverse()
+            .find((s) => s.offset <= cpu.pc - start);
     note = done
       ? 'Complete. ' + frame.calls + ' output calls, ' + frame.divisions + ' divisions.'
       : cpu.pc < start
-        ? 'MINPERM · ' +
-          (labels.get(cpu.pc) ?? 'runtime instruction') +
+        ? runtime +
+          ' · ' +
+          (label(cpu.pc) ?? 'runtime instruction') +
           ' · ' +
           mnemonic(cpu.memory[cpu.pc])
-        : (stmt?.text ?? 'Program entry');
+        : (stmt?.text ??
+          (selfHosted() ? 'IMP 9/18 · code +' + hex(cpu.pc - start, 4) : 'Program entry'));
     const v = new DataView(cpu.memory.buffer);
     const variables = [...program.slots].map(([name, addr]) =>
-      field(name, String(v.getInt32(gla + addr))),
+      field(name, String(v.getInt32((selfHosted() ? mainFrame : gla) + addr))),
     );
-    el('variables').replaceChildren(...(variables.length ? variables : ['No integer variables.']));
+    el('variables').replaceChildren(
+      ...(variables.length ? variables : ['No variable map for this source.']),
+    );
     el('registers').replaceChildren(
       ...Array.from(cpu.regs, (n, i) => field('R' + i, useHex ? hex(n, 8) : String(n))),
     );
@@ -136,7 +170,10 @@ function reset() {
     const stream = input.value.trim().toUpperCase();
     if (example.value === 'checksum' && !/^[A-Z0-9]{14}$/.test(stream))
       return fail(Error('Enter 14 letters (A–Z) or digits (0–9).'));
-    run = imp.run(program.bytes, stream, program.slots);
+    run =
+      'sections' in program
+        ? run918(program, stream)
+        : imp.run(program.bytes, stream, program.slots);
     current = run.next();
   }
   render();
@@ -144,6 +181,22 @@ function reset() {
 function compile() {
   program = undefined;
   try {
+    if (selfHosted()) {
+      const built = compileNative(source.value);
+      program = built;
+      text(
+        'buildinfo',
+        'IMP 9/18 · ' +
+          built.count +
+          ' statements · ' +
+          built.bytes.length +
+          ' bytes · ' +
+          built.steps.toLocaleString('en-GB') +
+          ' compiler steps',
+      );
+      reset();
+      return;
+    }
     const built = imp.compile(source.value);
     if (built.bytes.length > 1080) throw Error('Program exceeds 1,080 bytes');
     program = built;
@@ -200,6 +253,7 @@ source.oninput = () => {
   text('buildinfo', 'Edited · compile to update the program');
   reset();
 };
+engine.onchange = compile;
 example.onchange = load;
 button('restore').onclick = load;
 button('compile').onclick = () => {

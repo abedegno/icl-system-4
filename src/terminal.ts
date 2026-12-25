@@ -21,17 +21,13 @@ LOGOFF                 End this session`;
 // Compact local envelope for the five original sections and their relocation
 // records. The loader consumes these bytes without recompiling any source.
 function encode(object: ImpObject) {
-  return (
-    'O' +
-    JSON.stringify({
-      sections: object.sections.map((b) => btoa(String.fromCharCode(...b))),
-      links: object.links,
-    })
-  );
+  return JSON.stringify({
+    sections: object.sections.map((b) => btoa(String.fromCharCode(...b))),
+    links: object.links,
+  });
 }
 function decode(raw: string): ImpObject {
-  if (raw[0] !== 'O') throw Error('An object file is required');
-  const { sections, links } = JSON.parse(raw.slice(1));
+  const { sections, links } = JSON.parse(raw);
   if (!Array.isArray(sections) || sections.length !== 5 || !Array.isArray(links))
     throw Error('Invalid object file');
   return {
@@ -74,7 +70,7 @@ export class Terminal {
       this.director.write(
         simple(entry[0]),
         entry[1],
-        entry[1][0] === 'O' ? entries(decode(entry[1])) : [],
+        entry[1][0] === 'O' ? entries(decode(entry[1].slice(1))) : [],
       );
     }
   }
@@ -86,11 +82,6 @@ export class Terminal {
   }
   get editor() {
     return this.editing;
-  }
-  private source(name: string) {
-    const raw = this.director.read(name);
-    if (raw[0] !== 'S') throw Error('Source file required');
-    return raw.slice(1);
   }
   // Director resolves each user reference. Collect each file once even
   // when two routines import each other. P1 does the actual relocation.
@@ -105,15 +96,13 @@ export class Terminal {
         if (!key) continue;
         selected = undefined;
         if (modules.has(key)) continue;
-        const library = decode(this.director.read(key));
+        const library = decode(this.director.library(key));
         if (!entries(library).includes(name)) throw Error('Unresolved external ' + name);
         modules.set(key, library);
         pending.push(library);
       }
     }
-    return modules.size || main.links.some((l) => l.kind === 13)
-      ? { ...main, libraries: [...modules.values()] }
-      : main;
+    return { ...main, libraries: [...modules.values()] };
   }
   private async run(job: Process) {
     this.active = this.last = job;
@@ -187,7 +176,7 @@ export class Terminal {
       this.phase = 'edit';
       return name + ' · enter source, then .END on a line of its own';
     }
-    if (handled) return message;
+    if (handled && !request) return message;
     switch (action) {
       case 'HELP':
         return help;
@@ -215,14 +204,12 @@ export class Terminal {
     // Only a request accepted by the guest Director can launch a child.
     switch (request) {
       case 240: {
-        const source = name;
-        if (d.files().includes(target) && d.read(target)[0] !== 'O')
-          throw Error('Object would overwrite source');
-        const job = this.system.submit(source, this.source(source), '', true);
+        const job = this.system.submit(name, message, '', true);
         job.compileOnly = true;
         await this.run(job);
         const object = job.result!;
-        d.write(target, encode(object), entries(object));
+        if (!d.saveObject(target, encode(object), entries(object)))
+          throw Error('Object save failed');
         this.revision++;
         return (
           object.count +
@@ -234,8 +221,7 @@ export class Terminal {
         );
       }
       case 241: {
-        const object = decode(d.read(name));
-        if (entries(object).length) throw Error('Invoke the external routine by name');
+        const object = decode(message);
         const job = this.system.submit(name, this.link(object), input);
         await this.run(job);
         return job.output;

@@ -197,21 +197,24 @@ Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.
 
 At startup the browser uses the self-built IMP 9/18 compiler to prepare two objects, the interpreter and its file routines. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
-[The host](src/terminal.ts) handles login, editing and display. It loads files, submits the requested child to the same machine and saves a successful compilation. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+[The host](src/terminal.ts) handles login, editing and display. It creates the requested child on the same machine and returns the compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
 ### File commands in IMP
 
-The [interpreter](src/bci.ts) imports seven routines from a [separately compiled IMP file](src/file-commands.ts). The System 4 loader resolves these references on the first command. Subsequent commands enter the linked program through MAIN. The routine bodies and the calling convention at address 256 are reconstructions.
+The [interpreter](src/bci.ts) imports ten routines from a [separately compiled IMP file](src/file-commands.ts). The System 4 loader resolves these references on the first command. Subsequent commands enter the linked program through MAIN. The routine bodies and the calling convention at address 256 are reconstructions.
 
 | Routine | Director services | What runs in IMP |
 | --- | --- | --- |
 | FILES | 173 | Sort directory entries by name and format the listing. |
 | NEW | 173 | Check that the name is available before opening the editor. |
 | LIST and EDIT | 169, 170 | Connect the file for reading, disconnect it and return the source text from the copy in segment 32. |
-| SAVE | 162, 169, 170 | Create or reopen the file, copy the editor text into the connected segment and commit it on disconnect. |
+| SAVE | 162, 169, 170 | Save editor text. For compiler output, check the target again with 173 before writing the object. |
+| IMP | 173, 169, 170, 240 | Check the target and read the source before requesting a compiler job. |
+| RUN | 169, 170, 241 | Read a program object, reject source files and libraries, then request execution. |
+| LOADOBJ | 169, 170 | Read an object supplying external routines for the linker. |
 | RENAME and DESTROY | 164 and 163 respectively | Check the service result and report the change or error. |
 
-SAVE is the internal operation behind the editor’s `.END`. The host stages the text at X12000. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
+SAVE handles the editor’s `.END` and the return from a successful compilation. The host stages the text at X12000. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
 
 The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/director.ts) saves the general registers and enters the usual floating-point register service path. On return it restores the registers and branches through R15. A flag tells the interpreter’s exit code that the final request has already run. The command reply contains a status, a text address, a byte length and a change flag.
 
@@ -256,13 +259,17 @@ Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. 
 
 ### Compiling a saved file
 
-`IMP TEST,TESTOBJ` reads TEST through the connection window, starts a paged IMP 9/18 job and stops after successful compilation. The object file carries the five sections and relocation records in a local JSON envelope. Failed compilations leave any previous object intact. `RUN TESTOBJ` reads that file and links it into a separate paged process with MINPERM. The compiler and application run on the time-sharing machine. Login, terminal editing and job submission still run in the host.
+`IMP TEST,TESTOBJ` enters the external IMP routine in job 1. It checks that TESTOBJ can be written without replacing source, then connects TEST for reading and disconnects it. The source remains in segment 32. Service 240 tells the host to start a paged compiler job using that text.
 
-One test deletes the source, restores the volume in a new session and executes the object with no compiler job. Another checks that a failed recompilation leaves the last successful object usable.
+If compilation succeeds, the host serialises the five sections and relocation records into the existing JSON format. It stages the result in segment 33 and the exported names in segment 34. SAVE checks the destination again and copies the result into the connected file. Director updates the export catalogue on disconnect. An object file has room for 65,531 bytes after the length word and type marker. The host checks that limit before requesting a write.
+
+`RUN TESTOBJ` reads the stored object and requests service 241. The host decodes the envelope, asks Director for the files that supply the object’s references and prepares the loader tables. LOADOBJ reads those files. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
+
+The [tests](test.mjs) disable the host file helpers during compilation and execution, trace the Director service numbers and count the bytes copied by the child loader. They also check that a failed compilation or oversized result leaves the previous object usable and that replacing a library removes its old exported names.
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 83 evictions and 117 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 85 evictions and 120 page faults. All five compiler sections and 87 link records matched.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

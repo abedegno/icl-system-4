@@ -3,6 +3,9 @@ export const bciSource = `%begin
 %constinteger result=1028,arg=1032,dsn=1037,parm=1048,line=1536
 %conststring(8)%array verb(1:11)="HELP","FILES","NEW","EDIT","LIST",%c
  "RENAME","DESTROY","IMP","RUN","LOGOFF","JOBS"
+%externalroutinespec imp
+%externalroutinespec run
+%externalroutinespec loadobj
 %externalroutinespec save
 %externalroutinespec files
 %externalroutinespec list
@@ -28,9 +31,9 @@ export const bciSource = `%begin
  word=""
 %end
 integer(result)=0
-%if byteinteger(1024)=3 %then %start
+%if byteinteger(1024)>=3 %then %start
  string(1292)=string(line)
- save
+ %if byteinteger(1024)=5 %then loadobj %else save
  ->done
 %finish
 p=line
@@ -105,8 +108,8 @@ request:
  list %if k=5
  rename %if k=6
  destroy %if k=7
- byteinteger(dsn)=240 %if k=8
- byteinteger(dsn)=241 %if k=9
+ imp %if k=8
+ run %if k=9
 %finish
 ->done
 syntax:

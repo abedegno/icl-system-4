@@ -63,10 +63,14 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
 %routine restore
  integer(parm)=0
  integer(parm+4)=0
+ integer(parm+8)=0
+ integer(parm+12)=0
+ integer(parm+16)=0
  string(parm)=string(first)
 %end
-%routine source
- %integer w,n
+%routine fetch(%integer kind)
+ %integer w,n,exported
+ restore
  byteinteger(parm+17)=32
  byteinteger(parm+19)=2
  service(169)
@@ -74,6 +78,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("File not found - ".string(first))
   %return
  %finish
+ exported=byteinteger(parm+8)
  w=integer(window)
  n=integer(w)
  restore
@@ -82,19 +87,68 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("Disconnect failed")
   %return
  %finish
- %if n<1 %or n>65532 %or byteinteger(w+4)#83 %then %start
-  fail("Source file required")
+ %if n<1 %or n>65532 %or byteinteger(w+4)#kind %then %start
+  %if kind=83 %then fail("Source file required") %else %c
+   fail("An object file is required")
+  %return
+ %finish
+ %if kind=79 %and byteinteger(1024)=2 %and exported#0 %then %start
+  fail("Invoke the external routine by name")
   %return
  %finish
  integer(data)=w+5
  integer(size)=n-1
 %end
+! Reject a source target before compilation and again before committing.
+%routine target(%string(8) key)
+ %integer p,n
+ names
+ %return %if integer(status)#0
+ n=integer(parm+4)
+ p=integer(directory)
+ %while n>0 %cycle
+  %if string(p)=key %then %start
+   fail("Object would overwrite source") %unless byteinteger(p+15)=79
+   %return
+  %finish
+  n=n-1
+  p=p+20
+ %repeat
+ fail("File index full") %if integer(parm+4)=80
+%end
+%externalroutine imp
+ target(string(second))
+ %return %if integer(status)#0
+ fetch(83)
+ %return %if integer(status)#0
+ restore
+ string(parm+9)=string(second)
+ service(240)
+%end
+%externalroutine run
+ fetch(79)
+ %return %if integer(status)#0
+ restore
+ service(241)
+%end
+%externalroutine loadobj
+ fetch(79)
+%end
 %externalroutine save
- %integer w,p,n,i
+ %integer w,p,n,i,kind,limit
+ kind=83
+ limit=16000
  p=integer(1348)
+ %if byteinteger(1024)=4 %then %start
+  target(string(first))
+  %return %if integer(status)#0
+  kind=79
+  limit=65531
+  p=integer(1356)
+ %finish
  n=integer(p)
- %if n<1 %or n>16000 %then %start
-  fail("Invalid source length")
+ %if n<1 %or n>limit %then %start
+  fail("Invalid file length")
   %return
  %finish
  restore
@@ -114,7 +168,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %finish
  w=integer(window)
  integer(w)=n+1
- byteinteger(w+4)=83
+ byteinteger(w+4)=kind
  %cycle i=1,1,n
   byteinteger(w+4+i)=byteinteger(p+3+i)
  %repeat
@@ -125,13 +179,13 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   %return
  %finish
  integer(change)=1
- send(string(first)." saved")
+ send(string(first)." saved") %if kind=83
 %end
 %externalroutine list
- source
+ fetch(83)
 %end
 %externalroutine edit
- source
+ fetch(83)
  integer(status)=2 %if integer(status)=0
 %end
 %externalroutine new

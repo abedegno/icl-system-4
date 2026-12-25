@@ -19,7 +19,9 @@ const catalogue = 0x20000,
   index = 8192,
   list = 12288,
   segment = 65536,
-  windowAt = 32 * segment;
+  windowAt = 32 * segment,
+  objectAt = 33 * segment,
+  namesAt = 34 * segment;
 const words = [
   'HELP',
   'FILES',
@@ -38,14 +40,16 @@ const ascii = new TextEncoder();
 const text = new TextDecoder();
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
-// OP 0 calls Director directly, 1 probes a verb, 2 executes a line and 3 saves editor input.
+// OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
+// OP 3 saves editor input, 4 commits a compiled object and 5 reads a library.
 // IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
+// FIND advances R8 through the export catalogue in step with R4 in the directory.
 // SVC 4 unmaps Director and resumes the caller after the service instruction.
 export const directorSource = `ENTRY SVC 253
 POLL MVI BRIDGE,0
- XC TRACE(3),TRACE
+ XC TRACE(4),TRACE
  CLI OP,0
  BC 8,CALL
  XC BLOCK(32),BLOCK
@@ -56,8 +60,8 @@ RETURN CLI BRIDGE,0
  MVC NAMESOUT(18),PARAM
  CLI BLOCK+1,0
  BC 8,ENTRY
-CALL MVC TRACE(2),TRACE+1
- MVC TRACE+2(1),BLOCK+1
+CALL MVC TRACE(3),TRACE+1
+ MVC TRACE+3(1),BLOCK+1
  LD 0,BLOCK
  LD 2,BLOCK+8
  LD 4,BLOCK+16
@@ -114,7 +118,9 @@ BUFFER DC F'16384'
 DIRECTORY DC F'${list}'
 CONNECTED DC F'${windowAt}'
 EDITOR DC F'${editor}'
-TRACE DS 3C
+TRACE DS 4C
+OBJECT DC F'${objectAt}'
+PUBLIC DC F'${namesAt}'
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -200,6 +206,7 @@ RESOLVED MVC PARAM+4(9),0(7)
  MVC NAMESOUT+9(9),0(7)
  B SUBMIT
 FIND L 4,DIR
+ L 8,EXPORTS
  LA 5,${count}
  SR 6,6
  SR 7,7
@@ -212,6 +219,7 @@ CHECK CLC PARAM(9),0(4)
  LR 6,4
  BCR 15,14
 ADV LA 4,24(4)
+ LA 8,${slotSize}(8)
  BCT 5,SCAN
  BCR 15,14
 CREATE L 4,PARAM+12
@@ -267,6 +275,7 @@ VALID L 5,OPEN
  BAL 14,COPY
  LA 4,1
  ST 4,PARAM+4
+ MVC PARAM+8(1),0(8)
  B OK
 DISCON LTR 6,6
  BC 8,TWO
@@ -276,7 +285,18 @@ DISCON LTR 6,6
  BC 7,CLOSE
  L 12,WINDOW
  MVC 15(1,6),4(12)
- L 13,20(6)
+ CLI OP,4
+ BC 8,PUBLISH
+ CLI OP,3
+ BC 7,COMMIT
+ MVI 0(8),0
+ B COMMIT
+PUBLISH L 7,PUBLIC
+ MVC 0(256,8),0(7)
+ MVC 256(256,8),256(7)
+ MVC 512(256,8),512(7)
+ MVC 768(256,8),768(7)
+COMMIT L 13,20(6)
  BAL 14,COPY
 CLOSE XC OPEN(4),OPEN
  LA 4,32
@@ -450,15 +470,28 @@ export class Director {
   saveSource(name: string, source: string) {
     if (source.length > 16000 || /[^\t\n -~]/.test(source))
       throw Error('Use up to 16,000 ASCII characters');
-    const data = ascii.encode(source);
-    const header = new Uint8Array(4);
-    new DataView(header.buffer).setUint32(0, data.length);
-    this.put(editor, header);
-    this.put(editor + 4, data);
+    return this.exchange(3, name, editor, ascii.encode(source)).message;
+  }
+  saveObject(name: string, object: string, exports: string[]) {
+    const data = ascii.encode(object);
+    if (!data.length || data.length > segment - 5) throw Error('File exceeds one segment');
+    this.put(namesAt, this.exportTable(exports));
+    return this.exchange(4, name, objectAt, data).changed;
+  }
+  library(name: string) {
+    return this.exchange(5, name).message;
+  }
+  private exchange(op: number, name: string, at = 0, data?: Uint8Array) {
+    if (data) {
+      const header = new Uint8Array(4);
+      new DataView(header.buffer).setUint32(0, data.length);
+      this.put(at, header);
+      this.put(at + 4, data);
+    }
     const key = ascii.encode(simple(name));
     this.put(loc('LINE'), Uint8Array.of(key.length, ...key));
-    this.enter(3);
-    return this.response().message;
+    this.enter(op);
+    return this.response();
   }
   interpret(line: string, execute = true) {
     const input = line.trim();
@@ -498,7 +531,7 @@ export class Director {
     };
   }
   private response() {
-    for (const service of this.get(loc('TRACE'), 3)) if (service) this.note(service);
+    for (const service of this.get(loc('TRACE'), 4)) if (service) this.note(service);
     const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
     const status = response.getUint32(0),
       size = response.getUint32(8);
@@ -572,7 +605,7 @@ export class Director {
       this.call(170, name);
     }
   }
-  write(name: string, content: string, exports: string[] = []) {
+  private exportTable(exports: string[]) {
     // An index slot follows the file through renames. Clear it on every write.
     const names = new Uint8Array(slotSize);
     if (exports.length * 9 >= slotSize) throw Error('Too many external entries');
@@ -581,6 +614,10 @@ export class Director {
       names[i * 9] = bytes.length;
       names.set(bytes, i * 9 + 1);
     });
+    return names;
+  }
+  write(name: string, content: string, exports: string[] = []) {
+    const names = this.exportTable(exports);
     const data = ascii.encode(content);
     if (data.length > segment - 4) throw Error('File exceeds one segment');
     const flag = this.call(162, name);

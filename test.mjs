@@ -1554,7 +1554,7 @@ test('resident BCI enters IMP and issues compile and load requests through Direc
   assert.match(await t.line('iMp( sum , ABCDEFGH )'),/9 STATEMENTS/);
   assert.equal(await t.line('run(abcdefgh)'),'Sum of squares = 385');
   assert.deepEqual(requests,[240,241]);
-  assert.equal(entries,2);
+  assert.equal(entries,3); // IMP, SAVE on compiler return, then RUN
   assert.equal(t.revision,1);
   assert.equal(d.interpret('run(ABCDEFGH,MiXeD (23))').input,'MiXeD (23)');
   assert.equal(d.interpret('RUN ABCDEFGH  x').input,' x');
@@ -1735,7 +1735,7 @@ import {fileCommands} from './docs/file-commands.js';
 import {bciSource} from './docs/bci.js';
 
 test('IMP file commands use real external entries and return through Director in job 1',async()=>{
-  const expected=['DESTROY','EDIT','FILES','LIST','NEW','RENAME','SAVE'];
+  const expected=['DESTROY','EDIT','FILES','IMP','LIST','LOADOBJ','NEW','RENAME','RUN','SAVE'];
   assert.deepEqual(compile918(fileCommands).links.filter(l=>l.kind===11).map(l=>l.name).sort(),expected);
   assert.deepEqual(compile918(bciSource).links.filter(l=>l.kind===12&&!l.name.includes('#')).map(l=>l.name).sort(),expected);
   const t=new Terminal('[]'),d=t.director,tty=d.process;
@@ -1796,4 +1796,57 @@ test('file commands disconnect object files on type errors and preserve source o
   await assert.rejects(t.line('LIST ABSENT'),/File not found/);
   assert.equal(await t.line('LIST SUM'),examples.squares);
   assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+});
+
+test('resident IMP and RUN own file transfers and the child installs even a standalone object',async()=>{
+  const t=new Terminal(),d=t.director,cpu=t.system.cpu,step=cpu.step.bind(cpu);
+  for(const line of ['GUEST1','DEMO'])await t.line(line);
+  for(const key of ['files','read','write','listing','call'])d[key]=()=>assert.fail(key);
+  d.calls.length=0;
+  let copies=0;
+  cpu.step=()=>{
+    const copying=cpu.state===1 && t.active?.name==='ABCDEFGH' &&
+      cpu.pc===impOrigin+externalLoader.symbols.get('COPY');
+    step();
+    if(copying&&!cpu.pageFault)copies++;
+  };
+  assert.match(await t.line('IMP(SUM,ABCDEFGH)'),/9 STATEMENTS/);
+  assert.deepEqual(d.calls,[173,169,170,240,173,162,169,170]);
+  const saved=t.last.result;
+  assert.equal(await t.line('RUN ABCDEFGH'),'Sum of squares = 385');
+  assert.deepEqual(d.calls.slice(-3),[169,170,241]);
+  assert.equal(copies,saved.sections.reduce((sum,b,i)=>i===2?sum:sum+b.length,0));
+  assert.equal(t.revision,1);
+  assert.equal(t.system.jobs.length,3);
+  assert.equal(d.process.status,'input');
+});
+
+test('guest rejects invalid compiler and loader inputs before requesting a child',async()=>{
+  const t=new Terminal(),d=t.director;
+  for(const line of ['guest1','DEMO','NEW LIB',...greetingLibrary.split('\n'),'.END','IMP LIB,LIBRARY'])await t.line(line);
+  const count=t.system.jobs.length,revision=t.revision;
+  d.calls.length=0;
+  await assert.rejects(t.line('IMP MISSING,TEST'),/File not found/);
+  await assert.rejects(t.line('IMP SUM,HELLO'),/overwrite/);
+  await assert.rejects(t.line('IMP LIBRARY,TEST'),/Source file required/);
+  await assert.rejects(t.line('RUN SUM'),/object/);
+  await assert.rejects(t.line('RUN LIBRARY'),/by name/);
+  assert.ok(!d.calls.includes(240)&&!d.calls.includes(241));
+  assert.equal(t.system.jobs.length,count);
+  assert.equal(t.revision,revision);
+  assert.equal(await t.line('GREET(again)'),'Hello again');
+  await t.line('IMP SUM,LIBRARY');
+  await assert.rejects(t.line('GREET(stale)'),/Unknown command/);
+  assert.equal(await t.line('RUN LIBRARY'),'Sum of squares = 385');
+});
+
+test('guest SAVE rechecks the target and rejects oversize results before replacing an object',async()=>{
+  const t=new Terminal(),d=t.director;
+  for(const line of ['guest1','DEMO','IMP HELLO,OBJ'])await t.line(line);
+  const before=t.snapshot();
+  assert.throws(()=>d.saveObject('HELLO','x',[]),/overwrite/);
+  assert.throws(()=>d.saveObject('OBJ','x'.repeat(65532),[]),/segment/);
+  assert.throws(()=>d.saveObject('OBJ','x',Array(114).fill('NAME')),/Too many/);
+  assert.equal(t.snapshot(),before);
+  assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
 });

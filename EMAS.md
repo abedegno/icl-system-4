@@ -231,19 +231,31 @@ The host mounts the low-page bootstrap, Director service code, directory and bac
 | `#BCI` | Supplies the interpreter and its libraries. The System 4 loader installs the sections, applies relocations, binds references and enters MAIN. |
 | `#IMP918` | Supplies a recovery compiler on demand if the user volume has no IMP918. |
 
-The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES and browser snapshots. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
+The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES. A browser snapshot includes only the optional replacement for `#BCI` alongside the user files. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
 
 The interpreter acknowledges operation 10 at decimal 1520. Missing boot files, mismatched names or failure to reach the interpreter prevent a successful boot. Only after the interpreter returns does the terminal execute SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
 
 A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/terminal-boot.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal issues any outstanding request and goes back to sleep. File routines can call Director and resume inside IMP several times before that return.
 
+### Replacing the interpreter
+
+`INSTALL` is an experiment with the reconstructed interpreter. The browser copies six IMP source texts into the user directory on request. The running interpreter can then compile its own source and five libraries using ordinary IMP commands. The [guest linker](src/build-program.ts) follows external references from BCIO through the directory. It requires a static reference to BUILD in the root object and rejects missing or ambiguous definitions.
+
+For an installation, BUILD lays out a resident image at decimal 2,000,000. It checks that code and globals fit below segment 32 and that the initialised part fits in 46,080 bytes. It writes a 16-byte header with the IMP string `#BCI`, version 1 at offset 8 and payload length at offset 12, followed by the loader, link tables and staged sections.
+
+After invalidating cached commands, the host requests operation 11. [System 4 Usercode](src/terminal-boot.ts) copies 181 blocks of 256 bytes into the reserved system file, clears the loaded and boot flags and re-enters BOOT in the same terminal process. Ordinary file commands still have read-only access to the system directory.
+
+The host keeps a snapshot before activation. It checks the boot acknowledgement, runs FILES and checks that the replacement can parse INSTALL. Failure restarts the terminal from the snapshot, including any previous replacement. These checks cannot establish that every command works. On success the browser saves the complete guest file as a separate snapshot entry. Reloading mounts it over the packaged file before boot. The packaged volume remains available for recovery.
+
+`npm run verify:bci` runs the [replacement test](verify-bci.mjs) with the eleven host helpers disabled by the cold boot test. It changes DIR to CAT, installs the interpreter, reloads it and rebuilds it again. Both builds produced the same 18,312 bytes. The test also breaks the boot acknowledgement, checks rollback and runs SUM before and after restoring the packaged interpreter.
+
 ### Basic Command Interpreter
 
-Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
+Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks twelve built-in commands and the DIR alias first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
 The resident module contains six objects, the interpreter, its file routines, PREPIMP, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
-[The host](src/terminal.ts) handles login, editing and display. It passes the service request to [P2 admission](#creating-a-process). The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+[The host](src/terminal.ts) handles login, editing and display. It passes the service request to [P2 admission](#creating-a-process). The browser persists changes after a successful edit, compilation, installation, restore, rename or deletion. JOBS displays scheduler counters.
 
 ### File commands in IMP
 

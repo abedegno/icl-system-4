@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="terminal-panel.js?v=9d09425d68a8"></script>
+  <script type="module" src="terminal-panel.js?v=b52b91462bca"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -70,6 +70,17 @@
             <p>To try the new compiler, enter <code>RENAME IMP918,OLDIMP</code> if IMP918 exists,
               then <code>RENAME NEWIMP,IMP918</code>. Try <code>IMP SUM,SUMOBJ</code>
               and <code>RUN SUMOBJ</code>.</p>
+          </details>
+          <details>
+            <summary>Rebuild the command interpreter</summary>
+            <p id="bci-state"></p>
+            <p>After login, load the six IMP sources. Allow 12 free segments for the sources and objects.</p>
+            <button id="bci-source">Load BCI sources</button>
+            <p>Try <code>EDIT BCIS</code> and change the alias <code>"DIR"</code> to <code>"CAT"</code>. Save, rebuild and enter <code>CAT</code> to list the files.</p>
+            <p>The build writes BCIO, FCMDO, PREPO, PACKO, UNPACKO and BUILDO, replacing any previous versions. It then runs <code>INSTALL BCIO</code>.</p>
+            <button id="bci-build">Build and install BCI</button>
+            <p>Restoring the packaged interpreter restarts the terminal and keeps your files.</p>
+            <button id="bci-restore">Restore packaged BCI</button>
           </details>
           <details>
             <summary>Sample IMP source</summary>

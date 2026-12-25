@@ -1,5 +1,5 @@
-import { sourceLimit } from './director.js?v=8cde9feb2ae8';
-import { Terminal, banner } from './terminal.js?v=02bf812a8c6a';
+import { sourceLimit } from './director.js?v=97d30cc66be4';
+import { Terminal, banner, interpreterCommands } from './terminal.js?v=771a0d7c2766';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -13,12 +13,19 @@ catch {
     canSave = false;
 }
 let term;
+let rescued = location.hash === '#rescue';
 try {
-    term = new Terminal(saved);
+    term = new Terminal(saved, rescued);
 }
 catch {
-    canSave = false;
-    term = new Terminal();
+    try {
+        term = new Terminal(saved, true);
+        rescued = true;
+    }
+    catch {
+        canSave = false;
+        term = new Terminal();
+    }
 }
 function print(s) {
     paper.textContent = ((paper.textContent || '') + s + '\n').slice(-100000);
@@ -28,7 +35,9 @@ function print(s) {
 let directory = [];
 function refresh(image) {
     const files = JSON.parse(image);
-    directory = files.map(([name, raw]) => name.padEnd(10) + (raw[0] === 'S' ? 'SOURCE' : 'OBJECT'));
+    directory = files
+        .filter(([name]) => name !== '#BCI')
+        .map(([name, raw]) => name.padEnd(10) + (raw[0] === 'S' ? 'SOURCE' : 'OBJECT'));
 }
 refresh(saved && canSave ? saved : term.snapshot());
 function store() {
@@ -69,6 +78,16 @@ function render() {
         b.disabled = busy || term.phase !== 'command';
     button('archive').disabled =
         busy || term.phase !== 'command' || directory.some((row) => row.startsWith('IMP918S '));
+    const ready = !busy && term.phase === 'command';
+    const names = directory.map((row) => row.slice(0, 8).trim());
+    const pairs = interpreterCommands.slice(0, -1).map((cmd) => cmd.slice(4).split(','));
+    button('bci-source').disabled =
+        !ready || pairs.some(([source, object]) => names.includes(source) || names.includes(object));
+    button('bci-build').disabled = !ready || pairs.some(([source]) => !names.includes(source));
+    button('bci-restore').disabled = !ready || !term.customInterpreter;
+    el('bci-state').textContent = term.customInterpreter
+        ? 'Guest-built #BCI active'
+        : 'Packaged #BCI active';
     el('owner').textContent = connected ? 'GUEST1' : '';
     el('directory').textContent = connected
         ? directory.join('\n') || 'No files'
@@ -212,6 +231,27 @@ button('archive').onclick = async () => {
         line.focus();
     }
 };
+function maintenance(action) {
+    if (busy)
+        return;
+    try {
+        print(action());
+        store();
+    }
+    catch (e) {
+        print('? ' + (e instanceof Error ? e.message : String(e)));
+    }
+    finally {
+        render();
+        line.focus();
+    }
+}
+button('bci-source').onclick = () => maintenance(() => term.importInterpreterSources());
+button('bci-build').onclick = () => void submit(interpreterCommands);
+button('bci-restore').onclick = () => maintenance(() => {
+    term.restoreInterpreter();
+    return 'Packaged #BCI restored';
+});
 button('demo').onclick = () => {
     const names = directory.map((s) => s.slice(0, 8).trim());
     let i = 1;
@@ -228,5 +268,7 @@ button('demo').onclick = () => {
     ]);
 };
 print(banner);
+if (rescued)
+    print('Recovery boot with packaged #BCI. The next save will keep this interpreter.');
 render();
 line.focus();

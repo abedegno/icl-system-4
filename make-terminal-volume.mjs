@@ -107,6 +107,7 @@ directory[recoveryEntry + 24 + 9] = 1;
 directory.writeUInt32BE(29 * segment, recoveryEntry + 44);
 blocks.push([index, encode(directory)]);
 const volume = {
+  bciAt: directory.readUInt32BE((count + 2) * 24 + 20),
   blocks,
   services: encode(code.bytes.slice(symbols.SUPERV)),
   symbols,

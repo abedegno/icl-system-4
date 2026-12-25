@@ -1,5 +1,5 @@
-import { loader, commandStart } from './linkage.js';
-import { base, origin } from './imp-object.js';
+import { loader, commandStart } from './linkage.js?v=017591f6cddc';
+import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 // Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
 // and UNPACK buffers (32..36) can be reused for records and symbols.
@@ -13,7 +13,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %constinteger freecmd=1416,ranges=1152,nextcmd=1456,cmdindex=1460
  %integer root,last,m,h,r,p,q,i,k,len,slot,a,x,y
  %integer body,data,src,top,nt,ns,tab,sym,stage,pc,gp,stop
- %integer tr,sr,delta,flag,pass,entry,stub,area,code,globals
+ %integer tr,sr,delta,flag,pass,entry,stub,area,code,globals,boot,bci
  %string(8) id
  %routine copy(%integer dest,from,n)
   %while n>0 %cycle
@@ -40,6 +40,9 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %end
  ! Queue records are 64 bytes. +12 is the eager flag, +16 the
  ! section staging offset, +20 the link address and +24 its length.
+ bci=0
+ boot=0
+ boot=1 %if byteinteger(1024)=11
  entry=${origin}
  entry=integer(freecmd) %if byteinteger(1024)=8
  stub=integer(1380)
@@ -94,6 +97,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
    %if k=11 %then ns=ns+28 %else nt=nt+24
    %if k=12 %or k=13 %then %start
     id=string(p+12)
+    bci=1 %if m=root %and k=12 %and id="BUILD"
     %unless id="I#PERM" %or id="S#IOCP" %then %start
      integer(parm)=0
      integer(parm+4)=0
@@ -134,7 +138,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %repeat
  %return %if nt+ns>5<<16
  len=src-(38<<16)
-layout: %if entry=${origin} %then %start
+layout: %if entry=${origin} %and boot=0 %then %start
   tab=262144
   stage=524288
   code=1048576
@@ -147,7 +151,15 @@ layout: %if entry=${origin} %then %start
   globals=code+body
  %finish
  stop=globals+data
- %if stop>${base} %then %start
+ %if boot=1 %then %start
+  %if bci=0 %then %start
+   integer(status)=12
+   %return
+  %finish
+  ! Leave room for the loaded code and globals before the file window.
+  %return %if stop>32<<16 %or code-entry>46080
+ %finish
+ %if stop>${base} %and boot=0 %then %start
   %return %if entry=${origin} %or entry=${commandStart}
   entry=${commandStart}
   integer(freecmd)=entry
@@ -162,7 +174,7 @@ layout: %if entry=${origin} %then %start
  integer(stub+${loader.symbols.get('INIT') + 12})=globals
  integer(stub+${loader.symbols.get('SELF')})=entry
  integer(stub+${loader.symbols.get('LIMIT') + 4})=${commandStart - 32768}
- integer(stub+${loader.symbols.get('LIMIT') + 4})=32768 %if entry#${origin}
+ integer(stub+${loader.symbols.get('LIMIT') + 4})=32768 %if entry#${origin} %or boot=1
  delta=tab-area
  tr=area
  sr=area+nt
@@ -222,6 +234,20 @@ layout: %if entry=${origin} %then %start
   %repeat
  %repeat
  %return %unless tr+24=area+nt %and sr+28=area+nt+ns
+ %if boot=1 %then %start
+  ! The resident loader uses absolute addresses. Only the initialised
+  ! prefix through the staged sections has to be stored on the volume.
+  a=integer(1356)
+  *BAL_15,384
+  string(a)="#BCI"
+  integer(a+8)=1
+  integer(a+12)=code-entry
+  copy(a+16,stub,${loader.bytes.length})
+  copy(a+16+tab-entry,area,nt+ns)
+  copy(a+16+stage-entry,38<<16,len)
+  integer(status)=11
+  %return
+ %finish
  %if entry=${origin} %then %start
   ! P2 reads these source, destination and byte count triples via SDV 292.
   integer(ranges)=stub

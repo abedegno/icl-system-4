@@ -2413,3 +2413,19 @@ test('P2 supplies both runtime pages to initially blank compiler and application
     assert.deepEqual(writes.slice(-2),[[0,4096],[1750000,4096]]);
   }
 });
+
+test('BCI source import protects existing files and rescue bypasses a damaged interpreter',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  t.director.saveSource('PREPS','original');
+  const before=t.snapshot();
+  assert.throws(()=>t.importInterpreterSources(),/already exist/);
+  assert.equal(t.snapshot(),before);
+  const corrupt=JSON.stringify([...JSON.parse(before),['#BCI','BAAAA']]);
+  assert.throws(()=>new Terminal(corrupt),/interpreter/);
+  assert.equal(new Terminal(corrupt,true).snapshot(),before);
+  await assert.rejects(t.line('INSTALL MISSING'));
+  assert.equal(t.snapshot(),before);
+  assert.equal(await t.line('DIR'),await t.line('FILES'));
+});

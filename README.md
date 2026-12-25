@@ -43,6 +43,26 @@ The [file commands](src/file-commands.ts) are external IMP routines linked to th
 
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
+### Rebuild the command interpreter
+
+Log in as `GUEST1` with password `DEMO`. Expand **Rebuild the command interpreter** and choose **Load BCI sources**. Allow twelve free file slots for the six IMP sources and their object files. The import stops if any of those names are already in use.
+
+To see which version is running, try `DIR` first. It lists the files. Enter `EDIT BCIS`, change `word="DIR"` to `word="CAT"` and save. Choose **Build and install BCI**. This runs the following commands and replaces any previous objects with these names.
+
+```text
+IMP BCIS,BCIO
+IMP FCMDS,FCMDO
+IMP PREPS,PREPO
+IMP PACKS,PACKO
+IMP UNPACKS,UNPACKO
+IMP BUILDS,BUILDO
+INSTALL BCIO
+```
+
+Try `CAT`, reload the page, log in and try it again. The installed interpreter includes its libraries, so you can edit and rebuild them too. **Restore packaged BCI** keeps your files. If you cannot reach the prompt, [boot with the packaged interpreter](https://abedegno.github.io/icl-system-4/terminal.html#rescue). Save a file to keep the packaged version and remove `#rescue` from the address before reloading.
+
+[How the guest replaces its interpreter](EMAS.md#replacing-the-interpreter) describes the boot checks and the parts still handled by the browser.
+
 ### Rebuild the compiler at the terminal
 
 Log in, expand **Rebuild IMP from source** and select **Load IMP918S**. This checks and saves the 395,243-byte [archived source](docs/imp918s.txt). The source needs seven free segments and the new compiler needs two. On a fresh volume, enter

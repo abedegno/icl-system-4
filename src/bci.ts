@@ -47,6 +47,12 @@ integer(result)=0
 %finish
 p=line
 token
+! An alias that can be changed in the guest to identify a rebuilt BCI.
+word="FILES" %if word="DIR"
+%if word="INSTALL" %then %start
+ k=13
+ ->found
+%finish
 %cycle k=1,1,11
  ->found %if word=verb(k)
 %repeat
@@ -78,7 +84,7 @@ last=last+1 %while byteinteger(last)#0
  byteinteger(dsn)=242
  ->done
 %finish
-%if k<=2 %or k>=10 %then %start
+%if k<=2 %or k=10 %or k=11 %then %start
  ->syntax %if p#last
  files %if k=2
  ->done
@@ -112,6 +118,15 @@ request:
 %if byteinteger(1024)=2 %then %start
  string(1292)=a
  string(1301)=b %if k=6 %or k=8
+ %if k=13 %then %start
+  loadobj
+  ->done %unless integer(1320)=3
+  byteinteger(1024)=11
+  build
+  integer(1284)=0
+  string(1292)=a
+  ->done
+ %finish
  new %if k=3
  edit %if k=4
  list %if k=5

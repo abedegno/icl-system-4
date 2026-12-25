@@ -26,6 +26,7 @@ const words = [
   'LOGOFF',
   'JOBS',
   'EXTERNAL',
+  'INSTALL',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -37,6 +38,21 @@ export function simple(name: string) {
   if (!/^[A-Z0-9]{1,8}$/.test(n)) throw Error('Use one to eight letters or digits for a file name');
   return n;
 }
+// A replacement is a complete guest load module, including its file header.
+// Only the reserved #BCI extent may be overlaid by a browser snapshot.
+const bciCapacity = 16 + 180 * 256;
+function checkInterpreter(bytes: Uint8Array) {
+  if (
+    bytes.length < 16 ||
+    bytes.length > bciCapacity ||
+    bytes[0] !== 4 ||
+    text.decode(bytes.subarray(1, 5)) !== '#BCI'
+  )
+    throw Error('Invalid interpreter image');
+  const header = new DataView(bytes.buffer, bytes.byteOffset, 16);
+  if (header.getUint32(8) !== 1 || header.getUint32(12) !== bytes.length - 16)
+    throw Error('Invalid interpreter header');
+}
 export class Director {
   readonly process: Process;
 
@@ -47,9 +63,16 @@ export class Director {
   constructor(
     readonly system = new TimeShare(512, 24, 64),
     userBlocks: [number, string][] = [],
+    interpreter?: string,
   ) {
     const space = new Uint8Array(128 * segment);
     for (const [at, data] of [...volume.blocks, ...userBlocks]) space.set(unpack(data), at);
+    if (interpreter !== undefined) {
+      const bytes = unpack(interpreter);
+      checkInterpreter(bytes);
+      space.fill(0, volume.bciAt, volume.bciAt + bciCapacity);
+      space.set(bytes, volume.bciAt);
+    }
     this.process = system.attachTerminal({ space, services: unpack(volume.services) });
     if (new DataView(this.get(loc('BOOTED'), 4).buffer).getUint32(0) !== 1)
       throw Error('Terminal system volume failed to boot');
@@ -66,6 +89,16 @@ export class Director {
   completion() {
     const notice = new DataView(this.get(loc('NOTICE'), 8).buffer);
     return { id: notice.getUint32(0), outcome: notice.getUint32(4) };
+  }
+  activateInterpreter() {
+    this.forgetCommands();
+    this.enter(11);
+    if (new DataView(this.get(loc('BOOTED'), 4).buffer).getUint32(0) !== 1)
+      throw Error('Interpreter failed its boot check');
+    const bytes = this.get(volume.bciAt, bciCapacity);
+    const image = bytes.subarray(0, 16 + new DataView(bytes.buffer).getUint32(12));
+    checkInterpreter(image);
+    return btoa(String.fromCharCode(...image));
   }
   forgetCommands() {
     this.enter(9);
@@ -197,12 +230,22 @@ export class Director {
     if (status === 9) throw Error('Missing %ENDOFPROGRAM or %ENDOFFILE');
     if (status === 4) throw Error('Invalid System 4 program file');
     if (status === 5) throw Error('Too many external entries');
+    if (status === 12) throw Error('Interpreter must import BUILD');
+    if (status === 6) throw Error('Invalid or oversized linked object');
+    if (status === 7 || status === 8) {
+      const id = this.get(1400, 9);
+      throw Error(
+        (status === 7 ? 'Unresolved external ' : 'Ambiguous external ') +
+          text.decode(id.subarray(1, id[0] + 1)),
+      );
+    }
     const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
     return {
       message,
       changed,
+      install: status === 11,
       edit: status === 2,
       handled: this.get(loc('BRIDGE'), 1)[0] === 2,
     };

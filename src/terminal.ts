@@ -2,8 +2,24 @@ import { Director, simple, sourceLimit } from './director.js';
 import { TimeShare, outcomes, type Process } from './timeshare.js';
 import { unpack, type ImpObject } from './imp-object.js';
 import { checkCompilerSource } from './imp-self.js';
+import { bciSource } from './bci.js';
+import { fileCommands } from './file-commands.js';
+import { prepareSource } from './compiler-port.js';
+import { packSource, unpackSource } from './program-file.js';
+import { buildSource } from './build-program.js';
 import { factory } from './terminal-factory.js';
 
+const sources = {
+  BCI: bciSource,
+  FCMD: fileCommands,
+  PREP: prepareSource,
+  PACK: packSource,
+  UNPACK: unpackSource,
+  BUILD: buildSource,
+};
+export const interpreterCommands = Object.keys(sources)
+  .map((key) => 'IMP ' + key + 'S,' + key + 'O')
+  .concat('INSTALL BCIO');
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 FILES                  List files
@@ -12,6 +28,7 @@ NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
 IMP source,object      Compile and save
+INSTALL object         Replace the interpreter
 RUN object [input]     Load and execute
 name(argument)         Call a compiled external routine
 RENAME old,new         Change a file name
@@ -28,8 +45,17 @@ function decodeLegacy(raw: string): ImpObject {
   };
 }
 export class Terminal {
-  readonly system = new TimeShare(2048, 48, 64);
-  readonly director: Director;
+  private machine: Director;
+  private installed?: string;
+  get director() {
+    return this.machine;
+  }
+  get system() {
+    return this.machine.system;
+  }
+  get customInterpreter() {
+    return this.installed !== undefined;
+  }
   phase: 'name' | 'password' | 'command' | 'edit' = 'name';
   private editing = '';
   private lines: string[] = [];
@@ -39,10 +65,21 @@ export class Terminal {
   last?: Process;
   draft = '';
   revision = 0;
-  constructor(volume?: string) {
-    this.director = new Director(this.system, volume === undefined ? factory : []);
-    if (volume === undefined) return;
-    const files = JSON.parse(volume);
+  constructor(volume?: string, packaged = false) {
+    const files = volume === undefined ? [] : JSON.parse(volume);
+    if (Array.isArray(files) && files.at(-1)?.[0] === '#BCI') {
+      const [, image] = files.pop();
+      if (!packaged) {
+        if (typeof image !== 'string' || image[0] !== 'B')
+          throw Error('Invalid interpreter snapshot');
+        this.installed = image.slice(1);
+      }
+    }
+    this.machine = new Director(
+      new TimeShare(2048, 48, 64),
+      volume === undefined ? factory : [],
+      this.installed,
+    );
     if (!Array.isArray(files) || files.length > 80) throw Error('Invalid volume');
     for (const entry of files) {
       if (
@@ -69,10 +106,63 @@ export class Terminal {
     this.revision++;
     return result;
   }
-  snapshot() {
-    return JSON.stringify(
-      this.director.files().map((name) => [name, this.director.read(name, true)]),
-    );
+  importInterpreterSources() {
+    if (this.phase !== 'command' || this.active) throw Error('Wait for the command prompt');
+    const names = this.director.files(),
+      added: string[] = [];
+    for (const key of Object.keys(sources)) {
+      if (names.includes(key + 'S') || names.includes(key + 'O'))
+        throw Error('BCI build files already exist for ' + key);
+    }
+    try {
+      for (const [key, source] of Object.entries(sources)) {
+        this.director.saveSource(key + 'S', source);
+        added.push(key + 'S');
+      }
+    } catch (error) {
+      for (const name of added) this.director.call(163, name);
+      throw error;
+    }
+    this.revision++;
+    return added.join(', ') + ' saved';
+  }
+  snapshot(includeBoot = true) {
+    const files = this.director.files().map((name) => [name, this.director.read(name, true)]);
+    if (includeBoot && this.installed !== undefined) files.push(['#BCI', 'B' + this.installed]);
+    return JSON.stringify(files);
+  }
+  private recover(snapshot: string) {
+    const restored = new Terminal(snapshot);
+    this.machine = restored.director;
+    this.installed = restored.installed;
+    this.last = undefined;
+  }
+  restoreInterpreter() {
+    if (this.phase !== 'command' || this.active) throw Error('Wait for the command prompt');
+    this.recover(this.snapshot(false));
+    this.revision++;
+  }
+  private replaceInterpreter(name: string) {
+    const backup = this.snapshot();
+    try {
+      const image = this.director.activateInterpreter();
+      const listing = this.director.interpret('FILES');
+      if (
+        listing.action !== 'FILES' ||
+        !listing.handled ||
+        this.director.command('INSTALL ' + name) !== 'INSTALL'
+      )
+        throw Error('Interpreter command check failed');
+      this.installed = image;
+      this.revision++;
+      return name + ' installed as #BCI · ' + atob(image).length + ' file bytes';
+    } catch (error) {
+      this.recover(backup);
+      throw Error(
+        'Previous interpreter restored. ' +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
   }
   get prompt() {
     return { name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
@@ -146,6 +236,7 @@ export class Terminal {
     if (!cmd) return '';
     const {
       action,
+      install,
       name,
       target,
       input,
@@ -156,6 +247,7 @@ export class Terminal {
       edit,
       handled,
     } = d.interpret(line);
+    if (install && action === 'INSTALL') return this.replaceInterpreter(name);
     if (changed) this.revision++;
     if (edit) {
       this.draft = message;

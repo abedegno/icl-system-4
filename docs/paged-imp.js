@@ -1,6 +1,6 @@
-import { stageProgram } from './linkage.js?v=87efa619e99e';
+import { stageProgram } from './linkage.js?v=d68f3adec82f';
 import { StateMachine } from './states.js?v=f85b4959758a';
-import { compile918, start } from './imp-self.js?v=48bafa6fbc04';
+import { compile918, start } from './imp-self.js?v=1f4d7a7ef64d';
 import { base, origin, gla, frame } from './imp-object.js?v=daa503ca3fa5';
 import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
 import { entry, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';

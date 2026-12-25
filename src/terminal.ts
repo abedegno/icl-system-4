@@ -1,7 +1,8 @@
 import { commandCaller, type LinkedObject } from './linkage.js';
 import { Director, simple } from './director.js';
 import { TimeShare, type Process } from './timeshare.js';
-import type { ImpObject } from './imp-object.js';
+import { readProgramFile } from './program-file.js';
+import { unpack, type ImpObject } from './imp-object.js';
 import { images } from './imp-images.js';
 
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -18,15 +19,7 @@ RENAME old,new         Change a file name
 DESTROY name           Delete a file
 LOGOFF                 End this session`;
 
-// Compact local envelope for the five original sections and their relocation
-// records. The loader consumes these bytes without recompiling any source.
-function encode(object: ImpObject) {
-  return JSON.stringify({
-    sections: object.sections.map((b) => btoa(String.fromCharCode(...b))),
-    links: object.links,
-  });
-}
-function decode(raw: string): ImpObject {
+function decodeLegacy(raw: string): ImpObject {
   const { sections, links } = JSON.parse(raw);
   if (!Array.isArray(sections) || sections.length !== 5 || !Array.isArray(links))
     throw Error('Invalid object file');
@@ -67,15 +60,17 @@ export class Terminal {
         !['S', 'O'].includes(entry[1][0])
       )
         throw Error('Invalid volume entry');
-      this.director.write(
-        simple(entry[0]),
-        entry[1],
-        entry[1][0] === 'O' ? entries(decode(entry[1].slice(1))) : [],
-      );
+      const name = simple(entry[0]),
+        value = entry[1];
+      if (value.startsWith('S')) this.director.write(name, value);
+      else if (value.startsWith('O{')) this.director.saveObject(name, decodeLegacy(value.slice(1)));
+      else this.director.restoreObject(name, unpack(value.slice(1)));
     }
   }
   snapshot() {
-    return JSON.stringify(this.director.files().map((name) => [name, this.director.read(name)]));
+    return JSON.stringify(
+      this.director.files().map((name) => [name, this.director.read(name, true)]),
+    );
   }
   get prompt() {
     return { name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
@@ -96,7 +91,7 @@ export class Terminal {
         if (!key) continue;
         selected = undefined;
         if (modules.has(key)) continue;
-        const library = decode(this.director.library(key));
+        const library = readProgramFile(this.director.library(key));
         if (!entries(library).includes(name)) throw Error('Unresolved external ' + name);
         modules.set(key, library);
         pending.push(library);
@@ -164,6 +159,7 @@ export class Terminal {
       input,
       job: request,
       flag,
+      binary,
       message,
       changed,
       edit,
@@ -208,8 +204,7 @@ export class Terminal {
         job.compileOnly = true;
         await this.run(job);
         const object = job.result!;
-        if (!d.saveObject(target, encode(object), entries(object)))
-          throw Error('Object save failed');
+        if (!d.saveObject(target, object)) throw Error('Object save failed');
         this.revision++;
         return (
           object.count +
@@ -221,7 +216,7 @@ export class Terminal {
         );
       }
       case 241: {
-        const object = decode(message);
+        const object = readProgramFile(binary!);
         const job = this.system.submit(name, this.link(object), input);
         await this.run(job);
         return job.output;

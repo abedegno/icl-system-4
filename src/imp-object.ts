@@ -7,7 +7,7 @@ export const origin = 2000000,
   file = 3000000;
 export type ImpObject = {
   sections: Uint8Array[];
-  links: { kind: number; offset: number; name: string }[];
+  links: { kind: number; offset: number; name: string; extra?: number }[];
 };
 export const unpack = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function check(ok: boolean, name = 'object layout') {

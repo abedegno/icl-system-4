@@ -195,7 +195,7 @@ A new request wakes the process through the ordinary P2 queue. The host transfer
 
 Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
-At startup the browser uses the self-built IMP 9/18 compiler to prepare two objects, the interpreter and its file routines. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+At startup the browser uses the self-built IMP 9/18 compiler to prepare three objects, the interpreter, its file routines and PACKOBJ. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
 [The host](src/terminal.ts) handles login, editing and display. It creates the requested child on the same machine and returns the compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
@@ -226,7 +226,7 @@ The [IMP 9/18 source](docs/imp918s.txt) records routine definitions in DEFINE EP
 
 For [the GREET example](README.md#make-your-own-terminal-command), the host indexes the exported names by file slot on save or reload. The guest BCI asks Director to search that index using local service 242. A rename leaves the slot intact. An empty slot is skipped, and a replacement gets a fresh list. Duplicate matches fail. The terminal calls a routine through a small IMP caller in job 1. It supplies the text inside the parentheses as one string of up to 255 ASCII characters. A parameterless routine can ignore it. The terminal has no signature information to marshal other types.
 
-[Harry Whitfield’s account of external program linkage](https://history.dcs.ed.ac.uk/archive/docs/EMAS_Linkage/document.html) describes how a caller uses consecutive registers for the code base, global area and entry address. It distinguishes references resolved before entry from those resolved on first call. The [reconstructed loader](src/linkage.ts) follows those conventions. The table formats, addresses and file envelope are local choices.
+[Harry Whitfield’s account of external program linkage](https://history.dcs.ed.ac.uk/archive/docs/EMAS_Linkage/document.html) describes how a caller uses consecutive registers for the code base, global area and entry address. It distinguishes references resolved before entry from those resolved on first call. The [reconstructed loader](src/linkage.ts) follows those conventions. The in-memory loader tables and addresses are local choices. The [program file](#binary-program-files) follows the earlier manual with extensions for IMP 9/18.
 
 * Type 12 references receive a three-word descriptor before execution. The generated IMP call loads registers 12–14 and branches through 14 with register 15 as the return link.
 * Type 13 references initially point to a loader record, the symbol table and a System 4 routine called DYNAMIC. On first use it searches by name, saves the caller’s registers and loads any deferred module. It patches the descriptor, restores the call environment and transfers control. Calls through that reference now bypass DYNAMIC. A flag shared by all entries in a module prevents a second copy.
@@ -261,15 +261,38 @@ Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. 
 
 `IMP TEST,TESTOBJ` enters the external IMP routine in job 1. It checks that TESTOBJ can be written without replacing source, then connects TEST for reading and disconnects it. The source remains in segment 32. Service 240 tells the host to start a paged compiler job using that text.
 
-If compilation succeeds, the host serialises the five sections and relocation records into the existing JSON format. It stages the result in segment 33 and the exported names in segment 34. SAVE checks the destination again and copies the result into the connected file. Director updates the export catalogue on disconnect. An object file has room for 65,531 bytes after the length word and type marker. The host checks that limit before requesting a write.
+On success the host transfers the compiler’s padded section buffers and 24-byte LPUT records to segment 35 onwards. It stages exported names in segment 34. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segment 33 and writes its length last. If it would exceed 65,536 bytes, SAVE stops before CREATE. On disconnect Director copies the finished file into its backing store and publishes the names.
 
-`RUN TESTOBJ` reads the stored object and requests service 241. The host decodes the envelope, asks Director for the files that supply the object’s references and prepares the loader tables. LOADOBJ reads those files. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
+`RUN TESTOBJ` reads the stored object and requests service 241. The host checks the binary file and walks its linkage lists, asks Director for the files that supply the object’s references and prepares the loader tables. LOADOBJ reads those files. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
 
 The [tests](test.mjs) disable the host file helpers during compilation and execution, trace the Director service numbers and count the bytes copied by the child loader. They also check that a failed compilation or oversized result leaves the previous object usable and that replacing a library removes its old exported names.
 
+### Binary program files
+
+The [1970 manual, section 3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=26) puts four big-endian words at the start of a program file. For example, compiling the supplied SUM produces a 376-byte file.
+
+| Byte offset | SUM | Meaning |
+| --- | ---: | --- |
+| 0 | 376 | Total bytes including the header |
+| 4 | 0 | Reserved in 1970. Whitfield’s later account puts the code offset here. |
+| 8 | 128 | Start of the global area prototype (GLAP) |
+| 12 | 280 | Start of linkage data |
+
+Code starts at byte 16. The [area diagram](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=34) places shared symbols after code and private symbols after the GLAP. Areas start on eight-byte boundaries. [IMP 9/18](docs/imp918s.txt#L418) records the GLAP and code lengths at GLAP offsets 8 and 12. PACKOBJ uses one compilation unit per file and requires the compiler’s third section to be empty.
+
+The [linkage diagrams](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=27) give a pointer count followed by list heads. Entry links are relative to the linkage area. Static and dynamic reference links are relative to the GLAP. Each name starts with a length byte. We use zero for the end of a chain, reserve lists 4 and 5 for unsupported data linkage and use slot 6 for the stack limit.
+
+The following details are reconstructions. There is no surviving binary in the test set to establish compatibility.
+
+* PACKOBJ records a main program as `S#GO` at code offset zero. Entry records occupy 32 bytes.
+* [CXREF](docs/imp918s.txt#L4057) reserves a 16-byte slot in the compiler’s global area. To preserve its layout, PACKOBJ appends 40-byte reference records after the private symbols. The last two words hold the slot offset and the extra LPUT operand.
+* A seventh list preserves relocation types 18–21. Each record contains the next link, type, extra operand and displacement.
+
+Browser storage still uses a JSON directory. Each object value contains an O followed by the complete file in Base64. Older saves containing separate sections and links pass through PACKOBJ on import. The guest file itself begins with the length word.
+
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 85 evictions and 120 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 86 evictions and 121 page faults. All five compiler sections and 87 link records matched.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

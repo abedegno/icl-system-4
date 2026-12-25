@@ -1,6 +1,8 @@
-import { commandCaller } from './linkage.js?v=87efa619e99e';
-import { Director, simple } from './director.js?v=fad7e6f800a6';
-import { TimeShare } from './timeshare.js?v=04fd7f4fffa3';
+import { commandCaller } from './linkage.js?v=d68f3adec82f';
+import { Director, simple } from './director.js?v=bc7d45347288';
+import { TimeShare } from './timeshare.js?v=99eefb1f4632';
+import { readProgramFile } from './program-file.js?v=985ad1bf2d5e';
+import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -15,15 +17,7 @@ name(argument)         Call a compiled external routine
 RENAME old,new         Change a file name
 DESTROY name           Delete a file
 LOGOFF                 End this session`;
-// Compact local envelope for the five original sections and their relocation
-// records. The loader consumes these bytes without recompiling any source.
-function encode(object) {
-    return JSON.stringify({
-        sections: object.sections.map((b) => btoa(String.fromCharCode(...b))),
-        links: object.links,
-    });
-}
-function decode(raw) {
+function decodeLegacy(raw) {
     const { sections, links } = JSON.parse(raw);
     if (!Array.isArray(sections) || sections.length !== 5 || !Array.isArray(links))
         throw Error('Invalid object file');
@@ -62,11 +56,17 @@ export class Terminal {
                 typeof entry[1] !== 'string' ||
                 !['S', 'O'].includes(entry[1][0]))
                 throw Error('Invalid volume entry');
-            this.director.write(simple(entry[0]), entry[1], entry[1][0] === 'O' ? entries(decode(entry[1].slice(1))) : []);
+            const name = simple(entry[0]), value = entry[1];
+            if (value.startsWith('S'))
+                this.director.write(name, value);
+            else if (value.startsWith('O{'))
+                this.director.saveObject(name, decodeLegacy(value.slice(1)));
+            else
+                this.director.restoreObject(name, unpack(value.slice(1)));
         }
     }
     snapshot() {
-        return JSON.stringify(this.director.files().map((name) => [name, this.director.read(name)]));
+        return JSON.stringify(this.director.files().map((name) => [name, this.director.read(name, true)]));
     }
     get prompt() {
         return { name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
@@ -91,7 +91,7 @@ export class Terminal {
                 selected = undefined;
                 if (modules.has(key))
                     continue;
-                const library = decode(this.director.library(key));
+                const library = readProgramFile(this.director.library(key));
                 if (!entries(library).includes(name))
                     throw Error('Unresolved external ' + name);
                 modules.set(key, library);
@@ -163,7 +163,7 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const { action, name, target, input, job: request, flag, message, changed, edit, handled, } = d.interpret(line);
+        const { action, name, target, input, job: request, flag, binary, message, changed, edit, handled, } = d.interpret(line);
         if (changed)
             this.revision++;
         if (edit) {
@@ -203,7 +203,7 @@ export class Terminal {
                 job.compileOnly = true;
                 await this.run(job);
                 const object = job.result;
-                if (!d.saveObject(target, encode(object), entries(object)))
+                if (!d.saveObject(target, object))
                     throw Error('Object save failed');
                 this.revision++;
                 return (object.count +
@@ -214,7 +214,7 @@ export class Terminal {
                     ' object bytes');
             }
             case 241: {
-                const object = decode(message);
+                const object = readProgramFile(binary);
                 const job = this.system.submit(name, this.link(object), input);
                 await this.run(job);
                 return job.output;

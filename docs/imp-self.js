@@ -162,7 +162,8 @@ function readObject(cpu, v, listingSize, budget) {
     });
     const links = [];
     const end = v.getUint32(base + 3104);
-    for (let p = v.getUint32(base + 3116) + v.getUint32(base + 3044); p < end; p += 24) {
+    const firstLink = v.getUint32(base + 3116) + v.getUint32(base + 3044);
+    for (let p = firstLink; p < end; p += 24) {
         if (links.length >= 4096 || cpu.memory[p + 12] > 8)
             throw Error('Bad link record');
         links.push({
@@ -176,6 +177,7 @@ function readObject(cpu, v, listingSize, budget) {
     const sizes = Array.from({ length: 6 }, (_, i) => v.getUint32(base + 3072 + i * 4));
     return {
         main,
+        linkRecords: cpu.memory.slice(firstLink, end),
         sizes,
         sections,
         links,

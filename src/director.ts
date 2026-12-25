@@ -1,3 +1,4 @@
+import { packSource, workspace, readProgramFile, type CompilerOutput } from './program-file.js';
 import { installConsole } from './paged-imp.js';
 import { commandStart, loader, residentImage, type LinkedObject } from './linkage.js';
 import { bciSource } from './bci.js';
@@ -21,7 +22,8 @@ const catalogue = 0x20000,
   segment = 65536,
   windowAt = 32 * segment,
   objectAt = 33 * segment,
-  namesAt = 34 * segment;
+  namesAt = 34 * segment,
+  workspaceAt = 35 * segment;
 const words = [
   'HELP',
   'FILES',
@@ -41,7 +43,7 @@ const text = new TextDecoder();
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
-// OP 3 saves editor input, 4 commits a compiled object and 5 reads a library.
+// OP 3 saves editor input, 4 commits a compiled object, 5 reads a library and 6 restores a binary file.
 // IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
@@ -91,6 +93,16 @@ SERVICE STM 0,15,SAVED
  B CALL
 SAVED DS 16F
 BRIDGE DS 1C
+ ORG 384
+CLEAROBJ STM 1,2,OBJREG
+ L 1,OBJECT
+ LA 2,256
+ZEROOBJ XC 0(256,1),0(1)
+ LA 1,256(1)
+ BCT 2,ZEROOBJ
+ LM 1,2,OBJREG
+ BCR 15,15
+OBJREG DS 2F
  ORG 1024
 OP DS F
 RESULT DS F
@@ -121,6 +133,7 @@ EDITOR DC F'${editor}'
 TRACE DS 4C
 OBJECT DC F'${objectAt}'
 PUBLIC DC F'${namesAt}'
+WORKSPACE DC F'${workspaceAt}'
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -276,6 +289,7 @@ VALID L 5,OPEN
  LA 4,1
  ST 4,PARAM+4
  MVC PARAM+8(1),0(8)
+ MVC PARAM+9(1),15(6)
  B OK
 DISCON LTR 6,6
  BC 8,TWO
@@ -284,14 +298,18 @@ DISCON LTR 6,6
  CLI MODE+3,3
  BC 7,CLOSE
  L 12,WINDOW
- MVC 15(1,6),4(12)
+ CLI OP,6
+ BC 8,PUBLISH
  CLI OP,4
  BC 8,PUBLISH
+ MVC 15(1,6),4(12)
  CLI OP,3
  BC 7,COMMIT
  MVI 0(8),0
  B COMMIT
-PUBLISH L 7,PUBLIC
+PUBLISH L 12,OBJECT
+ MVI 15(6),79
+ L 7,PUBLIC
  MVC 0(256,8),0(7)
  MVC 256(256,8),256(7)
  MVC 512(256,8),512(7)
@@ -374,7 +392,7 @@ export class Director {
   readonly calls: number[] = [];
   constructor(readonly system = new TimeShare(512, 24, 64)) {
     interpreter ??= residentImage(
-      { ...compile918(bciSource), libraries: [compile918(fileCommands)] },
+      { ...compile918(bciSource), libraries: [compile918(fileCommands), compile918(packSource)] },
       origin,
       windowAt,
     );
@@ -472,14 +490,26 @@ export class Director {
       throw Error('Use up to 16,000 ASCII characters');
     return this.exchange(3, name, editor, ascii.encode(source)).message;
   }
-  saveObject(name: string, object: string, exports: string[]) {
-    const data = ascii.encode(object);
-    if (!data.length || data.length > segment - 5) throw Error('File exceeds one segment');
-    this.put(namesAt, this.exportTable(exports));
-    return this.exchange(4, name, objectAt, data).changed;
+  saveObject(name: string, object: CompilerOutput) {
+    this.put(workspaceAt, workspace(object));
+    return this.publish(name, object, 4);
+  }
+  restoreObject(name: string, bytes: Uint8Array) {
+    const object = readProgramFile(bytes);
+    const slot = new Uint8Array(segment);
+    slot.set(bytes);
+    this.put(objectAt, slot);
+    return this.publish(name, object, 6);
+  }
+  private publish(name: string, object: CompilerOutput, op: 4 | 6) {
+    this.put(
+      namesAt,
+      this.exportTable(object.links.filter((l) => l.kind === 11).map((l) => l.name)),
+    );
+    return this.exchange(op, name).changed;
   }
   library(name: string) {
-    return this.exchange(5, name).message;
+    return this.exchange(5, name).binary!;
   }
   private exchange(op: number, name: string, at = 0, data?: Uint8Array) {
     if (data) {
@@ -535,11 +565,18 @@ export class Director {
     const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
     const status = response.getUint32(0),
       size = response.getUint32(8);
-    const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
+    const binary = status === 3 ? this.get(response.getUint32(4), size) : undefined;
+    const message = size && !binary ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
     if (changed) this.forgetCommands();
-    return { message, changed, edit: status === 2, handled: this.get(loc('BRIDGE'), 1)[0] === 2 };
+    return {
+      binary,
+      message,
+      changed,
+      edit: status === 2,
+      handled: this.get(loc('BRIDGE'), 1)[0] === 2,
+    };
   }
   private note(service: number) {
     this.calls.push(service);
@@ -595,10 +632,14 @@ export class Director {
     const flag = this.call(169, name, '', mode);
     if (flag) throw Error(flag === 3 ? 'File not found · ' + name : 'Connect failed · ' + flag);
   }
-  read(name: string) {
+  read(name: string, snapshot = false) {
     this.connect(name, 2);
     try {
       const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+      if (snapshot && this.get(block + 21, 1)[0] === 79) {
+        if (size > segment) throw Error('Invalid file length');
+        return 'O' + btoa(String.fromCharCode(...this.get(windowAt, size)));
+      }
       if (size > segment - 4) throw Error('Invalid file length');
       return text.decode(this.get(windowAt + 4, size));
     } finally {

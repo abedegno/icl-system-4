@@ -69,7 +69,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  string(parm)=string(first)
 %end
 %routine fetch(%integer kind)
- %integer w,n,exported
+ %integer w,n,exported,marker
  restore
  byteinteger(parm+17)=32
  byteinteger(parm+19)=2
@@ -78,6 +78,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("File not found - ".string(first))
   %return
  %finish
+ marker=byteinteger(parm+9)
  exported=byteinteger(parm+8)
  w=integer(window)
  n=integer(w)
@@ -87,13 +88,19 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("Disconnect failed")
   %return
  %finish
- %if n<1 %or n>65532 %or byteinteger(w+4)#kind %then %start
+ %if n<1 %or n>65536 %or marker#kind %then %start
   %if kind=83 %then fail("Source file required") %else %c
    fail("An object file is required")
   %return
  %finish
  %if kind=79 %and byteinteger(1024)=2 %and exported#0 %then %start
   fail("Invoke the external routine by name")
+  %return
+ %finish
+ %if kind=79 %then %start
+  integer(data)=w
+  integer(size)=n
+  integer(status)=3
   %return
  %finish
  integer(data)=w+5
@@ -127,7 +134,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
 %end
 %externalroutine run
  fetch(79)
- %return %if integer(status)#0
+ %return %if integer(status)=1
  restore
  service(241)
 %end
@@ -135,20 +142,22 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  fetch(79)
 %end
 %externalroutine save
+ %externalroutinespec packobj
  %integer w,p,n,i,kind,limit
  kind=83
  limit=16000
  p=integer(1348)
- %if byteinteger(1024)=4 %then %start
+ %if byteinteger(1024)=4 %or byteinteger(1024)=6 %then %start
   target(string(first))
   %return %if integer(status)#0
   kind=79
-  limit=65531
+  packobj %if byteinteger(1024)=4
+  limit=65536
   p=integer(1356)
  %finish
  n=integer(p)
  %if n<1 %or n>limit %then %start
-  fail("Invalid file length")
+  fail("File exceeds one segment")
   %return
  %finish
  restore
@@ -166,12 +175,14 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("Connect failed")
   %return
  %finish
- w=integer(window)
- integer(w)=n+1
- byteinteger(w+4)=kind
- %cycle i=1,1,n
-  byteinteger(w+4+i)=byteinteger(p+3+i)
- %repeat
+ %if kind=83 %then %start
+  w=integer(window)
+  integer(w)=n+1
+  byteinteger(w+4)=kind
+  %cycle i=1,1,n
+   byteinteger(w+4+i)=byteinteger(p+3+i)
+  %repeat
+ %finish
  restore
  service(170)
  %if integer(parm)#0 %then %start

@@ -1844,9 +1844,46 @@ test('guest SAVE rechecks the target and rejects oversize results before replaci
   const t=new Terminal(),d=t.director;
   for(const line of ['guest1','DEMO','IMP HELLO,OBJ'])await t.line(line);
   const before=t.snapshot();
-  assert.throws(()=>d.saveObject('HELLO','x',[]),/overwrite/);
-  assert.throws(()=>d.saveObject('OBJ','x'.repeat(65532),[]),/segment/);
-  assert.throws(()=>d.saveObject('OBJ','x',Array(114).fill('NAME')),/Too many/);
+  const o=compile918(examples.hello);
+  assert.throws(()=>d.saveObject('HELLO',o),/overwrite/);
+  assert.throws(()=>d.saveObject('OBJ',{...o,sections:[new Uint8Array(65280),...o.sections.slice(1)]}),/segment/);
+  assert.throws(()=>d.saveObject('OBJ',{sections:o.sections,links:Array(114).fill({kind:11,name:'NAME',offset:0})}),/Too many/);
   assert.equal(t.snapshot(),before);
   assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
+});
+
+import {readProgramFile} from './docs/program-file.js';
+
+test('PACKOBJ writes aligned program files and preserves compiler sections and links',()=>{
+  const t=new Terminal('[]'),d=t.director;
+  for(const source of [examples.checksum,greetingLibrary,'%begin\n%dynamicroutinespec greet\ngreet\n%endofprogram']){
+    const o=compile918(source);
+    assert.ok(d.saveObject('OBJ',o));
+    const bytes=d.library('OBJ'),v=new DataView(bytes.buffer,bytes.byteOffset);
+    assert.equal(v.getUint32(0),bytes.length);
+    assert.equal(v.getUint32(4),0);
+    assert.equal(v.getUint32(8),16+o.sections[0].length+o.sections[3].length);
+    const l=v.getUint32(12);
+    assert.equal(v.getUint32(l),7);
+    const result=readProgramFile(bytes);
+    assert.deepEqual(result.sections,o.sections);
+    assert.deepEqual(new Set(result.links),new Set(o.links));
+    const snapshot=t.snapshot();
+    assert.deepEqual(new Terminal(snapshot).director.library('OBJ'),bytes);
+    const first=v.getUint32(l+4);
+    v.setUint32(l+first,first);
+    assert.throws(()=>d.restoreObject('OBJ',bytes),/Invalid System/);
+    assert.equal(t.snapshot(),snapshot);
+  }
+});
+
+test('old browser object saves migrate through PACKOBJ and run after reload',async()=>{
+  const {sections,links}=compile918(examples.squares);
+  const legacy='O'+JSON.stringify({sections:sections.map(s=>Buffer.from(s).toString('base64')),links});
+  const volume=new Terminal(JSON.stringify([['OBJ',legacy]])).snapshot();
+  assert.ok(!volume.includes('sections'));
+  const t=new Terminal(volume);
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
 });

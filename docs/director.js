@@ -1,15 +1,16 @@
-import { installConsole } from './paged-imp.js?v=8f1aed58b7ff';
-import { commandStart, loader, residentImage } from './linkage.js?v=87efa619e99e';
+import { packSource, workspace, readProgramFile } from './program-file.js?v=985ad1bf2d5e';
+import { installConsole } from './paged-imp.js?v=32b4f80504b1';
+import { commandStart, loader, residentImage } from './linkage.js?v=d68f3adec82f';
 import { bciSource } from './bci.js?v=af40bd6011c7';
-import { fileCommands } from './file-commands.js?v=9b5481a434f5';
-import { compile918, start } from './imp-self.js?v=48bafa6fbc04';
+import { fileCommands } from './file-commands.js?v=c454aae98181';
+import { compile918, start } from './imp-self.js?v=1f4d7a7ef64d';
 import { origin } from './imp-object.js?v=daa503ca3fa5';
-import { TimeShare } from './timeshare.js?v=04fd7f4fffa3';
+import { TimeShare } from './timeshare.js?v=99eefb1f4632';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
-const catalogue = 0x20000, editor = 0x12000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment, objectAt = 33 * segment, namesAt = 34 * segment;
+const catalogue = 0x20000, editor = 0x12000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment, objectAt = 33 * segment, namesAt = 34 * segment, workspaceAt = 35 * segment;
 const words = [
     'HELP',
     'FILES',
@@ -29,7 +30,7 @@ const text = new TextDecoder();
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
-// OP 3 saves editor input, 4 commits a compiled object and 5 reads a library.
+// OP 3 saves editor input, 4 commits a compiled object, 5 reads a library and 6 restores a binary file.
 // IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
@@ -79,6 +80,16 @@ SERVICE STM 0,15,SAVED
  B CALL
 SAVED DS 16F
 BRIDGE DS 1C
+ ORG 384
+CLEAROBJ STM 1,2,OBJREG
+ L 1,OBJECT
+ LA 2,256
+ZEROOBJ XC 0(256,1),0(1)
+ LA 1,256(1)
+ BCT 2,ZEROOBJ
+ LM 1,2,OBJREG
+ BCR 15,15
+OBJREG DS 2F
  ORG 1024
 OP DS F
 RESULT DS F
@@ -109,6 +120,7 @@ EDITOR DC F'${editor}'
 TRACE DS 4C
 OBJECT DC F'${objectAt}'
 PUBLIC DC F'${namesAt}'
+WORKSPACE DC F'${workspaceAt}'
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -264,6 +276,7 @@ VALID L 5,OPEN
  LA 4,1
  ST 4,PARAM+4
  MVC PARAM+8(1),0(8)
+ MVC PARAM+9(1),15(6)
  B OK
 DISCON LTR 6,6
  BC 8,TWO
@@ -272,14 +285,18 @@ DISCON LTR 6,6
  CLI MODE+3,3
  BC 7,CLOSE
  L 12,WINDOW
- MVC 15(1,6),4(12)
+ CLI OP,6
+ BC 8,PUBLISH
  CLI OP,4
  BC 8,PUBLISH
+ MVC 15(1,6),4(12)
  CLI OP,3
  BC 7,COMMIT
  MVI 0(8),0
  B COMMIT
-PUBLISH L 7,PUBLIC
+PUBLISH L 12,OBJECT
+ MVI 15(6),79
+ L 7,PUBLIC
  MVC 0(256,8),0(7)
  MVC 256(256,8),256(7)
  MVC 512(256,8),512(7)
@@ -363,7 +380,7 @@ export class Director {
     calls = [];
     constructor(system = new TimeShare(512, 24, 64)) {
         this.system = system;
-        interpreter ??= residentImage({ ...compile918(bciSource), libraries: [compile918(fileCommands)] }, origin, windowAt);
+        interpreter ??= residentImage({ ...compile918(bciSource), libraries: [compile918(fileCommands), compile918(packSource)] }, origin, windowAt);
         if (!interpreter)
             throw Error('BCI image too large');
         const space = start({ sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] }, 128 * segment).cpu.memory;
@@ -456,15 +473,23 @@ export class Director {
             throw Error('Use up to 16,000 ASCII characters');
         return this.exchange(3, name, editor, ascii.encode(source)).message;
     }
-    saveObject(name, object, exports) {
-        const data = ascii.encode(object);
-        if (!data.length || data.length > segment - 5)
-            throw Error('File exceeds one segment');
-        this.put(namesAt, this.exportTable(exports));
-        return this.exchange(4, name, objectAt, data).changed;
+    saveObject(name, object) {
+        this.put(workspaceAt, workspace(object));
+        return this.publish(name, object, 4);
+    }
+    restoreObject(name, bytes) {
+        const object = readProgramFile(bytes);
+        const slot = new Uint8Array(segment);
+        slot.set(bytes);
+        this.put(objectAt, slot);
+        return this.publish(name, object, 6);
+    }
+    publish(name, object, op) {
+        this.put(namesAt, this.exportTable(object.links.filter((l) => l.kind === 11).map((l) => l.name)));
+        return this.exchange(op, name).changed;
     }
     library(name) {
-        return this.exchange(5, name).message;
+        return this.exchange(5, name).binary;
     }
     exchange(op, name, at = 0, data) {
         if (data) {
@@ -518,13 +543,20 @@ export class Director {
                 this.note(service);
         const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
         const status = response.getUint32(0), size = response.getUint32(8);
-        const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
+        const binary = status === 3 ? this.get(response.getUint32(4), size) : undefined;
+        const message = size && !binary ? text.decode(this.get(response.getUint32(4), size)) : '';
         if (status === 1)
             throw Error(message);
         const changed = !!response.getUint32(12);
         if (changed)
             this.forgetCommands();
-        return { message, changed, edit: status === 2, handled: this.get(loc('BRIDGE'), 1)[0] === 2 };
+        return {
+            binary,
+            message,
+            changed,
+            edit: status === 2,
+            handled: this.get(loc('BRIDGE'), 1)[0] === 2,
+        };
     }
     note(service) {
         this.calls.push(service);
@@ -589,10 +621,15 @@ export class Director {
         if (flag)
             throw Error(flag === 3 ? 'File not found · ' + name : 'Connect failed · ' + flag);
     }
-    read(name) {
+    read(name, snapshot = false) {
         this.connect(name, 2);
         try {
             const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+            if (snapshot && this.get(block + 21, 1)[0] === 79) {
+                if (size > segment)
+                    throw Error('Invalid file length');
+                return 'O' + btoa(String.fromCharCode(...this.get(windowAt, size)));
+            }
             if (size > segment - 4)
                 throw Error('Invalid file length');
             return text.decode(this.get(windowAt + 4, size));

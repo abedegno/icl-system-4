@@ -1,4 +1,10 @@
-import { packSource, workspace, readProgramFile, type CompilerOutput } from './program-file.js';
+import {
+  packSource,
+  workspace,
+  unpackSource,
+  loaderObject,
+  type CompilerOutput,
+} from './program-file.js';
 import { installConsole } from './paged-imp.js';
 import { commandStart, loader, residentImage, type LinkedObject } from './linkage.js';
 import { bciSource } from './bci.js';
@@ -103,6 +109,20 @@ ZEROOBJ XC 0(256,1),0(1)
  LM 1,2,OBJREG
  BCR 15,15
 OBJREG DS 2F
+ ORG 448
+CLEARMAP STM 1,2,OBJREG
+ L 1,PUBLIC
+ XC 0(256,1),0(1)
+ XC 256(256,1),256(1)
+ XC 512(256,1),512(1)
+ XC 768(256,1),768(1)
+ L 1,BITMAP
+ LA 2,32
+ZEROMAP XC 0(256,1),0(1)
+ LA 1,256(1)
+ BCT 2,ZEROMAP
+ LM 1,2,OBJREG
+ BCR 15,15
  ORG 1024
 OP DS F
 RESULT DS F
@@ -134,6 +154,8 @@ TRACE DS 4C
 OBJECT DC F'${objectAt}'
 PUBLIC DC F'${namesAt}'
 WORKSPACE DC F'${workspaceAt}'
+ACTUAL DS F
+BITMAP DC F'${37 * segment}'
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -303,8 +325,6 @@ DISCON LTR 6,6
  CLI OP,4
  BC 8,PUBLISH
  MVC 15(1,6),4(12)
- CLI OP,3
- BC 7,COMMIT
  MVI 0(8),0
  B COMMIT
 PUBLISH L 12,OBJECT
@@ -392,7 +412,10 @@ export class Director {
   readonly calls: number[] = [];
   constructor(readonly system = new TimeShare(512, 24, 64)) {
     interpreter ??= residentImage(
-      { ...compile918(bciSource), libraries: [compile918(fileCommands), compile918(packSource)] },
+      {
+        ...compile918(bciSource),
+        libraries: [compile918(fileCommands), compile918(packSource), compile918(unpackSource)],
+      },
       origin,
       windowAt,
     );
@@ -492,24 +515,20 @@ export class Director {
   }
   saveObject(name: string, object: CompilerOutput) {
     this.put(workspaceAt, workspace(object));
-    return this.publish(name, object, 4);
+    return this.exchange(4, name).changed;
   }
   restoreObject(name: string, bytes: Uint8Array) {
-    const object = readProgramFile(bytes);
+    if (bytes.length > segment) throw Error('Invalid System 4 program file');
+    const size = new Uint8Array(4);
+    new DataView(size.buffer).setUint32(0, bytes.length);
+    this.put(loc('ACTUAL'), size);
     const slot = new Uint8Array(segment);
     slot.set(bytes);
     this.put(objectAt, slot);
-    return this.publish(name, object, 6);
-  }
-  private publish(name: string, object: CompilerOutput, op: 4 | 6) {
-    this.put(
-      namesAt,
-      this.exportTable(object.links.filter((l) => l.kind === 11).map((l) => l.name)),
-    );
-    return this.exchange(op, name).changed;
+    return this.exchange(6, name).changed;
   }
   library(name: string) {
-    return this.exchange(5, name).binary!;
+    return this.exchange(5, name).object!;
   }
   private exchange(op: number, name: string, at = 0, data?: Uint8Array) {
     if (data) {
@@ -565,13 +584,15 @@ export class Director {
     const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
     const status = response.getUint32(0),
       size = response.getUint32(8);
-    const binary = status === 3 ? this.get(response.getUint32(4), size) : undefined;
-    const message = size && !binary ? text.decode(this.get(response.getUint32(4), size)) : '';
+    if (status === 4) throw Error('Invalid System 4 program file');
+    if (status === 5) throw Error('Too many external entries');
+    const object = status === 3 ? loaderObject((at, n) => this.get(at, n), workspaceAt) : undefined;
+    const message = size && !object ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
     if (changed) this.forgetCommands();
     return {
-      binary,
+      object,
       message,
       changed,
       edit: status === 2,
@@ -646,19 +667,7 @@ export class Director {
       this.call(170, name);
     }
   }
-  private exportTable(exports: string[]) {
-    // An index slot follows the file through renames. Clear it on every write.
-    const names = new Uint8Array(slotSize);
-    if (exports.length * 9 >= slotSize) throw Error('Too many external entries');
-    exports.forEach((entry, i) => {
-      const bytes = ascii.encode(simple(entry));
-      names[i * 9] = bytes.length;
-      names.set(bytes, i * 9 + 1);
-    });
-    return names;
-  }
-  write(name: string, content: string, exports: string[] = []) {
-    const names = this.exportTable(exports);
+  write(name: string, content: string) {
     const data = ascii.encode(content);
     if (data.length > segment - 4) throw Error('File exceeds one segment');
     const flag = this.call(162, name);
@@ -669,8 +678,6 @@ export class Director {
       new DataView(header.buffer).setUint32(0, data.length);
       this.put(windowAt, header);
       this.put(windowAt + 4, data);
-      const record = new DataView(this.get(loc('OPEN'), 4).buffer).getUint32(0);
-      this.put(catalogue + ((record - index) / 24) * slotSize, names);
       this.forgetCommands();
     } finally {
       this.call(170, name);

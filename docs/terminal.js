@@ -1,7 +1,6 @@
 import { commandCaller } from './linkage.js?v=d68f3adec82f';
-import { Director, simple } from './director.js?v=bc7d45347288';
+import { Director, simple } from './director.js?v=f56729fba589';
 import { TimeShare } from './timeshare.js?v=99eefb1f4632';
-import { readProgramFile } from './program-file.js?v=985ad1bf2d5e';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -91,7 +90,7 @@ export class Terminal {
                 selected = undefined;
                 if (modules.has(key))
                     continue;
-                const library = readProgramFile(this.director.library(key));
+                const library = this.director.library(key);
                 if (!entries(library).includes(name))
                     throw Error('Unresolved external ' + name);
                 modules.set(key, library);
@@ -163,7 +162,7 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const { action, name, target, input, job: request, flag, binary, message, changed, edit, handled, } = d.interpret(line);
+        const { action, name, target, input, job: request, flag, object: program, message, changed, edit, handled, } = d.interpret(line);
         if (changed)
             this.revision++;
         if (edit) {
@@ -214,7 +213,7 @@ export class Terminal {
                     ' object bytes');
             }
             case 241: {
-                const object = readProgramFile(binary);
+                const object = program;
                 const job = this.system.submit(name, this.link(object), input);
                 await this.run(job);
                 return job.output;

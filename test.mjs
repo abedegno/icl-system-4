@@ -1852,24 +1852,24 @@ test('guest SAVE rechecks the target and rejects oversize results before replaci
   assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
 });
 
-import {readProgramFile} from './docs/program-file.js';
+function storedProgram(t){return Uint8Array.from(Buffer.from(JSON.parse(t.snapshot())[0][1].slice(1),'base64'))}
 
 test('PACKOBJ writes aligned program files and preserves compiler sections and links',()=>{
   const t=new Terminal('[]'),d=t.director;
   for(const source of [examples.checksum,greetingLibrary,'%begin\n%dynamicroutinespec greet\ngreet\n%endofprogram']){
     const o=compile918(source);
     assert.ok(d.saveObject('OBJ',o));
-    const bytes=d.library('OBJ'),v=new DataView(bytes.buffer,bytes.byteOffset);
+    const bytes=storedProgram(t),v=new DataView(bytes.buffer,bytes.byteOffset);
     assert.equal(v.getUint32(0),bytes.length);
     assert.equal(v.getUint32(4),0);
     assert.equal(v.getUint32(8),16+o.sections[0].length+o.sections[3].length);
     const l=v.getUint32(12);
     assert.equal(v.getUint32(l),7);
-    const result=readProgramFile(bytes);
+    const result=d.library('OBJ');
     assert.deepEqual(result.sections,o.sections);
     assert.deepEqual(new Set(result.links),new Set(o.links));
     const snapshot=t.snapshot();
-    assert.deepEqual(new Terminal(snapshot).director.library('OBJ'),bytes);
+    assert.deepEqual(storedProgram(new Terminal(snapshot)),bytes);
     const first=v.getUint32(l+4);
     v.setUint32(l+first,first);
     assert.throws(()=>d.restoreObject('OBJ',bytes),/Invalid System/);
@@ -1886,4 +1886,61 @@ test('old browser object saves migrate through PACKOBJ and run after reload',asy
   await t.line('GUEST1');
   await t.line('DEMO');
   assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+});
+
+test('guest UNPACK rejects damaged browser files before publication',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  d.saveObject('OLD',compile918(examples.squares));
+  const before=t.snapshot(),bytes=storedProgram(t),v=new DataView(bytes.buffer);
+  const g=v.getUint32(8),l=v.getUint32(12),ref=g+v.getUint32(l+8);
+  const entry=l+v.getUint32(l+4),rel=l+v.getUint32(l+28);
+  assert.ok(ref>g&&entry>l&&rel>l);
+  const reject=data=>assert.throws(()=>d.restoreObject('OLD',data),/Invalid System 4 program file/);
+  reject(bytes.slice(0,-1));
+  reject(new Uint8Array(bytes.length+8));
+  for(const [at,value] of [
+    [4,1],[8,0xfffffff8],[12,l+1],[g+12,0x7ffffff8],[l,6],[l+16,8],
+    [l+4,0x80000000],[entry+20,0x09424344],[entry+12,1],[ref,ref-g],
+    [ref+32,0xfffffffc],[l+12,ref-g],[l+24,0],[l+28,entry-l],
+    [rel+4,22],[rel+12,3],[rel,0]
+  ]){
+    const damaged=bytes.slice();
+    new DataView(damaged.buffer).setUint32(at,value);
+    reject(damaged);
+  }
+  assert.equal(t.snapshot(),before);
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  assert.equal(await t.line('RUN OLD'),'Sum of squares = 385');
+});
+
+test('RUN and LOADOBJ visit the guest map clear routine and expose only decoded sections',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  d.saveObject('SUM',compile918(examples.squares));
+  d.saveObject('LIB',compile918(greetingLibrary));
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const cpu=d.cpu,step=cpu.step.bind(cpu);
+  let clears=0;
+  cpu.step=()=>{
+    const hit=cpu.state===1 && cpu.pc===448;
+    step();
+    if(hit&&!cpu.pageFault)clears++;
+  };
+  assert.equal(await t.line('RUN SUM'),'Sum of squares = 385');
+  assert.equal(clears,1);
+  assert.equal(await t.line('GREET(World)'),'Hello World');
+  assert.equal(clears,2);
+});
+
+test('UNPACK accepts a full 64 KiB file including its last linkage doubleword',()=>{
+  const t=new Terminal('[]'),d=t.director,o=compile918(examples.squares);
+  d.saveObject('FULL',o);
+  const padding=65536-storedProgram(t).length;
+  o.sections[4]=new Uint8Array(o.sections[4].length+padding).fill(0x55);
+  d.saveObject('FULL',o);
+  assert.equal(storedProgram(t).length,65536);
+  const restored=new Terminal(t.snapshot());
+  assert.deepEqual(restored.director.library('FULL').sections,o.sections);
+  assert.equal(restored.snapshot(),t.snapshot());
 });

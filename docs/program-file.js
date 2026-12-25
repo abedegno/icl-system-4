@@ -129,76 +129,159 @@ export function workspace(object) {
     }
     return bytes;
 }
-// Read the guest file without modifying the GLAP. The loader patches a copy.
-export function readProgramFile(bytes) {
-    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-    const word = (at) => {
-        check(at >= 0 && at + 4 <= bytes.length && at % 4 === 0);
-        return v.getUint32(at);
-    };
-    const length = word(0), g = word(8), l = word(12);
-    check(length === bytes.length && length <= segment && length % 8 === 0 && word(4) === 0);
-    check(g > 16 && g % 8 === 0 && l >= g + 16 && l % 8 === 0 && l + 32 <= length && word(l) === 7);
-    check(!word(l + 16) && !word(l + 20));
-    const glap = word(g + 8), code = word(g + 12);
-    check(code > 0 && code % 8 === 0 && 16 + code <= g && glap >= 16 && glap % 8 === 0 && g + glap <= l);
+// Director clears the 8 KiB occupancy map and export catalogue at 448.
+// A record consumes at least 16 bytes, so even a full segment fits in
+// two workspace segments after expansion to 24-byte LPUT records.
+export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offsets checked before addition.
+%externalroutine unpack
+ %integer b,n,g,l,c,d,r,t,seen,used,first,list,base,lo,hi,width
+ %integer off,p,i,j,k,x,a,e,main,exports,names
+ %routine record(%integer kind,extra,slot,id)
+  integer(t)=kind
+  integer(t+4)=extra
+  integer(t+8)=slot
+  byteinteger(t+12)=0
+  string(t+12)=string(id) %if id#0
+  t=t+24
+ %end
+ %routine section(%integer at,start,len)
+  integer(r+at)=b+start
+  integer(r+at+4)=len
+ %end
+ integer(1320)=4
+ b=integer(1344)
+ b=integer(1356) %if byteinteger(1024)=4 %or byteinteger(1024)=6
+ n=integer(b)
+ %return %if byteinteger(1024)=6 %and n#integer(1368)
+ %return %unless 64<=n<=65536
+ %return %if n&7#0 %or integer(b+4)#0
+ g=integer(b+8)
+ l=integer(b+12)
+ %return %unless 16<g<=n-48
+ %return %unless g+16<=l<=n-32
+ %return %if (g!l)&7#0
+ c=integer(b+g+12)
+ d=integer(b+g+8)
+ %return %unless 0<c<=g-16
+ %return %unless 16<=d<=l-g
+ %return %if (c!d)&7#0
+ %return %if integer(b+l)#7 %or integer(b+l+16)#0 %or integer(b+l+20)#0
+ r=integer(1364)
+ t=r+40
+ names=integer(1360)
+ seen=integer(1372)
+ *BAL_15,448
+ used=0
+ first=l
+ main=0
+ exports=0
+ %cycle list=1,1,7
+  %if list=6 %then %start
+   a=integer(b+l+24)
+   %return %unless 0<a<=d-8
+   %return %if a&3#0
+   record(16,0,a,0)
+  %finish
+  %if list<=3 %or list=7 %then %start
+   base=l
+   lo=l+32
+   hi=n
+   width=32
+   width=16 %if list=7
+   %if list=2 %or list=3 %then %start
+    base=g
+    lo=g+d
+    hi=l
+    width=40
+   %finish
+   off=integer(b+l+4*list)
+   %while off#0 %cycle
+    %return %unless lo-base<=off<=hi-width-base
+    %return %if off&7#0
+    p=base+off
+    i=seen+(p>>3)
+    j=i+(width>>3)
+    %while i<j %cycle
+     %return %if byteinteger(i)#0
+     byteinteger(i)=1
+     i=i+1
+    %repeat
+    used=used+width
+    first=p %if p<first
+    p=b+p
+    a=integer(p+12)
+    %if list=7 %then %start
+     k=integer(p+4)
+     %return %unless 18<=k<=21
+     %return %unless 0<=a<=d-4
+     %return %if a&3#0
+     record(k,integer(p+8),a,0)
+    %finish %else %start
+     %return %if integer(p+4)#0 %or integer(p+8)#0
+     %return %if integer(p+16)#x'80000000'
+     e=p+20
+     %return %unless 1<=byteinteger(e)<=8
+     %cycle i=1,1,byteinteger(e)
+      x=byteinteger(e+i)
+      %return %if list=1 %and x=35 %and string(e)#"S#GO"
+      %return %unless 65<=x<=90 %or 48<=x<=57 %or x=35
+     %repeat
+     %if list=1 %then %start
+      %return %unless 0<=a<c
+      %return %if a&1#0
+      %if string(e)="S#GO" %then %start
+       %return %if main#0 %or a#0
+       main=1
+      %finish %else %start
+       %if exports>=113 %then %start
+        integer(1320)=5
+        %return
+       %finish
+       string(names+9*exports)=string(e)
+       exports=exports+1
+       record(11,0,a,e)
+      %finish
+     %finish %else %start
+      %return %if a#0
+      a=integer(p+32)
+      %return %unless 0<=a<=d-16
+      %return %if a&3#0
+      record(list+10,integer(p+36),a,e)
+     %finish
+    %finish
+    off=integer(p)
+   %repeat
+  %finish
+ %repeat
+ %return %if used#n-first-32
+ %return %if main+exports=0 %or (main=1 %and exports#0)
+ section(0,16,c)
+ section(8,g,d)
+ section(16,16+c,g-16-c)
+ section(24,g+d,first-g-d)
+ integer(r+32)=t-r-40
+ integer(1320)=0
+%end
+%endoffile
+`;
+// Marshal the flat descriptors returned by UNPACK. No file-relative
+// addresses or linked lists cross this interface.
+export function loaderObject(get, at) {
+    const raw = get(at, 36);
+    const header = new DataView(raw.buffer, raw.byteOffset, raw.length);
+    const section = (i) => get(header.getUint32(i), header.getUint32(i + 4));
+    const size = header.getUint32(32);
+    check(size <= 4096 * 24 && size % 24 === 0);
+    const bytes = get(at + 40, size);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     const links = [];
-    const seen = new Set();
-    function walk(list, start, min, end, width, visit) {
-        let off = word(l + 4 * list);
-        while (off) {
-            const p = start + off;
-            check(off % 8 === 0 && p >= min && p + width <= end);
-            for (let i = p; i < p + width; i += 8) {
-                check(!seen.has(i));
-                seen.add(i);
-            }
-            visit(p);
-            off = word(p);
-        }
-    }
-    function nameAt(p) {
-        check(word(p + 16) === 0x80000000 && bytes[p + 20] <= 8);
-        const name = String.fromCharCode(...bytes.subarray(p + 21, p + 21 + bytes[p + 20]));
-        check(identifier.test(name));
-        return name;
-    }
-    let main = false, firstRef = l;
-    walk(1, l, l + 32, length, 32, (p) => {
-        const name = nameAt(p), offset = word(p + 12);
-        check(!word(p + 4) && !word(p + 8) && offset < code && offset % 2 === 0);
-        if (name === 'S#GO') {
-            check(!main && offset === 0);
-            main = true;
-        }
-        else
-            links.push({ kind: 11, offset, extra: 0, name });
-    });
-    check(main ? links.length === 0 : links.length > 0);
-    for (const list of [2, 3])
-        walk(list, g, g + glap, l, 40, (p) => {
-            firstRef = Math.min(firstRef, p);
-            const offset = word(p + 32);
-            check(!word(p + 4) && !word(p + 8) && !word(p + 12) && offset % 4 === 0 && offset + 16 <= glap);
-            links.push({ kind: 10 + list, offset, extra: word(p + 36), name: nameAt(p) });
+    for (let p = size - 24; p >= 0; p -= 24) {
+        links.push({
+            kind: view.getUint32(p),
+            extra: view.getUint32(p + 4),
+            offset: view.getUint32(p + 8),
+            name: String.fromCharCode(...bytes.subarray(p + 13, p + 13 + bytes[p + 12])),
         });
-    const stack = word(l + 24);
-    check(stack > 0 && stack % 4 === 0 && stack + 8 <= glap);
-    links.push({ kind: 16, offset: stack, name: '', extra: 0 });
-    walk(7, l, l + 32, length, 16, (p) => {
-        const kind = word(p + 4), offset = word(p + 12);
-        check(kind >= 18 && kind <= 21 && offset % 4 === 0 && offset + 4 <= glap);
-        links.push({ kind, offset, extra: word(p + 8), name: '' });
-    });
-    check(seen.size * 8 === length - firstRef - 32);
-    return {
-        sections: [
-            bytes.slice(16, 16 + code),
-            bytes.slice(g, g + glap),
-            new Uint8Array(),
-            bytes.slice(16 + code, g),
-            bytes.slice(g + glap, firstRef),
-        ],
-        links: links.reverse(),
-    };
+    }
+    return { sections: [section(0), section(8), new Uint8Array(), section(16), section(24)], links };
 }

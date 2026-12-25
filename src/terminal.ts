@@ -1,7 +1,6 @@
 import { commandCaller, type LinkedObject } from './linkage.js';
 import { Director, simple } from './director.js';
 import { TimeShare, type Process } from './timeshare.js';
-import { readProgramFile } from './program-file.js';
 import { unpack, type ImpObject } from './imp-object.js';
 import { images } from './imp-images.js';
 
@@ -91,7 +90,7 @@ export class Terminal {
         if (!key) continue;
         selected = undefined;
         if (modules.has(key)) continue;
-        const library = readProgramFile(this.director.library(key));
+        const library = this.director.library(key);
         if (!entries(library).includes(name)) throw Error('Unresolved external ' + name);
         modules.set(key, library);
         pending.push(library);
@@ -159,7 +158,7 @@ export class Terminal {
       input,
       job: request,
       flag,
-      binary,
+      object: program,
       message,
       changed,
       edit,
@@ -216,7 +215,7 @@ export class Terminal {
         );
       }
       case 241: {
-        const object = readProgramFile(binary!);
+        const object = program!;
         const job = this.system.submit(name, this.link(object), input);
         await this.run(job);
         return job.output;

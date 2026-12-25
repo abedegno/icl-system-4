@@ -68,6 +68,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  integer(parm+16)=0
  string(parm)=string(first)
 %end
+%externalroutinespec unpack
 %routine fetch(%integer kind)
  %integer w,n,exported,marker
  restore
@@ -98,9 +99,8 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   %return
  %finish
  %if kind=79 %then %start
-  integer(data)=w
-  integer(size)=n
-  integer(status)=3
+  unpack
+  integer(status)=3 %if integer(status)=0
   %return
  %finish
  integer(data)=w+5
@@ -134,7 +134,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
 %end
 %externalroutine run
  fetch(79)
- %return %if integer(status)=1
+ %return %unless integer(status)=3
  restore
  service(241)
 %end
@@ -152,6 +152,10 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   %return %if integer(status)#0
   kind=79
   packobj %if byteinteger(1024)=4
+  %if byteinteger(1024)=6 %or integer(integer(1356))#0 %then %start
+   unpack
+   %return %if integer(status)#0
+  %finish
   limit=65536
   p=integer(1356)
  %finish

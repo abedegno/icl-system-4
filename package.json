@@ -8,6 +8,7 @@
     "verify:paged": "npm run build && node verify-paged.mjs",
     "verify:async": "npm run build && node verify-paged.mjs --async",
     "verify:bci": "npm run build && node verify-bci.mjs",
+    "verify:system": "npm run build && node verify-system.mjs",
     "verify:boot": "npm run build && node verify-terminal-boot.mjs",
     "verify:terminal-build": "npm run build && node verify-terminal-build.mjs",
     "verify:terminal": "npm run build && node verify-paged.mjs --async --terminal"

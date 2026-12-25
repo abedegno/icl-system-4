@@ -1,0 +1,363 @@
+! Two passes over the Usercode subset used by MINPERM.
+%externalroutine assmin(%integer src,out)
+! Mnemonic, format and opcode from EMAS ASSS.
+%conststring(5)%array op(1:49)=%c
+ "LCR","NR","OR","CR","MR","BALR","BCTR","BCR","LTR",%c
+ "LR","AR","SR","SPM","BR","SLL","STM","LM","LH",%c
+ "SH","MH","CVD","ST","L","C","A","S","LA",%c
+ "STC","IC","EX","BCT","BC","N","BNL","BO","B",%c
+ "BZ","BH","BL","IDL","TM","MVI","CLI","MVC","NC",%c
+ "TR","TRT","EDMK","CLC"
+%constinteger%array fmt(1:49)=%c
+ 0,0,0,0,0,0,0,0,0,%c
+ 0,0,0,1,1,2,3,3,4,%c
+ 4,4,4,4,4,4,4,4,4,%c
+ 4,4,4,4,4,4,5,5,5,%c
+ 5,5,5,6,6,6,6,8,8,%c
+ 8,8,8,8
+%constinteger%array opc(1:49)=%c
+ 19,20,22,25,28,5,6,7,18,%c
+ 24,26,27,4,240,137,144,152,72,%c
+ 75,76,78,80,88,89,90,91,65,%c
+ 66,67,68,70,71,84,11,1,15,%c
+ 8,2,4,128,145,146,149,210,212,%c
+ 220,221,223,213
+%constinteger ops=49
+%integerarray val,link(1:350),head(0:255),base(0:15)
+%string(12)%array sym(1:350)
+%integerarray lit,width,number(1:16)
+%integer p,end,stop,pass,pc,line,n,nl,bad,i,j,f,code,sz,r,x,d,y,q
+%integer kind,rep,start,unit,a,b,at
+%string(12) label,m
+%integerfn ch
+ %result=byteinteger(p)
+%end
+%routine spaces
+ p=p+1 %while ch=32
+%end
+%string(12)%fn token
+ %string(12) t
+ t=""
+ %while 65<=ch<=90 %or 48<=ch<=57 %cycle
+  %exit %if length(t)=12
+  t=t.tostring(ch)
+  p=p+1
+ %repeat
+ %result=t
+%end
+%integerfn find(%string(12) key,%integer add)
+ %integer h,k
+ h=0
+ %cycle k=1,1,length(key)
+  h=(h*17+charno(key,k))&255
+ %repeat
+ k=head(h)
+ %while k#0 %cycle
+  %if key=sym(k) %then %start
+   bad=1 %if add#0
+   %result=k
+  %finish
+  k=link(k)
+ %repeat
+ %if add=0 %or n=350 %then %start
+  bad=1
+  %result=1
+ %finish
+ n=n+1
+ sym(n)=key
+ link(n)=head(h)
+ head(h)=n
+ %result=n
+%end
+%routine define(%integer v)
+ %integer k
+ %return %if label="" %or pass=2
+ k=find(label,1)
+ val(k)=v
+%end
+%integerfn decimal
+ %integer v
+ v=0
+ %while 48<=ch<=57 %cycle
+  v=v*10+ch-48
+  p=p+1
+ %repeat
+ %result=v
+%end
+%integerfn atom
+ %string(12) key
+ %if ch=42 %then %start
+  p=p+1
+  %result=pc
+ %finish
+ %result=decimal %if 48<=ch<=57
+ key=token
+ %if key="" %then %start
+  bad=1
+  %result=0
+ %finish
+ %result=val(find(key,0))
+%end
+%integerfn expr
+ %integer v,c
+ v=0
+ v=atom %unless ch=45
+ %if ch=43 %or ch=45 %then %start
+  c=ch
+  p=p+1
+  %if c=43 %then v=v+atom %else v=v-atom
+ %finish
+ %result=v
+%end
+%integerfn hex
+ %integer k,v
+ v=0
+ %cycle k=1,1,2
+  v=v*16+ch-48
+  v=v-7 %if ch>=65
+  p=p+1
+ %repeat
+ %result=v
+%end
+%routine store(%integer pos,size,v)
+ %while size>0 %cycle
+  size=size-1
+  byteinteger(out+pos+size)=v&255
+  v=v>>8
+ %repeat
+%end
+%routine comma
+ bad=1 %unless ch=44
+ p=p+1
+%end
+%integerfn address(%integer mode)
+ ! 0 base only, 1 indexed, 2 length and base
+ %integer raw,target,reg,disp,k,delta
+ raw=0
+ raw=1 %if 48<=ch<=57
+ %if ch=61 %then %start
+  nl=nl+1
+  target=lit(nl)
+  p=p+3
+  p=p+1 %while p<stop %and ch#39
+  p=p+1
+ %finish %else target=expr
+ reg=-1
+ x=0
+ %if ch=40 %then %start
+  p=p+1
+  x=expr
+  %if mode=0 %then reg=x %and x=0
+  x=x-1 %if mode=2 %and x>0
+  %if ch=44 %then %start
+   p=p+1
+   reg=expr
+  %finish
+  bad=1 %unless ch=41
+  p=p+1
+ %finish
+ disp=target
+ %if reg<0 %then %start
+  reg=0
+  %if raw=0 %then %start
+   disp=4096
+   %cycle k=0,1,15
+    %if base(k)>=0 %then %start
+     delta=target-base(k)
+     %if 0<=delta<disp %then %start
+      disp=delta
+      reg=k
+     %finish
+    %finish
+   %repeat
+  %finish
+ %finish
+ bad=1 %unless 0<=disp<4096
+ %result=reg*4096+disp
+%end
+integer(out-4)=0
+n=0
+%cycle i=0,1,255
+ head(i)=0
+%repeat
+%cycle i=0,4,4092
+ integer(out+i)=0
+%repeat
+%cycle pass=1,1,2
+ %cycle i=0,1,15
+  base(i)=-1
+ %repeat
+ p=src+5
+ end=src+4+integer(src)
+ line=0
+ pc=0
+ bad=0
+ nl=0
+ %while p<end %cycle
+  line=line+1
+  integer(out-4)=-line
+  stop=p
+  stop=stop+1 %while stop<end %and byteinteger(stop)#10
+  ->next %if ch=42 %or p=stop
+  label=token
+  spaces
+  m=token
+  spaces
+  ->next %if m="TITLE" %or m="EJECT" %or m="END"
+  %if m="START" %then %start
+   define(0)
+   ->next
+  %finish
+  %if m="EQU" %then %start
+   define(expr) %if pass=1
+   ->next
+  %finish
+  %if m="ORG" %then %start
+   pc=expr
+   ->next
+  %finish
+  %if m="USING" %then %start
+   %if pass=2 %then %start
+    a=expr
+    comma
+    b=expr
+    base(b)=a
+   %finish
+   ->next
+  %finish
+  %if m="DROP" %then %start
+   base(expr)=-1 %if pass=2
+   ->next
+  %finish
+  %if m="LTORG" %then %start
+   pc=(pc+7)&(-8)
+   %cycle i=1,1,nl
+    unit=width(i)
+    pc=(pc+unit-1)&(-unit)
+    lit(i)=pc
+    store(pc,unit,number(i))
+    pc=pc+unit
+   %repeat
+   ->next
+  %finish
+  %if m="DS" %or m="DC" %then %start
+   rep=1
+   rep=decimal %if 48<=ch<=57
+   kind=ch
+   p=p+1
+   unit=1
+   unit=2 %if kind=72
+   unit=4 %if kind=70 %or kind=65
+   unit=8 %if kind=68
+   pc=(pc+unit-1)&(-unit)
+   define(pc)
+   start=p+1
+   %if m="DC" %and kind=88 %then %start
+    p=start
+    p=p+1 %while p<stop %and ch#39
+    unit=(p-start)//2
+   %finish
+   ->fail %unless 0<=rep<=4096 %and pc+rep*unit<=4096
+   %if m="DC" %and pass=2 %then %start
+    at=pc
+    %cycle i=1,1,rep
+     p=start
+     %if kind=88 %then %start
+      %cycle j=1,1,unit
+       byteinteger(out+at+j-1)=hex
+      %repeat
+     %finish %else %start
+      a=expr
+      %if kind=68 %then %start
+       a=x'41100000' %if a=1
+       a=x'41200000' %if a=2
+       a=x'40800000' %if ch=46
+       integer(out+at)=a
+      %finish %else store(at,unit,a)
+     %finish
+     at=at+unit
+    %repeat
+   %finish
+   pc=pc+rep*unit
+   ->next
+  %finish
+  pc=(pc+1)&(-2)
+  define(pc)
+  %cycle i=1,1,ops
+   ->found %if m=op(i)
+  %repeat
+  ->fail
+found:
+  f=fmt(i)
+  code=opc(i)
+  sz=4
+  sz=2 %if f<2
+  sz=6 %if f=8
+  ->fail %if pc+sz>4096
+  %if pass=1 %then %start
+   p=p+1 %while ch>32 %and ch#61
+   %if ch=61 %then %start
+    nl=nl+1
+    ->fail %if nl>16
+    width(nl)=2
+    width(nl)=4 %if byteinteger(p+1)=70
+    p=p+3
+    number(nl)=expr
+   %finish
+  %finish %else %start
+   d=0
+   x=0
+   %if f<=4 %then %start
+    r=atom
+    comma %unless f=1
+    %if f=0 %or f=3 %then %start
+     x=atom
+     comma %if f=3
+    %finish
+    %if f=1 %and code=240 %then %start
+     x=r
+     r=15
+     code=7
+    %finish
+    y=x
+    d=address(0) %if f=2 %or f=3
+    x=y
+    d=address(1) %if f=4
+   %finish
+   %if f=5 %then %start
+    r=code
+    code=71
+    d=address(1)
+   %finish
+   q=r*16+x
+   %if f=6 %or f=8 %then %start
+    d=address(0) %if f=6
+    d=address(2) %if f=8
+    q=x
+    comma
+    %if f=8 %then %start
+     y=address(0)
+     store(pc+4,2,y)
+    %finish %else %start
+     %if ch=88 %then %start
+      p=p+2
+      q=hex
+      p=p+1
+     %finish %else q=expr
+    %finish
+   %finish
+   ->fail %if ch>32
+   byteinteger(out+pc)=code
+   byteinteger(out+pc+1)=q
+   store(pc+2,2,d) %if sz>2
+  %finish
+  pc=pc+sz
+next:
+  ->fail %if bad#0 %or pc<0 %or pc>4096
+  p=stop+1
+ %repeat
+%repeat
+integer(out-4)=pc
+fail:
+%end
+%endoffile

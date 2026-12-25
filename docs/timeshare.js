@@ -553,6 +553,7 @@ export class TimeShare {
             // command storage. File pages and interpreter state remain read-only.
             if (job.commandFrame)
                 cpu.paging.writable = (at) => (at >= commandStart && at < base) ||
+                    (at >= base + 900 && at < base + 932) ||
                     (at >= 32768 && at < 65536) ||
                     (at >= 1440 && at < 3000) ||
                     (at >= 3272 && at < 3312) ||

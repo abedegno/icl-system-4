@@ -63,6 +63,25 @@ Try `CAT`, reload the page, log in and try it again. The installed interpreter i
 
 [How the guest replaces its interpreter](EMAS.md#replacing-the-interpreter) describes the boot checks and the parts still handled by the browser.
 
+### Rebuild and boot the system volume
+
+After installing BCI, expand **Rebuild the system volume** and choose **Load system sources**. Keep a working two-segment `IMP918` in your directory. The four sources and three objects need seven more free segments.
+
+Choose **Build and boot volume**. The terminal runs the following commands, replacing the three named objects.
+
+```text
+IMP ASSMINS,ASSMINO
+IMP SYSGENS,SYSGENO
+IMP CALLS,CALLO
+SYSGEN()
+```
+
+SYSGEN assembles the original [MINPERM listing](docs/minperms.txt) and prepares a new system directory and four files. The button then boots a fresh terminal from the result. Running `SYSGEN()` by hand only stages the volume. After the boot, reload the page and try `IMP SUM,OBJ` and `RUN OBJ`. If you changed the interpreter alias earlier, `CAT` should still work.
+
+**Restore packaged system** returns to the supplied volume with your user files intact. The [recovery link](https://abedegno.github.io/icl-system-4/terminal.html#rescue) also bypasses a saved system volume.
+
+The [system generation notes](EMAS.md#generating-a-system-volume) describe the parts inherited from the running system. To include your own build of IMP 9/18 as the recovery compiler, follow the next section first.
+
 ### Rebuild the compiler at the terminal
 
 Log in, expand **Rebuild IMP from source** and select **Load IMP918S**. This checks and saves the 395,243-byte [archived source](docs/imp918s.txt). The source needs seven free segments and the new compiler needs two. On a fresh volume, enter

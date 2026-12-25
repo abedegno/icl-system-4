@@ -231,7 +231,7 @@ The host mounts the low-page bootstrap, Director service code, directory and bac
 | `#BCI` | Supplies the interpreter and its libraries. The System 4 loader installs the sections, applies relocations, binds references and enters MAIN. |
 | `#IMP918` | Supplies a recovery compiler on demand if the user volume has no IMP918. |
 
-The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES. A browser snapshot includes only the optional replacement for `#BCI` alongside the user files. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
+The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES. Alongside user files, the browser can save a generated volume as `#SYS` and a later interpreter installation as `#BCI`. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
 
 The interpreter acknowledges operation 10 at decimal 1520. Missing boot files, mismatched names or failure to reach the interpreter prevent a successful boot. Only after the interpreter returns does the terminal execute SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
 
@@ -248,6 +248,25 @@ After invalidating cached commands, the host requests operation 11. [System 4 Us
 The host keeps a snapshot before activation. It checks the boot acknowledgement, runs FILES and checks that the replacement can parse INSTALL. Failure restarts the terminal from the snapshot, including any previous replacement. These checks cannot establish that every command works. On success the browser saves the complete guest file as a separate snapshot entry. Reloading mounts it over the packaged file before boot. The packaged volume remains available for recovery.
 
 `npm run verify:bci` runs the [replacement test](verify-bci.mjs) with the eleven host helpers disabled by the cold boot test. It changes DIR to CAT, installs the interpreter, reloads it and rebuilds it again. Both builds produced the same 18,312 bytes. The test also breaks the boot acknowledgement, checks rollback and runs SUM before and after restoring the packaged interpreter.
+
+### Generating a system volume
+
+The [assembler](docs/assmins.txt) and [SYSGEN](docs/sysgens.txt) are new IMP programs. IMP 9/18 compiles them as external routines. They run together in job 1. The assembler reads [P. Stephens’s MINPERM for SIM2](docs/minperms.txt) directly from the guest directory. The file retains the digest of the [Edinburgh archive copy](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/minperms.txt).
+
+ASSMIN implements the 49 instruction mnemonics used here with formats and opcodes from the EMAS ASSS tables. The first pass lays out storage, symbols and the literal pool. The second selects base registers and emits instructions and constants. Its scope is this listing, including its four literals and particular floating-point constants. It has limited diagnostics for edits. The 2,936 bytes before port changes match the [offline assembler](src/usercode.ts) output. The resident command can now use MINPERM P13 for local arrays. The host saves and restores the descriptor scratch space and stack limit around each command.
+
+SYSGEN writes 120 directory bytes at 1,399,880 and a 211,968-byte extent at 1,400,000 in command storage. The terminal flushes cached commands before using that space. The boot addresses in the directory refer to the final locations starting at 1,754,112.
+
+| File | Built by SYSGEN |
+| --- | --- |
+| `#PERM` | Places the assembled listing in the command, program and two compiler environments. Applies the port’s entry, return and output instructions. Retains the loader, support routines and data beyond the listing from the running volume. |
+| `#CALL` | Converts the compiled [four-statement caller](docs/calls.txt) to loader format. The conversion assumes this specific section layout and five links. It zeroes the unused byte following the counted I#PERM name that held an A in the packaged file. |
+| `#BCI` | Takes the installed guest-linked interpreter and libraries. |
+| `#IMP918` | Copies both backing segments up to the end of the user’s IMP918 program file, following its directory chain. |
+
+The browser mounts the generated directory and extent in a fresh machine. It still supplies the low-page bootstrap, Director service code, supervisor, devices and blank user slots. The trial machine boots through the normal System 4 loader, restores user files, executes FILES and parses an IMP command. The browser compares the user files before switching machines. Assembly or trial boot failure leaves the previous machine mounted. An independent packaged volume remains available for recovery.
+
+[`npm run verify:system`](verify-system.mjs) checks the assembled bytes, the four files and the directory with the eleven host shortcuts disabled. It reloads the snapshot and generates a second identical volume, removes the user compiler and runs SUM using the recovery compiler. A separate test changes the branch on line 15 to an unknown mnemonic and checks that the old volume survives.
 
 ### Basic Command Interpreter
 

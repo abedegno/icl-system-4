@@ -1,0 +1,137 @@
+! Construct a separate terminal volume in command storage.
+%externalroutine sysgen(%string(255) args)
+%externalroutinespec assmin(%integer src,out)
+%constinteger dir=1399880,disk=1400000,min=1300000,first=1754112
+%integer i,k,p,q,old,new,src,caller,compiler,next,n,bci
+%integerfn slot(%string(8) name,%integer kind)
+ %integer j
+ %cycle j=8192,24,10088
+  %result=j %if string(j)=name %and byteinteger(j+15)=kind
+ %repeat
+ %result=0
+%end
+%routine copy(%integer to,from,len)
+ %while len>0 %cycle
+  integer(to)=integer(from)
+  from=from+4
+  to=to+4
+  len=len-4
+ %repeat
+%end
+%routine entry(%integer j,addr,len,%string(8) name)
+ %integer e,h
+ e=dir+j*24
+ h=disk+addr-first
+ string(e)=name
+ integer(e+16)=16
+ integer(e+20)=addr
+ %return %if j=3
+ string(h)=name
+ integer(h+12)=len
+%end
+integer(dir-4)=0
+src=slot("MINPERMS",83)
+caller=slot("CALLO",79)
+compiler=slot("IMP918",79)
+->missing %if src=0 %or caller=0 %or compiler=0
+src=integer(src+20)
+->missing %unless 1<integer(src)<=65536
+assmin(src,min)
+%if integer(min-4)#2936 %then %start
+ %if integer(min-4)<0 %then %start
+  printstring("MINPERM assembly failed at line")
+  write(-integer(min-4),1)
+ %finish %else printstring("Incompatible MINPERM size")
+ %return
+%finish
+%cycle i=dir,4,disk+211964
+ integer(i)=0
+%repeat
+! Replace the MINPERM listing in all four runtime environments.
+! Retain the port's entry, exit and BETA handoff and the support code.
+entry(0,first,33280,"#PERM")
+%cycle i=0,1,3
+ k=0
+ k=8704+(i-1)*8192 %if i>0
+ old=first+16+k
+ new=disk+16+k
+ copy(new,min,2936)
+ ! Port entry SVC 253, command return and output handoff.
+ %if i=0 %then %start
+  integer(new)=x'0AFD47F0'
+  byteinteger(new+4)=13
+  byteinteger(new+5)=172
+ %finish
+ integer(new+40)=x'47F00DAC'
+ integer(new+40)=x'47F00000' %if i=0
+ integer(new+40)=x'0A02C230' %if i=1
+ integer(new+476)=x'47F00C1C'
+ copy(new+2936,old+2936,8192-2936)
+%repeat
+copy(disk+8208,first+8208,512)
+! CALLO is the four-statement dynamic command caller. Repack its
+! code, globals, shared section and five links for the BCI loader.
+p=integer(caller+20)
+->shape %if integer(p)#384
+->shape %if integer(p+8)#80
+->shape %if integer(p+12)#288
+->shape %if integer(p+88)#128
+->shape %if integer(p+92)#56
+->shape %if string(p+228)#"BCICALL"
+->shape %if string(p+268)#"I#PERM"
+entry(1,1787648,352,"#CALL")
+q=disk+1787648-first+16
+integer(q)=344
+integer(q+4)=236
+integer(q+8)=56
+integer(q+12)=128
+integer(q+20)=8
+integer(q+28)=5
+integer(q+32)=1
+copy(q+40,p+16,56)
+copy(q+96,p+80,128)
+copy(q+224,p+72,8)
+integer(q+232)=13
+integer(q+240)=integer(p+240)
+string(q+244)="BCICALL"
+copy(q+256,p+356,12)
+copy(q+280,p+372,12)
+integer(q+304)=12
+integer(q+312)=integer(p+280)
+string(q+316)="I#PERM"
+integer(q+328)=16
+integer(q+336)=integer(p+312)
+! Copy the active guest-linked BCI, excluding unused space.
+bci=1788416
+n=integer(bci+12)
+->install %if integer(bci+8)#1
+->install %unless 0<n<=46080
+entry(2,bci,n,"#BCI")
+q=disk+bci-first
+integer(q+8)=1
+copy(q+16,bci+16,n)
+! The recovery compiler comes from the user file, including its link records.
+p=integer(compiler+20)
+next=integer(compiler+8)&65535
+n=integer(p)
+->missing %unless 65536<n<=131072
+->missing %unless 8192<=next<=10088
+entry(3,1835008,n,"#IMP918")
+integer(dir+80)=10208
+byteinteger(dir+87)=79
+integer(dir+88)=32
+byteinteger(dir+105)=1
+integer(dir+116)=1900544
+q=disk+1835008-first
+copy(q,p,65536)
+copy(q+65536,integer(next+20),n-65536)
+integer(dir-4)=1
+printstring("SYSGEN complete")
+%return
+missing:printstring("Need MINPERMS, CALLO and a two-segment IMP918")
+%return
+shape:printstring("Incompatible command caller")
+%return
+install:printstring("Install BCIO first")
+%end
+%endoffile

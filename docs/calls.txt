@@ -1,0 +1,4 @@
+%begin
+%dynamicroutinespec BCICALL(%string(255) argument)
+BCICALL(string(2048))
+%endofprogram

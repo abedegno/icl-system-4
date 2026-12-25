@@ -2429,3 +2429,18 @@ test('BCI source import protects existing files and rescue bypasses a damaged in
   assert.equal(t.snapshot(),before);
   assert.equal(await t.line('DIR'),await t.line('FILES'));
 });
+
+test('system source import protects existing objects and rescue ignores both boot overrides',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  t.director.saveSource('CALLO','keep this file');
+  const before=t.snapshot();
+  assert.throws(()=>t.importSystemSources({}),/already exist for CALL/);
+  assert.equal(t.snapshot(),before);
+  const damaged=JSON.stringify([...JSON.parse(before),['#SYS','VAAAA'],['#BCI','BAAAA']]);
+  assert.throws(()=>new Terminal(damaged),/system volume length/);
+  assert.equal(new Terminal(damaged,true).snapshot(),before);
+  await assert.rejects(t.bootSystem(),/Missing SYSGEN/);
+  assert.equal(t.snapshot(),before);
+});

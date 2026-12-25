@@ -1,5 +1,5 @@
-import { sourceLimit } from './director.js?v=97d30cc66be4';
-import { Terminal, banner, interpreterCommands } from './terminal.js?v=771a0d7c2766';
+import { sourceLimit } from './director.js?v=57879c49fe37';
+import { Terminal, banner, interpreterCommands, systemSources, systemCommands, } from './terminal.js?v=4b444f69c29d';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -36,7 +36,7 @@ let directory = [];
 function refresh(image) {
     const files = JSON.parse(image);
     directory = files
-        .filter(([name]) => name !== '#BCI')
+        .filter(([name]) => !name.startsWith('#'))
         .map(([name, raw]) => name.padEnd(10) + (raw[0] === 'S' ? 'SOURCE' : 'OBJECT'));
 }
 refresh(saved && canSave ? saved : term.snapshot());
@@ -88,6 +88,21 @@ function render() {
     el('bci-state').textContent = term.customInterpreter
         ? 'Guest-built #BCI active'
         : 'Packaged #BCI active';
+    button('sys-source').disabled =
+        !ready ||
+            systemSources.some((name) => names.includes(name)) ||
+            systemCommands.some((cmd) => names.includes(cmd.split(',')[1]));
+    button('sys-build').disabled =
+        !ready ||
+            !term.customInterpreter ||
+            !names.includes('IMP918') ||
+            systemSources.some((name) => !names.includes(name));
+    el('sys-state').textContent = term.guestVolume
+        ? 'Guest-built volume active'
+        : 'Packaged volume active';
+    button('bci-restore').textContent = term.guestVolume
+        ? 'Restore packaged system'
+        : 'Restore packaged BCI';
     el('owner').textContent = connected ? 'GUEST1' : '';
     el('directory').textContent = connected
         ? directory.join('\n') || 'No files'
@@ -246,11 +261,47 @@ function maintenance(action) {
         line.focus();
     }
 }
+async function systemWork(load) {
+    if (busy)
+        return;
+    busy = true;
+    render();
+    try {
+        if (load) {
+            const files = await Promise.all(systemSources.map(async (name) => {
+                const r = await fetch('./' + name.toLowerCase() + '.txt');
+                if (!r.ok)
+                    throw Error('Cannot load ' + name);
+                return [name, await r.text()];
+            }));
+            print(term.importSystemSources(Object.fromEntries(files)));
+        }
+        else {
+            for (const command of systemCommands)
+                await send(command);
+            print(': SYSGEN()');
+            const boot = term.bootSystem();
+            render();
+            print(await boot);
+        }
+        store();
+    }
+    catch (e) {
+        print('? ' + (e instanceof Error ? e.message : String(e)));
+    }
+    finally {
+        busy = false;
+        render();
+        line.focus();
+    }
+}
+button('sys-source').onclick = () => void systemWork(true);
+button('sys-build').onclick = () => void systemWork(false);
 button('bci-source').onclick = () => maintenance(() => term.importInterpreterSources());
 button('bci-build').onclick = () => void submit(interpreterCommands);
 button('bci-restore').onclick = () => maintenance(() => {
     term.restoreInterpreter();
-    return 'Packaged #BCI restored';
+    return 'Packaged system restored';
 });
 button('demo').onclick = () => {
     const names = directory.map((s) => s.slice(0, 8).trim());

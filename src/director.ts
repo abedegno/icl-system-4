@@ -1,8 +1,9 @@
 import { reportTo } from './compiler-port.js';
 import { workspace, loaderObject, type CompilerOutput } from './program-file.js';
-import { origin, unpack } from './imp-object.js';
+import { base, origin, unpack } from './imp-object.js';
 import { TimeShare, type Process } from './timeshare.js';
 import {
+  index,
   editor,
   count,
   list,
@@ -39,7 +40,7 @@ export function simple(name: string) {
   return n;
 }
 // A replacement is a complete guest load module, including its file header.
-// Only the reserved #BCI extent may be overlaid by a browser snapshot.
+// A separate interpreter installation overrides just the #BCI extent.
 const bciCapacity = 16 + 180 * 256;
 function checkInterpreter(bytes: Uint8Array) {
   if (
@@ -53,6 +54,46 @@ function checkInterpreter(bytes: Uint8Array) {
   if (header.getUint32(8) !== 1 || header.getUint32(12) !== bytes.length - 16)
     throw Error('Invalid interpreter header');
 }
+// SYSGEN writes five directory slots followed by the extent up to segment 30.
+const firstFile = 1754112,
+  directory = index + 24 * count,
+  directorySize = 5 * 24;
+const volumeSize = directorySize + 30 * segment - firstFile;
+const staging = 1400000 - directorySize;
+function mountSystem(space: Uint8Array, encoded: string) {
+  if (encoded.length !== 4 * Math.ceil(volumeSize / 3)) throw Error('Invalid system volume length');
+  const bytes = unpack(encoded);
+  if (bytes.length !== volumeSize) throw Error('Truncated system volume');
+  space.set(bytes.subarray(0, directorySize), directory);
+  space.set(bytes.subarray(directorySize), firstFile);
+  const v = new DataView(space.buffer);
+  const files = ['#PERM', '#CALL', '#BCI', '#IMP918'];
+  for (const [i, addr] of [firstFile, 1787648, volume.bciAt, 28 * segment].entries()) {
+    const e = directory + i * 24;
+    if (
+      text.decode(space.subarray(e + 1, e + 1 + space[e])) !== files[i] ||
+      v.getUint32(e + 20) !== addr ||
+      v.getUint32(e + 16) !== (i === 3 ? 32 : 16)
+    )
+      throw Error('Invalid system directory');
+    if (i < 3 && !space.subarray(e, e + 9).every((b, j) => b === space[addr + j]))
+      throw Error('Invalid system file name');
+  }
+  if (
+    v.getUint32(firstFile + 12) !== 33280 ||
+    v.getUint32(1787648 + 12) !== 352 ||
+    v.getUint32(directory + 80) !== directory + 96 ||
+    space[directory + 87] !== 79 ||
+    space[directory + 105] !== 1 ||
+    v.getUint32(directory + 116) !== 29 * segment ||
+    v.getUint32(28 * segment) <= segment ||
+    v.getUint32(28 * segment) > 2 * segment
+  )
+    throw Error('Invalid system file layout');
+  checkInterpreter(
+    space.subarray(volume.bciAt, volume.bciAt + 16 + v.getUint32(volume.bciAt + 12)),
+  );
+}
 export class Director {
   readonly process: Process;
 
@@ -64,9 +105,18 @@ export class Director {
     readonly system = new TimeShare(512, 24, 64),
     userBlocks: [number, string][] = [],
     interpreter?: string,
+    systemImage?: string,
   ) {
     const space = new Uint8Array(128 * segment);
-    for (const [at, data] of [...volume.blocks, ...userBlocks]) space.set(unpack(data), at);
+    for (const [at, data] of volume.blocks) {
+      if (systemImage === undefined || at === 0) space.set(unpack(data), at);
+    }
+    if (systemImage !== undefined) {
+      const v = new DataView(space.buffer);
+      for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
+      mountSystem(space, systemImage);
+    }
+    for (const [at, data] of userBlocks) space.set(unpack(data), at);
     if (interpreter !== undefined) {
       const bytes = unpack(interpreter);
       checkInterpreter(bytes);
@@ -90,6 +140,26 @@ export class Director {
     const notice = new DataView(this.get(loc('NOTICE'), 8).buffer);
     return { id: notice.getUint32(0), outcome: notice.getUint32(4) };
   }
+  async generateSystem(run: (job: Process) => Promise<void>) {
+    // The generator borrows upper command storage. Drop cached commands
+    // before using it and never leave those pages registered as code.
+    this.forgetCommands();
+    this.put(staging - 4, new Uint8Array(4));
+    try {
+      const request = this.interpret('SYSGEN()');
+      if (request.job !== 242 || request.name !== 'SYSGEN') throw Error('Missing SYSGEN command');
+      const output = await this.invoke(request.name, request.input, run);
+      if (new DataView(this.get(staging - 4, 4).buffer).getUint32(0) !== 1)
+        throw Error(output || 'SYSGEN failed');
+      const bytes = this.get(staging, volumeSize);
+      let raw = '';
+      for (let i = 0; i < bytes.length; i += 32768)
+        raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(raw);
+    } finally {
+      this.forgetCommands();
+    }
+  }
   activateInterpreter() {
     this.forgetCommands();
     this.enter(11);
@@ -108,6 +178,9 @@ export class Director {
     let address = new DataView(this.get(loc('CACHED'), 4).buffer).getUint32(0);
     const hot = address !== 0;
     if (!address) address = this.buildProgram(name);
+    // MINPERM P13 needs temporary array descriptors and a command stack ceiling.
+    const scratch = this.get(base + 900, 44);
+    this.put(base + 940, Uint8Array.of(0, 1, 0, 0));
     const saved = this.get(0, 4096);
     const page = this.get(4096, 4096);
     const view = new DataView(page.buffer);
@@ -121,6 +194,7 @@ export class Director {
       return output;
     } finally {
       this.put(0, saved);
+      this.put(base + 900, scratch);
       if (!completed) this.forgetCommands();
     }
   }

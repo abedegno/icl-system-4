@@ -1,5 +1,5 @@
-import { Director, simple, sourceLimit } from './director.js?v=97d30cc66be4';
-import { TimeShare, outcomes } from './timeshare.js?v=ccdfb9517acf';
+import { Director, simple, sourceLimit } from './director.js?v=57879c49fe37';
+import { TimeShare, outcomes } from './timeshare.js?v=a5ef81e093ae';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { checkCompilerSource } from './imp-self.js?v=055c8f7306c7';
 import { bciSource } from './bci.js?v=3c0917f0723e';
@@ -19,6 +19,8 @@ const sources = {
 export const interpreterCommands = Object.keys(sources)
     .map((key) => 'IMP ' + key + 'S,' + key + 'O')
     .concat('INSTALL BCIO');
+export const systemSources = ['MINPERMS', 'ASSMINS', 'SYSGENS', 'CALLS'];
+export const systemCommands = ['IMP ASSMINS,ASSMINO', 'IMP SYSGENS,SYSGENO', 'IMP CALLS,CALLO'];
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 FILES                  List files
@@ -45,6 +47,10 @@ function decodeLegacy(raw) {
 export class Terminal {
     machine;
     installed;
+    systemImage;
+    get guestVolume() {
+        return this.systemImage !== undefined;
+    }
     get director() {
         return this.machine;
     }
@@ -52,7 +58,7 @@ export class Terminal {
         return this.machine.system;
     }
     get customInterpreter() {
-        return this.installed !== undefined;
+        return this.installed !== undefined || this.guestVolume;
     }
     phase = 'name';
     editing = '';
@@ -73,7 +79,15 @@ export class Terminal {
                 this.installed = image.slice(1);
             }
         }
-        this.machine = new Director(new TimeShare(2048, 48, 64), volume === undefined ? factory : [], this.installed);
+        if (Array.isArray(files) && files.at(-1)?.[0] === '#SYS') {
+            const [, image] = files.pop();
+            if (!packaged) {
+                if (typeof image !== 'string' || image[0] !== 'V')
+                    throw Error('Invalid system snapshot');
+                this.systemImage = image.slice(1);
+            }
+        }
+        this.machine = new Director(new TimeShare(2048, 48, 64), volume === undefined ? factory : [], this.installed, this.systemImage);
         if (!Array.isArray(files) || files.length > 80)
             throw Error('Invalid volume');
         for (const entry of files) {
@@ -103,17 +117,24 @@ export class Terminal {
         return result;
     }
     importInterpreterSources() {
+        return this.importSources(Object.fromEntries(Object.entries(sources).map(([key, value]) => [key + 'S', value])), 'BCI');
+    }
+    importSystemSources(files) {
+        return this.importSources(Object.fromEntries(systemSources.map((k) => [k, files[k]])), 'System');
+    }
+    importSources(files, project) {
         if (this.phase !== 'command' || this.active)
             throw Error('Wait for the command prompt');
         const names = this.director.files(), added = [];
-        for (const key of Object.keys(sources)) {
-            if (names.includes(key + 'S') || names.includes(key + 'O'))
-                throw Error('BCI build files already exist for ' + key);
+        for (const source of Object.keys(files)) {
+            const key = source.slice(0, -1);
+            if (names.includes(source) || (source !== 'MINPERMS' && names.includes(key + 'O')))
+                throw Error(project + ' build files already exist for ' + key);
         }
         try {
-            for (const [key, source] of Object.entries(sources)) {
-                this.director.saveSource(key + 'S', source);
-                added.push(key + 'S');
+            for (const [key, source] of Object.entries(files)) {
+                this.director.saveSource(key, source);
+                added.push(key);
             }
         }
         catch (error) {
@@ -126,15 +147,37 @@ export class Terminal {
     }
     snapshot(includeBoot = true) {
         const files = this.director.files().map((name) => [name, this.director.read(name, true)]);
+        if (includeBoot && this.systemImage !== undefined)
+            files.push(['#SYS', 'V' + this.systemImage]);
         if (includeBoot && this.installed !== undefined)
             files.push(['#BCI', 'B' + this.installed]);
         return JSON.stringify(files);
     }
     recover(snapshot) {
         const restored = new Terminal(snapshot);
+        this.adopt(restored);
+    }
+    adopt(restored) {
+        this.systemImage = restored.systemImage;
         this.machine = restored.director;
         this.installed = restored.installed;
         this.last = undefined;
+    }
+    async bootSystem() {
+        if (this.phase !== 'command' || this.active)
+            throw Error('Wait for the command prompt');
+        const image = await this.director.generateSystem((job) => this.run(job));
+        const files = JSON.parse(this.snapshot(false));
+        const trial = new Terminal(JSON.stringify([...files, ['#SYS', 'V' + image]]));
+        const result = trial.director.interpret('FILES');
+        if (!result.handled ||
+            result.action !== 'FILES' ||
+            trial.director.command('IMP SUM,OBJ') !== 'IMP' ||
+            trial.snapshot(false) !== JSON.stringify(files))
+            throw Error('System volume boot check failed');
+        this.adopt(trial);
+        this.revision++;
+        return 'Booted guest system volume · MINPERM, #CALL, #BCI and #IMP918';
     }
     restoreInterpreter() {
         if (this.phase !== 'command' || this.active)
@@ -242,6 +285,8 @@ export class Terminal {
         }
         if (!cmd)
             return '';
+        if (/^SYSGEN(?:\s|\(|$)/.test(cmd))
+            d.forgetCommands();
         const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, } = d.interpret(line);
         if (install && action === 'INSTALL')
             return this.replaceInterpreter(name);

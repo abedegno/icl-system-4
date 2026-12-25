@@ -4,7 +4,8 @@ import { ActiveStore } from './storage.js';
 import { flags, StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
-import { base, type ImpObject } from './imp-object.js';
+import { loader, type LinkedObject } from './linkage.js';
+import { base, origin } from './imp-object.js';
 import { frameMap, statsOffset, staging } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
 
@@ -39,6 +40,7 @@ export class Process {
   readonly terminal = new Uint8Array(pageSize);
 
   memory: Uint8Array;
+  missingEntry = -1;
   compiler?: Task;
   result?: ReturnType<Task['finish']>;
   get output() {
@@ -50,7 +52,7 @@ export class Process {
   constructor(
     readonly id: number,
     readonly name: string,
-    source: string | Uint8Array | ImpObject | ResidentImage,
+    source: string | Uint8Array | LinkedObject | ResidentImage,
     input: string,
     pagedCompiler: boolean,
   ) {
@@ -64,8 +66,10 @@ export class Process {
       this.terminal.set(source.services);
       return;
     }
-    if (typeof source === 'object' && 'sections' in source) this.memory = programMemory(source);
-    else if (pagedCompiler || typeof source !== 'string') {
+    if (typeof source === 'object' && 'sections' in source) {
+      if (source.libraries) this.missingEntry = origin + loader.symbols.get('MISSING')!;
+      this.memory = programMemory(source);
+    } else if (pagedCompiler || typeof source !== 'string') {
       this.compiler = compilerTask(source);
       this.memory = this.compiler.memory;
     } else this.memory = programMemory(compile918(source));
@@ -303,7 +307,7 @@ export class TimeShare {
     this.log('#' + job.id + ' rebuilding IMP 9/18');
     return job;
   }
-  submit(name: string, source: string | ImpObject, input = '', pagedCompiler = false) {
+  submit(name: string, source: string | LinkedObject, input = '', pagedCompiler = false) {
     const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(job);
     this.jobs.push(job);
@@ -443,6 +447,8 @@ export class TimeShare {
           cpu.pc === dirVirtual + support.symbols.get('FAIL')!
         )
           throw Error('Director request failed or stream exhausted');
+        if (cpu.state === 1 && cpu.pc === job.missingEntry)
+          throw Error('Unresolved dynamic routine');
         if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
           throw Error('Unsupported compiler service');
         if (cpu.state === 1 && disk?.pending && disk.due(cpu.steps)) this.completeIO(false);

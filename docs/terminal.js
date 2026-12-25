@@ -1,5 +1,6 @@
-import { Director, simple } from './director.js?v=890e621dd5c8';
-import { TimeShare } from './timeshare.js?v=b9eb273c45a0';
+import { commandCaller } from './linkage.js?v=b5301f1d4449';
+import { Director, simple } from './director.js?v=2584eec9c4f5';
+import { TimeShare } from './timeshare.js?v=1489b3c6053f';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -10,6 +11,7 @@ EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
 IMP source,object      Compile and save
 RUN object [input]     Load and execute
+name(argument)         Call a compiled external routine
 RENAME old,new         Change a file name
 DESTROY name           Delete a file
 LOGOFF                 End this session`;
@@ -32,6 +34,9 @@ function decode(raw) {
         sections: sections.map((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
         links,
     };
+}
+function entries(object) {
+    return object.links.filter((l) => l.kind === 11).map((l) => l.name);
 }
 export class Terminal {
     system = new TimeShare(512, 24, 64);
@@ -60,7 +65,7 @@ export class Terminal {
                 typeof entry[1] !== 'string' ||
                 !['S', 'O'].includes(entry[1][0]))
                 throw Error('Invalid volume entry');
-            this.director.write(simple(entry[0]), entry[1]);
+            this.director.write(simple(entry[0]), entry[1], entry[1][0] === 'O' ? entries(decode(entry[1])) : []);
         }
     }
     snapshot() {
@@ -77,6 +82,34 @@ export class Terminal {
         if (raw[0] !== 'S')
             throw Error('Source file required');
         return raw.slice(1);
+    }
+    // Director resolves each user reference. Collect each file once even
+    // when two routines import each other. P1 does the actual relocation.
+    link(main, selected) {
+        const modules = new Map();
+        const pending = [main];
+        for (const object of pending) {
+            for (const { kind, name } of object.links) {
+                if ((kind !== 12 && kind !== 13) || name === 'I#PERM' || name === 'S#IOCP')
+                    continue;
+                if (name.includes('#'))
+                    throw Error('Unsupported IMP ' + name);
+                const key = selected ?? this.director.resolve(name, kind === 13);
+                if (!key)
+                    continue;
+                selected = undefined;
+                if (modules.has(key))
+                    continue;
+                const library = decode(this.director.read(key));
+                if (!entries(library).includes(name))
+                    throw Error('Unresolved external ' + name);
+                modules.set(key, library);
+                pending.push(library);
+            }
+        }
+        return modules.size || main.links.some((l) => l.kind === 13)
+            ? { ...main, libraries: [...modules.values()] }
+            : main;
     }
     async run(job) {
         this.active = this.last = job;
@@ -202,7 +235,7 @@ export class Terminal {
                 job.compileOnly = true;
                 await this.run(job);
                 const object = job.result;
-                d.write(target, encode(object));
+                d.write(target, encode(object), entries(object));
                 this.revision++;
                 return (object.count +
                     ' STATEMENTS COMPILED SUCCESSFULLY\n' +
@@ -212,11 +245,21 @@ export class Terminal {
                     ' object bytes');
             }
             case 241: {
-                const job = this.system.submit(name, decode(d.read(name)), input);
+                const object = decode(d.read(name));
+                if (entries(object).length)
+                    throw Error('Invoke the external routine by name');
+                const job = this.system.submit(name, this.link(object), input);
+                await this.run(job);
+                return job.output;
+            }
+            case 242: {
+                const job = this.system.submit(name, this.link(commandCaller(name, input), target));
                 await this.run(job);
                 return job.output;
             }
             default:
+                if (flag === 4)
+                    throw Error('Ambiguous external ' + name);
                 throw Error('Unknown command · type HELP');
         }
     }

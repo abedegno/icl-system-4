@@ -107,12 +107,12 @@ LOG LA 6,24(6)
 MAINENTRY LTR 2,2
  BC 7,FAIL(12)
  LTR 3,3
- BC 7,FAIL(12)
+ BC 7,LINK(12)
  LA 5,5(4)
  C 5,3048(12)
  BC 2,FAIL(12)
- CLI 0(4),4
- BC 7,FAIL(12)
+ CLC 0(5,4),GO(12)
+ BC 7,LINK(12)
  MVC 3096(5,12),0(4)
  BCR 15,15
 OPEN CLI 3000(12),0
@@ -128,7 +128,8 @@ CLOSE LA 5,24
  MVC 3072(24,12),0(4)
  MVI 3000(12),2
  BCR 15,15
-FAIL IDL 0(0),0`);
+FAIL IDL 0(0),0
+GO DC X'045323474F'`);
   assert.ok(code.bytes.length < 3000);
   return Buffer.from(code.bytes.slice(2048)).toString('base64');
 }

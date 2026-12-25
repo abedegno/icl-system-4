@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="terminal-panel.js?v=a3f9826eb40c"></script>
+  <script type="module" src="terminal-panel.js?v=251f62f10883"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -68,6 +68,16 @@
     %printtext 'Hello!'
 %endofprogram</pre
             >
+          </details>
+          <details>
+            <summary>Make your own command</summary>
+            <p>Enter <code>NEW LIB</code> and save this routine.</p>
+            <pre>%externalroutine greet(%string(255) s)
+  %printtext 'Hello '
+  printstring(s)
+%end
+%endoffile</pre>
+            <p>Enter <code>IMP(LIB,OBJ)</code>, then <code>GREET(Edinburgh)</code>.</p>
           </details>
         </section>
         <section>

@@ -1581,3 +1581,93 @@ test('BCI validates operands before requesting a service and preserves the direc
   assert.equal(t.revision,2);
   assert.deepEqual(d.files(),['CHECK','SUM']);
 });
+
+import {loader as externalLoader} from './docs/linkage.js';
+import {objectService} from './imp-lput.mjs';
+import {image as compilerRuntime} from './docs/imp-self-image.js';
+
+const greetingLibrary=`%externalroutine first
+%printtext 'First'
+%end
+%externalroutine greet(%string(255) name)
+%printtext 'Hello '
+printstring(name)
+%end
+%endoffile`;
+
+test('LPUT preserves both external offsets and the packed service matches its Usercode',()=>{
+  const service=Buffer.from(objectService(),'base64');
+  assert.deepEqual(Buffer.from(compilerRuntime.perm,'base64').subarray(2048,2048+service.length),service);
+  const o=compile918(greetingLibrary);
+  const entries=o.links.filter(l=>l.kind===11);
+  assert.deepEqual(entries.map(l=>l.name),['FIRST','GREET']);
+  assert.equal(entries[0].offset,0);
+  assert.ok(entries[1].offset>0 && entries[1].offset<o.bytes.length);
+});
+
+test('BCI finds named routines across rename and reload and rejects ambiguous names',async()=>{
+  let t=new Terminal();
+  for(const s of ['GUEST1','DEMO','NEW LIB',...greetingLibrary.split('\n'),'.END','IMP(LIB,OBJ)'])await t.line(s);
+  assert.equal(await t.line('first()'),'First');
+  assert.equal(await t.line('greet(MiXeD, Ed)'),'Hello MiXeD, Ed');
+  await t.line('RENAME OBJ,LIBRARY');
+  t=new Terminal(t.snapshot());
+  await t.line('guest1');
+  await t.line('DEMO');
+  assert.equal(await t.line('GREET(again)'),'Hello again');
+  await assert.rejects(t.line('RUN LIBRARY'),/by name/);
+  await t.line('IMP LIB,SECOND');
+  await assert.rejects(t.line('GREET(A)'),/Ambiguous/);
+  await t.line('DESTROY LIBRARY');
+  assert.equal(await t.line('GREET(B)'),'Hello B');
+  await t.line('IMP SUM,SECOND');
+  await assert.rejects(t.line('GREET(C)'),/Unknown command/);
+});
+
+test('static and dynamic imports load a second module once and call it twice under paging',()=>{
+  const lib=compile918(greetingLibrary);
+  for(const mode of ['external','dynamic']){
+    const main=compile918(`%begin
+%${mode}routinespec greet(%string(255) s)
+greet("One")
+greet("Two")
+%endofprogram`);
+    const sys=new TimeShare(32,7,4);
+    const job=sys.submit(mode,{...main,libraries:[lib]});
+    const cpu=sys.cpu,step=cpu.step.bind(cpu),trace=[];
+    const marks=new Map(['MAIN','BIND','INSTALL'].map(s=>[impOrigin+externalLoader.symbols.get(s),s]));
+    marks.set(impOrigin+externalLoader.symbols.get('COPY'),'copy');
+    cpu.step=()=>{
+      const mark=cpu.state===1&&marks.get(cpu.pc);
+      step();
+      if(mark&&!cpu.pageFault&&trace.at(-1)!==mark)trace.push(mark);
+    };
+    drain(sys);
+    assert.equal(job.output,'Hello OneHello Two',job.error);
+    assert.ok(job.waits>0 && job.evictions>0);
+    assert.deepEqual(trace,mode==='dynamic'?['copy','MAIN','BIND','copy','INSTALL']:['copy','MAIN']);
+  }
+});
+
+test('missing dynamic routine fails only if invoked',()=>{
+  for(const call of [false,true]){
+    const program=compile918('%begin\n%dynamicroutinespec absent\n'+(call?'absent':'%printtext \'OK\'')+'\n%endofprogram');
+    const sys=new TimeShare(64,10);
+    const j=sys.submit('test',{...program,libraries:[]});
+    drain(sys);
+    if(call)assert.match(j.error,/Unresolved dynamic/);
+    else assert.equal(j.output,'OK');
+  }
+});
+
+test('RUN resolves a stored dynamic import after the calling program was compiled',async()=>{
+  const t=new Terminal();
+  for(const line of ['GUEST1','DEMO','NEW MAIN','%begin',
+    '%dynamicroutinespec greet(%string(255) s)','greet("One")','greet("Two")',
+    '%endofprogram','.END','IMP(MAIN,APP)'])await t.line(line);
+  await assert.rejects(t.line('RUN APP'),/Unresolved dynamic/);
+  for(const line of ['NEW LIB',...greetingLibrary.split('\n'),'.END','IMP LIB,OBJ'])await t.line(line);
+  assert.equal(await t.line('RUN APP'),'Hello OneHello Two');
+  assert.equal(await t.line('GREET('+'z'.repeat(255)+')'),'Hello '+'z'.repeat(255));
+  await assert.rejects(t.line('GREET('+'z'.repeat(256)+')'),/255/);
+});

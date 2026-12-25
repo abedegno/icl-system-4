@@ -1,6 +1,6 @@
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=cd20d19f7791';
 import { Machine } from './machine.js?v=2dbe9982abd0';
-import { image } from './imp-self-image.js?v=2759436380bd';
+import { image } from './imp-self-image.js?v=b28553dd7417';
 import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=d5d6f450fa05';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
@@ -27,8 +27,8 @@ function sourceBytes(source) {
     if (source.length > 16000 || /[^\t\n\r -~]/.test(source))
         throw Error('Use up to 16,000 ASCII characters');
     const lines = source.replace(/\r\n?/g, '\n').trimEnd().split('\n');
-    if (!lines.some((line) => /^\s*%endofprogram\s*$/i.test(line)))
-        throw Error('Missing %ENDOFPROGRAM');
+    if (!lines.some((line) => /^\s*%endof(program|file)\s*$/i.test(line)))
+        throw Error('Missing %ENDOFPROGRAM or %ENDOFFILE');
     return new TextEncoder().encode(lines
         .map((line) => line.replace(/'[^']*'|"[^"]*"|[a-z]+/g, (s) => (/^[a-z]/.test(s) ? s.toUpperCase() : s)))
         .join('\n') + '\n');

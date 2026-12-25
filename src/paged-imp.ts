@@ -1,3 +1,4 @@
+import { stageProgram, type LinkedObject } from './linkage.js';
 import { StateMachine } from './states.js';
 import { compile918, start } from './imp-self.js';
 import { base, origin, gla, frame } from './imp-object.js';
@@ -255,8 +256,10 @@ const directorLines = listing(
   support.instructions.map((x) => x + dirVirtual - entry),
 );
 
-export function programMemory(object: Parameters<typeof start>[0]) {
-  const { cpu: linked } = start(object, 0x200000);
+export function programMemory(object: LinkedObject) {
+  const empty = { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] };
+  const { cpu: linked } = start(object.libraries ? empty : object, 0x200000);
+  if (object.libraries) stageProgram(linked.memory, object);
   const bytes = linked.memory;
   // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
   // with calls through the paged Director. The P6 stop vector branches to 40.

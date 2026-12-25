@@ -1,5 +1,6 @@
+import { stageProgram } from './linkage.js?v=b5301f1d4449';
 import { StateMachine } from './states.js?v=afa6e23e9d9a';
-import { compile918, start } from './imp-self.js?v=cdec191c3319';
+import { compile918, start } from './imp-self.js?v=ddf218cf2225';
 import { base, origin, gla, frame } from './imp-object.js?v=d5d6f450fa05';
 import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
 import { entry, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
@@ -240,7 +241,10 @@ const present = (page, addr) => 0x80000000 | ((page & 15) << 12) | (addr >>> 12)
 const supervisorLines = listing(gate, kernel.instructions.map((x) => x + gateAt - entry));
 const directorLines = listing(director, support.instructions.map((x) => x + dirVirtual - entry));
 export function programMemory(object) {
-    const { cpu: linked } = start(object, 0x200000);
+    const empty = { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] };
+    const { cpu: linked } = start(object.libraries ? empty : object, 0x200000);
+    if (object.libraries)
+        stageProgram(linked.memory, object);
     const bytes = linked.memory;
     // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
     // with calls through the paged Director. The P6 stop vector branches to 40.

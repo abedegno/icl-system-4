@@ -193,11 +193,25 @@ A new request wakes the process through the ordinary P2 queue. The host transfer
 
 ### Basic Command Interpreter
 
-Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The implementation here uses eleven fixed commands and also accepts the terminal’s space-separated shorthand. General external routine lookup remains unimplemented.
+Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
 The browser runs the self-built IMP 9/18 compiler once to prepare the interpreter. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. It builds the service block for FILES (173), RENAME (164) and DESTROY (163). For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
 [The host](src/terminal.ts) handles login, editing and display. It loads files, submits the requested child to the same machine and saves a successful compilation. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+
+### External routine linkage
+
+The [IMP 9/18 source](docs/imp918s.txt) records routine definitions in DEFINE EP (lines 4224–4250) and distinguishes static and dynamic references in GXREF (lines 4057–4077). [LPUT](imp-lput.mjs) now keeps type 11 definitions with their code offsets alongside type 12 and 13 references. The counted name `S#GO` at offset zero still identifies a main program. A file of routines ends with `%endoffile`.
+
+For [the GREET example](README.md#make-your-own-terminal-command), the host indexes the exported names by file slot on save or reload. The guest BCI asks Director to search that index using local service 242. A rename leaves the slot intact. An empty slot is skipped, and a replacement gets a fresh list. Duplicate matches fail. The terminal calls a routine through a small IMP caller in a separate child process. It supplies the text inside the parentheses as one string of up to 255 ASCII characters. A parameterless routine can ignore it. The terminal has no signature information to marshal other types.
+
+[Harry Whitfield’s account of external program linkage](https://history.dcs.ed.ac.uk/archive/docs/EMAS_Linkage/document.html) describes how a caller uses consecutive registers for the code base, global area and entry address. It distinguishes references resolved before entry from those resolved on first call. The [reconstructed loader](src/linkage.ts) follows those conventions. The table formats, addresses and file envelope are local choices.
+
+* Type 12 references receive a three-word descriptor before execution. The generated IMP call loads registers 12–14 and branches through 14 with register 15 as the return link.
+* Type 13 references initially point to a loader record, the symbol table and a System 4 routine called DYNAMIC. On first use it searches by name, saves the caller’s registers and loads any deferred module. It patches the descriptor, restores the call environment and transfers control. Calls through that reference now bypass DYNAMIC. A flag shared by all entries in a module prevents a second copy.
+* The host reads available object files, prepares bounded section and symbol tables, and starts the child. The emulated CPU copies code and data, applies relocation records and binds names. A module with any static reference is loaded eagerly. Dynamic loading here defers installation in the child’s execution area. The browser has already staged the file bytes.
+
+The implementation supports routine linkage, MINPERM and IOCP. External data linkage, shared physical code across processes and the original file format remain outside this reconstruction. [Tests](test.mjs) trace the copy, entry and binding instructions under paging and check that a missing dynamic routine fails only if called.
 
 ### Calling Director
 

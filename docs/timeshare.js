@@ -1,12 +1,13 @@
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=cdec191c3319';
-import { programMemory, supervisor } from './paged-imp.js?v=13c7a1ec6fd3';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=ddf218cf2225';
+import { programMemory, supervisor } from './paged-imp.js?v=43a57685b723';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=afa6e23e9d9a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
 import { processDisc } from './process.js?v=45a1c01c2878';
-import { base } from './imp-object.js?v=d5d6f450fa05';
+import { loader } from './linkage.js?v=b5301f1d4449';
+import { base, origin } from './imp-object.js?v=d5d6f450fa05';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=eb42e879f970';
+import { queue, queueBase, records, stride, q } from './runq.js?v=dc4ba3c63c88';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export class Process {
@@ -34,6 +35,7 @@ export class Process {
     director = false;
     terminal = new Uint8Array(pageSize);
     memory;
+    missingEntry = -1;
     compiler;
     result;
     get output() {
@@ -52,8 +54,11 @@ export class Process {
             this.terminal.set(source.services);
             return;
         }
-        if (typeof source === 'object' && 'sections' in source)
+        if (typeof source === 'object' && 'sections' in source) {
+            if (source.libraries)
+                this.missingEntry = origin + loader.symbols.get('MISSING');
             this.memory = programMemory(source);
+        }
         else if (pagedCompiler || typeof source !== 'string') {
             this.compiler = compilerTask(source);
             this.memory = this.compiler.memory;
@@ -447,6 +452,8 @@ export class TimeShare {
                     cpu.memory[k('ACTIVE')] &&
                     cpu.pc === dirVirtual + support.symbols.get('FAIL'))
                     throw Error('Director request failed or stream exhausted');
+                if (cpu.state === 1 && cpu.pc === job.missingEntry)
+                    throw Error('Unresolved dynamic routine');
                 if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
                     throw Error('Unsupported compiler service');
                 if (cpu.state === 1 && disk?.pending && disk.due(cpu.steps))

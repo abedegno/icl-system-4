@@ -1,12 +1,12 @@
-import { bciSource } from './bci.js?v=e898763225f9';
-import { compile918, start } from './imp-self.js?v=cdec191c3319';
+import { bciSource } from './bci.js?v=85013218cfc8';
+import { compile918, start } from './imp-self.js?v=ddf218cf2225';
 import { origin, frame, base, gla } from './imp-object.js?v=d5d6f450fa05';
-import { TimeShare } from './timeshare.js?v=b9eb273c45a0';
+import { TimeShare } from './timeshare.js?v=1489b3c6053f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
-const count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
+const catalogue = 0x40000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
 const words = [
     'HELP',
     'FILES',
@@ -19,6 +19,7 @@ const words = [
     'RUN',
     'LOGOFF',
     'JOBS',
+    'EXTERNAL',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -62,6 +63,7 @@ PARAM DS 5F
 DIR DC F'${index}'
 LISTING DC F'${list}'
 WINDOW DC F'${windowAt}'
+EXPORTS DC F'${catalogue}'
 OPEN DS F
 MODE DS F
 SECOND DS F
@@ -91,7 +93,9 @@ REL EQU *
  BC 7,FILE
 SUBMIT ST 11,JOB
  B OK
-FILE EQU *
+FILE LA 12,242
+ CR 11,12
+ BC 8,RESOLVE
  LA 12,173
  CR 11,12
  BC 8,NAMES
@@ -120,6 +124,30 @@ LOOK BAL 14,FIND
  CR 11,12
  BC 8,DISCON
  B INVALID
+RESOLVE L 4,DIR
+ L 5,EXPORTS
+ LA 6,${count}
+ SR 7,7
+NEXTFILE CLI 0(4),0
+ BC 8,ADVFILE
+ LR 8,5
+NEXTNAME CLI 0(8),0
+ BC 8,ADVFILE
+ CLC PARAM(9),0(8)
+ BC 7,ADVNAME
+ LTR 7,7
+ BC 7,FOUR
+ LR 7,4
+ADVNAME LA 8,9(8)
+ B NEXTNAME
+ADVFILE LA 4,24(4)
+ LA 5,${slotSize}(5)
+ BCT 6,NEXTFILE
+ LTR 7,7
+ BC 8,TWO
+ MVC PARAM+4(9),0(7)
+ MVC NAMESOUT+9(9),0(7)
+ B SUBMIT
 FIND L 4,DIR
  LA 5,${count}
  SR 6,6
@@ -319,7 +347,7 @@ export class Director {
             name: action === 'FILES' ? '' : name(12),
             target: action === 'FILES' ? '' : name(21),
             job: view.getUint32(4),
-            input: action === 'RUN' ? tail(view.getUint32(8)) : '',
+            input: action === 'RUN' || action === 'EXTERNAL' ? tail(view.getUint32(8)) : '',
             flag: service.getUint16(0) ? service.getUint32(12) : 0,
         };
     }
@@ -354,6 +382,15 @@ export class Director {
         this.note(service);
         return v.getUint32(param);
     }
+    resolve(name, optional = false) {
+        const flag = this.call(242, name);
+        if (flag === 2 && optional)
+            return undefined;
+        if (flag)
+            throw Error((flag === 4 ? 'Ambiguous external ' : 'Unresolved external ') + name);
+        const file = this.get(param + 4, 9);
+        return text.decode(file.slice(1, 1 + file[0]));
+    }
     files() {
         this.call(173);
         return this.listing();
@@ -387,7 +424,16 @@ export class Director {
             this.call(170, name);
         }
     }
-    write(name, content) {
+    write(name, content, exports = []) {
+        // An index slot follows the file through renames. Clear it on every write.
+        const names = new Uint8Array(slotSize);
+        if (exports.length * 9 >= slotSize)
+            throw Error('Too many external entries');
+        exports.forEach((entry, i) => {
+            const bytes = ascii.encode(simple(entry));
+            names[i * 9] = bytes.length;
+            names.set(bytes, i * 9 + 1);
+        });
         const data = ascii.encode(content);
         if (data.length > segment - 4)
             throw Error('File exceeds one segment');
@@ -400,6 +446,8 @@ export class Director {
             new DataView(header.buffer).setUint32(0, data.length);
             this.put(windowAt, header);
             this.put(windowAt + 4, data);
+            const record = new DataView(this.get(loc('OPEN'), 4).buffer).getUint32(0);
+            this.put(catalogue + ((record - index) / 24) * slotSize, names);
         }
         finally {
             this.call(170, name);

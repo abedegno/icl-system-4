@@ -41,6 +41,32 @@ Type `HELP` for the other commands. Edits are local to the browser. The [impleme
 
 Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test checks that the same terminal can read its file after its pages have been evicted.
 
+## Make your own terminal command
+
+Enter `NEW LIB` and save this source.
+
+```imp
+%externalroutine greet(%string(255) s)
+  %printtext 'Hello '
+  printstring(s)
+%end
+%endoffile
+```
+
+Compile it with `IMP(LIB,OBJ)`. Enter `GREET(Edinburgh)` and the terminal prints `Hello Edinburgh`. The command name comes from the routine declaration. Rename the object with `RENAME(OBJ,TOOLS)` and `GREET` still works.
+
+To call the same routine from another program, enter `NEW MAIN` and save the following.
+
+```imp
+%begin
+%dynamicroutinespec greet(%string(255) s)
+greet("One")
+greet("Two")
+%endofprogram
+```
+
+Enter `IMP(MAIN,APP)` and `RUN(APP)`. The [System 4 loader](EMAS.md#external-routine-linkage) loads the routine on the first call. The second goes directly to the same entry. Change `%dynamicroutinespec` to `%externalroutinespec` to load it before the main program starts.
+
 ## Debug an IMP program
 
 Select **Sum of squares** and click line 5 to set a breakpoint. Press **Continue** to stop before the addition. **Step statement** advances to the next mapped statement. **Step** advances one machine instruction. **Finish** runs past breakpoints.

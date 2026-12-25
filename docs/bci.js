@@ -26,7 +26,10 @@ token
 %cycle k=1,1,11
  ->found %if word=verb(k)
 %repeat
-->done
+! Look up an external command only on execution, after built-ins.
+->done %if word="" %or byteinteger(1024)#2
+k=12
+string(parm)=word
 found:
 integer(result)=k
 c=byteinteger(p)
@@ -45,6 +48,11 @@ last=last+1 %while byteinteger(last)#0
  ->syntax %if last=p %or byteinteger(last-1)#41
  last=last-1
  byteinteger(last)=0
+%finish
+%if k=12 %then %start
+ integer(1288)=p
+ byteinteger(dsn)=242
+ ->done
 %finish
 %if k<=2 %or k>=10 %then %start
  ->syntax %if p#last

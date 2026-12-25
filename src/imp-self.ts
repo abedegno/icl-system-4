@@ -45,8 +45,8 @@ function sourceBytes(source: string) {
   if (source.length > 16000 || /[^\t\n\r -~]/.test(source))
     throw Error('Use up to 16,000 ASCII characters');
   const lines = source.replace(/\r\n?/g, '\n').trimEnd().split('\n');
-  if (!lines.some((line) => /^\s*%endofprogram\s*$/i.test(line)))
-    throw Error('Missing %ENDOFPROGRAM');
+  if (!lines.some((line) => /^\s*%endof(program|file)\s*$/i.test(line)))
+    throw Error('Missing %ENDOFPROGRAM or %ENDOFFILE');
   return new TextEncoder().encode(
     lines
       .map((line) =>

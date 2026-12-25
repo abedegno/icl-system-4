@@ -10,6 +10,12 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [guide to the 450-page system specification](EMAP-INDEX.md).
 
+## Share one 4/75 between two terminals
+
+[Open both terminals](https://abedegno.github.io/icl-system-4/multi.html) and choose **Run example**. GUEST1 compiles TEST. GUEST2 lists the source and runs the saved object. Run the program on both terminals at once or cut power during a rename and see which work the machine repeats.
+
+[How it runs](MULTI.md) follows a file request from SVC 254 through resident P2 MAIN and back into the paged IMP Director.
+
 ## Cut the power during a message
 
 [Run the recovery experiment](https://abedegno.github.io/icl-system-4/recovery.html). Two processes communicate through reconstructed Supervisor and Director routines compiled by IMP 9/18. Press **Deliver**, then **Cut power**. Restart from the simulated disc and watch Director resend both requests. Try again after **Save receiver** to see how the receiver avoids counting the same work twice.

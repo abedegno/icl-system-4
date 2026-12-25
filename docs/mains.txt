@@ -12,11 +12,13 @@
 %routine transfer(%integer command)
  integer(s)=command
  %while integer(s)#0 %cycle
+  *BAL_15,2300(12)
  %repeat
 %end
 %routine barrier(%integer stage)
  integer(s+32)=stage
  %while integer(s+36)<stage %cycle
+  *BAL_15,2300(12)
  %repeat
 %end
 %routine move(%integer from,to)
@@ -95,10 +97,70 @@
  taken=0
 %end
 
+! Terminal profile. The two priority lists separate pending service
+! completions from new Director requests. A process can have one of each.
+%routine priority
+ %constinteger blk=196736,out=196768
+ %integer who,dsn,j,where,unit,rank,request
+ %integerarray high,low(1:2)
+ who=integer(s+116)
+ protect(61) %unless 1<=who<=2
+ where=s+256+64*who
+ ! A saved console serial may refer to work already checkpointed.
+ %if integer(where+52)>0 %start
+  integer(where+56)=1
+  integer(where+56)=2 %if integer(where+52)=integer(where+12)
+  integer(where+52)=0
+ %finish
+ %if integer(s+120)=253 %and integer(where+8)>0 %start
+  protect(63) %unless integer(where+8)=integer(where+12)+1
+  integer(where+12)=integer(where+8)
+  integer(where+8)=0
+ %finish
+ high(1)=0
+ low(1)=0
+ %if integer(where)#0 %then high(1)=1
+ %if integer(s+120)=254 %start
+  low(1)=2
+  move(blk,where+16)
+ %finish
+ %cycle rank=1,1,2
+  unit=high(1)
+  unit=low(1) %if rank=2
+  %if unit=1 %start
+   integer(where+4)=integer(where+4)+1
+   integer(where)=0
+  %finish
+  %if unit=2 %start
+   request=where+16
+   dsn=integer(request)>>16
+   integer(where)=dsn
+   integer(s+124)=integer(s+124)+1
+   j=s+2560+4*dsn
+   protect(62) %unless 0<dsn<=255
+   integer(j)=integer(j)+1
+   ! Reuse the per-service FIFO with a private route for each Director.
+   used=0
+   taken=0
+   head(200+who)=0
+   integer(request)=200+who
+   param3(request)
+   wake(200+who,out,1)
+   integer(out)=integer(blk)
+   integer(out+8)=who
+   integer(out+8)=-1 %unless 160<=dsn<=173 %or 240<=dsn<=243
+  %finish
+ %repeat
+%end
+%if integer(s+112)=1 %start
+ priority
+ %stop
+%finish
 discstart
 %if integer(a+12)=1 %start
  %if integer(s+96)#0 %start
   %while integer(s+100)=0 %cycle
+  *BAL_15,2300(12)
   %repeat
   transfer(2+integer(s+96))
  %finish
@@ -110,6 +172,7 @@ head(202)=0
 used=0
 taken=0
 %while integer(s+12)=0 %cycle
+  *BAL_15,2300(12)
 %repeat
 n=integer(s+12)
 protect(16) %unless 1<=n<=2
@@ -122,8 +185,9 @@ integer(s+56)=used
 barrier(1)
 wake(202,inbox,n)
 integer(s+16)=n
-*SVC_251
+*BAL_15,2340(12)
 %while integer(s+20)=0 %cycle
+  *BAL_15,2300(12)
 %repeat
 barrier(2)
 transfer(4)
@@ -139,8 +203,9 @@ wake(201,receipt,n)
 integer(s+24)=n
 wake(201,reply,n)
 integer(s+92)=n
-*SVC_252
+*BAL_15,2372(12)
 %while integer(s+28)=0 %cycle
+  *BAL_15,2300(12)
 %repeat
 transfer(3)
 integer(s+64)=integer(b+12)

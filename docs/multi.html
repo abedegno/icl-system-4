@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Two EMAS terminals</title>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <link rel="stylesheet" href="multi.css?v=9822c9e07e67" />
+  <script type="module" src="multi-panel.js?v=710fa18cc98e"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAS / P2 MAIN</span
+    ><a href="https://github.com/abedegno/icl-system-4/blob/main/MULTI.md">Notes ↗</a>
+  </header>
+  <main>
+    <div class="title">
+      <h1>Two terminals <em>/</em> One 4/75</h1>
+      <nav>
+        <a href="ipl.html">IPL</a><a href="terminal.html">Terminal</a
+        ><a href="recovery.html">Recovery</a
+        ><a href="multi.html" aria-current="page">Multi-access</a>
+      </nav>
+    </div>
+    <p>
+      Try the example or sign in as <strong>GUEST1</strong> and <strong>GUEST2</strong> with the
+      public password <strong>DEMO</strong>. Files are shared for reading. Each guest can change
+      their own files.
+    </p>
+    <div class="rack tools">
+      <button id="play" disabled>Run example</button
+      ><button id="pair" disabled>Run both jobs</button
+      ><button id="power" disabled>Cut power</button>
+      <span id="status" role="status">Compiling resident MAIN and Director…</span>
+    </div>
+    <div class="grid" id="consoles"></div>
+    <template id="tty">
+      <section class="deck">
+        <div class="rack"><strong></strong><span class="mode"></span></div>
+        <pre role="log"></pre>
+        <form>
+          <label></label
+          ><input autocomplete="off" spellcheck="false" autocapitalize="none" /><button>
+            Send
+          </button>
+        </form>
+      </section>
+    </template>
+    <section>
+      <h2>Supervisor <span>Resident P2</span></h2>
+      <div id="meter"></div>
+      <div id="files"></div>
+    </section>
+    <section class="replay">
+      <h2>Interrupt a rename <span>Terminal 1</span></h2>
+      <p>
+        Run the example first. Choose when to lose power. After a reload, MAIN checks the saved
+        request number to decide whether the rename still needs to run.
+      </p>
+      <div class="rack tools">
+        <input
+          id="rename"
+          aria-label="Rename command"
+          value="RENAME TEST,PROOF"
+          spellcheck="false"
+        />
+        <button id="before" disabled>Cut before save</button
+        ><button id="after" disabled>Cut after save</button>
+      </div>
+    </section>
+    <div id="error" role="alert"></div>
+    <p>
+      A power cut reloads this page. The disc and signed-in sessions survive in this tab. Unfinished
+      editor input and console history are lost. The
+      <a href="terminal.html">standalone terminal</a> has a separate volume.
+    </p>
+    <details>
+      <summary>Implementation and disc controls</summary>
+      <p>
+        Read the reconstructed IMP for <a href="mains.txt">MAIN</a> and the
+        <a href="fileswitch.txt">file Director</a>. This experiment models two users and a restart
+        at command boundaries.
+      </p>
+      <button id="fresh">Discard this tab’s multi-access disc…</button>
+    </details>
+  </main>
+</html>

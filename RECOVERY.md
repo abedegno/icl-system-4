@@ -4,7 +4,7 @@
 
 1. Choose **Compile and start**. Edinburgh IMP 9/18 compiles [MAIN](docs/mains.txt) and [Director](docs/directors.txt) on the emulator. The sender saves its outstanding requests and MAIN queues them.
 2. Choose **Deliver**. The receiver has 42 in core and zero on disc.
-3. Choose **Cut power**. The page reloads, discarding the CPU, all three jobs, page tables, message queues and outstanding interrupts. Only the disc image survives in tab storage.
+3. Choose **Cut power**. The page reloads, discarding the CPU, both jobs, page tables, message queues and outstanding interrupts. Only the disc image survives in tab storage.
 4. Choose **Restart from disc** and **Finish**. The sender gets 17 and 42 in REPLIES. Both requests had to run again.
 5. Choose **New disc** and repeat, this time pressing **Save receiver** before cutting power. The sender still has two unconfirmed requests. The receiver has already saved 42. Check that it recognises two repeats and returns both earlier answers.
 
@@ -34,7 +34,7 @@ The [1971 reference manual][svc] describes passing parameters through four float
 
 ## What runs where
 
-The existing System 4 scheduler runs two paged jobs, each with its own copy of Director and a small application. A third paged job runs the reconstructed MAIN services in IMP. All three run in P1. The [experimental P3 extension](src/recovery.ts) handles blocking, signalling and entry to the register gate. P2 saves and restores contexts and manages the runnable list. A signal arriving before a wait is remembered. The test inspects the queue while only MAIN is runnable.
+The existing System 4 scheduler runs two paged jobs, each with its own copy of Director and a small application. The two jobs run in P1. [MAIN](docs/mains.txt) runs in non-paged P2 with its own stack, storage key and saved registers. It enters before the scheduler chooses another job. The [experimental P3 extension](src/recovery.ts) handles blocking and entry to the register gate. P2 saves and restores contexts and manages the runnable list. A signal arriving before a wait is remembered. The test observes an empty run queue while both processes sleep. MAIN can still run and wake them.
 
 The IMP programs manage the service lists, request serials, confirmations, replay decisions, file updates and permission checks. The receiver keeps the serial, value and running result together. If a serial is repeated, it verifies the value and returns the earlier result. This is our application’s solution to repeated delivery. The specification does not establish that every EMAS service provided this guarantee.
 
@@ -60,14 +60,14 @@ Each master begins with the volume number and user number. The sender keeps the 
 
 ## Limits
 
-* These are new IMP programs. The original System 4 Supervisor and Director listings remain missing. MAIN runs as a cooperating service job here. Its placement, the shared pages, services 201 and 202, SVCs 250–252 and the disc format are experimental choices.
+* These are new IMP programs. The original System 4 Supervisor and Director listings remain missing. The physical addresses, the shared pages, services 201 and 202, SVC 250 and the disc format are experimental choices.
 * The example supports one batch of two requests, four queue slots and a single sender and receiver. It uses cooperative shared memory. The short register gate trusts the supplied destination address. The service mask is a single permission bit.
 * The two fixed user slots have one named file each. Allocation, restricted access and removal are exercised in isolation from the terminal’s file system. There is no general allocation table, lock contention handler or management process. The Director routines record their own entry and return checks.
 * The failure points are between complete record transfers. Each record is assumed atomic. DISCSTART checks selected fields and relies on the host to create new jobs. The experiment omits interrupted writes, active drum reconciliation, console reidentification and restoration of arbitrary instruction counters. It reloads the applications from their entry points.
 
 ## Reproduce locally
 
-Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The compiler produces 2,160 bytes of MAIN code and 3,376 bytes of Director code.
+Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The compiler produces 2,944 bytes of MAIN code and 3,376 bytes of Director code.
 
 Run `node --test recovery-tests.mjs` for the focused tests. The [tests](recovery-tests.mjs) also run under `npm test`. They include repeated failures, a one-instruction quantum, denied requests, index removal, wrong volumes, inconsistent records and changed request data. One test compares the complete recovered 16 KiB image against an uninterrupted run.
 

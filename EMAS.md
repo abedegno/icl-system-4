@@ -217,7 +217,7 @@ The result matched the packaged compiler across all 112,048 bytes, the entry poi
 
 ## Messages and disc recovery
 
-[Message recovery](RECOVERY.md) runs a separate three-job experiment on this scheduler. Two cooperating processes exchange 32-byte blocks through MAIN. A simulated power cut clears the queues, leaving the sender’s master record to drive replay. The terminal below continues to use its own Director and volume.
+[Message recovery](RECOVERY.md) runs a two-process experiment with non-paged P2 MAIN on this scheduler. Two cooperating processes exchange 32-byte blocks through MAIN. A simulated power cut clears the queues, leaving the sender’s master record to drive replay. The [two-terminal machine](MULTI.md) uses this same resident MAIN source and an IMP file Director. The standalone terminal below retains its own Director and volume.
 
 ## Terminal and file services
 

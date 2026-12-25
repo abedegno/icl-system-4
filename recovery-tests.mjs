@@ -29,7 +29,7 @@ function check(r) {
   }
   assert.deepEqual(
     r.system.jobs.map((j) => j.status),
-    Array(3).fill('finished'),
+    Array(2).fill('finished'),
   );
 }
 test('EMAP MAIN wakes the receiver and separates CONFIRM 93 from both replies', () => {
@@ -47,7 +47,7 @@ test('EMAP MAIN wakes the receiver and separates CONFIRM 93 from both replies', 
   assert.deepEqual(r.writes, [1, 2, 1]);
   assert.deepEqual(
     r.system.jobs.map((j) => j.calls),
-    [0, 2, 2],
+    [2, 2],
   );
   assert.deepEqual([r.word(48), r.word(52), r.word(60)], [2, 2, 2]);
   for (let i = 0; i < 2; i++) {
@@ -119,12 +119,32 @@ test('EMAP rejects a wrong volume, inconsistent checkpoint or altered replay', (
 });
 test('EMAP sender and receiver both leave the run queue until the guest signals them', () => {
   const r = run(newVolume(), { quantum: 19 }, 1);
-  assert.deepEqual(r.system.runQueue, [1]);
-  for (const job of r.system.jobs.slice(1))
-    assert.equal(r.system.cpu.memory[job.record + 125], 5);
+  assert.deepEqual(r.system.runQueue, []);
+  for (const job of r.system.jobs) assert.equal(r.system.cpu.memory[job.record + 125], 5);
   assert.equal(r.advance(), 2);
-  assert.equal(r.system.cpu.memory[r.system.jobs[1].record + 125], 5);
+  assert.equal(r.system.cpu.memory[r.system.jobs[0].record + 125], 5);
   assert.equal(r.advance(), 3);
   assert.equal(r.advance(), 4);
   assert.deepEqual(r.system.runQueue, []);
+});
+test('recovery MAIN is non-paged P2 code with no third process record', () => {
+  const r = new Recovery(code, newVolume());
+  const cpu = r.system.cpu,
+    step = cpu.step.bind(cpu);
+  let instructions = 0;
+  cpu.step = () => {
+    if (cpu.pc >= 0x2a000 && cpu.pc < 0x2a000 + code.main.sections[0].length) {
+      assert.equal(cpu.state, 2);
+      assert.equal(cpu.paged, false);
+      assert.equal(cpu.paging.key, 2);
+      instructions++;
+    }
+    step();
+  };
+  assert.deepEqual(
+    r.system.jobs.map((j) => j.name),
+    ['Sender', 'Receiver'],
+  );
+  while (r.advance() < 4) {}
+  assert.ok(instructions > 500);
 });

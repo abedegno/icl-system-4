@@ -1,0 +1,249 @@
+! P1 Director for the resident MAIN profile. The low-page request
+! comes from the four FPRs. Return -1 to continue in Usercode.
+%begin
+%constinteger block=1036,p=1048,dir=8192,answer=221176
+%constinteger names=66906
+%integer dsn,who,i,j,k,slot,spare,n,owner,target
+%routine result(%integer flag)
+ integer(answer)=flag
+ %stop
+%end
+%routine copy(%integer from,to,len)
+ %integer q
+ %cycle q=0,1,len-1
+  byteinteger(to+q)=byteinteger(from+q)
+ %repeat
+%end
+%integerfn match(%integer x,y)
+ %integer q
+ %cycle q=0,1,8
+  %result=0 %unless byteinteger(x+q)=byteinteger(y+q)
+ %repeat
+ %result=1
+%end
+%integerfn next(%integer at)
+ %result=byteinteger(at+10)*256+byteinteger(at+11)
+%end
+%routine link(%integer at,value)
+ byteinteger(at+10)=value>>8
+ byteinteger(at+11)=value&255
+%end
+%routine release(%integer at)
+ %integer following
+ %while at#0 %cycle
+  following=next(at)
+  byteinteger(at+9)=0
+  link(at,0)
+  at=following
+ %repeat
+%end
+%routine blocks(%integer from,to,count)
+ %integer z
+ %cycle z=1,1,count
+  *L_1,FROM
+  *L_2,TO
+  *MVC_0(256,2),0(1)
+  from=from+256
+  to=to+256
+ %repeat
+%end
+%routine invalidate
+ byteinteger(98304)=0
+ integer(1456)=98304
+ integer(1416)=262144
+%end
+%routine create
+ %integer last,extra,left,at,v,z,pages
+ result(5) %unless integer(1084)=0
+ pages=integer(p+12)
+ result(1) %unless 16<=pages<=112 %and pages&15=0
+ spare=slot %unless slot=0
+ result(4) %if spare=0
+ last=spare
+ left=(pages>>4)-1
+ %while left>0 %and next(last)#0 %cycle
+  last=next(last)
+  left=left-1
+ %repeat
+ extra=0
+ at=dir
+ %while left>0 %and at<=10088 %cycle
+  %if at#spare %and byteinteger(at)=0 %and byteinteger(at+9)=0 %start
+   link(at,extra)
+   byteinteger(at+9)=1
+   extra=at
+   left=left-1
+  %finish
+  at=at+24
+ %repeat
+ %if left#0 %start
+  release(extra)
+  result(4)
+ %finish
+ link(last,extra) %unless extra=0
+ byteinteger(spare+13)=pages
+ result(3) %unless slot=0
+ copy(p,spare,9)
+ byteinteger(spare+14)=who
+ integer(spare+16)=pages
+ %while spare#0 %cycle
+  v=integer(spare+20)
+  %cycle z=1,1,256
+   *L_1,V
+   *XC_0(256,1),0(1)
+   v=v+256
+  %repeat
+  spare=next(spare)
+ %repeat
+ invalidate
+ result(0)
+%end
+%routine connect
+ %integer mode,at,v,z,count
+ result(3) %if slot=0
+ mode=integer(p+16)-2097152
+ result(1) %unless mode=2 %or mode=3
+ result(5) %unless integer(1084)=0
+ integer(1084)=slot
+ integer(1088)=mode
+ at=slot
+ v=2097152
+ count=integer(slot+16)>>4
+ %cycle z=1,1,count
+  blocks(integer(at+20),v,256)
+  at=next(at)
+  v=v+65536
+ %repeat
+ integer(p+4)=count
+ byteinteger(p+8)=byteinteger(k)
+ byteinteger(p+9)=byteinteger(slot+15)
+ result(0)
+%end
+%routine disconnect
+ %integer at,v,z,pages
+ result(2) %if slot=0 %or integer(1084)#slot
+ %if integer(1088)=3 %start
+  v=2097152
+  %if byteinteger(1024)=4 %or byteinteger(1024)=6 %start
+   v=3014656
+   byteinteger(slot+15)=79
+   blocks(2228224,k,4)
+  %finish %else %start
+   byteinteger(slot+15)=byteinteger(v+4)
+   byteinteger(k)=0
+  %finish
+  pages=byteinteger(slot+13)
+  result(1) %unless 16<=pages<=112
+  integer(slot+16)=pages
+  at=slot
+  %cycle z=1,1,pages>>4
+   blocks(v,integer(at+20),256)
+   v=v+65536
+   at=next(at) %unless z=pages>>4
+  %repeat
+  release(next(at))
+  link(at,0)
+  invalidate
+ %finish
+ integer(1084)=0
+ integer(p+4)=32
+ integer(p+8)=integer(slot+16)>>4
+ result(0)
+%end
+dsn=integer(block)>>16
+who=integer(block+8)
+integer(block+8)=0
+result(1) %unless 1<=who<=2
+integer(answer-4)=integer(answer-4)+1
+%if dsn=160 %or dsn=161 %start
+ i=integer(p)
+ result(1) %unless 0<=i<=7
+ j=names+16*i
+ %if dsn=160 %start
+  copy(j,p+4,16)
+ %finish %else %start
+  result(1) %if i=0 %or byteinteger(p+4)>15
+  copy(p+4,j,16)
+ %finish
+ result(0)
+%finish
+%if dsn=173 %start
+ result(1) %unless integer(p)=12288
+ n=0
+ %cycle i=dir,24,10088
+  %if byteinteger(i)#0 %start
+   copy(i,12288+20*n,20)
+   n=n+1
+  %finish
+ %repeat
+ integer(p+4)=n
+ result(0)
+%finish
+result(-1) %if dsn>=240
+%if byteinteger(p+1)=35 %start
+ k=1520
+ slot=0
+ %cycle i=10112,24,10184
+  slot=i %if match(p,i)=1
+ %repeat
+ result(2) %if slot=0
+ connect %if dsn=169 %and integer(p+16)=2097154
+ disconnect %if dsn=170
+ result(1)
+%finish
+result(1) %unless 1<=byteinteger(p)<=8
+slot=0
+spare=0
+target=0
+%cycle i=dir,24,10088
+ %if byteinteger(i)=0 %start
+  spare=i %if byteinteger(i+9)=0
+ %finish %else %start
+  slot=i %if match(p,i)=1
+  target=i %if dsn=164 %and match(p+9,i)=1
+ %finish
+%repeat
+%if slot#0 %start
+ owner=byteinteger(slot+14)
+ %if owner#who %and owner#0 %start
+  result(5) %if 162<=dsn<=164
+  result(5) %if dsn=169 %and byteinteger(p+19)=3
+ %finish
+%finish
+k=131072+((slot-8192)//24)*1024
+create %if dsn=162
+connect %if dsn=169
+disconnect %if dsn=170
+%if dsn=163 %start
+ result(2) %if slot=0
+ result(3) %if integer(1084)=slot
+ release(next(slot))
+ %cycle i=0,4,16
+  integer(slot+i)=0
+ %repeat
+ invalidate
+ result(0)
+%finish
+%if dsn=172 %start
+ result(3) %if slot=0
+ integer(p+4)=0
+ integer(p+8)=integer(slot+16)
+ integer(p+12)=0
+ integer(p+16)=0
+ %if integer(1084)=slot %start
+  integer(p+4)=32
+  integer(p+12)=integer(1088)
+  integer(p+16)=1
+ %finish
+ result(0)
+%finish
+%if dsn=164 %start
+ result(2) %if slot=0
+ result(3) %if integer(1084)=slot
+ result(4) %if target#0
+ copy(p+9,slot,9)
+ invalidate
+ result(0)
+%finish
+result(1)
+%endofprogram

@@ -237,7 +237,7 @@ export class TimeShare {
             if (!job || job.record !== owner || at % pageSize || at + pageSize > job.memory.length)
                 return 3;
             if (selector === 289) {
-                const data = this.storage ? this.storage.take(job) : job.memory.subarray(at, at + pageSize);
+                const data = this.storage ? this.storage.take(job) : this.discPage(job, at);
                 if (!data)
                     return 3;
                 if (cpu.store.transfer({ selector, address: staging, data, direction: 'in' }).error)
@@ -251,11 +251,15 @@ export class TimeShare {
                 if (this.storage)
                     this.storage.write(job, at, data);
                 else
-                    job.memory.set(data, at);
+                    this.discPage(job, at).set(data);
             }
             return 0;
         };
         this.log('System loaded · ' + capacity + ' pageable frames');
+    }
+    // P2 physical transfer and the stopped console see the same page.
+    discPage(job, at) {
+        return job.memory.subarray(at, at + pageSize);
     }
     log(message) {
         this.events.unshift(message);
@@ -416,7 +420,7 @@ export class TimeShare {
             }
             else
                 page =
-                    this.storage?.portPage(job, base, write) ?? job.memory.subarray(base, base + pageSize);
+                    this.storage?.portPage(job, base, write) ?? this.discPage(job, base);
             if (write)
                 page.set(bytes.subarray(offset, offset + n), within);
             else

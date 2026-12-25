@@ -1,0 +1,73 @@
+.tools {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+#status {
+  font: 14px var(--mono);
+  margin-left: auto;
+}
+.deck {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+}
+.deck .rack {
+  color: var(--lime);
+  font: 14px var(--mono);
+}
+.deck pre {
+  height: clamp(220px, 34vh, 440px);
+  margin: 14px 0;
+  padding: 14px;
+  overflow: auto;
+  background: #092b27;
+  color: #e6f9da;
+  font: 14px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 6px;
+}
+.deck form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.deck input {
+  font-size: 16px;
+  min-width: 0;
+  width: 100%;
+}
+.deck label {
+  margin: 0;
+  color: var(--lime);
+}
+#meter,
+#files {
+  font: 14px/1.65 var(--mono);
+  overflow-wrap: anywhere;
+}
+#files {
+  margin-top: 8px;
+  color: #46685f;
+}
+.replay {
+  margin-top: 16px;
+}
+#rename {
+  font-size: 15px;
+  max-width: 100%;
+  width: 250px;
+}
+#error:not(:empty) {
+  color: #8a3216;
+}
+@media (max-width: 840px) {
+  #consoles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #status {
+    margin: 0;
+  }
+}

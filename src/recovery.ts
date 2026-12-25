@@ -1,3 +1,4 @@
+import { placeIMP, mainCode, put, protectMain } from './resident.js';
 import { q } from './runq.js';
 import { TimeShare } from './timeshare.js';
 import { compile918 } from './imp-self.js';
@@ -11,9 +12,9 @@ const gate = assemble(` STD 0,0(1)
  STD 4,16(1)
  STD 6,24(1)
  SVC 80`);
-// Frames 9 through 40 are managed by the pager. Physical frame 42 holds
+// Frames 9 through 40 are managed by the pager. Physical frame 48 holds
 // control words and mailboxes. The next two pairs are master/file records.
-const shared = 0x2a000;
+const shared = 0x30000;
 export function buildRecovery(main: string, director: string) {
   return { main: compile918(main), director: compile918(director) };
 }
@@ -63,7 +64,8 @@ export class Recovery {
     this.ram.setInt32(72, y);
     this.ram.setInt32(76, Number(options.permit !== false));
     this.ram.setInt32(96, options.removeUser ?? 0);
-    sys.submit('MAIN', code.main);
+    placeIMP(core, code.main, mainCode);
+    protectMain(sys);
     for (const id of [1, 2]) {
       const job = sys.submit(id === 1 ? 'Sender' : 'Receiver', code.director);
       new DataView(job.memory.buffer).setUint32(73728, id);
@@ -98,7 +100,7 @@ export class Recovery {
       if (this.word(4)) throw Error('PROTECT ' + this.word(4));
       if (this.word(0)) this.device(this.word(0));
       if (this.word(32) > gate) return this.word(32);
-      if (!job) {
+      if (!job && this.word(104)) {
         if (sys.jobs.some((j) => j.status !== 'finished')) throw Error('Unexpected idle');
         return 4;
       }
@@ -107,12 +109,12 @@ export class Recovery {
   }
 }
 // Only the recovery machine replaces the terminal-specific SVC dispatch.
-// SVC 250 sleeps and 251/252 signal the receiver/sender. Keep an early signal until the matching
+// SVC 250 sleeps. MAIN signals through two PERM entries. Keep an early signal until the matching
 // wait. SVC 254 uses the existing P3 page mapping and return sequence.
 function installSwitch(sys: TimeShare) {
   const { k } = supervisor;
-  const [, sender, receiver] = sys.jobs;
-  const at = 0x33000;
+  const [sender, receiver] = sys.jobs;
+  const at = 0x2f000;
   const branch = assemble(` L 14,${k('TERMSVC') + 8 - k('HERE')}(12)
  BCR 15,14
  ORG 8
@@ -128,30 +130,7 @@ EXT EQU *
  LA 14,250
  CR 13,14
  BC 8,ASLEEP
- C 15,MAIN
- BC 7,ERROR
- L 15,RECEIVER
- LA 14,251
- CR 13,14
- BC 8,SIGNAL
- LA 14,252
- CR 13,14
- BC 7,ERROR
- L 15,SENDER
-SIGNAL EQU *
- CLI 125(15),5
- BC 7,EARLY
- MVI 125(15),0
- L 14,LIST
- L 13,4(14)
- LTR 13,13
- BC 7,APPEND
- LR 13,14
-APPEND ST 15,0(13)
- ST 15,4(14)
- B RESUME
-EARLY MVI 127(15),1
- B RESUME
+ B ERROR
 ASLEEP CLI 127(15),1
  BC 8,CONSUME
  MVI 125(15),5
@@ -166,9 +145,6 @@ DIRECT L 14,CALL
 ERROR L 14,FAIL
  BCR 15,14
 LIST DC F'${q('HEAD')}'
-MAIN DC F'${sys.jobs[0].record}'
-RECEIVER DC F'${receiver.record}'
-SENDER DC F'${sender.record}'
 GIVE DC F'${q('CPUGIVE')}'
 BACK DC F'${k('BACK')}'
 BASE DC F'${k('HERE')}'
@@ -176,4 +152,101 @@ CALL DC F'${k('CALL')}'
 FAIL DC F'${k('FAIL')}'`);
   sys.cpu.memory.set(branch.bytes, k('TERMSVC'));
   sys.cpu.memory.set(extension.bytes, at);
+  const mem = sys.cpu.memory,
+    perm = mainCode + 12288;
+  // Replace RUN's L/LTR pair. Service MAIN before inspecting HEAD.
+  const ptr = 0x3fe0;
+  new DataView(mem.buffer).setUint32(ptr, perm + 2600);
+  put(
+    mem,
+    q('RUN'),
+    ` L 12,${ptr - q('BASE')}(10)
+ BCR 15,12`,
+  );
+  put(mem, perm + 24, ' BC 15,2440(12)');
+  put(
+    mem,
+    perm + 2300,
+    ` STM 0,15,2820(12)
+ MVI 2800(12),1
+ BC 15,2480(12)`,
+  );
+  for (const [offset, record] of [
+    [2340, receiver.record],
+    [2372, sender.record],
+  ]) {
+    put(
+      mem,
+      perm + offset,
+      ` STM 0,15,2884(12)
+ L 1,${offset + 16}(12)
+ BC 15,2520(12)
+ ORG 16
+ DC F'${record}'`,
+    );
+  }
+  put(
+    mem,
+    perm + 2440,
+    ` MVI 2800(12),2
+ L 1,2772(12)
+ LA 2,1
+ ST 2,104(1)
+ BC 15,2480(12)`,
+  );
+  put(
+    mem,
+    perm + 2480,
+    ` LM 9,11,2740(12)
+ L 1,0(9)
+ L 9,2752(12)
+ LTR 1,1
+ BCR 15,9`,
+  );
+  put(
+    mem,
+    perm + 2520,
+    ` CLI 125(1),5
+ BC 7,2564(12)
+ MVI 125(1),0
+ L 2,2740(12)
+ L 3,4(2)
+ LTR 3,3
+ BC 7,2548(12)
+ LR 3,2
+ ORG 28
+ ST 1,0(3)
+ ST 1,4(2)
+ BC 15,2568(12)
+ ORG 44
+ MVI 127(1),1
+ LM 0,15,2884(12)
+ BCR 15,15`,
+  );
+  put(
+    mem,
+    perm + 2600,
+    ` L 12,100(12)
+ CLI 2800(12),2
+ BC 8,2480(12)
+ CLI 2800(12),1
+ BC 8,2640(12)
+ LM 10,13,2756(12)
+ BCR 15,10
+ ORG 40
+ LM 0,15,2820(12)
+ BCR 15,15
+ ORG 100
+ DC F'${perm}'
+ ORG 140
+ DC F'${q('HEAD')}'
+ DC F'${q('BASE')}'
+ DC F'${q('WAIT')}'
+ DC F'${q('RUN') + 6}'
+ DC F'${mainCode}'
+ DC F'${mainCode + 8192}'
+ DC F'${perm}'
+ DC F'${mainCode + 4096}'
+ DC F'${shared}'`,
+  );
 }

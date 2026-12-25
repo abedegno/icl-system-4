@@ -1,4 +1,4 @@
-import { Recovery, buildRecovery, newVolume } from './recovery.js?v=90823b5af356';
+import { Recovery, buildRecovery, newVolume } from './recovery.js?v=a5adc7121d9c';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const play = button('play'), cut = button('cut'), finish = button('finish');
@@ -53,7 +53,7 @@ function step() {
     if (!machine) {
         const code = buildRecovery(sources[0], sources[1]);
         machine = new Recovery(code, image);
-        event('IMP 9/18', 'Compiled MAIN and Director. Started the Supervisor service and two processes.');
+        event('IMP 9/18', 'Compiled MAIN and Director. Started resident P2 MAIN and two paged processes.');
     }
     const r = machine;
     stage = r.advance();

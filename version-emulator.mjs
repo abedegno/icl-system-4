@@ -24,3 +24,4 @@ version('paged.html');
 version('console.html');
 version('terminal.html');
 version('recovery.html');
+version('multi.html');

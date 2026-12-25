@@ -72,7 +72,7 @@ export class Terminal {
   last?: Process;
   draft = '';
   revision = 0;
-  constructor(volume?: string, packaged = false) {
+  constructor(volume?: string, packaged = false, system?: TimeShare, readonly user = 'GUEST1') {
     const files = volume === undefined ? [] : JSON.parse(volume);
     if (Array.isArray(files) && files.at(-1)?.[0] === '#BCI') {
       const [, image] = files.pop();
@@ -90,7 +90,7 @@ export class Terminal {
       }
     }
     this.machine = new Director(
-      new TimeShare(2048, 48, 64),
+      system ?? new TimeShare(2048, 48, 64),
       volume === undefined ? factory : [],
       this.installed,
       this.systemImage,
@@ -262,7 +262,7 @@ export class Terminal {
     }
     if (this.phase === 'password') {
       this.phase = 'name';
-      if (this.login !== 'GUEST1') return 'INVALID NAME';
+      if (this.login !== this.user) return 'INVALID NAME';
       if (line !== 'DEMO') return 'INVALID PASSWORD';
       this.phase = 'command';
       return 'PROCESS STARTED ' + new Date().toLocaleString('en-GB') + '\nType HELP for commands.';

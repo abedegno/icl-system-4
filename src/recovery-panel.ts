@@ -67,7 +67,7 @@ function step() {
     machine = new Recovery(code, image);
     event(
       'IMP 9/18',
-      'Compiled MAIN and Director. Started the Supervisor service and two processes.',
+      'Compiled MAIN and Director. Started resident P2 MAIN and two paged processes.',
     );
   }
   const r = machine;

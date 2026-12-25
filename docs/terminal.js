@@ -1,5 +1,5 @@
-import { Director, simple, sourceLimit } from './director.js?v=d74e0a6d2b32';
-import { TimeShare, outcomes } from './timeshare.js?v=01108a056cc4';
+import { Director, simple, sourceLimit } from './director.js?v=ae37a6daf613';
+import { TimeShare, outcomes } from './timeshare.js?v=26410854af7b';
 import { unpack } from './imp-object.js?v=28ed70b6e809';
 import { checkCompilerSource } from './imp-self.js?v=b2fc061b95dd';
 import { bciSource } from './bci.js?v=bfc8bb2a1e1e';
@@ -46,6 +46,7 @@ function decodeLegacy(raw) {
     };
 }
 export class Terminal {
+    user;
     machine;
     installed;
     systemImage;
@@ -70,7 +71,8 @@ export class Terminal {
     last;
     draft = '';
     revision = 0;
-    constructor(volume, packaged = false) {
+    constructor(volume, packaged = false, system, user = 'GUEST1') {
+        this.user = user;
         const files = volume === undefined ? [] : JSON.parse(volume);
         if (Array.isArray(files) && files.at(-1)?.[0] === '#BCI') {
             const [, image] = files.pop();
@@ -88,7 +90,7 @@ export class Terminal {
                 this.systemImage = image.slice(1);
             }
         }
-        this.machine = new Director(new TimeShare(2048, 48, 64), volume === undefined ? factory : [], this.installed, this.systemImage);
+        this.machine = new Director(system ?? new TimeShare(2048, 48, 64), volume === undefined ? factory : [], this.installed, this.systemImage);
         if (!Array.isArray(files) || files.length > 80)
             throw Error('Invalid volume');
         for (const entry of files) {
@@ -261,7 +263,7 @@ export class Terminal {
         }
         if (this.phase === 'password') {
             this.phase = 'name';
-            if (this.login !== 'GUEST1')
+            if (this.login !== this.user)
                 return 'INVALID NAME';
             if (line !== 'DEMO')
                 return 'INVALID PASSWORD';

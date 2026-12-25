@@ -72,7 +72,8 @@ function card(job: Process) {
 const cards: Array<() => void> = [];
 function render() {
   last = performance.now();
-  const ready = system.jobs.some((j) => j.status === 'ready');
+  const queue = system.runQueue;
+  const ready = queue.length > 0;
   if (!ready) running = false;
   button('play').textContent = running ? 'Pause' : 'Run queue';
   button('play').disabled = button('slice').disabled = !ready;
@@ -84,7 +85,11 @@ function render() {
     system.frames.length +
     ' frames · ' +
     number(system.quantum) +
-    ' instructions per slice';
+    ' instructions maximum';
+  el('runq').textContent =
+    'P2 run queue · ' +
+    (queue.map((id) => '#' + id).join(' → ') || 'empty') +
+    (system.grant ? ' · Last grant ' + number(system.grant) + ' P1 instructions' : '');
   el('count').textContent = String(system.jobs.length);
   while (cards.length < system.jobs.length) cards.push(card(system.jobs[cards.length]));
   for (const refresh of cards) refresh();

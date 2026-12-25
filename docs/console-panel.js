@@ -1,6 +1,6 @@
-import { TimeShare } from './timeshare.js?v=196e5dddf481';
+import { TimeShare } from './timeshare.js?v=d054ed2d2541';
 import { images } from './imp-images.js?v=c0b670b686fb';
-import { archived } from './paged-imp.js?v=c6ce3fb3d33d';
+import { archived } from './paged-imp.js?v=4a7ef0f45e68';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const config = el('config');
@@ -68,7 +68,8 @@ function card(job) {
 const cards = [];
 function render() {
     last = performance.now();
-    const ready = system.jobs.some((j) => j.status === 'ready');
+    const queue = system.runQueue;
+    const ready = queue.length > 0;
     if (!ready)
         running = false;
     button('play').textContent = running ? 'Pause' : 'Run queue';
@@ -81,7 +82,11 @@ function render() {
             system.frames.length +
             ' frames · ' +
             number(system.quantum) +
-            ' instructions per slice';
+            ' instructions maximum';
+    el('runq').textContent =
+        'P2 run queue · ' +
+            (queue.map((id) => '#' + id).join(' → ') || 'empty') +
+            (system.grant ? ' · Last grant ' + number(system.grant) + ' P1 instructions' : '');
     el('count').textContent = String(system.jobs.length);
     while (cards.length < system.jobs.length)
         cards.push(card(system.jobs[cards.length]));

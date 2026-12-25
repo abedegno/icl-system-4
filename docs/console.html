@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · Operator console</title>
   <link rel="stylesheet" href="emulator.css?v=30e3448d4157" />
-  <script type="module" src="console-panel.js?v=b252bb029525"></script>
+  <script type="module" src="console-panel.js?v=e25a8ff7f8d9"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TIME SHARING</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -43,6 +43,7 @@
         </div>
       </div>
       <div class="status" id="state" role="status"></div>
+      <p id="runq" class="legend"></p>
       <div id="error" role="alert"></div>
     </section>
     <div class="grid">
@@ -102,8 +103,10 @@
             examples. The editor keeps your changes.
           </p>
           <p>
-            This is a modern console for the reconstructed supervisor. The host schedules jobs and
-            manages backing storage.
+            This is a modern console for the reconstructed supervisor. SWITCH3 handles clock
+            interrupts. CPUGIVE saves the registers and returns the job to the tail of the queue.
+            The next job runs for up to the selected instruction limit. With three or more jobs,
+            each gets a shorter turn. The host manages backing storage.
             <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#time-sharing"
               >Implementation notes ↗</a
             >

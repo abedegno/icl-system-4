@@ -1131,3 +1131,94 @@ test('three paged compilers produce the same objects as flat IMP 9/18',()=>{
     for(const key of ['sections','links','sizes','main'])assert.deepEqual(j.result[key],flat[key]);
   }
 });
+
+import {q,queue,queueBase,records,stride} from './docs/runq.js';
+import {supervisor} from './docs/paged-imp.js';
+
+test('LSP and SSP use word counts and transfer a range through a base register',()=>{
+  const obj=assemble(' LSP 96(2),0(9)\n SSP 96(2),8(9)\n SSP 97(1),16(9)');
+  assert.deepEqual([...obj.bytes.slice(0,12)],[0xd8,1,0,96,0x90,0,0xd0,1,0,96,0x90,8]);
+  const cpu=new StateMachine(obj);
+  const v=new DataView(cpu.memory.buffer);
+  cpu.regs[9]=256;
+  v.setUint32(256,0xffeeddcc);
+  v.setUint32(260,0x12345678);
+  cpu.cc=2;
+  cpu.step();
+  assert.equal(cpu.bank(1)[0]>>>0,0xffeeddcc);
+  cpu.step();
+  cpu.step();
+  assert.equal(v.getBigUint64(264),0xffeeddcc12345678n);
+  assert.equal(v.getUint32(272),0x12345678);
+  assert.equal(cpu.cc,2);
+  for(const ins of [' LSP 127(2),256',' SSP 96(1),257'])
+    assert.throws(()=>new StateMachine(assemble(ins)).step(),/Invalid scratchpad/);
+});
+
+test('both scratchpad transfers trap before touching memory in restricted P1',()=>{
+  for(const name of ['LSP','SSP']){
+    const cpu=new StateMachine(assemble(' PC 10,6\n '+name+' 96(1),256'));
+    cpu.regs[0]=flags.privileged;
+    cpu.regs[1]=0x400;
+    cpu.regs[2]=4;
+    cpu.bank(1)[0]=42;
+    cpu.step();
+    cpu.step();
+    assert.equal(cpu.interruptWeight,84);
+    assert.equal(cpu.bank(1)[0],42);
+    assert.equal(cpu.memory[259],0);
+    assert.equal(cpu.regs[2]&0xffffff,10);
+  }
+});
+
+test('P2 changes the links for hold, cancellation, resume and new arrivals',()=>{
+  const sys=new TimeShare(30,8);
+  assert.equal(sys.runSlice(),undefined);
+  const add=()=>sys.submit('program',examples.squares);
+  const a=add(),b=add(),c=add();
+  assert.deepEqual(sys.runQueue,[1,2,3]);
+  assert.equal(sys.runSlice(),a);
+  assert.equal(sys.grant,20);
+  assert.deepEqual(sys.runQueue,[2,3,1]);
+  sys.control(c,'hold');
+  sys.control(a,'hold');
+  assert.deepEqual(sys.runQueue,[2]);
+  assert.equal(sys.runSlice(),b);
+  assert.equal(sys.grant,30);
+  sys.control(b,'cancel');
+  assert.equal(sys.runSlice(),undefined);
+  const d=add();
+  sys.control(c,'resume');
+  sys.control(a,'resume');
+  assert.deepEqual(sys.runQueue,[d.id,3,1]);
+  assert.equal(sys.runSlice(),d);
+  drain(sys);
+  assert.deepEqual(sys.runQueue,[]);
+  for(const label of ['CURRENT','HEAD','TAIL','OP'])
+    assert.equal(new DataView(sys.cpu.memory.buffer).getUint32(q(label)),0);
+});
+
+test('guest P3 clock handler and P2 CPUGIVE switch contexts without host selection',()=>{
+  const sys=new TimeShare(1,8);
+  const a=sys.submit('first',examples.squares),b=sys.submit('second',examples.hello);
+  const {cpu}=sys,v=new DataView(cpu.memory.buffer);
+  assert.ok(queueBase+queue.bytes.length<=supervisor.st);
+  assert.equal(records+28*stride,supervisor.pt);
+  v.setBigUint64(a.record+88,0x4055555555555555n);
+  v.setBigUint64(b.record+88,0x4011111111111111n);
+  const seen=new Set(),step=cpu.step.bind(cpu);
+  cpu.step=()=>{seen.add(cpu.state+'@'+cpu.pc);step()};
+  assert.equal(sys.runSlice(),a);
+  for(const addr of ['SWITCH3','OTHER'])assert.ok(seen.has('3@'+supervisor.k(addr)));
+  assert.ok(seen.has('2@'+q('CPUGIVE')));
+  assert.equal(v.getUint32(q('TIMELEFT')),0);
+  assert.equal(v.getUint32(a.record+16)&0xffffff,0x3202);
+  assert.equal(v.getBigUint64(a.record+88),0x4055555555555555n);
+  assert.equal(cpu.pc,q('WAIT'));
+  for(let i=0;i<100&&cpu.pc!==q('SELECTED');i++)step();
+  assert.equal(cpu.pc,q('SELECTED'));
+  assert.equal(v.getUint32(q('CURRENT')),b.record);
+  assert.equal(cpu.fp[0],0x4011111111111111n);
+  assert.equal(cpu.scratch[0x22]&0xffffff,0x3200);
+  assert.equal(v.getUint32(q('TIMELEFT')),1);
+});

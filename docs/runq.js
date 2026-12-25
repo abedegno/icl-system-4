@@ -1,0 +1,131 @@
+import { assemble } from './usercode.js?v=bb435afe2daf';
+import { supervisor } from './paged-imp.js?v=4a7ef0f45e68';
+// A reconstruction of MAIN's runnable list. All links are physical addresses.
+// Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
+// saved Director return counter and active byte.
+export const records = 0x4200, stride = 128, queueBase = 0x3800;
+const { kernel, gateAt } = supervisor;
+const saved = kernel.symbols.get('SAVED'), active = kernel.symbols.get('ACTIVE');
+// P3 enters CPUGIVE on weight 72. Save the outgoing process, then use
+// the same append path as admission. The console may stop at WAIT between
+// slices. With no operator command pending, RUN removes the head and returns via P3 to check pending interrupts.
+export const runSource = `CPUGIVE BALR 10,0
+SAVEBASE EQU *
+ USING SAVEBASE,10
+ L 11,WAITADR
+ L 1,CURRENT
+ SSP 32(4),8(1)
+ SSP 96(16),24(1)
+ STD 0,88(1)
+ STD 2,96(1)
+ STD 4,104(1)
+ STD 6,112(1)
+ L 9,GATE
+ MVC 120(4,1),${saved}(9)
+ MVC 124(1,1),${active}(9)
+ B APPEND
+ DROP 10
+WAIT BALR 10,0
+BASE EQU *
+ USING BASE,10
+ L 11,WAITADR
+ CLI OP,0
+ BC 8,RUN
+ L 1,ARG
+ CLI OP,2
+ BC 8,ADMIT
+ CLI OP,3
+ BC 7,BAD
+ MVI OP,0
+ LA 2,HEAD
+SEARCH L 3,0(2)
+ LTR 3,3
+ BC 8,BAD
+ CR 3,1
+ BC 8,UNLINK
+ LR 2,3
+ B SEARCH
+UNLINK L 4,0(1)
+ ST 4,0(2)
+ C 1,TAIL
+ BC 7,CLEAR
+ LA 4,HEAD
+ CR 2,4
+ BC 7,NEWTAIL
+ SR 2,2
+NEWTAIL ST 2,TAIL
+CLEAR SR 4,4
+ ST 4,0(1)
+ BCR 15,11
+ADMIT MVI OP,0
+APPEND BALR 10,0
+JOIN EQU *
+ DROP 10
+ USING JOIN,10
+ SR 4,4
+ ST 4,0(1)
+ L 2,TAIL
+ LTR 2,2
+ BC 7,LINK
+ LA 2,HEAD
+LINK ST 1,0(2)
+ ST 1,TAIL
+ SR 4,4
+ ST 4,CURRENT
+ BCR 15,11
+ DROP 10
+ USING BASE,10
+RUN L 1,HEAD
+ LTR 1,1
+ BC 8,EMPTY
+ L 2,0(1)
+ ST 2,HEAD
+ LTR 2,2
+ BC 7,RESTORE
+ ST 2,TAIL
+RESTORE SR 4,4
+ ST 4,0(1)
+ ST 1,CURRENT
+ L 9,GATE
+ MVC ${saved}(4,9),120(1)
+ MVC ${active}(1,9),124(1)
+ LSP 32(4),8(1)
+ LSP 96(16),24(1)
+ LD 0,88(1)
+ LD 2,96(1)
+ LD 4,104(1)
+ LD 6,112(1)
+ LA 3,1
+ L 2,HEAD
+COUNT LTR 2,2
+ BC 8,SLICE
+ LA 3,1(3)
+ L 2,0(2)
+ B COUNT
+SLICE SR 4,4
+ L 5,QUANTUM
+ SLL 5,1
+ DR 4,3
+ LTR 5,5
+ BC 7,CAP
+ LA 5,1
+CAP C 5,QUANTUM
+ BC 12,ARM
+ L 5,QUANTUM
+ARM ST 5,GRANT
+ ST 5,TIMELEFT
+SELECTED PC 0(11),2
+EMPTY BCR 15,11
+BAD IDL 0,0
+WAITADR DC A(WAIT+${queueBase})
+GATE DC F'${gateAt}'
+HEAD DS F
+TAIL DS F
+CURRENT DS F
+QUANTUM DS F
+GRANT DS F
+TIMELEFT DS F
+ARG DS F
+OP DS F`;
+export const queue = assemble(runSource);
+export const q = (name) => queueBase + queue.symbols.get(name);

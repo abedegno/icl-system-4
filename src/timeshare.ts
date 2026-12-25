@@ -1,10 +1,10 @@
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js';
 import { programMemory, supervisor } from './paged-imp.js';
-import { flags, StateMachine } from './states.js';
+import { StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
 import { base } from './imp-object.js';
-import { assemble } from './usercode.js';
+import { queue, queueBase, records, stride, q } from './runq.js';
 
 const {
   boot,
@@ -23,8 +23,7 @@ const {
 } = supervisor;
 const pageSize = 4096,
   firstFrame = 9,
-  transfer = 0x7000,
-  dispatch = 0x3900;
+  transfer = 0x7000;
 type Status = 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
 type Task = ReturnType<typeof compilerTask>;
 export class Process {
@@ -38,11 +37,10 @@ export class Process {
   writebacks = 0;
   clock = 0;
   calls = 0;
-  saved = 0;
+  record = 0;
   director = false;
   readonly terminal = new Uint8Array(pageSize);
-  readonly fp = new BigUint64Array(4);
-  readonly scratch: Int32Array;
+
   memory: Uint8Array;
   compiler?: Task;
   result?: ReturnType<Task['finish']>;
@@ -57,13 +55,12 @@ export class Process {
     readonly name: string,
     source: string | Uint8Array,
     input: string,
-    template: Int32Array,
     pagedCompiler: boolean,
   ) {
     if (input.length > 512 || /[^\x00-\x7f]/.test(input))
       throw Error('Input must be up to 512 ASCII characters');
     this.rebuild = typeof source !== 'string';
-    this.scratch = template.slice();
+
     if (pagedCompiler || typeof source !== 'string') {
       this.compiler = compilerTask(source);
       this.memory = this.compiler.memory;
@@ -81,7 +78,7 @@ export class TimeShare {
   readonly jobs: Process[] = [];
   readonly frames: (Frame | undefined)[];
   private readonly template: Int32Array;
-  private cursor = 0;
+
   private tick = 0;
   readonly events: string[] = [];
   slices = 0;
@@ -101,14 +98,21 @@ export class TimeShare {
     this.frames = Array(capacity).fill(undefined);
     const { cpu, view } = this;
     cpu.memory.set(kernel.bytes, gateAt);
-    cpu.memory.set(assemble(' PC 3582(11),6').bytes, dispatch);
+    cpu.memory.set(queue.bytes, queueBase);
+    view.setUint32(k('GIVEPC'), q('CPUGIVE'));
+    view.setUint32(k('WAITPC'), q('WAIT'));
+    view.setUint32(k('TIMER'), q('TIMELEFT'));
+    view.setUint32(k('CURPTR'), q('CURRENT'));
+    view.setUint32(q('QUANTUM'), quantum);
     cpu.scratch[0] = (127 << 24) | st;
     cpu.scratch[4] = k('PAGEFLT');
     for (let segment = 0; segment < 128; segment++)
       view.setUint32(st + 4 * segment, pt + 64 * segment);
     for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
     }
-    this.template = cpu.scratch.slice();
+    this.template = cpu.scratch.slice(32, 36);
+    cpu.timer = q('TIMELEFT');
+    this.restartMonitor();
     cpu.paging.touch = (addr, write) => {
       const slot = this.frames[(addr >>> 12) - firstFrame];
       if (slot) {
@@ -122,38 +126,64 @@ export class TimeShare {
     this.events.unshift(message);
     if (this.events.length > 60) this.events.pop();
   }
+  private until(...addresses: number[]) {
+    for (let i = 0; i < 512; i++) {
+      if (this.cpu.state === 2 && addresses.includes(this.cpu.pc)) return;
+      if (this.cpu.state === 2 && this.cpu.pc === q('BAD'))
+        throw Error('Run queue request rejected');
+      this.cpu.step();
+    }
+    throw Error('Supervisor stalled at ' + this.cpu.pc.toString(16));
+  }
+  private restartMonitor() {
+    this.cpu.monitor(k('STARTQ'));
+    this.until(q('WAIT'));
+  }
+  private command(op: 'append' | 'remove', record: number) {
+    const { view, cpu } = this;
+    if (cpu.state !== 2 || cpu.pc !== q('WAIT')) throw Error('Supervisor busy');
+    view.setUint8(q('OP'), { append: 2, remove: 3 }[op]);
+    view.setUint32(q('ARG'), record);
+    cpu.step();
+    this.until(q('WAIT'));
+  }
+  get grant() {
+    return this.view.getUint32(q('GRANT'));
+  }
+  get runQueue() {
+    const list: number[] = [];
+    for (let p = this.view.getUint32(q('HEAD')); p; p = this.view.getUint32(p)) {
+      if (list.length >= (pt - records) / stride) throw Error('Circular run queue');
+      list.push(this.view.getUint32(p + 4));
+    }
+    return list;
+  }
   private launch(job: Process) {
+    if (!job.record) {
+      let slot = records;
+      while (slot < pt && this.view.getUint32(slot + 4)) slot += stride;
+      if (slot >= pt) throw Error('All process records are in use');
+      job.record = slot;
+    }
+    const slot = job.record;
     job.memory.set(this.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
-    job.scratch.set(this.template);
-    job.fp.fill(0n);
-    job.saved = 0;
+    this.cpu.memory.fill(0, slot, slot + stride);
+    this.view.setUint32(slot + 4, job.id);
+    this.template.forEach((word, i) => this.view.setInt32(slot + 8 + i * 4, word));
     job.director = false;
+    this.command('append', slot);
   }
   async rebuild(bytes: Uint8Array) {
     const source = bytes.slice();
     await checkCompilerSource(source);
-    const job = new Process(
-      this.jobs.length + 1,
-      'Rebuild IMP 9/18',
-      source,
-      '',
-      this.template,
-      true,
-    );
+    const job = new Process(this.jobs.length + 1, 'Rebuild IMP 9/18', source, '', true);
     this.launch(job);
     this.jobs.push(job);
     this.log('#' + job.id + ' rebuilding IMP 9/18');
     return job;
   }
   submit(name: string, source: string, input = '', pagedCompiler = false) {
-    const job = new Process(
-      this.jobs.length + 1,
-      name,
-      source,
-      input,
-      this.template,
-      pagedCompiler,
-    );
+    const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(job);
     this.jobs.push(job);
     this.log('#' + job.id + ' admitted · ' + name);
@@ -162,6 +192,8 @@ export class TimeShare {
   control(job: Process, action: 'hold' | 'resume' | 'cancel') {
     if (!this.jobs.includes(job) || !['ready', 'held'].includes(job.status))
       throw Error('Job is not active');
+    if (action === 'resume' && job.status === 'held') this.command('append', job.record);
+    if (action !== 'resume' && job.status === 'ready') this.command('remove', job.record);
     job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
     if (action === 'cancel') this.dispose(job);
     this.log('#' + job.id + ' ' + job.status);
@@ -183,6 +215,8 @@ export class TimeShare {
   }
   private dispose(job: Process) {
     this.release(job, false);
+    this.view.setUint32(job.record + 4, 0);
+    job.record = 0;
     job.memory = new Uint8Array();
     job.compiler = undefined;
   }
@@ -211,7 +245,7 @@ export class TimeShare {
     );
     job.faults++;
   }
-  private restore(job: Process) {
+  private mapPages(job: Process) {
     const { cpu, view } = this;
     cpu.memory.fill(0, pt, transfer);
     this.frames.forEach((slot, i) => {
@@ -219,23 +253,18 @@ export class TimeShare {
         view.setUint32(tableEntry(slot.page), present(slot.page, (firstFrame + i) * pageSize));
     });
     cpu.memory.set(job.terminal, dirFrame);
-    cpu.memory[k('ACTIVE')] = Number(job.director);
-    if (job.director) view.setUint32(tableEntry(16), present(16, dirFrame));
-    view.setUint32(k('SAVED'), job.saved);
-    cpu.dispatch(job.scratch, job.fp, dispatch);
+    if (cpu.memory[k('ACTIVE')]) view.setUint32(tableEntry(16), present(16, dirFrame));
+    cpu.paging.flush();
   }
-  private save(job: Process) {
+  private saveTerminal(job: Process) {
     const { cpu } = this;
-    job.scratch.set(cpu.scratch);
-    job.fp.set(cpu.fp);
-    job.saved = this.view.getUint32(k('SAVED'));
     job.director = !!cpu.memory[k('ACTIVE')];
     job.terminal.set(cpu.memory.subarray(dirFrame, dirFrame + pageSize));
   }
-  private finish(job: Process) {
+  private finish(job: Process, exitPC: number) {
     this.release(job, true);
     if (job.compiler) {
-      job.result = job.compiler.finish(job.instructions, this.cpu.pc);
+      job.result = job.compiler.finish(job.instructions, exitPC);
       if (job.compiler.rebuild) {
         job.status = 'finished';
         this.dispose(job);
@@ -256,23 +285,21 @@ export class TimeShare {
   }
   runSlice() {
     const { cpu, jobs } = this;
-    let job: Process | undefined;
-    for (let i = 0; i < jobs.length; i++) {
-      const candidate = jobs[this.cursor];
-      this.cursor = (this.cursor + 1) % jobs.length;
-      if (candidate.status === 'ready') {
-        job = candidate;
-        break;
-      }
-    }
-    if (!job) return undefined;
+    const before = cpu.steps;
+    // P2 continues from WAIT without a host dispatch request. Stop only to
+    // map the chosen address space, or when the guest finds the queue empty.
+    cpu.step();
+    this.until(q('WAIT'), q('SELECTED'));
+    if (cpu.pc === q('WAIT')) return undefined;
+    const record = this.view.getUint32(q('CURRENT'));
+    const job = jobs[this.view.getUint32(record + 4) - 1];
+    if (!job || record !== job.record) throw Error('Unknown process record');
     job.slices++;
     this.slices++;
     const prior = job.instructions;
-    const before = cpu.steps;
-    let used = 0;
+
     try {
-      this.restore(job);
+      this.mapPages(job);
       while (true) {
         if (
           cpu.steps - before > this.quantum * 500 + 5000 ||
@@ -280,9 +307,11 @@ export class TimeShare {
         )
           throw Error('Instruction limit');
         if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
-          this.save(job);
+          this.saveTerminal(job);
+          const exitPC = cpu.pc;
+          this.restartMonitor();
           job.instructions += cpu.steps - before;
-          this.finish(job);
+          this.finish(job, exitPC);
           return job;
         }
         if (cpu.state === 3 && cpu.pc === k('FAIL')) throw Error('Supervisor request rejected');
@@ -294,27 +323,32 @@ export class TimeShare {
           throw Error('Director request failed or stream exhausted');
         if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
           throw Error('Unsupported compiler service');
-        const user = cpu.state === 1,
-          mode = cpu.memory[k('ACTIVE')];
-        if (user && used + 1 >= this.quantum) cpu.request(flags.clock);
+        const mode = cpu.memory[k('ACTIVE')];
         cpu.step();
         if (cpu.pageFault) this.pageIn(job);
-        else if (user) used++;
+
         if (cpu.memory[k('ACTIVE')] !== mode) {
           cpu.paging.flush();
           if (!mode) job.calls++;
         }
-        if (cpu.interruptWeight === 72) {
+        if (cpu.state === 2 && cpu.pc === q('WAIT')) {
           job.clock++;
-          this.save(job);
+          this.saveTerminal(job);
           job.instructions += cpu.steps - before;
           this.log(
-            '#' + job.id + ' clock · ' + used + ' P1 instructions · ' + job.faults + ' faults',
+            '#' +
+              job.id +
+              ' clock · ' +
+              this.grant +
+              ' P1 instructions · ' +
+              job.faults +
+              ' faults',
           );
           return job;
         }
       }
     } catch (e) {
+      this.restartMonitor();
       job.instructions = prior + cpu.steps - before;
       job.error = e instanceof Error ? e.message : String(e);
       job.status = 'failed';

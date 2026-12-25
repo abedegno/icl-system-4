@@ -46,7 +46,9 @@ Open the [operator console](https://abedegno.github.io/icl-system-4/console.html
 
 To watch the compiler rebuild itself under time sharing, select **48 frames**, press **Restart demo**, then **Queue self-build** and **Run queue**. The two short jobs should finish while the compiler is still working. The final check covers all five object sections and 87 link records.
 
-The [time-sharing notes](EMAS.md#time-sharing) explain the scheduler and page replacement. Run `npm run verify:paged` to repeat the full rebuild locally alongside a small Hello program.
+The queue above the jobs shows who runs next. [CPUGIVE](src/runq.ts) runs on the emulated processor. It saves the current job, moves it to the back of the queue and gives the next job a turn. Add a third job and watch the grant shrink as the processor shares its time among more jobs.
+
+The [time-sharing notes](EMAS.md#time-sharing) describe the reconstruction and the work the host still does. Run `npm run verify:paged` to repeat the full rebuild locally alongside a small Hello program.
 
 ## Running the May 1970 compiler
 

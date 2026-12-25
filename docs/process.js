@@ -1,5 +1,5 @@
-import { assemble } from './usercode.js?v=a9f8936839b1';
-import { entry, loader, coldBoot, listing } from './reloader.js?v=e5d0d52c5aeb';
+import { assemble } from './usercode.js?v=bb435afe2daf';
+import { entry, loader, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
 import { hex } from './machine.js?v=2dbe9982abd0';
 // One synthetic saved process. The fifth record is staged during reload.
 // CONTROL3 uses R11–14 for work. Other registers alias scratchpad controls.

@@ -120,15 +120,33 @@ The [operator console](https://abedegno.github.io/icl-system-4/console.html) run
 
 [SWITCH3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=60) handles clock expiry in the EMAP specification. [CPUGIVE, E7.1, pages 153–154](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=153) describes saving the P1 registers, usually returning the current process to the tail of the queue and loading the process at its head. The time slice varied with the queue and had a half-second upper bound.
 
-The [TypeScript scheduler](src/timeshare.ts) follows that queue order. It requests a clock interrupt after a fixed number of P1 instructions so that runs are repeatable. At interrupt weight 72 it saves the scratchpad, floating-point registers and Director state, switches page tables and returns through P3. Even a job partway through a Director call can lose the processor. A regression test sets the slice to one instruction, holds a job inside Director, lets another finish and checks both output streams.
+The [P3 interrupt handler](src/paged-imp.ts) checks the interrupt weight. A supervisor call has weight 80. A clock interrupt has weight 72. When TIMELEFT reaches zero, SWITCH3 transfers control to [CPUGIVE in P2](src/runq.ts). The operator can pause at WAIT. With no command pending, the next instruction sequence takes the head of the queue without asking the host for a process number.
+
+CPUGIVE saves P1’s mask, status, counter, pending flags, sixteen general registers, four floating-point registers and Director return state. It appends the outgoing record to the tail. P2 unlinks the next record, restores the registers, arms the clock and returns via P3. A pending supervisor call can interrupt that return before P1 executes another instruction.
+
+The emulator uses an instruction clock. P2 counts the runnable jobs including the one selected. It divides twice the configured limit by that count, rounds down and clamps the result between one instruction and the limit. With a ceiling of 5,000 instructions, three jobs get 3,333 each. When one finishes the other two get 5,000 each. This is an approximation to the policy in E7.1. It omits the historical strobe period, metering and core allocation services.
+
+### Inspecting the queue
+
+| Physical address (hex) | Contents |
+| --- | --- |
+| 3600 | P3 SWITCH3 and supervisor call gate |
+| 3800 | P2 CPUGIVE, queue operations, clock and operator command words |
+| 4200–4FFF | 28 process records of 128 bytes each |
+
+Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. The [host](src/timeshare.ts) supplies the command and record address. System 4 instructions update HEAD, TAIL and CURRENT.
+
+The [Usercode manual, §§6.6.2–3, PDF pages 134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=134) specifies LSP (D8) and SSP (D0). The length field encodes one less than the word count. The emulator implements aligned transfers in ordinary scratchpad addresses 0–127. The scheduler uses words 32–35 and 96–111. Associative memory and special behaviour when loading the executing state’s counter remain outside this model.
+
+One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps the CPU alone. It checks the next process number, counter, floating-point register and time grant before the host maps the new address space. Another interrupts a job inside Director after a single instruction, runs a second job to completion and resumes the first.
 
 ### Sharing core
 
-One 256 KiB machine provides up to 48 pageable frames of 4 KiB. The host tracks references and committed stores across jobs. With no free frame it chooses the least recently used page and saves any changes to that job’s backing store in host memory. The reconstructed P2 mover copies the incoming page from a staging area in 16 blocks. The interrupted instruction then retries. The clock policy, replacement algorithm and operator controls are reconstruction choices. The original EMAS scheduler, disc driver and operator interface remain missing.
+One 256 KiB machine provides up to 48 pageable frames of 4 KiB. The host tracks references and committed stores across jobs. With no free frame it chooses the least recently used page and saves any changes to that job’s backing store in host memory. The reconstructed P2 mover copies the incoming page from a staging area in 16 blocks. The interrupted instruction then retries. The host still maps the selected job’s resident pages, swaps the terminal buffer, links executables and restarts the monitor after job completion or a fatal error. The Usercode is a reconstruction from the specification. We have no original scheduler binary to compare it with.
 
 ### Repeating the self-build
 
-Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 48,039,482 instructions including supervisor work, with 9,594 clock interrupts, 793 page faults, 745 evictions and 465 writebacks including the final flush. These counts depend on the other job and the configuration.
+Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 48,807,068 instructions including supervisor work, with 9,594 clock interrupts, 793 page faults, 745 evictions and 465 writebacks including the final flush. These counts depend on the other job and the configuration.
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 

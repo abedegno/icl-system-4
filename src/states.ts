@@ -32,15 +32,46 @@ export class StateMachine extends Machine {
     this.testPending = this.restricted = false;
     this.scratch[0x23] = 0;
   }
-  // A host scheduler installs a saved scratchpad at the P3 return boundary.
-  dispatch(scratch: Int32Array, fp: BigUint64Array, returnPC: number) {
-    this.scratch.set(scratch);
-    this.fp.set(fp);
+  // Optional physical countdown register. One tick per completed P1 instruction.
+  timer?: number;
+  private readonly core = new DataView(this.memory.buffer);
+  private charge() {
+    if (this.state !== 1 || this.timer === undefined) return;
+    const left = this.core.getUint32(this.timer);
+    if (left) this.core.setUint32(this.timer, left - 1);
+    if (left === 1) this.request(flags.clock);
+  }
+  // Enter the supervisor at boot or after a loader stop or fatal process error.
+  monitor(address: number) {
     this.testPending = false;
     this.pageFault = undefined;
     this.interruptWeight = undefined;
     this.paging.flush();
-    this.enter(3, 1, returnPC);
+    this.enter(3, this.state, address);
+  }
+  // Usercode §§6.6.2–3. Normal scratchpad only, excluding associative memory.
+  private transferScratch(load: boolean, count: number) {
+    const view = this.mapped ?? this.core;
+    const address = (p: number) => {
+      const db = view.getUint16(p),
+        b = db >>> 12;
+      return ((db & 4095) + (b ? this.regs[b] : 0)) & 0xffffff;
+    };
+    const first = address(this.pc + 2),
+      at = address(this.pc + 4);
+    if (
+      first + count > 128 ||
+      at % 4 ||
+      at + 4 * count > (this.mapped?.length ?? this.memory.length)
+    )
+      throw new AddressError('Invalid scratchpad transfer');
+    if (load) {
+      // Read the entire operand before changing any control or base register.
+      const words = new Int32Array(count);
+      for (let i = 0; i < count; i++) words[i] = view.getInt32(at + 4 * i);
+      this.scratch.set(words, first);
+      if (first === 0) this.paging.flush();
+    } else for (let i = 0; i < count; i++) view.setInt32(at + 4 * i, this.scratch[first + i]);
   }
   request(bits: number) {
     this.scratch[0x23] |= bits;
@@ -120,10 +151,14 @@ export class StateMachine extends Machine {
     if (p < 0 || p % 2 || p + length > m.length) throw Error('Invalid instruction address');
     const test = this.testPending;
     this.testPending = false;
-    if (this.restricted && [0x80, 0x82, 0x9c].includes(op)) {
+    if (this.restricted && [0x80, 0x82, 0x9c, 0xd0, 0xd8].includes(op)) {
       this.pc += length;
       this.steps++;
       this.request(flags.privileged);
+    } else if (op === 0xd0 || op === 0xd8) {
+      this.transferScratch(op === 0xd8, imm + 1);
+      this.steps++;
+      this.pc += 6;
     } else if (op === 0x80) {
       if (imm || m[p + 2] || m[p + 3]) throw Error('Unsupported IDL operands');
       this.steps++;
@@ -136,6 +171,7 @@ export class StateMachine extends Machine {
       const target = (4 - id) as State;
       this.save(resume, 4);
       this.steps++;
+      this.charge();
       this.testPending = !!(imm & 16);
       if (test) this.request(0x80000000);
       // Pending interrupts can pre-empt the intended state before it runs.
@@ -149,6 +185,7 @@ export class StateMachine extends Machine {
       this.steps++;
     } else super.step();
     if (test) this.request(0x80000000);
+    this.charge();
     this.scan(this.state, length);
   }
 }

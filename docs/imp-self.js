@@ -1,8 +1,8 @@
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=540fe5cb03ae';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=cd20d19f7791';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=2759436380bd';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=e17274718245';
-import { assemble } from './usercode.js?v=a9f8936839b1';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=d5d6f450fa05';
+import { assemble } from './usercode.js?v=bb435afe2daf';
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
 const low = unpack(image.low), perm = unpack(image.perm);
 const listing = 6000000;

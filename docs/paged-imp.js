@@ -1,9 +1,9 @@
-import { StateMachine } from './states.js?v=3f0718040d2c';
-import { compile918, start } from './imp-self.js?v=3daa421aa45a';
-import { base, origin, gla, frame } from './imp-object.js?v=e17274718245';
-import { processDisc, supervisorSource } from './process.js?v=8a66c4b8becc';
-import { entry, coldBoot, listing } from './reloader.js?v=e5d0d52c5aeb';
-import { assemble, mnemonic } from './usercode.js?v=a9f8936839b1';
+import { StateMachine } from './states.js?v=8b6a6e7604a5';
+import { compile918, start } from './imp-self.js?v=cdec191c3319';
+import { base, origin, gla, frame } from './imp-object.js?v=d5d6f450fa05';
+import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
+import { entry, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
+import { assemble, mnemonic } from './usercode.js?v=bb435afe2daf';
 import { hex } from './machine.js?v=2dbe9982abd0';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
 export const archived = {
@@ -30,7 +30,7 @@ HERE EQU *
  USING HERE,12
  LA 13,80
  CR 15,13
- BC 7,FAIL
+ BC 7,OTHER
  LR 13,1
  N 13,BYTE
  LA 14,2
@@ -67,6 +67,32 @@ DIRECTOR DC F'65536'
 DPTE DC X'00005040'
 DMAP DC X'80000008'
 ACTIVE DC X'00'
+ ORG 160
+OTHER LA 13,72
+ CR 15,13
+ BC 7,FAIL
+ L 6,GIVEPC
+ LTR 6,6
+ BC 8,FAIL
+ L 14,TIMER
+ L 13,0(14)
+ LTR 13,13
+ BC 7,BACK
+ PC BACK,4
+STARTQ BALR 12,0
+QBASE EQU *
+ DROP 12
+ USING QBASE,12
+ L 14,CURPTR
+ SR 13,13
+ ST 13,0(14)
+ L 6,WAITPC
+ PC BACK,4
+BACK PC 3582(11),6
+GIVEPC DS F
+WAITPC DS F
+TIMER DS F
+CURPTR DS F
  DROP 12
  ORG 256
 PAGEFLT LA 6,3902(11)

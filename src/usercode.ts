@@ -77,6 +77,8 @@ const formats: Record<number, Record<string, number>> = {
   },
   7: { PACK: 0xf2, UNPK: 0xf3 },
   8: {
+    LSP: 0xd8,
+    SSP: 0xd0,
     MVN: 0xd1,
     MVC: 0xd2,
     OC: 0xd6,

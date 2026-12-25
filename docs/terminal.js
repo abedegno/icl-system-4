@@ -1,0 +1,214 @@
+import { Director, simple } from './director.js?v=7761572c0c31';
+import { TimeShare } from './timeshare.js?v=31f973a37ad1';
+import { images } from './imp-images.js?v=c0b670b686fb';
+export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
+const help = `FILES                  List files
+NEW name               Enter source, finish with .END
+EDIT name              Replace source, .CANCEL to abandon
+LIST name              Print source
+IMP source,object      Compile and save
+RUN object [input]     Load and execute
+RENAME old,new         Change a file name
+DESTROY name           Delete a file
+LOGOFF                 End this session`;
+// Compact local envelope for the five original sections and their relocation
+// records. The loader consumes these bytes without recompiling any source.
+function encode(object) {
+    return ('O' +
+        JSON.stringify({
+            sections: object.sections.map((b) => btoa(String.fromCharCode(...b))),
+            links: object.links,
+        }));
+}
+function decode(raw) {
+    if (raw[0] !== 'O')
+        throw Error('An object file is required');
+    const { sections, links } = JSON.parse(raw.slice(1));
+    if (!Array.isArray(sections) || sections.length !== 5 || !Array.isArray(links))
+        throw Error('Invalid object file');
+    return {
+        sections: sections.map((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
+        links,
+    };
+}
+function pair(arg) {
+    const parts = arg.split(',').map((s) => simple(s.trim()));
+    if (parts.length !== 2 || parts[0] === parts[1])
+        throw Error('Give two different names separated by a comma');
+    return parts;
+}
+export class Terminal {
+    director = new Director();
+    system = new TimeShare(512, 24, 64);
+    phase = 'name';
+    editing = '';
+    lines = [];
+    login = '';
+    active;
+    last;
+    draft = '';
+    constructor(volume) {
+        const files = volume === undefined
+            ? [
+                ['SUM', images.examples.squares],
+                ['HELLO', images.examples.hello],
+                ['CHECK', images.examples.checksum],
+            ].map(([name, s]) => [name, 'S' + s])
+            : JSON.parse(volume);
+        if (!Array.isArray(files) || files.length > 80)
+            throw Error('Invalid volume');
+        for (const entry of files) {
+            if (!Array.isArray(entry) ||
+                entry.length !== 2 ||
+                typeof entry[1] !== 'string' ||
+                !['S', 'O'].includes(entry[1][0]))
+                throw Error('Invalid volume entry');
+            this.director.write(simple(entry[0]), entry[1]);
+        }
+    }
+    snapshot() {
+        return JSON.stringify(this.director.files().map((name) => [name, this.director.read(name)]));
+    }
+    get prompt() {
+        return { name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
+    }
+    get editor() {
+        return this.editing;
+    }
+    source(name) {
+        const raw = this.director.read(name);
+        if (raw[0] !== 'S')
+            throw Error('Source file required');
+        return raw.slice(1);
+    }
+    async run(job) {
+        this.active = this.last = job;
+        try {
+            while (job.status === 'ready') {
+                const end = performance.now() + 18;
+                do {
+                    if (!this.system.runSlice())
+                        throw Error('No runnable process');
+                } while (job.status === 'ready' && performance.now() < end);
+                if (job.status === 'ready')
+                    await new Promise((r) => setTimeout(r, 0));
+            }
+            if (job.status !== 'finished')
+                throw Error(job.error || 'Process stopped');
+        }
+        finally {
+            this.active = undefined;
+        }
+    }
+    stop() {
+        if (this.active?.status === 'ready')
+            this.system.control(this.active, 'cancel');
+    }
+    async line(line) {
+        if (this.active)
+            throw Error('Process busy');
+        const cmd = line.trim().toUpperCase();
+        const d = this.director;
+        if (this.phase === 'name') {
+            this.login = cmd;
+            this.phase = 'password';
+            return '';
+        }
+        if (this.phase === 'password') {
+            this.phase = 'name';
+            if (this.login !== 'GUEST1')
+                return 'INVALID NAME';
+            if (line !== 'DEMO')
+                return 'INVALID PASSWORD';
+            this.phase = 'command';
+            return 'PROCESS STARTED ' + new Date().toLocaleString('en-GB') + '\nType HELP for commands.';
+        }
+        if (this.phase === 'edit') {
+            if (cmd !== '.END' && cmd !== '.CANCEL') {
+                if (this.lines.join('\n').length + line.length + 2 > 16000 || /[^\t -~]/.test(line))
+                    throw Error('Use up to 16,000 ASCII characters');
+                this.lines.push(line);
+                return '';
+            }
+            if (cmd === '.END')
+                d.write(this.editing, 'S' + this.lines.join('\n') + '\n');
+            const result = cmd === '.END' ? this.editing + ' saved' : 'Edit cancelled';
+            this.lines = [];
+            this.draft = this.editing = '';
+            this.phase = 'command';
+            return result;
+        }
+        if (!cmd)
+            return '';
+        const [, verb, arg] = line.trim().match(/^(\S+)\s*(.*)$/);
+        const action = d.command(verb.toUpperCase());
+        switch (action) {
+            case 'HELP':
+                return help;
+            case 'LOGOFF':
+                this.phase = 'name';
+                this.login = '';
+                return 'PROCESS STOPPED\n\n' + banner;
+            case 'FILES':
+                return (d
+                    .files()
+                    .map((name) => {
+                    const raw = d.read(name);
+                    return name.padEnd(10) + (raw[0] === 'O' ? 'OBJECT' : 'SOURCE') + '    16 pages';
+                })
+                    .join('\n') || 'No files');
+            case 'NEW':
+            case 'EDIT': {
+                const name = simple(arg);
+                if (action === 'NEW' && d.files().includes(name))
+                    throw Error('File already exists');
+                this.draft = action === 'EDIT' ? this.source(name) : '';
+                this.editing = name;
+                this.phase = 'edit';
+                return name + ' · enter source, then .END on a line of its own';
+            }
+            case 'LIST':
+                return this.source(simple(arg));
+            case 'RENAME': {
+                const [before, after] = pair(arg);
+                const flag = d.call(164, before, after);
+                if (flag)
+                    throw Error(flag === 4 ? 'File already exists' : 'Cannot rename ' + before);
+                return before + ' renamed ' + after;
+            }
+            case 'DESTROY': {
+                const name = simple(arg);
+                if (d.call(163, name))
+                    throw Error('Cannot destroy ' + name);
+                return name + ' destroyed';
+            }
+            case 'IMP': {
+                const [source, target] = pair(arg);
+                if (d.files().includes(target) && d.read(target)[0] !== 'O')
+                    throw Error('Object would overwrite source');
+                const job = this.system.submit(source, this.source(source), '', true);
+                job.compileOnly = true;
+                await this.run(job);
+                const object = job.result;
+                d.write(target, encode(object));
+                return (object.count +
+                    ' STATEMENTS COMPILED SUCCESSFULLY\n' +
+                    target +
+                    ' · ' +
+                    object.sizes[5] +
+                    ' object bytes');
+            }
+            case 'RUN': {
+                const [, name, input] = arg.match(/^(\S+)\s?(.*)$/) || [];
+                if (!name)
+                    throw Error('Give an object file name');
+                const key = simple(name);
+                const job = this.system.submit(key, decode(d.read(key)), input);
+                await this.run(job);
+                return job.output;
+            }
+            default:
+                throw Error('Unknown command · type HELP');
+        }
+    }
+}

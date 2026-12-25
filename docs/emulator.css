@@ -561,3 +561,18 @@ nav, .paged .controls { flex-wrap: wrap; }
 .operator #frames [data-color="2"] { background: #f3d4ad; }
 @media(max-width:900px){.operator .grid {grid-template-columns:1fr} .operator .rack {align-items: flex-start; flex-direction:column} .operator .rack>div {max-width:100%} }
 .operator #io { white-space: pre-line; }
+.tty .grid { grid-template-columns:minmax(0,1.85fr) minmax(280px,1fr);align-items:start }
+.tty .deck { background:#082c28; color:#d1efbd; }
+.tty .rack, .tty #metrics, .tty #storage { font:13px/1.6 var(--mono); }
+.tty #paper, .tty pre { font:15px/1.55 var(--mono); white-space:pre-wrap;overflow-wrap:anywhere; }
+.tty #paper { height:clamp(245px,42vh,580px);overflow:auto; border-block:1px solid #42645d; padding:14px 0; color:var(--lime) }
+.tty .entry {display:flex;align-items:baseline;gap:10px}
+.tty #line,.tty #editor {min-width:0;width:100%;font:16px/1.5 var(--mono);background:#123b36;color:white;letter-spacing:normal}
+.tty #editor {height:14em;resize:vertical;padding:8px}
+.tty .controls,#shortcuts {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tty #enter {background:var(--lime);color:var(--ink)}
+.tty #metrics {min-height:2em;overflow-wrap:anywhere}
+.tty [hidden] {display:none}
+.tty #shortcuts button {font:14px var(--mono);padding:7px}
+.tty details {padding:12px}
+@media(max-width:850px){.tty .grid {grid-template-columns: minmax(0,1fr)}}

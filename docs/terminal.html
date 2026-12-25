@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · EMAS terminal</title>
+  <link rel="stylesheet" href="emulator.css?v=766fddcbc67a" />
+  <script type="module" src="terminal-panel.js?v=b4426cf55ab4"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
+    ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>System 4 <em>/</em> Terminal</h1>
+      <nav aria-label="Emulator mode">
+        <a href="emulator.html">Assembly</a><a href="index.html">IMP &amp; MINPERM</a
+        ><a href="ipl.html">IPL</a><a href="paged.html">Paged IMP</a
+        ><a href="console.html">Console</a><a href="terminal.html" aria-current="page">Terminal</a>
+      </nav>
+    </div>
+    <p>
+      Log in with the demonstration name <strong>GUEST1</strong> and password <strong>DEMO</strong>.
+      Use only these public test values. Files stay in this browser.
+    </p>
+    <div class="grid">
+      <section class="deck">
+        <div class="rack"><b>CONSOLE 01</b><span id="session" role="status">Offline</span></div>
+        <pre id="paper" role="log" aria-label="Terminal output"></pre>
+        <div class="entry">
+          <label for="line" id="prompt">NAME:</label>
+          <input
+            id="line"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="none"
+            aria-labelledby="prompt"
+          />
+          <textarea id="editor" spellcheck="false" aria-label="IMP source" hidden></textarea>
+        </div>
+        <div class="controls">
+          <button id="enter">Enter</button><button id="abort" hidden>Cancel</button
+          ><button id="demo">Run example session</button>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Try the terminal</h2>
+          <p>After login, enter each command below or select it to run it.</p>
+          <div id="shortcuts">
+            <button>FILES</button><button>LIST SUM</button><button>IMP SUM,SUMOBJ</button
+            ><button>RUN SUMOBJ</button>
+          </div>
+          <p>
+            To write a program, enter <code>NEW TEST</code>. Save the source, then enter
+            <code>IMP TEST,TESTOBJ</code> and <code>RUN TESTOBJ</code>.
+          </p>
+          <details>
+            <summary>Sample IMP source</summary>
+            <pre>
+%begin
+    %printtext 'Hello!'
+%endofprogram</pre
+            >
+          </details>
+        </section>
+        <section>
+          <h2>File index <span id="owner"></span></h2>
+          <pre id="directory"></pre>
+          <small id="storage"></small>
+        </section>
+        <details>
+          <summary>About the reconstruction</summary>
+          <p>
+            The terminal follows the 1971 login dialogue. System 4 instructions recognise commands
+            and handle file requests. The host manages the prompts and starts jobs on the paged
+            emulator. The sample account provides no security.
+          </p>
+          <a
+            href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#terminal-and-file-services"
+            >Implementation notes ↗</a
+          >
+        </details>
+      </div>
+    </div>
+  </main>
+</html>

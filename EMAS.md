@@ -179,6 +179,31 @@ Across both jobs in the queued run, 3,720 reads hit the drum and 264 required di
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 
+## Terminal and file services
+
+The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows the [September 1971 login dialogue](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=24) and uses the [default colon prompt](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=82). The [naming rules](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=15) describe six-character user names and simple file names of up to eight characters. This demonstration has one public account, GUEST1, and accepts letters and digits in simple file names. Anyone using the same browser profile can see the files. Use only the demonstration password DEMO.
+
+The [Usercode front end](src/director.ts) runs on a separate System 4 machine. P1 searches a table of command words with CLC. [TypeScript](src/terminal.ts) parses the arguments and coordinates the commands. The command vocabulary and editor are reconstruction choices. The manual does not establish this exact command session.
+
+### Calling Director
+
+The [service call diagram, Z3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=61) puts the two-byte destination service number at offset zero in FPR0. The [parameter area](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=62) begins at byte 12 of the four floating-point registers. P1 loads the 32-byte record with LD and issues SVC 254. P3 stores the registers, handles the call in Usercode, loads the reply and returns through PC. The tests inspect the actual interrupt weight, service number and file name at entry.
+
+| Documented service | Reconstructed operation |
+| --- | --- |
+| [162 CREATE, 163 DESTROY, 164 RENAME](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=64) | Allocate or clear a directory entry. Check for duplicate names and reject removal or renaming of a connected file. |
+| [169 CONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) | Copy one file to segment 32 in unshared mode 2 for reading or 3 for reading and writing. |
+| [170 DISCONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=68) | Copy changes back for mode 3 and release the connection. |
+| [173 GET FILE NAMES](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70) | Return a count and a list of 20-byte records containing names and page counts. |
+
+Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. Segments 48–127 hold the backing copies. The connection window uses a copy on connect and disconnect. This model omits shared access, ownership transfer, variable file lengths and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
+
+### Compiling a saved file
+
+`IMP TEST,TESTOBJ` reads TEST through the connection window, starts a paged IMP 9/18 job and stops after successful compilation. The object file carries the five sections and relocation records in a local JSON envelope. Failed compilations leave any previous object intact. `RUN TESTOBJ` reads that file and links it into a separate paged process with MINPERM. The compiler and application run on the time-sharing machine. Login, terminal editing and job submission still run in the host.
+
+One test deletes the source, restores the volume in a new session and executes the object with no compiler job. Another checks that a failed recompilation leaves the last successful object usable.
+
 ## Release 5
 
 A [preservation note dated 20 December 2002](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt) headed “Some 4/75 goodies!” describes a copy of the first tape from Alex Wight’s 1972 archiving work and mentions a 1970 all-IMP compiler. [ALLIMPC1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) and the [ERCC07 copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) are byte-identical. The banner dates Release 5 to 1 May 1970. The tape provenance of this particular file remains uncertain.

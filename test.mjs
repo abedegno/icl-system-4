@@ -1374,3 +1374,87 @@ test('a single drum site can be reused without corrupting a completed read',()=>
   io.release(b,true);
   assert.equal(b.memory[4096],88);
 });
+
+import {Director} from './docs/director.js';
+import {Terminal} from './docs/terminal.js';
+
+test('file calls enter P3 through SVC 254 with the DSN in FPR0 and parameters at byte 12',()=>{
+  const d=new Director(),cpu=d.cpu,step=cpu.step.bind(cpu);
+  const services=[];
+  cpu.step=()=>{
+    step();
+    if(cpu.interruptWeight!==80)return;
+    assert.equal(cpu.state,3);
+    assert.equal(cpu.regs[1]&255,254);
+    services.push(Number(cpu.fp[0]>>48n));
+    if(services.at(-1)===162)assert.equal(cpu.fp[1]&0xffffffffn,0x03494d50n);
+  };
+  d.write('IMP','first');
+  assert.equal(d.read('imp'),'first');
+  assert.deepEqual(d.files(),['IMP']);
+  assert.deepEqual(services,[162,169,170,169,170,173]);
+  assert.equal(d.command('IM'),undefined);
+  assert.equal(d.command('IMP'),'IMP');
+});
+
+test('Director enforces connected-file flags, lengths and unshared access',()=>{
+  const d=new Director();
+  assert.equal(d.call(162,'ONE'),0);
+  assert.equal(d.call(162,'ONE'),3);
+  assert.equal(d.call(169,'ONE','',7),1);
+  assert.equal(d.call(169,'ONE'),0);
+  assert.equal(d.call(169,'ONE'),5);
+  assert.equal(d.call(163,'ONE'),3);
+  assert.equal(d.call(164,'ONE','NEXT'),3);
+  // Altering the connection window in read mode must leave the file unchanged.
+  d.cpu.memory[32*65536+3]=3;
+  assert.equal(d.call(170,'ONE'),0);
+  assert.equal(d.read('ONE'),'');
+  assert.equal(d.call(170,'ONE'),2);
+  d.write('TWO','second');
+  assert.equal(d.call(164,'ONE','TWO'),4);
+  assert.equal(d.call(164,'ONE','NEXT'),0);
+  assert.equal(d.call(163,'NEXT'),0);
+  assert.deepEqual(d.files(),['TWO']);
+  assert.throws(()=>d.write('TOOLONG99','x'),/eight/);
+  assert.throws(()=>d.write('TWO','x'.repeat(65533)),/segment/);
+  assert.equal(d.read('TWO'),'second');
+});
+
+test('terminal login, compile-only, reload and independent paged execution',async()=>{
+  const t=new Terminal();
+  await t.line('GUEST1');
+  assert.equal(await t.line('wrong'),'INVALID PASSWORD');
+  assert.equal(t.phase,'name');
+  await t.line('guest1');
+  assert.match(await t.line('DEMO'),/PROCESS STARTED/);
+  await t.line('new maths');
+  for(const line of examples.squares.trim().split('\n'))await t.line(line);
+  await t.line('.END');
+  assert.match(await t.line('imp maths,mathobj'),/9 STATEMENTS/);
+  assert.equal(t.last.output,'');
+  assert.ok(t.last.waits>0);
+  assert.deepEqual(t.last.result.sections,compile918(examples.squares).sections);
+  await t.line('DESTROY MATHS');
+  await t.line('LOGOFF');
+  const session=new Terminal(t.snapshot());
+  await session.line('GUEST1');
+  await session.line('DEMO');
+  assert.equal(await session.line('run mathobj'),'Sum of squares = 385');
+  assert.equal(session.system.jobs.length,1);
+  assert.equal(session.last.result,undefined);
+  assert.ok(session.last.waits>0);
+});
+
+test('an unsuccessful edit or compilation preserves the previous program',async()=>{
+  const t=new Terminal();
+  for(const cmd of ['GUEST1','DEMO','IMP CHECK,KEY','EDIT CHECK'])await t.line(cmd);
+  assert.equal(t.draft,examples.checksum);
+  await t.line('.CANCEL');
+  assert.equal(await t.line('LIST CHECK'),examples.checksum);
+  for(const cmd of ['EDIT CHECK','%begin','bad','%endofprogram','.END'])await t.line(cmd);
+  await assert.rejects(t.line('IMP CHECK,KEY'),/FAULT|SYNTAX|UNDECLARED/);
+  assert.equal(await t.line('RUN KEY EXAMP002290QZ9'),'GF');
+  await assert.rejects(t.line('IMP SUM,CHECK'),/overwrite/);
+  await assert.rejects(t.line('RUN SUM'),/object/);
+});

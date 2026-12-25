@@ -13,6 +13,7 @@ export class Process {
     id;
     name;
     rebuild;
+    compileOnly = false;
     status = 'ready';
     error = '';
     instructions = 0;
@@ -41,8 +42,10 @@ export class Process {
         this.name = name;
         if (input.length > 512 || /[^\x00-\x7f]/.test(input))
             throw Error('Input must be up to 512 ASCII characters');
-        this.rebuild = typeof source !== 'string';
-        if (pagedCompiler || typeof source !== 'string') {
+        this.rebuild = source instanceof Uint8Array;
+        if (typeof source === 'object' && 'sections' in source)
+            this.memory = programMemory(source);
+        else if (pagedCompiler || typeof source !== 'string') {
             this.compiler = compilerTask(source);
             this.memory = this.compiler.memory;
         }
@@ -289,10 +292,12 @@ export class TimeShare {
         job.instructions += this.cpu.steps - before;
         if (job.compiler) {
             job.result = job.compiler.finish(job.instructions, exitPC);
-            if (job.compiler.rebuild) {
+            if (job.compiler.rebuild || job.compileOnly) {
                 job.status = 'finished';
                 this.dispose(job);
-                this.log('#' + job.id + ' verified all five sections and 87 links');
+                this.log('#' +
+                    job.id +
+                    (job.rebuild ? ' verified all five sections and 87 links' : ' object saved'));
                 return;
             }
             job.memory = programMemory(job.result);

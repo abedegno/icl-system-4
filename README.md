@@ -1,12 +1,38 @@
 # ICL System 4
 
-[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Run paged IMP](https://abedegno.github.io/icl-system-4/paged.html) · [Operator console](https://abedegno.github.io/icl-system-4/console.html) · [Verification notes](VERIFICATION.md)
+[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Run paged IMP](https://abedegno.github.io/icl-system-4/paged.html) · [Operator console](https://abedegno.github.io/icl-system-4/console.html) · [EMAS terminal](https://abedegno.github.io/icl-system-4/terminal.html) · [Verification notes](VERIFICATION.md)
 
 Can a compiler from the 1970s still compile itself? Edinburgh’s IMP 9/18 does, on a System 4 emulator written in TypeScript.
 
 Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 lines of its own source. After 47,970,365 instructions, the new compiler matches the one that built it. The browser compares all 112,048 bytes across five sections, checks the entry point and verifies 87 link and relocation records.
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
+
+## Log in to EMAS
+
+Open the [terminal](https://abedegno.github.io/icl-system-4/terminal.html) and select **Run example session** to watch a login, file creation, compilation and execution. To try it yourself, enter `GUEST1` at the name prompt and `DEMO` at the password prompt. These are public demonstration values.
+
+Enter `NEW TEST` and paste the following source into the editor.
+
+```imp
+%begin
+    %printtext 'Hello!'
+%endofprogram
+```
+
+Select **Save source**, then enter each command on a separate line.
+
+```text
+FILES
+LIST TEST
+IMP TEST,TESTOBJ
+RUN TESTOBJ
+LOGOFF
+```
+
+`IMP` saves a compiled object. `RUN` loads the saved bytes in a fresh process. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
+
+Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
 ## Debug an IMP program
 

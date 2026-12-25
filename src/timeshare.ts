@@ -4,7 +4,7 @@ import { ActiveStore } from './storage.js';
 import { flags, StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
-import { base } from './imp-object.js';
+import { base, type ImpObject } from './imp-object.js';
 import { frameMap, statsOffset, staging } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
 
@@ -16,6 +16,7 @@ type Status = 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
 type Task = ReturnType<typeof compilerTask>;
 export class Process {
   readonly rebuild: boolean;
+  compileOnly = false;
   status: Status = 'ready';
   error = '';
   instructions = 0;
@@ -45,15 +46,16 @@ export class Process {
   constructor(
     readonly id: number,
     readonly name: string,
-    source: string | Uint8Array,
+    source: string | Uint8Array | ImpObject,
     input: string,
     pagedCompiler: boolean,
   ) {
     if (input.length > 512 || /[^\x00-\x7f]/.test(input))
       throw Error('Input must be up to 512 ASCII characters');
-    this.rebuild = typeof source !== 'string';
+    this.rebuild = source instanceof Uint8Array;
 
-    if (pagedCompiler || typeof source !== 'string') {
+    if (typeof source === 'object' && 'sections' in source) this.memory = programMemory(source);
+    else if (pagedCompiler || typeof source !== 'string') {
       this.compiler = compilerTask(source);
       this.memory = this.compiler.memory;
     } else this.memory = programMemory(compile918(source));
@@ -235,7 +237,7 @@ export class TimeShare {
     this.log('#' + job.id + ' rebuilding IMP 9/18');
     return job;
   }
-  submit(name: string, source: string, input = '', pagedCompiler = false) {
+  submit(name: string, source: string | ImpObject, input = '', pagedCompiler = false) {
     const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(job);
     this.jobs.push(job);
@@ -288,10 +290,14 @@ export class TimeShare {
     job.instructions += this.cpu.steps - before;
     if (job.compiler) {
       job.result = job.compiler.finish(job.instructions, exitPC);
-      if (job.compiler.rebuild) {
+      if (job.compiler.rebuild || job.compileOnly) {
         job.status = 'finished';
         this.dispose(job);
-        this.log('#' + job.id + ' verified all five sections and 87 links');
+        this.log(
+          '#' +
+            job.id +
+            (job.rebuild ? ' verified all five sections and 87 links' : ' object saved'),
+        );
         return;
       }
       job.memory = programMemory(job.result);

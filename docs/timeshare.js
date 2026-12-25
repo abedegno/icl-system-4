@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=66dba4ce01e1';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=bf9aa7e87374';
-import { programMemory, supervisor } from './paged-imp.js?v=c47f035e36ce';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=fd1878534775';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=09453bb7e5dd';
+import { programMemory, supervisor } from './paged-imp.js?v=1b60b44434b6';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
-import { flags, StateMachine } from './states.js?v=f85b4959758a';
-import { coldBoot } from './reloader.js?v=cbba5c76c1d5';
-import { processDisc } from './process.js?v=2e195f869f9b';
-import { commandStart, loader } from './linkage.js?v=61125ebe84ba';
+import { flags, StateMachine } from './states.js?v=a21fa7f71e67';
+import { coldBoot } from './reloader.js?v=57368bf94353';
+import { processDisc } from './process.js?v=acc63db2ddf3';
+import { commandStart, loader } from './linkage.js?v=0a38406b2210';
 import { base, origin } from './imp-object.js?v=7089b19733bb';
-import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=5588b63a0c14';
+import { frameMap, statsOffset, staging, userBase } from './core.js?v=78a0ab083d37';
+import { queue, queueBase, records, stride, q } from './runq.js?v=7759c4f3d839';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -124,9 +124,10 @@ export class TimeShare {
         this.capacity = capacity;
         const { cpu, view } = this;
         // P3 TERMSVC occupies the gap between the two P2 code regions.
+        const segmentBase = st - 4; // segment 1 is the first user segment
         const split = k('TERMSVC') - queueBase;
         const tail = queue.symbols.get('REGISTER');
-        if (queueBase + queue.bytes.length > st ||
+        if (queueBase + queue.bytes.length > segmentBase ||
             gateAt + kernel.bytes.length > queueBase + tail ||
             q('PAGESIZE') + 4 > k('TERMSVC'))
             throw Error('Supervisor overlap');
@@ -139,7 +140,7 @@ export class TimeShare {
         view.setUint32(k('TIMER'), q('TIMELEFT'));
         view.setUint32(k('CURPTR'), q('CURRENT'));
         view.setUint32(q('QUANTUM'), quantum);
-        cpu.scratch[0] = (127 << 24) | st;
+        cpu.scratch[0] = (128 << 24) | segmentBase;
         cpu.scratch[4] = k('PAGEIN');
         view.setUint32(k('TURNPC'), q('PAGETURN2'));
         view.setUint32(q('NFRAME'), capacity);
@@ -150,6 +151,7 @@ export class TimeShare {
         for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
         }
         const template = cpu.scratch.slice(32, 36);
+        template[1] |= userBase;
         if (drumPages) {
             this.storage = new ActiveStore(drumPages);
             template[0] |= flags.channel2;
@@ -602,7 +604,7 @@ export class TimeShare {
                 if (cpu.pageFault)
                     cpu.paging.flush();
                 if (cpu.state === 2 && cpu.pc === q('INVALID'))
-                    throw Error('Unallocated process page ' + (cpu.scratch[5] >>> 12));
+                    throw Error('Unallocated process page ' + ((cpu.scratch[5] - userBase) >>> 12));
                 if (cpu.state === 2 && cpu.pc === q('IOFAIL'))
                     throw Error('Page transfer failed');
                 if (cpu.memory[k('ACTIVE')] !== mode) {

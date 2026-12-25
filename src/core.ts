@@ -8,6 +8,9 @@
 export const frameMap = 0x39000,
   statsOffset = 0x36000,
   staging = 0x7000;
+// Place P1 above the unconverted operand window. The backing store,
+// process limits and PTEs use relative addresses throughout.
+export const userBase = 65536;
 export const coreSource = ` DROP 10
  ORG 640
 PAGETURN2 BALR 12,0
@@ -19,6 +22,8 @@ COREBASE EQU *
  AR 8,1
  SSP 5(1),FAULT
  L 4,FAULT
+ S 4,RELOC
+ ST 4,FAULT
  C 4,16(8)
  BC 10,INVALID
  C 4,DIRPAGE
@@ -184,6 +189,7 @@ FRAMES DC F'${frameMap}'
 STATOFF DC F'${statsOffset}'
 BUFFER DC F'${staging}'
 PTBASE DC X'00005000'
+RELOC DC F'${userBase}'
 DIRPAGE DC X'00010000'
 DIRPTE DC X'00005040'
 DIRMAP DC X'80000008'

@@ -228,13 +228,10 @@ INITREC XC 0(${stride},1),0(1)
  MVC 0(24,8),NEWSTAT
  CLI NEWSTAT+21,1
  BC 7,READY
- XC 16(4,1),16(1)
+ MVC 16(4,1),BOOTPC
  MVI 126(1),1
 READY ST 1,ARG
  B REGISTER
-XFAIL LA 1,1
- ST 1,ARG
- BCR 15,11
 PAGESIZE DC F'4096'
  ORG 1600
 REGISTER MVC 32(4,8),PARENT
@@ -330,6 +327,10 @@ REPORT DC F'${reportAt}'
 DEST DC F'${reportTo}'
 MAILPC DC F'640'
 PLAN DS 15F
+XFAIL LA 1,1
+ ST 1,ARG
+ BCR 15,11
+BOOTPC DC F'512'
 `;
 export const queue = systemCode('queue', runSource);
 export const q = (name: string) => queueBase + queue.symbols.get(name)!;

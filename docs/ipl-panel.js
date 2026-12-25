@@ -1,8 +1,8 @@
-import { Machine, hex } from './machine.js?v=2dbe9982abd0';
-import { initialLoad, loadProgram, sampleDisc } from './ipl.js?v=7a7d87e12109';
-import { coldBoot, instructions, stop, systemDisc, source } from './reloader.js?v=cbba5c76c1d5';
-import { StateMachine, flags } from './states.js?v=f85b4959758a';
-import { locations, processDisc, startProcess, processSourceText, processProgram, } from './process.js?v=2e195f869f9b';
+import { Machine, hex } from './machine.js?v=fcd43077ca7d';
+import { initialLoad, loadProgram, sampleDisc } from './ipl.js?v=b0cc52cb7a7d';
+import { coldBoot, instructions, stop, systemDisc, source } from './reloader.js?v=57368bf94353';
+import { StateMachine, flags } from './states.js?v=a21fa7f71e67';
+import { locations, processDisc, startProcess, processSourceText, processProgram, } from './process.js?v=acc63db2ddf3';
 const el = (id) => document.getElementById(id);
 const disc = el('disc');
 const step = el('step'), finish = el('finish');

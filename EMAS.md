@@ -75,13 +75,15 @@ After 108 instructions P1 starts executing. At 003206 it issues SVC 1. P3 saves 
 
 ### State changes and interrupts
 
+See the [comparison with the RCA Spectra 70/46](PROCESSOR.md) for the processor tests and the differences between the two machines.
+
 [The processor model](src/states.ts) uses the [scratchpad layout in PS 4.10.70, PDF pages 47–48](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=47). The four states have separate general registers. P3 registers overlap the control words for P1, P2 and P3. This is why the revised loader uses R11–R13 for temporary values.
 
 [Program Control](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=136) saves its operand as the outgoing instruction address. Direct PC selects a state. Indirect PC takes the interrupted state identifier from the current interrupt status register. [Supervisor Call](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=162) records its argument in the issuing state and requests an interrupt. The processor saves the address following SVC.
 
 The [interrupt controller, PDF pages 51–57](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=51) selects the highest priority enabled flag. In the clock example the harness requests a tick just as P1 issues SVC 1. The clock wins with weight 72. SVC stays pending until the attempted return to P1, when the processor re-enters P3 with weight 80. No P1 instruction runs between the two handlers. The clock run takes 158 instructions and produces the same result.
 
-The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. Device transfers still run synchronously, the clock is injected and the emulator does not reproduce hardware fault timing, store keys or paging. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
+The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. Device transfers still run synchronously, the clock is injected and the emulator does not reproduce hardware fault timing, store keys or mid-instruction hardware events. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
 
 ## Paged IMP
 
@@ -135,11 +137,12 @@ The emulator uses an instruction clock. P2 counts the runnable jobs including th
 | 3600 | P3 SWITCH3 and supervisor call gate |
 | 3800 | P2 CPUGIVE, queue operations, clock and operator command words |
 | 3E40 | P2 parent registration, storage release and termination |
+| 3FFC–41FF | Segment table with P1 starting at segment 1 after relocation |
 | 4200–4FFF | 28 process records of 128 bytes each |
 
 Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. For a new process the [host](src/timeshare.ts) requests a slot. To resume an existing one it supplies the record address. System 4 instructions update HEAD, TAIL and CURRENT.
 
-The [Usercode manual, §§6.6.2–3, PDF pages 134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=134) specifies LSP (D8) and SSP (D0). The length field encodes one less than the word count. The emulator implements aligned transfers in ordinary scratchpad addresses 0–127. The scheduler uses words 32–35 and 96–111. Associative memory and special behaviour when loading the executing state’s counter remain outside this model.
+The [Usercode manual, §§6.6.2–3, PDF pages 134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=134) specifies LSP (D8) and SSP (D0). The length field encodes one less than the word count. The scheduler uses words 32–35 and 96–111. Addresses 128–255 access the eight associative cells in order of recency. Special behaviour when loading the executing state’s counter remains outside this model.
 
 One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps the CPU alone. It checks the next process number, counter, floating-point register and time grant before P2 maps the new address space. Another interrupts a job inside Director after a single instruction, runs a second job to completion and resumes the first.
 
@@ -205,10 +208,10 @@ Run `npm run verify:async` or `npm run verify:paged` with Node.js 22. Both runs 
 
 | Mode | Instructions | Clock interrupts | Page faults | Evictions | Pruned | Writebacks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Queued reads, 64 drum pages | 63,751,200 | 8,410 | 3,934 | 231 | 3,656 | 1,677 |
-| Synchronous | 62,361,577 | 9,594 | 4,805 | 172 | 4,600 | 1,900 |
+| Queued reads, 64 drum pages | 63,781,204 | 8,412 | 3,938 | 232 | 3,659 | 1,678 |
+| Synchronous | 62,385,236 | 9,594 | 4,789 | 175 | 4,579 | 1,891 |
 
-Across both jobs in the queued run, 3,720 reads hit the drum and 264 required disc access. Each of the 3,984 requests generated a channel interrupt. Of these, 47 interrupted P1. The remaining completions arrived at scheduler boundaries. The processor completed 13,999 P1 instructions with another job’s read pending. Counts vary with the workload. A page wait ends the current turn early and the next dispatch starts a fresh grant.
+Across both jobs in the queued run, 3,724 reads hit the drum and 264 required disc access. Each of the 3,988 requests generated a channel interrupt. Of these, 47 interrupted P1. The remaining completions arrived at scheduler boundaries. The processor completed 13,993 P1 instructions with another job’s read pending. Counts vary with the workload. A page wait ends the current turn early and the next dispatch starts a fresh grant.
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 
@@ -224,7 +227,7 @@ The [reconstructed IMP command interpreter](src/bci.ts), IMP 9/18 and the applic
 
 The [offline build](make-terminal-volume.mjs) compiles the reconstructed interpreter and its five libraries with IMP 9/18. It lays out the loader records, symbols, sections and destination space in a resident module. A separate [build step](make-system-code.mjs) assembles the fixed Usercode listings and saves their bytes, instruction addresses and symbol tables. These files are generated from the project sources. The boot protocol and system file formats are local reconstructions.
 
-The host mounts the low-page bootstrap, Director service code, directory and backing blocks. The interpreter area at 2,000,000 and MINPERM area at 1,750,000 start empty. The first P1 instruction branches to [BOOT](src/terminal-boot.ts) at decimal 512. BOOT replaces its entry branch with the normal console wait and uses Director 169 and 170 to connect and disconnect three files in turn.
+The host mounts the low-page bootstrap, Director service code, directory and backing blocks. The interpreter area at 2,000,000 and MINPERM area at 1,750,000 start empty. P2 starts the terminal at [BOOT](src/terminal-boot.ts), decimal 512. The console wait is already installed at zero. BOOT uses Director 169 and 170 to connect and disconnect three files in turn.
 
 | System file | Purpose |
 | --- | --- |

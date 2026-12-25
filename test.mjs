@@ -1151,8 +1151,11 @@ test('LSP and SSP use word counts and transfer a range through a base register',
   assert.equal(v.getBigUint64(264),0xffeeddcc12345678n);
   assert.equal(v.getUint32(272),0x12345678);
   assert.equal(cpu.cc,2);
-  for(const ins of [' LSP 127(2),256',' SSP 96(1),257'])
-    assert.throws(()=>new StateMachine(assemble(ins)).step(),/Invalid scratchpad/);
+  const bad=new StateMachine(assemble(' SSP 96(1),257'));
+  bad.regs[8]=flags.address;
+  bad.step();
+  assert.equal(bad.interruptWeight,92);
+  assert.equal(bad.regs[10]>>>0,0xc0000006);
 });
 
 test('both scratchpad transfers trap before touching memory in restricted P1',()=>{
@@ -2467,4 +2470,236 @@ test('1971 Director name slots and file information cross the P3 gate',()=>{
   assert.equal(d.call(170,'TRIPLE'),0);
   assert.equal(size(8),3);
   assert.equal(d.fileInfo('TRIPLE').segment,0);
+});
+
+// PS 4.10.70 §§19.2.2.3–5, D.2.5–6.
+test('4/75 associative cell sampling preserves invalid words and rotates LRU first',()=>{
+  const cpu=new StateMachine(assemble(` LSP 128(8),256
+ SSP 255(1),300
+ LSP 384(2),320
+ SSP 128(9),352`),65536);
+  const v=new DataView(cpu.memory.buffer);
+  cpu.scratch[0]=512;
+  v.setUint32(512,768);
+  for(let i=0;i<8;i++) v.setUint32(256+4*i,0xffffffff);
+  v.setUint32(320,0xff001005);
+  v.setUint32(324,0x002006);
+  cpu.step();
+  cpu.step();
+  assert.equal(v.getUint32(300),0xffffff);
+  assert.equal(cpu.paging.cache.size,0);
+  cpu.step();
+  assert.equal(cpu.paging.translate(0x1abc),0x5abc);
+  cpu.step();
+  assert.deepEqual(Array.from({length:9},(_,i)=>v.getUint32(352+i*4)),
+    [...Array(6).fill(0xffffff),0x2006,0x1005,0xffffff]);
+  assert.throws(()=>cpu.paging.translate(0x1abc),/Page absent/);
+});
+
+test('4/75 scratchpad crosses 127, wraps 255, skips holes and aliases FPRs',()=>{
+  const cpu=new StateMachine(assemble(` LSP 127(2),256
+ LSP 255(2),264
+ LSP 112(2),272
+ SSP 112(2),280
+ SSP 127(1),288`),65536);
+  const v=new DataView(cpu.memory.buffer);
+  v.setUint32(256,42);
+  v.setUint32(260,0x1005);
+  v.setUint32(264,0x2006);
+  v.setUint32(268,0x03000100);
+  v.setBigUint64(272,0x8899aabbccddeeffn);
+  v.setUint32(288,42);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.bank(4)[0],0x03000100);
+  assert.equal(cpu.paging.translate(4096),0x5000);
+  assert.equal(cpu.paging.translate(8192),0x6000);
+  cpu.step();
+  assert.equal(cpu.fp[0],0x8899aabbccddeeffn);
+  cpu.fp[0]=0xfedcba9876543210n;
+  cpu.step();
+  cpu.step();
+  assert.equal(v.getBigUint64(280),cpu.fp[0]);
+  assert.equal(v.getUint32(288),0);
+});
+
+test('4/75 low operands bypass paging through byte 71, including when EX fetches low code',()=>{
+  const {cpu,map}=pagingFixture();
+  map(0,6);
+  cpu.memory.set(assemble(' EX 0,32\n ORG 32\n MVC 128(2,0),71(0)').bytes,0x6000);
+  cpu.memory[71]=11;
+  cpu.memory[72]=22;
+  cpu.memory[0x6047]=33;
+  cpu.memory[0x6048]=44;
+  cpu.step();
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(0x6080,0x6082)],[11,44]);
+});
+
+test('4/75 P2 relocation precedes paging, LA and saved counter stay relative',()=>{
+  for(const paged of [false,true]){
+    const {cpu,map}=pagingFixture();
+    cpu.memory[1]=4;
+    cpu.regs[4]=flags.svc;
+    cpu.regs[5]=0x1000|(paged?0x200:0);
+    cpu.regs[9]=0x200;
+    map(1,6);
+    const base=paged?0x6000:0x1000;
+    cpu.memory.set(assemble(' LA 2,64\n IC 3,0(2)\n SVC 9').bytes,base);
+    cpu.memory[base+64]=71;
+    cpu.step();
+    assert.equal(cpu.state,2);
+    assert.equal(cpu.paged,paged);
+    cpu.step();
+    cpu.step();
+    assert.deepEqual([...cpu.regs.slice(2,4)],[64,71]);
+    cpu.step();
+    assert.equal(cpu.state,3);
+    assert.equal(cpu.paged,false);
+    assert.equal(cpu.regs[6]>>>0,0x4000000a);
+    assert.equal(cpu.regs[9]>>>29,2);
+    assert.equal(cpu.interruptWeight,80);
+  }
+});
+
+test('4/75 Program Test defers pending clock for one instruction, then yields to it',()=>{
+  const cpu=new StateMachine(assemble(' PC 12,22\n ORG 12\n PC 12,1\n ORG 32\n LA 7,42'));
+  cpu.regs[0]=flags.clock|flags.programTest;
+  cpu.regs[2]=32;
+  cpu.request(flags.clock);
+  cpu.step();
+  assert.equal(cpu.state,1);
+  cpu.step();
+  assert.equal(cpu.bank(1)[7],42);
+  assert.equal(cpu.interruptWeight,72);
+  assert.equal(cpu.scratch[0x23],flags.programTest);
+  cpu.step();
+  assert.equal(cpu.interruptWeight,124);
+  assert.equal(cpu.regs[9]>>>29,3);
+  assert.equal(cpu.regs[2]&0xffffff,36);
+});
+
+test('4/75 invalid page number terminates a four-byte load with address weight 92',()=>{
+  const {cpu,map}=pagingFixture();
+  map(0,6);
+  map(1,0x2003);
+  cpu.memory.set(assemble(' L 4,0(3)').bytes,0x6000);
+  cpu.regs[0]=flags.address;
+  cpu.bank(1)[3]=4096;
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.interruptWeight,92);
+  assert.equal(cpu.pageFault,undefined);
+  assert.equal(cpu.regs[2]>>>0,0x80000004);
+});
+
+// §19.2.4.2 describes this worst case, without prescribing operand order.
+test('4/75 EX of MVC can take eight page turns before its ninth attempt succeeds',()=>{
+  const {cpu,map}=pagingFixture();
+  cpu.regs[2]=4094;
+  cpu.bank(1).set([0,8192,16384,24576]);
+  cpu.memory.set(assemble(' EX 0,4094(1)').bytes,8190);
+  cpu.memory.set(assemble(' MVC 4094(4,2),4094(3)').bytes,16382);
+  cpu.memory.set([11,22,33,44],32766);
+  cpu.step();
+  cpu.request(flags.clock);
+  const pages=new Set();
+  for(let i=0;i<8;i++){
+    cpu.step();
+    assert.equal(cpu.state,3);
+    assert.equal(cpu.pc,12);
+    assert.equal(cpu.scratch[0x23],flags.clock);
+    assert.equal(cpu.regs[2]&0xffffff,4094);
+    assert.equal(cpu.interruptWeight,undefined);
+    assert.equal(cpu.scratch[5],cpu.pageFault.address&0xfff000);
+    assert.equal(cpu.regs[9]>>>29,3);
+    const page=cpu.scratch[5]>>>12;
+    pages.add(page);
+    map(page,page+1);
+    assert.deepEqual([...cpu.memory.slice(24574,24578)],[0,0,0,0]);
+    cpu.step();
+  }
+  assert.equal(pages.size,8);
+  cpu.step();
+  assert.equal(cpu.state,1);
+  assert.equal(cpu.pc,4098);
+  assert.deepEqual([...cpu.memory.slice(24574,24578)],[11,22,33,44]);
+});
+
+test('4/75 CLC checks both pages even on a first-byte mismatch',()=>{
+  const {cpu,map}=pagingFixture();
+  map(0,6);
+  cpu.memory.set(assemble(' CLC 4095(2,0),256(0)').bytes,0x6000);
+  cpu.memory[0x6fff]=1;
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.pageFault.address,4096);
+  map(1,7);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.cc,2);
+});
+
+test('4/75 fixed overflow completes before interrupt and uses two independent masks',()=>{
+  for(const program of [0,8])for(const enabled of [false,true]){
+    const cpu=new StateMachine(assemble(' PC 12,6\n ORG 32\n SPM 4\n AR 2,3'));
+    cpu.regs[0]=enabled?flags.fixedOverflow:0;
+    cpu.regs[2]=32;
+    cpu.bank(1).set([0x7fffffff,1,program<<24],2);
+    cpu.step();
+    cpu.step();
+    cpu.step();
+    assert.equal(cpu.bank(1)[2],-2147483648);
+    assert.equal(cpu.interruptWeight,enabled&&program?120:undefined);
+    assert.equal(cpu.scratch[0x23],!enabled&&program?flags.fixedOverflow:0);
+    if(enabled&&program)assert.equal(cpu.regs[2]>>>0,0x78000024);
+    else assert.equal(cpu.cc,3);
+  }
+});
+
+test('4/75 direct PC bank selection, paging eligibility and interrupted state codes',()=>{
+  for(const [state,slot] of [[1,0x20],[2,0x24],[3,0x28],[4,0x0c]]){
+    const cpu=new StateMachine(assemble(' PC 12,'+2*(4-state)));
+    cpu.scratch[slot+1]=0x200;
+    cpu.scratch[slot+2]=0x21000020;
+    cpu.step();
+    assert.equal(cpu.state,state);
+    assert.equal(cpu.regs.byteOffset,cpu.bank(state).byteOffset);
+    assert.equal(cpu.pc,state===3?12:32);
+    assert.equal(cpu.cc,state===3?0:2);
+    assert.equal(cpu.paged,state<3);
+    assert.equal(cpu.scratch[slot+1]>>>29,1);
+  }
+});
+
+test('4/75 all 32 raw flag weights and priority destinations',()=>{
+  for(let i=0;i<32;i++){
+    const cpu=new StateMachine(assemble(' LR 7,7'));
+    cpu.scratch[0x0e]=32;
+    cpu.regs[8]=-1;
+    cpu.request(-1<<i);
+    cpu.step();
+    assert.equal(cpu.interruptWeight,4*i);
+    assert.equal(cpu.state,i<2?4:3);
+    assert.equal(cpu.regs[15],4*i);
+    assert.equal(cpu.scratch[0x23],i===31?0:-1<<(i+1));
+  }
+});
+
+test('4/75 time sharing keeps low process operands clear of the physical channel area',()=>{
+  const sys=new TimeShare(1,8);
+  const job=sys.submit('low',examples.squares);
+  const {cpu}=sys;
+  job.memory.set(assemble(' IC 7,1').bytes,0x3200);
+  job.memory[1]=0x5a;
+  cpu.memory[1]=0xa5;
+  const faults=[],step=cpu.step.bind(cpu);
+  cpu.step=()=>{
+    step();
+    if(cpu.pageFault)faults.push(cpu.scratch[5]);
+  };
+  sys.runSlice();
+  assert.deepEqual(faults,[0x13000,0x10000]);
+  assert.equal(cpu.bank(1)[7]&255,0x5a);
+  assert.equal(cpu.memory[1],0xa5);
 });

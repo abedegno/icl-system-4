@@ -1,7 +1,7 @@
-import { systemCode } from './system-code.js?v=c8598f0f5b56';
-import { reportAt, reportTo } from './compiler-port.js?v=66dba4ce01e1';
-import { coreSource } from './core.js?v=947fc213c08f';
-import { supervisor } from './paged-imp.js?v=c47f035e36ce';
+import { systemCode } from './system-code.js?v=152966fcffe6';
+import { reportAt, reportTo } from './compiler-port.js?v=fd1878534775';
+import { coreSource } from './core.js?v=78a0ab083d37';
+import { supervisor } from './paged-imp.js?v=1b60b44434b6';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -223,13 +223,10 @@ INITREC XC 0(${stride},1),0(1)
  MVC 0(24,8),NEWSTAT
  CLI NEWSTAT+21,1
  BC 7,READY
- XC 16(4,1),16(1)
+ MVC 16(4,1),BOOTPC
  MVI 126(1),1
 READY ST 1,ARG
  B REGISTER
-XFAIL LA 1,1
- ST 1,ARG
- BCR 15,11
 PAGESIZE DC F'4096'
  ORG 1600
 REGISTER MVC 32(4,8),PARENT
@@ -325,6 +322,10 @@ REPORT DC F'${reportAt}'
 DEST DC F'${reportTo}'
 MAILPC DC F'640'
 PLAN DS 15F
+XFAIL LA 1,1
+ ST 1,ARG
+ BCR 15,11
+BOOTPC DC F'512'
 `;
 export const queue = systemCode('queue', runSource);
 export const q = (name) => queueBase + queue.symbols.get(name);

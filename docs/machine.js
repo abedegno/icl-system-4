@@ -184,17 +184,24 @@ export class Machine {
     mapped;
     storage(at, modifier = 0) {
         const m = this.mapped?.bytes ?? this.memory;
+        const ins = this.mapped?.instructions ?? m;
         if (at % 2 ||
             at + 6 > m.length ||
-            ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xdf, 0xf2, 0xf3].includes(m[at]))
+            ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xdf, 0xf2, 0xf3].includes(ins[at]))
             throw Error('Unsupported storage instruction');
-        const length = (m[at + 1] | (modifier & 255)) + 1;
+        const length = (ins[at + 1] | (modifier & 255)) + 1;
         const address = (i) => {
-            const base = m[i] >> 4;
-            return ((base ? this.regs[base] : 0) + (m[i] & 15) * 256 + m[i + 1]) & 0xffffff;
+            const base = ins[i] >> 4;
+            return ((base ? this.regs[base] : 0) + (ins[i] & 15) * 256 + ins[i + 1]) & 0xffffff;
         };
         const x = address(at + 2), y = address(at + 4);
-        const op = m[at], r = this.regs;
+        const op = ins[at], r = this.regs;
+        // §19.2.4.2. CLC and TRT can finish before visiting their last byte.
+        // A straddling field must still be resident before the comparison.
+        if (this.mapped && (op === 0xd5 || op === 0xdd)) {
+            this.mapped.checkSpan(x, length);
+            this.mapped.checkSpan(y, op === 0xdd ? 256 : length);
+        }
         if (op === 0xf2 || op === 0xf3) {
             const left = ((length - 1) >> 4) + 1, right = ((length - 1) & 15) + 1;
             if (x + left > m.length || y + right > m.length)
@@ -296,8 +303,12 @@ export class Machine {
             }
         }
     }
+    // The flat interpreter reports overflow through CC only.
+    fixedOverflow() { }
     result(a, n) {
         this.regs[a] = n;
+        if (this.regs[a] !== n)
+            this.fixedOverflow();
         this.cc = this.regs[a] !== n ? 3 : n === 0 ? 0 : n < 0 ? 1 : 2;
     }
     // Only an attached supervisor harness can initiate peripheral operations.
@@ -305,23 +316,23 @@ export class Machine {
     step() {
         if (this.done)
             return;
-        const m = this.mapped?.bytes ?? this.memory, r = this.regs, p = this.pc, code = m[p];
+        const m = this.mapped?.bytes ?? this.memory, r = this.regs, ins = this.mapped?.instructions ?? m, p = this.pc, code = ins[p];
         if (p < 0 || p % 2 || p + (code >= 0x40 ? 4 : 2) > m.length)
             throw Error('Unmapped instruction address');
-        const a = m[p + 1] >> 4, b = m[p + 1] & 15;
+        const a = ins[p + 1] >> 4, b = ins[p + 1] & 15;
         let next = p + 2;
         if (code >= 0xc0) {
             this.storage(p);
             next = p + 6;
         }
         else if (code >= 0x40) {
-            const base = m[p + 2] >> 4;
-            const addr = ((base ? r[base] : 0) + (code < 0x80 && b ? r[b] : 0) + (m[p + 2] & 15) * 256 + m[p + 3]) &
+            const base = ins[p + 2] >> 4;
+            const addr = ((base ? r[base] : 0) + (code < 0x80 && b ? r[b] : 0) + (ins[p + 2] & 15) * 256 + ins[p + 3]) &
                 0xffffff;
             next += 2;
             if ((code === op.IC || code === op.STC) && addr >= m.length)
                 throw Error('Unmapped address');
-            const view = this.mapped ?? new DataView(this.memory.buffer), imm = m[p + 1];
+            const view = this.mapped ?? new DataView(this.memory.buffer), imm = ins[p + 1];
             if (code >= 0x91 && code <= 0x97 && addr >= m.length)
                 throw Error('Unmapped byte');
             switch (code) {
@@ -435,13 +446,13 @@ export class Machine {
                     if (addr % 2 || addr + 2 > m.length)
                         throw Error('Invalid EX address');
                     const modifier = a ? r[a] & 255 : 0;
-                    const field = m[addr + 1] | modifier, reg = field & 15;
-                    if (m[addr] === 7) {
+                    const field = ins[addr + 1] | modifier, reg = field & 15;
+                    if (ins[addr] === 7) {
                         if (reg && (field >> 4) & (8 >> this.cc))
                             next = r[reg] & 0xffffff;
                     }
-                    else if (m[addr] === 0x47) {
-                        const db = view.getUint16(addr + 2), base = db >> 12;
+                    else if (ins[addr] === 0x47) {
+                        const db = (ins[addr + 2] << 8) | ins[addr + 3], base = db >> 12;
                         if ((field >> 4) & (8 >> this.cc))
                             next = ((reg ? r[reg] : 0) + (base ? r[base] : 0) + (db & 4095)) & 0xffffff;
                     }
@@ -506,6 +517,8 @@ export class Machine {
                     const shifted = (pair < 0n ? -(1n << 63n) : 0n) | BigInt.asUintN(63, full);
                     r[a] = Number(shifted >> 32n);
                     r[a + 1] = Number(BigInt.asIntN(32, shifted));
+                    if (shifted !== full)
+                        this.fixedOverflow();
                     this.cc = shifted !== full ? 3 : shifted === 0n ? 0 : shifted < 0n ? 1 : 2;
                     break;
                 }
@@ -592,8 +605,7 @@ export class Machine {
             r[a] = r[b];
         else if (code === op.AR || code === op.SR) {
             const result = r[a] + (code === op.AR ? r[b] : -r[b]);
-            r[a] = result;
-            this.cc = r[a] !== result ? 3 : result === 0 ? 0 : result < 0 ? 1 : 2;
+            this.result(a, result);
         }
         else if (code === op.DR) {
             this.divide(a, r[b]);

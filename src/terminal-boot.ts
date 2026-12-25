@@ -31,8 +31,8 @@ import {
 // a lower-case scan flag. TRT leaves the flag set if PREPIMP must fold case.
 // CREATE links reserved slots privately in R9 and attaches the chain only
 // after finding enough storage. RELEASE also rolls back partial reservations.
-export const directorSource = `ENTRY B BOOT
- DS 2C
+export const directorSource = `ENTRY SVC 253
+ B POLL
 POLL MVI BRIDGE,0
  XC TRACE(6),TRACE
  CLI OP,0
@@ -116,8 +116,7 @@ ZEROMAP XC 0(256,1),0(1)
  LM 1,2,OBJREG
  BCR 15,15
  ORG 512
-BOOT MVC ENTRY(6),IDLE
- LA 3,PERMNAME
+BOOT LA 3,PERMNAME
  BAL 9,MOUNT
  L 13,CMDPAGE
  LA 15,16
@@ -140,8 +139,6 @@ BOOT MVC ENTRY(6),IDLE
  LA 15,180
  BAL 14,INSTALL
  MVI OP,10
- B POLL
-IDLE SVC 253
  B POLL
  ORG 640
 RECEIVE STM 1,2,NOTICE

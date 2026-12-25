@@ -1,6 +1,6 @@
-import { ImpJob, archived } from './paged-imp.js?v=c47f035e36ce';
+import { ImpJob, archived } from './paged-imp.js?v=1b60b44434b6';
 import { images } from './imp-images.js?v=c0b670b686fb';
-import { hex } from './machine.js?v=2dbe9982abd0';
+import { hex } from './machine.js?v=fcd43077ca7d';
 import { ListingError } from './imp-debug.js?v=f0f588ef94a3';
 const el = (id) => document.getElementById(id);
 const source = el('source'), input = el('input'), example = el('example');

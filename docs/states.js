@@ -1,5 +1,5 @@
-import { Paging, PageTurn, AddressError } from './paging.js?v=5e47832015e0';
-import { Machine } from './machine.js?v=2dbe9982abd0';
+import { Paging, PageTurn, AddressError } from './paging.js?v=371ec9cc4c0f';
+import { Machine } from './machine.js?v=fcd43077ca7d';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = {
@@ -9,6 +9,9 @@ export const flags = {
     clock: 1 << 18,
     svc: 1 << 20,
     privileged: 1 << 21,
+    address: 1 << 23,
+    fixedOverflow: 1 << 30,
+    programTest: 1 << 31,
 };
 export class StateMachine extends Machine {
     scratch = new Int32Array(128);
@@ -29,6 +32,8 @@ export class StateMachine extends Machine {
         this.interruptWeight = undefined;
         this.paging.flush();
         this.paged = false;
+        this.paging.relocation = 0;
+        this.paging.translating = false;
         this.pageFault = undefined;
         this.state = 3;
         this.regs = this.bank(3);
@@ -55,30 +60,57 @@ export class StateMachine extends Machine {
         this.paging.flush();
         this.enter(3, this.state, address);
     }
-    // Usercode §§6.6.2–3. Normal scratchpad only, excluding associative memory.
+    // PS 4.10.70 §4.4.5 and D.2.5–6, with the paging facility fitted.
+    scratchWord(slot, value) {
+        if (slot >= 128) {
+            if (value === undefined)
+                return this.paging.storeCell();
+            this.paging.loadCell(value);
+            return 0;
+        }
+        // Unassigned words 10–1F, 30–3F, 50–5F and 78–7F (hex).
+        if (slot >= 0x78 || (slot < 0x60 && (slot & 0x10)))
+            return 0;
+        if (slot >= 112) {
+            const index = (slot - 112) >> 1;
+            const shift = slot & 1 ? 0n : 32n;
+            if (value !== undefined)
+                this.fp[index] = (this.fp[index] & ~(0xffffffffn << shift)) | (BigInt(value >>> 0) << shift);
+            return Number((this.fp[index] >> shift) & 0xffffffffn);
+        }
+        if (value !== undefined)
+            this.scratch[slot] = value;
+        return this.scratch[slot];
+    }
     transferScratch(load, count) {
         const view = this.mapped ?? this.core;
+        const ins = this.mapped?.instructions ?? this.memory;
         const address = (p) => {
-            const db = view.getUint16(p), b = db >>> 12;
+            const db = (ins[p] << 8) | ins[p + 1], b = db >>> 12;
             return ((db & 4095) + (b ? this.regs[b] : 0)) & 0xffffff;
         };
-        const first = address(this.pc + 2), at = address(this.pc + 4);
-        if (first + count > 128 ||
-            at % 4 ||
-            at + 4 * count > (this.mapped?.length ?? this.memory.length))
+        const first = address(this.pc + 2) & 255, at = address(this.pc + 4);
+        if (at % 4 || at + 4 * count > (this.mapped?.length ?? this.memory.length))
             throw new AddressError('Invalid scratchpad transfer');
         if (load) {
-            // Read the entire operand before changing any control or base register.
+            // Fetch all words before changing any base, translation or control register.
             const words = new Int32Array(count);
             for (let i = 0; i < count; i++)
                 words[i] = view.getInt32(at + 4 * i);
-            this.scratch.set(words, first);
-            if (first === 0)
+            for (let i = 0; i < count; i++)
+                this.scratchWord((first + i) & 255, words[i]);
+        }
+        else {
+            // Resolve both possible destination pages before rotating any cells.
+            if (this.mapped) {
+                this.mapped.read(at);
+                this.mapped.read(at + 4 * count - 1);
+            }
+            for (let i = 0; i < count; i++)
+                view.setInt32(at + 4 * i, this.scratchWord((first + i) & 255));
+            if (first + count > 128)
                 this.paging.flush();
         }
-        else
-            for (let i = 0; i < count; i++)
-                view.setInt32(at + 4 * i, this.scratch[first + i]);
     }
     request(bits) {
         this.scratch[0x23] |= bits;
@@ -89,6 +121,8 @@ export class StateMachine extends Machine {
         if (this.state !== 1 || !(this.scratch[0x20] & flags.channel2))
             throw Error('Channel interrupt masked');
         this.request(flags.channel2);
+        if (this.testPending)
+            return;
         this.save(this.pc, 0);
         this.scan(1, 0);
     }
@@ -99,7 +133,9 @@ export class StateMachine extends Machine {
     enter(to, from, counter) {
         const at = control[to];
         this.paged = to <= 2 && !!(this.scratch[at + 1] & 0x200);
-        this.loadProgramCounter(counter ?? this.scratch[at + 2], this.paged ? 0x1000000 : this.memory.length);
+        this.paging.translating = this.paged;
+        this.paging.relocation = this.scratch[at + 1] & 0xfff000;
+        this.loadProgramCounter(counter ?? this.scratch[at + 2], this.paged || this.paging.relocation ? 0x1000000 : this.memory.length);
         this.scratch[at + 1] = (this.scratch[at + 1] & ~0x60000000) | ((4 - from) << 29);
         this.restricted = !!(this.scratch[at + 1] & 0x400);
         this.state = to;
@@ -119,13 +155,44 @@ export class StateMachine extends Machine {
         this.regs[15] = this.interruptWeight;
         return true;
     }
+    fixedOverflow() {
+        // SPM bit 4 controls whether the flag can be raised at all.
+        if (this.mask & 8)
+            this.request(flags.fixedOverflow);
+    }
+    instructionLength = 0;
+    // §2.4.4: an operand address error terminates the instruction. A page
+    // turn instead retries it. A failed opcode fetch has no reliable ILC.
+    addressError(error) {
+        this.pc += this.instructionLength;
+        this.steps++;
+        this.request(flags.address);
+        if (this.testPending)
+            this.request(flags.programTest);
+        this.testPending = false;
+        this.charge();
+        if (!this.instructionLength)
+            this.save(this.pc, 0);
+        // No next instruction is known if even the opcode could not be fetched.
+        if (!this.scan(this.state, this.instructionLength) && !this.instructionLength)
+            throw error;
+    }
     step() {
         if (this.done)
             return;
         this.interruptWeight = undefined;
         this.pageFault = undefined;
-        if (!this.paged)
-            return this.execute();
+        this.instructionLength = 0;
+        if (!this.paged && !this.paging.relocation) {
+            try {
+                return this.execute();
+            }
+            catch (error) {
+                if (!(error instanceof AddressError))
+                    throw error;
+                return this.addressError(error);
+            }
+        }
         const regs = this.regs.slice(), fp = this.fp.slice(), cc = this.cc, mask = this.mask, pc = this.pc, test = this.testPending;
         this.mapped = this.paging;
         try {
@@ -143,10 +210,7 @@ export class StateMachine extends Machine {
             this.pc = pc;
             this.testPending = test;
             if (error instanceof AddressError) {
-                this.request(1 << 23);
-                if (!this.scan(this.state, 2))
-                    throw error;
-                return;
+                return this.addressError(error);
             }
             this.pageFault = error;
             this.save(pc, 0);
@@ -158,11 +222,12 @@ export class StateMachine extends Machine {
         }
     }
     execute() {
-        const m = this.mapped?.bytes ?? this.memory;
+        const m = this.mapped?.instructions ?? this.memory;
         const p = this.pc, op = m[p], imm = m[p + 1];
         this.opcode = op;
         const length = op >= 0xc0 ? 6 : op >= 0x40 ? 4 : 2;
-        if (p < 0 || p % 2 || p + length > m.length)
+        this.instructionLength = length;
+        if (p < 0 || p % 2 || p + length > (this.mapped?.length ?? this.memory.length))
             throw Error('Invalid instruction address');
         const test = this.testPending;
         this.testPending = false;
@@ -193,7 +258,7 @@ export class StateMachine extends Machine {
             this.charge();
             this.testPending = !!(imm & 16);
             if (test)
-                this.request(0x80000000);
+                this.request(flags.programTest);
             // Pending interrupts can pre-empt the intended state before it runs.
             if (this.testPending || !this.scan(target, 0))
                 this.enter(target, this.state);
@@ -209,7 +274,7 @@ export class StateMachine extends Machine {
         else
             super.step();
         if (test)
-            this.request(0x80000000);
+            this.request(flags.programTest);
         this.charge();
         this.scan(this.state, length);
     }

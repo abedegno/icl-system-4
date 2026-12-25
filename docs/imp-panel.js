@@ -1,9 +1,9 @@
 import { arrayLocations, ListingError } from './imp-debug.js?v=f0f588ef94a3';
-import { imp, examples } from './imp-browser.js?v=d1452297dad2';
-import { compile918, run918, rebuild918 } from './imp-self.js?v=bf9aa7e87374';
+import { imp, examples } from './imp-browser.js?v=ad99123e2a93';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=09453bb7e5dd';
 import { origin, frame as mainFrame, base } from './imp-object.js?v=7089b19733bb';
-import { programStart } from './imp.js?v=76174ec75ee1';
-import { hex } from './machine.js?v=2dbe9982abd0';
+import { programStart } from './imp.js?v=ded9579e4a97';
+import { hex } from './machine.js?v=fcd43077ca7d';
 import { mnemonic } from './usercode.js?v=6497d6b2d27c';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);

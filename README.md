@@ -165,6 +165,8 @@ The [reconstruction](src/process.ts) follows [Edinburgh’s system specification
 
 ## Running IMP with virtual memory
 
+[Comparing the System 4/75 with the RCA Spectra 70/46](PROCESSOR.md) explains why one instruction can need eight page turns and how the emulator tests that case.
+
 [Open Paged IMP](https://abedegno.github.io/icl-system-4/paged.html) and press **Next event** twice. The first instruction of the compiled program is missing from core. Follow the processor through P3 and P2 as it brings in the code page. When it retries the instruction, it needs a second page for the data. **Compile & run** starts a fresh job and runs it to completion.
 
 Select **Check letters** to see the original investigation running through the reconstructed system. The example reads 14 characters and prints `GF` through 16 Director calls. The menu also includes two unmodified [Edinburgh archive programs](EMAS.md#paged-imp).

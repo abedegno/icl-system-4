@@ -7,7 +7,7 @@ import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
 import { commandStart, loader, type LinkedObject } from './linkage.js';
 import { base, origin } from './imp-object.js';
-import { frameMap, statsOffset, staging } from './core.js';
+import { frameMap, statsOffset, staging, userBase } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
 
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } =
@@ -139,10 +139,11 @@ export class TimeShare {
     this.capacity = capacity;
     const { cpu, view } = this;
     // P3 TERMSVC occupies the gap between the two P2 code regions.
+    const segmentBase = st - 4; // segment 1 is the first user segment
     const split = k('TERMSVC') - queueBase;
     const tail = queue.symbols.get('REGISTER')!;
     if (
-      queueBase + queue.bytes.length > st ||
+      queueBase + queue.bytes.length > segmentBase ||
       gateAt + kernel.bytes.length > queueBase + tail ||
       q('PAGESIZE') + 4 > k('TERMSVC')
     )
@@ -156,7 +157,7 @@ export class TimeShare {
     view.setUint32(k('TIMER'), q('TIMELEFT'));
     view.setUint32(k('CURPTR'), q('CURRENT'));
     view.setUint32(q('QUANTUM'), quantum);
-    cpu.scratch[0] = (127 << 24) | st;
+    cpu.scratch[0] = (128 << 24) | segmentBase;
     cpu.scratch[4] = k('PAGEIN');
     view.setUint32(k('TURNPC'), q('PAGETURN2'));
     view.setUint32(q('NFRAME'), capacity);
@@ -167,6 +168,7 @@ export class TimeShare {
     for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
     }
     const template = cpu.scratch.slice(32, 36);
+    template[1] |= userBase;
     if (drumPages) {
       this.storage = new ActiveStore(drumPages);
       template[0] |= flags.channel2;
@@ -600,7 +602,7 @@ export class TimeShare {
         }
         if (cpu.pageFault) cpu.paging.flush();
         if (cpu.state === 2 && cpu.pc === q('INVALID'))
-          throw Error('Unallocated process page ' + (cpu.scratch[5] >>> 12));
+          throw Error('Unallocated process page ' + ((cpu.scratch[5] - userBase) >>> 12));
         if (cpu.state === 2 && cpu.pc === q('IOFAIL')) throw Error('Page transfer failed');
 
         if (cpu.memory[k('ACTIVE')] !== mode) {

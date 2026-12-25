@@ -17,7 +17,35 @@ type ByteWindow = {
 };
 export class Paging {
   readonly table: DataView;
-  readonly cache = new Map<number, number>();
+  // PS 4.10.70 §19.2.2. Each cell retains n:N even after invalidation.
+  // Keep the most recent cell first. Bit 24 is internal validity.
+  private cells = new Uint32Array(8);
+  private promote(i: number, word: number) {
+    for (; i > 0; i--) this.cells[i] = this.cells[i - 1];
+    this.cells[0] = word;
+  }
+  get cache() {
+    const result = new Map<number, number>();
+    for (let i = 7; i >= 0; --i) {
+      const word = this.cells[i];
+      if (word & 0x1000000) result.set((word >>> 12) & 4095, (word & 4095) << 12);
+    }
+    return result;
+  }
+  loadCell(word: number) {
+    this.promote(7, 0x1000000 | (word & 0xffffff));
+  }
+  storeCell() {
+    const word = this.cells[7];
+    this.promote(7, word);
+    return word & 0xffffff;
+  }
+  relocation = 0;
+  translating = true;
+  // §19.1.3 exempts low operand addresses only. EX fetches instructions too.
+  readonly instructions = new Proxy({} as Record<number, number>, {
+    get: (_, key) => this.read(Number(key), true),
+  });
   private pending = new Map<number, number>();
   private field = new DataView(new ArrayBuffer(8));
   writable?: (at: number) => boolean;
@@ -50,7 +78,7 @@ export class Paging {
     this.table = new DataView(core.buffer, core.byteOffset, core.length);
   }
   flush() {
-    this.cache.clear();
+    for (let i = 0; i < 8; i++) this.cells[i] &= 0xffffff;
   }
   private word(at: number) {
     if (at % 4 || at + 4 > this.core.length) throw new AddressError('Invalid translation table');
@@ -60,8 +88,11 @@ export class Paging {
     if (!Number.isInteger(at) || at < 0 || at >= this.length)
       throw new AddressError('Invalid virtual address');
     const page = at >>> 12;
-    let frame = this.cache.get(page);
-    if (frame === undefined) {
+    const tag = 4096 | page;
+    let i = 0;
+    while (i < 8 && (this.cells[i] >>> 12) !== tag) i++;
+    let frame: number;
+    if (i === 8) {
       this.misses++;
       const base = this.scratch[0],
         seg = at >>> 16;
@@ -73,24 +104,38 @@ export class Paging {
       if (((entry >>> 12) & 15) !== (page & 15)) throw new AddressError('Page number mismatch');
       frame = (entry & 4095) << 12;
       if (frame + 4096 > this.core.length) throw new AddressError('Frame outside core');
-      if (this.cache.size === 8) this.cache.delete(this.cache.keys().next().value!);
+      this.loadCell((page << 12) | (entry & 4095));
     } else {
       this.hits++;
-      this.cache.delete(page);
+      const word = this.cells[i];
+      frame = (word & 4095) << 12;
+      if (frame + 4096 > this.core.length) throw new AddressError('Frame outside core');
+      if (i) this.promote(i, word);
     }
-    this.cache.set(page, frame);
     this.touch?.(frame, false);
     return frame + (at & 4095);
   }
   // Defer stores until the instruction completes. MVC can read its own writes.
-  read(at: number) {
-    const p = this.translate(at);
+  private physical(at: number, instruction: boolean) {
+    const address = (at + this.relocation) & 0xffffff;
+    if (this.translating && (instruction || address > 71)) return this.translate(address);
+    if (address >= this.core.length) throw new AddressError('Address outside core');
+    return address;
+  }
+  checkSpan(at: number, length: number) {
+    if ((at & 4095) + length > 4096) {
+      this.physical(at, false);
+      this.physical(at + length - 1, false);
+    }
+  }
+  read(at: number, instruction = false) {
+    const p = this.physical(at, instruction);
     return this.pending.get(p) ?? this.core[p];
   }
   write(at: number, b: number) {
     if (this.writable && !this.writable(at))
       throw Error('Command attempted to overwrite terminal memory');
-    this.pending.set(this.translate(at), b & 255);
+    this.pending.set(this.physical(at, false), b & 255);
   }
   finish(commit: boolean) {
     if (commit)

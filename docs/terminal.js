@@ -1,12 +1,12 @@
-import { Director, simple, sourceLimit } from './director.js?v=86d6208366a5';
-import { TimeShare, outcomes } from './timeshare.js?v=86e833d00fc0';
+import { Director, simple, sourceLimit } from './director.js?v=6417acfdf82a';
+import { TimeShare, outcomes } from './timeshare.js?v=2789458b211e';
 import { unpack } from './imp-object.js?v=7089b19733bb';
-import { checkCompilerSource } from './imp-self.js?v=bf9aa7e87374';
+import { checkCompilerSource } from './imp-self.js?v=09453bb7e5dd';
 import { bciSource } from './bci.js?v=bfc8bb2a1e1e';
 import { fileCommands } from './file-commands.js?v=25e2ef77c1c0';
-import { prepareSource } from './compiler-port.js?v=66dba4ce01e1';
+import { prepareSource } from './compiler-port.js?v=fd1878534775';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=4ee04d34ba60';
+import { buildSource } from './build-program.js?v=4f82c0d7458e';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,

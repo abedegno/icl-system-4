@@ -1,6 +1,6 @@
-import { coreSource } from './core.js?v=09fea66240a2';
+import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=fdf7c6b54834';
+import { supervisor } from './paged-imp.js?v=3a8d067770de';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -25,8 +25,14 @@ SAVEBASE EQU *
  MVC 120(4,1),${saved}(9)
  MVC 124(1,1),${active}(9)
  L 12,MEMBASE
+ CLI 125(1),1
+ BC 8,SLEEP
  BAL 14,COREMEM
  B APPEND
+SLEEP BAL 14,UNMAP
+ SR 4,4
+ ST 4,CURRENT
+ BCR 15,11
  DROP 10
 WAIT BALR 10,0
 BASE EQU *
@@ -34,6 +40,8 @@ BASE EQU *
  L 11,WAITADR
  CLI OP,0
  BC 8,RUN
+ CLI OP,6
+ BC 8,IDLEIO
  L 1,ARG
  CLI OP,2
  BC 8,ADMIT
@@ -63,6 +71,12 @@ UNLINK L 4,0(1)
 NEWTAIL ST 2,TAIL
 CLEAR SR 4,4
  ST 4,0(1)
+ BCR 15,11
+IDLEIO MVI OP,0
+ LSP 42(1),GATE
+ LSP 36(1),IOMASK
+ LSP 36(1),ZERO
+ LSP 42(1),RESUMEP
  BCR 15,11
 REMOVE MVI OP,0
  L 12,MEMBASE
@@ -145,6 +159,9 @@ TIMELEFT DS F
 ARG DS F
 OP DS F
 MEMBASE DC A(COREBASE+14336)
+IOMASK DC F'16'
+ZERO DC F'0'
+RESUMEP DC F'${supervisor.k('BACK')}'
 ${coreSource}`;
 export const queue = assemble(runSource);
 export const q = (name) => queueBase + queue.symbols.get(name);

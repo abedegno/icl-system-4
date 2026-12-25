@@ -2,7 +2,14 @@ import { Paging, PageTurn, AddressError } from './paging.js?v=02dbf68b7aec';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
-export const flags = { power: 1, machine: 2, clock: 1 << 18, svc: 1 << 20, privileged: 1 << 21 };
+export const flags = {
+    power: 1,
+    machine: 2,
+    channel2: 16,
+    clock: 1 << 18,
+    svc: 1 << 20,
+    privileged: 1 << 21,
+};
 export class StateMachine extends Machine {
     scratch = new Int32Array(128);
     paging = new Paging(this.memory, this.scratch);
@@ -75,6 +82,15 @@ export class StateMachine extends Machine {
     }
     request(bits) {
         this.scratch[0x23] |= bits;
+    }
+    // A device can signal at an instruction boundary, including before
+    // a retry. Preserve the interrupted counter without advancing the clock.
+    channelInterrupt() {
+        if (this.state !== 1 || !(this.scratch[0x20] & flags.channel2))
+            throw Error('Channel interrupt masked');
+        this.request(flags.channel2);
+        this.save(this.pc, 0);
+        this.scan(1, 0);
     }
     save(address, length) {
         this.scratch[control[this.state] + 2] =

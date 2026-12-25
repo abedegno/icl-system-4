@@ -41,7 +41,13 @@ function card(job: Process) {
       ' · ' +
       job.name +
       ' · ' +
-      (job.status === 'ready' ? (job.compiler ? 'compiling' : 'executing') : job.status);
+      (job.waiting
+        ? 'waiting for page'
+        : job.status === 'ready'
+          ? job.compiler
+            ? 'compiling'
+            : 'executing'
+          : job.status);
     stats.textContent =
       number(job.instructions) +
       ' instructions · ' +
@@ -75,7 +81,8 @@ const cards: Array<() => void> = [];
 function render() {
   last = performance.now();
   const queue = system.runQueue;
-  const ready = queue.length > 0;
+  const io = system.storage;
+  const ready = queue.length > 0 || !!io?.pending;
   if (!ready) running = false;
   button('play').textContent = running ? 'Pause' : 'Run queue';
   button('play').disabled = button('slice').disabled = !ready;
@@ -92,6 +99,28 @@ function render() {
     'P2 run queue · ' +
     (queue.map((id) => '#' + id).join(' → ') || 'empty') +
     (system.grant ? ' · Last grant ' + number(system.grant) + ' P1 instructions' : '');
+  el('io').textContent = io
+    ? 'Channel 2 · ' +
+      io.pending +
+      ' pending · ' +
+      number(io.interrupts) +
+      ' interrupts · ' +
+      number(io.preemptions) +
+      ' during P1 · ' +
+      number(io.overlaps) +
+      ' P1 instructions during another job’s read\n' +
+      'Drum · ' +
+      io.resident +
+      '/' +
+      io.capacity +
+      ' pages · ' +
+      number(io.hits) +
+      ' hits · Disc · ' +
+      number(io.discReads) +
+      ' reads · ' +
+      number(io.discWrites) +
+      ' writes'
+    : 'Synchronous page transfers';
   el('count').textContent = String(system.jobs.length);
   while (cards.length < system.jobs.length) cards.push(card(system.jobs[cards.length]));
   for (const refresh of cards) refresh();
@@ -125,7 +154,11 @@ function pause() {
 function reset() {
   pause();
   const frames = Number(config.value);
-  system = new TimeShare(frames === 5 ? 100 : frames === 24 ? 512 : 5000, frames);
+  system = new TimeShare(
+    frames === 5 ? 100 : frames === 24 ? 512 : 5000,
+    frames,
+    Number((el('device') as HTMLSelectElement).value),
+  );
   cards.length = 0;
   el('jobs').replaceChildren();
   el('error').textContent = '';

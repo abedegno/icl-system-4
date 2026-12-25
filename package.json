@@ -5,7 +5,8 @@
   "scripts": {
     "build": "tsc && node version-emulator.mjs",
     "test": "npm run build && node --test test.mjs",
-    "verify:paged": "npm run build && node verify-paged.mjs"
+    "verify:paged": "npm run build && node verify-paged.mjs",
+    "verify:async": "npm run build && node verify-paged.mjs --async"
   },
   "devDependencies": {
     "typescript": "5.9.3"

@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · Operator console</title>
-  <link rel="stylesheet" href="emulator.css?v=30e3448d4157" />
-  <script type="module" src="console-panel.js?v=341c3273d70f"></script>
+  <link rel="stylesheet" href="emulator.css?v=2e282d7a99fd" />
+  <script type="module" src="console-panel.js?v=8948ebc48d16"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TIME SHARING</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -24,8 +24,9 @@
       </nav>
     </div>
     <p>
-      Two jobs share one processor. Press <strong>Next slice</strong> to alternate between them, or
-      <strong>Run queue</strong> to compile and run both. Each job has its own copy of IMP 9/18.
+      Two jobs share one processor. Press <strong>Next slice</strong> to advance to a clock
+      interrupt or page wait, or <strong>Run queue</strong> to compile and run both. Each job has
+      its own copy of IMP 9/18.
     </p>
     <section class="deck">
       <div class="rack">
@@ -37,6 +38,14 @@
             <option value="48">48 frames · 5,000 instructions</option>
           </select>
         </div>
+        <div>
+          <label for="device">Page transfers</label>
+          <select id="device">
+            <option value="64">Queued · 64 drum pages</option>
+            <option value="8">Queued · 8 drum pages</option>
+            <option value="0">Synchronous</option>
+          </select>
+        </div>
         <div class="controls">
           <button id="play">Run queue</button><button id="slice">Next slice</button
           ><button id="restart">Restart demo</button>
@@ -44,6 +53,7 @@
       </div>
       <div class="status" id="state" role="status"></div>
       <p id="runq" class="legend"></p>
+      <p class="legend" id="io"></p>
       <div id="error" role="alert"></div>
     </section>
     <div class="grid">
@@ -101,15 +111,16 @@
             stops that job. Pause stops the clock for every job.
           </p>
           <p>
-            Choose a configuration and press Restart demo to discard the queue and reload the two
-            examples. The editor keeps your changes.
+            Choose a configuration and transfer mode, then press Restart demo to discard the queue
+            and reload the two examples. The editor keeps your changes.
           </p>
           <p>
             This is a modern console for the reconstructed supervisor. SWITCH3 handles clock
             interrupts. CPUGIVE saves the registers and returns the job to the tail of the queue.
             The next job runs for up to the selected instruction limit. With three or more jobs,
-            each gets a shorter turn. CORETAKE releases a held job’s frames. The host supplies a
-            memory-backed device.
+            each gets a shorter turn. CORETAKE releases a held job’s frames. Queued reads put the
+            job to sleep. Channel 2 returns it to the queue when its page arrives. The drum and disc
+            run in browser memory.
             <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#time-sharing"
               >Implementation notes ↗</a
             >

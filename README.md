@@ -42,15 +42,17 @@ The original IMP 9/18 compiler runs separately. The resulting object runs as a s
 
 ## Share the processor
 
-Open the [operator console](https://abedegno.github.io/icl-system-4/console.html) and press **Next slice** twice. Watch the two copies of IMP 9/18 compete for the same 24 page frames. Hold one job and press **Run queue**. When the other finishes, resume the first and run the queue again. The two programs print `Sum of squares = 385` and `GF`.
+Open the [operator console](https://abedegno.github.io/icl-system-4/console.html) and press **Next slice** twice. Both compilers are waiting for their first page. The run queue is empty, but Channel 2 has two reads pending. Press **Run queue**. The programs print `Sum of squares = 385` and `GF`.
+
+The console counts how many program instructions ran while another job was waiting for a read. Change **Page transfers** to **Synchronous** and press **Restart demo** to compare the two runs.
 
 To watch the compiler rebuild itself under time sharing, select **48 frames**, press **Restart demo**, then **Queue self-build** and **Run queue**. The two short jobs should finish while the compiler is still working. The final check covers all five object sections and 87 link records.
 
-The queue above the jobs shows who runs next. [CPUGIVE](src/runq.ts) runs on the emulated processor. It saves the current job, moves it to the back of the queue and gives the next job a turn. Add a third job and watch the grant shrink as the processor shares its time among more jobs.
+The queue above the jobs shows who runs next. [CPUGIVE](src/runq.ts) runs on the emulated processor. At clock expiry it saves the current job and moves it to the back of the queue. A job waiting for a page stays off the queue until the channel interrupt arrives. Add a third job and watch the grant shrink as the processor shares its time among more jobs.
 
-Try **Next slice**, then **Hold**. The job’s pages disappear from the frame display. [CORETAKE](src/core.ts) writes back the modified ones first. Resume the job and step again to watch it fetch the pages it needs. Hover over a frame to see its last eight slices of use.
+Once a job has pages in core, press **Hold**. The job’s pages disappear from the frame display. [CORETAKE](src/core.ts) writes back the modified ones first. Resume the job and step again to watch it fetch the pages it needs. Hover over a frame to see its use over the last eight clock interrupts for that job.
 
-The [time-sharing notes](EMAS.md#time-sharing) describe the reconstruction and the work the host still does. Run `npm run verify:paged` to repeat the full rebuild locally alongside a small Hello program.
+The [time-sharing notes](EMAS.md#time-sharing) describe the reconstruction and the work the host still does. Run `npm run verify:async` to repeat the rebuild locally alongside a small Hello program. Use `npm run verify:paged` for synchronous transfers.
 
 ## Running the May 1970 compiler
 

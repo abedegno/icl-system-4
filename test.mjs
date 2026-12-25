@@ -1299,3 +1299,78 @@ test('a failed read does not publish a mapping or strand a frame',()=>{
   drain(sys);
   assert.equal(good.output,'Hello, Swansea!');
 });
+
+test('channel 2 wakes a blocked compiler while the other executes P1',()=>{
+  const sys=new TimeShare(512,24,8),io=sys.storage;
+  const a=sys.submit('squares',examples.squares,'',true);
+  const b=sys.submit('letters',examples.checksum,'EXAMP002290QZ9',true);
+  assert.equal(sys.runSlice(),a);
+  assert.equal(a.waiting,true);
+  assert.equal(a.clock,0);
+  assert.deepEqual(sys.runQueue,[b.id]);
+  assert.equal(sys.runSlice(),b);
+  assert.deepEqual(sys.runQueue,[]);
+  assert.equal(io.pending,2);
+  assert.equal(io.interrupts,0);
+  const cpu=sys.cpu,step=cpu.step.bind(cpu);
+  let interrupts=0,overlap=false;
+  cpu.step=()=>{
+    if(cpu.state===3&&cpu.pc===supervisor.k('CHANNEL')){
+      assert.equal(cpu.regs[15],16);
+      interrupts++;
+    }
+    const other=cpu.state===1&&io.next?.waiting&&io.next.record!==new DataView(cpu.memory.buffer).getUint32(q('CURRENT'));
+    step();
+    if(other&&!cpu.pageFault)overlap=true;
+  };
+  drain(sys);
+  assert.ok(overlap&&io.overlaps>0&&io.preemptions>0&&io.idle>0);
+  assert.equal(interrupts,io.interrupts);
+  assert.equal(interrupts,a.waits+b.waits);
+  assert.equal(interrupts,a.faults+b.faults);
+  assert.ok(io.hits&&io.discReads&&io.discWrites);
+  assert.equal(io.resident+io.pending,0);
+  assert.equal(a.output,'Sum of squares = 385');
+  assert.equal(b.output,'GF');
+  assert.deepEqual(a.result.sections,compile918(examples.squares).sections);
+  assert.deepEqual(b.result.sections,compile918(examples.checksum).sections);
+});
+
+test('holding and cancelling outstanding reads cannot wake a reused process slot',()=>{
+  const sys=new TimeShare(30,8,1);
+  const a=sys.submit('cancel',examples.squares);
+  const b=sys.submit('hold',examples.hello);
+  sys.runSlice();
+  sys.runSlice();
+  const slot=a.record;
+  sys.control(a,'cancel');
+  sys.control(b,'hold');
+  assert.equal(sys.storage.pending,0);
+  assert.equal(sys.runSlice(),undefined);
+  const c=sys.submit('reuse',examples.checksum,'EXAMP002290QZ9');
+  assert.equal(slot,c.record);
+  sys.control(b,'resume');
+  drain(sys);
+  assert.equal(b.output,'Hello, Swansea!');
+  assert.equal(c.output,'GF');
+  assert.equal(a.status,'cancelled');
+  assert.equal(sys.storage.interrupts,b.faults+c.faults);
+});
+
+test('a single drum site can be reused without corrupting a completed read',()=>{
+  const sys=new TimeShare(64,8,1);
+  const a=sys.submit('sum',examples.squares),b=sys.submit('hello',examples.hello);
+  const io=sys.storage;
+  const data=new Uint8Array(4096).fill(77);
+  io.write(a,4096,data);
+  data.fill(88);
+  io.start(a,4096,0);
+  io.complete();
+  io.write(b,4096,data);
+  assert.equal(io.resident,1);
+  assert.equal(io.discWrites,1);
+  assert.equal(a.memory[4096],77);
+  assert.equal(io.take(a)[0],77);
+  io.release(b,true);
+  assert.equal(b.memory[4096],88);
+});

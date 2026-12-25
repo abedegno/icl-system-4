@@ -1,11 +1,12 @@
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=cdec191c3319';
-import { programMemory, supervisor } from './paged-imp.js?v=fdf7c6b54834';
-import { StateMachine } from './states.js?v=8b6a6e7604a5';
+import { programMemory, supervisor } from './paged-imp.js?v=3a8d067770de';
+import { ActiveStore } from './storage.js?v=3f0f46a9d9f1';
+import { flags, StateMachine } from './states.js?v=afa6e23e9d9a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
 import { processDisc } from './process.js?v=45a1c01c2878';
 import { base } from './imp-object.js?v=d5d6f450fa05';
-import { frameMap, statsOffset, staging } from './core.js?v=09fea66240a2';
-import { queue, queueBase, records, stride, q } from './runq.js?v=78a4337d9912';
+import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
+import { queue, queueBase, records, stride, q } from './runq.js?v=bae8d9cfa297';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export class Process {
@@ -15,6 +16,7 @@ export class Process {
     status = 'ready';
     error = '';
     instructions = 0;
+    userInstructions = 0;
     slices = 0;
     faults = 0;
     evictions = 0;
@@ -23,6 +25,8 @@ export class Process {
     clock = 0;
     calls = 0;
     record = 0;
+    waits = 0;
+    waiting = false;
     director = false;
     terminal = new Uint8Array(pageSize);
     memory;
@@ -71,10 +75,11 @@ export class TimeShare {
         });
     }
     template;
+    storage;
     tick = 0;
     events = [];
     slices = 0;
-    constructor(quantum = 32, capacity = 8) {
+    constructor(quantum = 32, capacity = 8, drumPages = 0) {
         this.quantum = quantum;
         if (!Number.isInteger(quantum) ||
             quantum < 1 ||
@@ -103,6 +108,12 @@ export class TimeShare {
         for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
         }
         this.template = cpu.scratch.slice(32, 36);
+        if (drumPages) {
+            this.storage = new ActiveStore(drumPages);
+            this.template[0] |= flags.channel2;
+            view.setUint8(q('ASYNC'), 1);
+            view.setUint32(k('QADDR'), q('HEAD'));
+        }
         cpu.timer = q('TIMELEFT');
         this.restartMonitor();
         // Model the hardware reference and change indications, even on TLB hits.
@@ -117,6 +128,12 @@ export class TimeShare {
                 cpu.memory[slot + 28] = 1;
         };
         cpu.startDevice = (selector) => {
+            if (cpu.state === 2 && selector === 291 && this.storage) {
+                const record = view.getUint32(q('CURRENT'));
+                const job = this.jobs[view.getUint32(record + 4) - 1];
+                this.storage.start(job, view.getUint32(q('FAULT')), cpu.steps);
+                return 0;
+            }
             if (cpu.state !== 2 || (selector !== 289 && selector !== 290))
                 return 3;
             const slot = view.getUint32(q('REQUEST'));
@@ -126,8 +143,14 @@ export class TimeShare {
             const job = this.jobs[view.getUint32(owner + 4) - 1];
             if (!job || job.record !== owner || at % pageSize || at + pageSize > job.memory.length)
                 return 3;
-            if (selector === 289)
-                cpu.memory.set(job.memory.subarray(at, at + pageSize), staging);
+            if (selector === 289) {
+                const data = this.storage ? this.storage.take(job) : job.memory.subarray(at, at + pageSize);
+                if (!data)
+                    return 3;
+                cpu.memory.set(data, staging);
+            }
+            else if (this.storage)
+                this.storage.write(job, at, cpu.memory.subarray(staging, staging + pageSize));
             else
                 job.memory.set(cpu.memory.subarray(staging, staging + pageSize), at);
             return 0;
@@ -221,7 +244,7 @@ export class TimeShare {
             throw Error('Job is not active');
         if (action === 'resume' && job.status === 'held')
             this.command('append', job.record);
-        if (action !== 'resume' && job.status === 'ready')
+        if (action !== 'resume' && job.status === 'ready' && !job.waiting)
             this.command('remove', job.record);
         job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
         if (action === 'hold')
@@ -243,6 +266,9 @@ export class TimeShare {
     }
     release(job, save) {
         this.command(save ? 'flush' : 'discard', job.record);
+        this.storage?.release(job, save);
+        job.waiting = false;
+        this.cpu.memory[job.record + 125] = 0;
         this.readStats();
     }
     dispose(job) {
@@ -280,8 +306,33 @@ export class TimeShare {
             this.log('#' + job.id + ' completed · ' + job.instructions + ' instructions');
         }
     }
+    completeIO(idle) {
+        const { cpu, view, storage } = this;
+        if (!storage)
+            return;
+        const job = storage.complete();
+        view.setUint32(k('IOJOB'), job.record);
+        if (idle) {
+            view.setUint8(q('OP'), 6);
+            cpu.request(flags.channel2);
+            cpu.step();
+            this.until(q('WAIT'));
+        }
+        else {
+            cpu.channelInterrupt();
+            storage.preemptions++;
+        }
+        storage.interrupts++;
+        job.waiting = false;
+        this.log('#' + job.id + ' channel 2 · page ready');
+    }
     runSlice() {
         const { cpu, jobs } = this;
+        const disk = this.storage;
+        while (disk?.pending && (!this.view.getUint32(q('HEAD')) || disk.due(cpu.steps))) {
+            disk.skipIdle(cpu.steps);
+            this.completeIO(true);
+        }
         const before = cpu.steps;
         // P2 continues from WAIT without a host dispatch request. Stop only to
         // attach the selected terminal, or when the guest finds the queue empty.
@@ -301,7 +352,8 @@ export class TimeShare {
             cpu.paging.flush();
             while (true) {
                 if (cpu.steps - before > this.quantum * 1500 + 10000 ||
-                    job.instructions + cpu.steps - before > (job.compiler?.rebuild ? 200000000 : 5000000))
+                    job.userInstructions > (job.compiler?.rebuild ? 200000000 : 5000000) ||
+                    job.instructions + cpu.steps - before > (job.compiler?.rebuild ? 300000000 : 30000000))
                     throw Error('Instruction limit');
                 if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
                     this.saveTerminal(job);
@@ -319,8 +371,16 @@ export class TimeShare {
                     throw Error('Director request failed or stream exhausted');
                 if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
                     throw Error('Unsupported compiler service');
+                if (cpu.state === 1 && disk?.pending && disk.due(cpu.steps))
+                    this.completeIO(false);
                 const mode = cpu.memory[k('ACTIVE')];
+                const user = cpu.state === 1;
                 cpu.step();
+                if (user && !cpu.pageFault) {
+                    job.userInstructions++;
+                    if (disk?.pending && disk.next !== job)
+                        disk.overlaps++;
+                }
                 if (cpu.pageFault)
                     cpu.paging.flush();
                 if (cpu.state === 2 && cpu.pc === q('INVALID'))
@@ -333,17 +393,27 @@ export class TimeShare {
                         job.calls++;
                 }
                 if (cpu.state === 2 && cpu.pc === q('WAIT')) {
-                    job.clock++;
+                    job.waiting = cpu.memory[record + 125] === 1;
+                    if (job.waiting)
+                        job.waits++;
+                    else
+                        job.clock++;
                     this.readStats();
                     this.saveTerminal(job);
                     job.instructions += cpu.steps - before;
-                    this.log('#' +
-                        job.id +
-                        ' clock · ' +
-                        this.grant +
-                        ' P1 instructions · ' +
-                        job.faults +
-                        ' faults');
+                    if (job.waiting)
+                        this.log('#' +
+                            job.id +
+                            ' waiting for page ' +
+                            (this.view.getUint32(record + statsOffset + 24) >>> 12).toString(16));
+                    else
+                        this.log('#' +
+                            job.id +
+                            ' clock · ' +
+                            this.grant +
+                            ' P1 instructions · ' +
+                            job.faults +
+                            ' faults');
                     return job;
                 }
             }

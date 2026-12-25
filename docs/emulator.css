@@ -560,3 +560,4 @@ nav, .paged .controls { flex-wrap: wrap; }
 .operator #frames [data-color="1"] { background: var(--lime); }
 .operator #frames [data-color="2"] { background: #f3d4ad; }
 @media(max-width:900px){.operator .grid {grid-template-columns:1fr} .operator .rack {align-items: flex-start; flex-direction:column} .operator .rack>div {max-width:100%} }
+.operator #io { white-space: pre-line; }

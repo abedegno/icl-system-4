@@ -145,17 +145,37 @@ One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps 
 The [P2 memory routines](src/core.ts) share a 256 KiB machine with up to 48 pageable frames of 4 KiB. The EMAP specification separates a process’s core residence from the transfer of individual pages. The reconstruction uses those responsibilities as follows.
 
 - [PAGETURN2, E8.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=160) reads the fault address from scratchpad word 5. It checks the process extent and selects a free frame. Under pressure it reuses the least recently referenced frame across all jobs. TOCORE fetches the page and installs its page table entry before P3 retries the interrupted instruction.
-- [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at the end of a job’s slice. It shifts the bit into an eight-bit history and prunes pages whose history becomes zero. The display counts these separately from evictions caused by a full machine.
+- [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at each clock expiry for that job. It shifts the bit into an eight-bit history and prunes pages whose history becomes zero. The display counts these separately from evictions caused by a full machine.
 - [CORETAKE, E8.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=163) releases the remaining frames on hold or completion. [FROMCORE, E8.5](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=165) writes back modified pages. Cancellation discards the job’s pages.
 - MAPCORE reinstalls the selected job’s mappings. Virtual page 16 belongs to Director during an application service call. The compiler uses the same address for ordinary data. The tests check that restoring a compiler job keeps a single copy of that page.
 
 The frame table starts at hexadecimal 39000. Each 32-byte entry records its owner, virtual and physical addresses, page table entry address and value, use history, reference timestamp and flags. The host models reference and change signals, including accesses through the translation cache. P2 makes the replacement decisions.
 
-The eight-slice window, global replacement policy and device selectors are local choices. The original design could suspend the faulting process and queue transfers. Here P2 executes SDV 289 or 290 against a synchronous memory-backed device. Sixteen MVC instructions move a page between the frame and the buffer at hexadecimal 7000. The [host](src/timeshare.ts) supplies the device, clears the translation cache, attaches terminal buffers, links programs and restarts the monitor after completion or failure. The historical drum, active storage queues, shared pages and residence categories remain unimplemented.
+The eight-sample window, global replacement policy and device selectors are local choices. Sixteen MVC instructions move a page between its frame and the buffer at hexadecimal 7000. The [host](src/timeshare.ts) clears the translation cache, attaches terminal buffers, links programs and restarts the monitor after completion or failure.
+
+### Channel 2 and active storage
+
+[TOACTIVE, E9.2](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=174) checks which pages are already in active storage, requests transfers and puts the process back on a queue when its transfers complete. [FROMACTIVE, E9.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=179) describes moving pages back to immediate storage. The emulator represents active storage with a small drum shared by all jobs. Each process image serves as its own area of disc.
+
+1. On a fault, [P2](src/core.ts) checks the address, records it in the process’s statistics area and executes SDV 291. CPUGIVE saves the process, removes its mappings and leaves it off the run queue. Its resident pages remain eligible for replacement.
+2. The [device model](src/storage.ts) queues reads in arrival order. A page already on the drum costs 300 simulated ticks at submission. A miss costs 1,200. These figures make overlap visible and have no calibration to the physical equipment. If the queue of runnable jobs empties, simulated time advances to the next completion.
+3. Channel 2 requests interrupt weight 16, following the [processor specification, PDF page 52](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=52). [SWITCH3](src/paged-imp.ts) can interrupt a running P1 job or enter from the P2 idle path. The handler links the waiting process at the tail of the run queue and returns to the interrupted state.
+4. On the next dispatch P2 chooses a frame and uses SDV 289 to collect the completed page. A private transfer buffer protects the result if another read reuses the drum site. MAPCORE installs the entry and P1 retries the instruction.
+
+Process record byte 125 holds the transfer state. Zero means no request, one means waiting and two means ready for collection. Holding or cancelling a job withdraws outstanding requests before the record can be reused.
+
+The host implements the serial read queue and replaces the least recently used drum site. Dirty pages go to the drum synchronously via SDV 290 and reach disc on replacement, hold or completion. The experiment omits physical channel command chains for paging, shared pages, historical bulk movers, rotation and seek timing. The synchronous option bypasses the drum and connects SDV 289 and 290 directly to the process image.
 
 ### Repeating the self-build
 
-Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 61,257,040 instructions including supervisor work, with 9,594 clock interrupts, 4,805 page faults, 172 pressure evictions, 4,600 pages pruned and 1,900 writebacks including the final flush. These counts depend on the other job and the configuration.
+Run `npm run verify:async` or `npm run verify:paged` with Node.js 22. Both runs use 48 frames and a 5,000-instruction ceiling. A second job compiles and prints `Hello!` while IMP 9/18 compiles its own 9,420 lines. The table counts the compiler job alone, including supervisor work charged to it.
+
+| Mode | Instructions | Clock interrupts | Page faults | Evictions | Pruned | Writebacks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Queued reads, 64 drum pages | 63,751,200 | 8,410 | 3,934 | 231 | 3,656 | 1,677 |
+| Synchronous | 62,361,577 | 9,594 | 4,805 | 172 | 4,600 | 1,900 |
+
+Across both jobs in the queued run, 3,720 reads hit the drum and 264 required disc access. Each of the 3,984 requests generated a channel interrupt. Of these, 47 interrupted P1. The remaining completions arrived at scheduler boundaries. The processor completed 13,999 P1 instructions with another job’s read pending. Counts vary with the workload. A page wait ends the current turn early and the next dispatch starts a fresh grant.
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 

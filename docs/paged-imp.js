@@ -1,4 +1,4 @@
-import { StateMachine } from './states.js?v=8b6a6e7604a5';
+import { StateMachine } from './states.js?v=afa6e23e9d9a';
 import { compile918, start } from './imp-self.js?v=cdec191c3319';
 import { base, origin, gla, frame } from './imp-object.js?v=d5d6f450fa05';
 import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
@@ -70,7 +70,7 @@ ACTIVE DC X'00'
  ORG 160
 OTHER LA 13,72
  CR 15,13
- BC 7,FAIL
+ BC 7,CHANNEL
  L 6,GIVEPC
  LTR 6,6
  BC 8,FAIL
@@ -119,7 +119,25 @@ PFBASE EQU *
  USING PFBASE,12
  L 6,TURNPC
  PC 3870(11),4
-TURNPC DS F`;
+TURNPC DS F
+ DROP 12
+ ORG 448
+ USING HERE,12
+CHANNEL LA 13,16
+ CR 15,13
+ BC 7,FAIL
+ L 13,IOJOB
+ MVI 125(13),2
+ L 14,QADDR
+ L 15,4(14)
+ LTR 15,15
+ BC 7,NOTEMPTY
+ LR 15,14
+NOTEMPTY ST 13,0(15)
+ ST 13,4(14)
+ PC 3582(11),1
+IOJOB DS F
+QADDR DS F`;
 // One shared Director page, visible only while the service is running.
 // Read (1), character output (3/5) and counted strings (6/7).
 const director = `SWITCH1 BALR 5,0

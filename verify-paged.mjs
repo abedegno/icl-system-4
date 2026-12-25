@@ -2,7 +2,7 @@ import { TimeShare } from './docs/timeshare.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const system = new TimeShare(5000, 48);
+const system = new TimeShare(5000, 48, process.argv.includes('--async') ? 64 : 0);
 const compiler = await system.rebuild(readFileSync(new URL('./docs/imp918s.txt', import.meta.url)));
 const hello = system.submit('hello', "%begin\n%printtext 'Hello!'\n%endofprogram", '', true);
 while (hello.status === 'ready') assert.ok(system.runSlice());
@@ -25,3 +25,23 @@ const hash = createHash('sha256').update(bytes).digest('hex');
 assert.equal(hash, '99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9');
 const { instructions, faults, clock, evictions, pruned, writebacks } = compiler;
 console.log({ instructions, faults, clock, evictions, pruned, writebacks, count, sizes, hash });
+
+if (system.storage) {
+  const {
+    reads,
+    hits,
+    preemptions,
+    discReads,
+    discWrites,
+    interrupts,
+    overlaps,
+    idle,
+    resident,
+    pending,
+  } = system.storage;
+  console.log({ reads, hits, preemptions, discReads, discWrites, interrupts, overlaps, idle });
+  assert.ok(preemptions > 0 && overlaps > 0 && hits > 0 && discReads > 0 && discWrites > 0);
+  assert.equal(interrupts, reads);
+  assert.equal(reads, compiler.faults + hello.faults);
+  assert.equal(pending + resident, 0);
+}

@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=873b63aa9853';
+import { Terminal, banner } from './terminal.js?v=27874cb5ee60';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -75,7 +75,11 @@ function render() {
         'Terminal #' +
             tty.id +
             ' · ' +
-            (tty.status === 'input' ? 'waiting for input' : tty.status) +
+            (tty.status === 'input'
+                ? 'waiting for input'
+                : tty.status === 'child'
+                    ? 'waiting for child'
+                    : tty.status) +
             ' · ' +
             tty.calls.toLocaleString('en-GB') +
             ' file calls · ' +

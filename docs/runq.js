@@ -1,6 +1,6 @@
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=7b7f4d7a621a';
+import { supervisor } from './paged-imp.js?v=a9ffe5a388ce';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -12,6 +12,11 @@ const saved = kernel.symbols.get('SAVED'), active = kernel.symbols.get('ACTIVE')
 // NEWSTAT bytes 20..22 select Director space, resident entry and image I/O.
 // No slot is published until all three ranges have transferred. ARG returns
 // zero on exhaustion or one on a failed device command.
+//
+// The extension above TERMSVC handles normal SVC 2, operator cancellation
+// and faults. The statistics block holds the parent slot and job number
+// (+32/+36) and the awaited child number (+40). A terminal resumes at
+// decimal 640 with the child's number and outcome in R1/R2.
 //
 // P3 enters CPUGIVE on weight 72. Save the outgoing process, then use
 // the same append path as admission. The console may stop at WAIT between
@@ -86,14 +91,8 @@ IDLEIO MVI OP,0
  LSP 36(1),ZERO
  LSP 42(1),RESUMEP
  BCR 15,11
-REMOVE MVI OP,0
- L 12,MEMBASE
- BAL 14,CORETAKE
- BCR 15,11
-ABANDON MVI OP,0
- L 12,MEMBASE
- BAL 14,DISCARD
- BCR 15,11
+REMOVE B SAVEALL
+ABANDON B RETIRE
 ADMIT MVI OP,0
 APPEND BALR 10,0
 JOIN EQU *
@@ -227,11 +226,81 @@ INITREC XC 0(${stride},1),0(1)
  XC 16(4,1),16(1)
  MVI 126(1),1
 READY ST 1,ARG
- B APPEND
+ B REGISTER
 XFAIL LA 1,1
  ST 1,ARG
  BCR 15,11
 PAGESIZE DC F'4096'
+ ORG 1600
+REGISTER MVC 32(4,8),PARENT
+ L 2,PARENT
+ LTR 2,2
+ BC 8,APPEND
+ MVC 36(4,8),4(2)
+ MVI 125(2),4
+ A 2,STATOFF
+ MVC 40(4,2),NEWID
+ B APPEND
+SAVEALL MVI OP,0
+ L 12,MEMBASE
+ BAL 14,CORETAKE
+ BAL 14,DRAIN
+ BCR 15,11
+DRAIN MVI 125(1),0
+ CLI ASYNC,1
+ BCR 7,14
+ SDV 294,0
+ BC 7,IOFAIL
+ BCR 15,14
+ DROP 10
+TERMINATE BALR 15,0
+ENDHERE EQU *
+ USING ENDHERE,15
+ L 10,QBASEPTR
+ DROP 15
+ USING BASE,10
+ L 11,WAITADR
+ L 1,CURRENT
+ CLI 126(1),1
+ BC 8,BADEXIT
+ LA 2,1
+ ST 2,OUTCOME
+RETIRE MVI OP,0
+ L 12,MEMBASE
+ BAL 14,DISCARD
+ BAL 14,DRAIN
+ L 3,4(1)
+ LR 8,1
+ A 8,STATOFF
+ L 2,32(8)
+ L 5,36(8)
+ XC 32(8,8),32(8)
+ XC 0(${stride},1),0(1)
+ XC CURRENT(4),CURRENT
+ LTR 2,2
+ BCR 8,11
+ C 5,4(2)
+ BCR 7,11
+ CLI 126(2),1
+ BCR 7,11
+ CLI 125(2),4
+ BCR 7,11
+ LR 4,2
+ A 4,STATOFF
+ C 3,40(4)
+ BCR 7,11
+ XC 40(4,4),40(4)
+NOTIFY ST 3,28(2)
+ MVC 32(4,2),OUTCOME
+ MVC 16(4,2),MAILPC
+ MVI 125(2),0
+ LR 1,2
+ B APPEND
+BADEXIT IDL 0,0
+QBASEPTR DC A(BASE+${queueBase})
+PARENT DS F
+OUTCOME DS F
+MAILPC DC F'640'
 `;
 export const queue = assemble(runSource);
 export const q = (name) => queueBase + queue.symbols.get(name);

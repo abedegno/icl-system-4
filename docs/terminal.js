@@ -1,5 +1,5 @@
-import { Director, simple } from './director.js?v=37ab3a8068a4';
-import { TimeShare } from './timeshare.js?v=61254dcac15f';
+import { Director, simple } from './director.js?v=325e3bf6d550';
+import { TimeShare, outcomes } from './timeshare.js?v=3f816d768a6a';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -80,6 +80,14 @@ export class Terminal {
                 } while (job.status === 'ready' && performance.now() < end);
                 if (job.status === 'ready')
                     await new Promise((r) => setTimeout(r, 0));
+            }
+            if (job.parent) {
+                while (job.parent.status === 'ready')
+                    if (!this.system.runSlice())
+                        throw Error('Parent stalled');
+                const notice = this.director.completion();
+                if (notice.id !== job.id || outcomes[notice.outcome - 1] !== job.status)
+                    throw Error('Missing child completion');
             }
             if (job.resident && job.status === 'input' && !job.error)
                 return;
@@ -168,8 +176,7 @@ export class Terminal {
         // Only a request accepted by the guest Director can launch a child.
         switch (request) {
             case 240: {
-                const job = this.system.submit(name, message, '', true);
-                job.compileOnly = true;
+                const job = this.system.submit(name, message, '', true, d.process);
                 await this.run(job);
                 const object = job.result;
                 if (!d.saveObject(target, object))

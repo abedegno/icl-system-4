@@ -75,7 +75,11 @@ function render() {
     'Terminal #' +
     tty.id +
     ' · ' +
-    (tty.status === 'input' ? 'waiting for input' : tty.status) +
+    (tty.status === 'input'
+      ? 'waiting for input'
+      : tty.status === 'child'
+        ? 'waiting for child'
+        : tty.status) +
     ' · ' +
     tty.calls.toLocaleString('en-GB') +
     ' file calls · ' +

@@ -130,6 +130,10 @@ ZEROMAP XC 0(256,1),0(1)
  BCT 2,ZEROMAP
  LM 1,2,OBJREG
  BCR 15,15
+ ORG 640
+RECEIVE STM 1,2,NOTICE
+ B ENTRY
+NOTICE DS 2F
  ORG 1024
 OP DS F
 RESULT DS F
@@ -472,6 +476,10 @@ export class Director {
 
     for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
     this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
+  }
+  completion() {
+    const notice = new DataView(this.get(loc('NOTICE'), 8).buffer);
+    return { id: notice.getUint32(0), outcome: notice.getUint32(4) };
   }
   forgetCommands() {
     this.enter(9);

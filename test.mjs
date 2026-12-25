@@ -1277,8 +1277,12 @@ test('guest P2 requests device transfers, evicts across jobs and only writes dir
     return io(selector);
   };
   sys.cpu.step=()=>{if(sys.cpu.state===2)seen.add(sys.cpu.pc);step()};
+  // A held job must keep its dirty pages. Exiting jobs can discard them.
+  sys.runSlice();
+  sys.control(jobs[0],'hold');
+  sys.control(jobs[0],'resume');
   drain(sys);
-  for(const name of ['PAGETURN2','TOCORE','FROMCORE','CORETAKE','COREMEM','MAPCORE','EVICT'])
+  for(const name of ['PAGETURN2','TOCORE','FROMCORE','CORETAKE','COREMEM','MAPCORE','EVICT','TERMINATE','DISCARD'])
     assert.ok(seen.has(q(name)),name);
   assert.deepEqual(jobs.map(j=>j.output),['GF','Sum of squares = 385']);
   assert.equal(writes,jobs[0].writebacks+jobs[1].writebacks);
@@ -2097,4 +2101,75 @@ test('Node Buffer compiler sources enter the self-build path',async()=>{
   for(let i=0;i<8;i++)assert.equal(sys.runSlice(),job);
   assert.equal(job.status,'ready',job.error);
   sys.control(job,'cancel');
+});
+
+test('SVC 2 retires the child in P2 and the terminal receives its result after slot reuse',()=>{
+  const sys=new TimeShare(64,8,4),d=new Director(sys),tty=d.process;
+  d.saveObject('APP',compile918(examples.hello));
+  assert.equal(d.interpret('RUN APP').job,241);
+  const job=sys.submit('APP',d.buildProgram()),slot=job.record;
+  assert.equal(tty.status,'child');
+  assert.equal(sys.cpu.memory[tty.record+125],4);
+  const cpu=sys.cpu,step=cpu.step.bind(cpu),trace=[];
+  const points=new Map([[supervisor.k('ENDJOB'),'SVC2'],[q('TERMINATE'),'exit'],
+    [q('RETIRE'),'retire'],[q('NOTIFY'),'notify'],[640,'receipt']]);
+  cpu.step=()=>{
+    const at=points.get(cpu.pc);
+    step();
+    if(at&&!cpu.pageFault)trace.push(at);
+  };
+  while(job.status==='ready')assert.ok(sys.runSlice());
+  assert.equal(job.output,'Hello, Swansea!');
+  assert.deepEqual(trace,['SVC2','exit','retire','notify']);
+  assert.equal(job.status,'finished');
+  assert.equal(job.record,0);
+  assert.ok(cpu.memory.subarray(slot,slot+stride).every(b=>!b));
+  assert.ok(!sys.frames.some(f=>f?.job===job));
+  assert.deepEqual(sys.runQueue,[tty.id]);
+  const replacement=sys.submit('next',examples.squares);
+  assert.equal(replacement.record,slot);
+  drain(sys);
+  assert.equal(trace.filter(s=>s==='receipt').length,1);
+  assert.equal(tty.status,'input');
+  assert.deepEqual(d.completion(),{id:job.id,outcome:1});
+  assert.equal(replacement.output,'Sum of squares = 385');
+});
+
+test('P2 cancels an outstanding child read without waking an unrelated terminal',()=>{
+  const sys=new TimeShare(50,8,4),a=new Director(sys),b=new Director(sys);
+  const child=sys.submit('IMP',examples.squares,'',true,a.process);
+  const slot=child.record;
+  assert.equal(sys.runSlice(),child);
+  assert.equal(child.waiting,true);
+  assert.equal(sys.storage.pending,1);
+  const calls=[],device=sys.cpu.startDevice;
+  sys.cpu.startDevice=selector=>{
+    if(selector===294)calls.push([sys.cpu.state,sys.cpu.regs[1],sys.cpu.regs[9]]);
+    return device(selector);
+  };
+  sys.control(child,'cancel');
+  assert.deepEqual(calls,[[2,slot,3]]);
+  assert.deepEqual(sys.runQueue,[a.process.id]);
+  assert.equal(sys.storage.pending,0);
+  drain(sys);
+  assert.equal(child.status,'cancelled');
+  assert.deepEqual(a.completion(),{id:child.id,outcome:3});
+  assert.deepEqual(b.completion(),{id:0,outcome:0});
+  assert.equal(sys.storage.pending,0);
+  assert.equal(a.process.status,'input');
+});
+
+test('the terminal receives compiler and runtime failures and can launch another child',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  for(const s of ['GUEST1','DEMO','NEW BAD','%begin','a=2','%endofprogram','.END'])await t.line(s);
+  await assert.rejects(t.line('IMP BAD,OBJ'));
+  assert.deepEqual(d.completion(),{id:t.last.id,outcome:2});
+  d.saveObject('OBJ',compile918('%begin\n%dynamicroutinespec absent\nabsent\n%endofprogram'));
+  await assert.rejects(t.line('RUN OBJ'),/Unresolved dynamic/);
+  assert.deepEqual(d.completion(),{id:t.last.id,outcome:2});
+  d.saveObject('OBJ',compile918(examples.squares));
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+  assert.deepEqual(d.completion(),{id:t.last.id,outcome:1});
+  assert.equal(d.process.status,'input');
+  assert.deepEqual(t.system.runQueue,[]);
 });

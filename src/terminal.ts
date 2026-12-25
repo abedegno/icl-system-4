@@ -1,5 +1,5 @@
 import { Director, simple } from './director.js';
-import { TimeShare, type Process } from './timeshare.js';
+import { TimeShare, outcomes, type Process } from './timeshare.js';
 import { unpack, type ImpObject } from './imp-object.js';
 import { images } from './imp-images.js';
 
@@ -82,6 +82,13 @@ export class Terminal {
           if (!this.system.runSlice()) throw Error('No runnable process');
         } while (job.status === 'ready' && performance.now() < end);
         if (job.status === 'ready') await new Promise((r) => setTimeout(r, 0));
+      }
+      if (job.parent) {
+        while (job.parent.status === 'ready')
+          if (!this.system.runSlice()) throw Error('Parent stalled');
+        const notice = this.director.completion();
+        if (notice.id !== job.id || outcomes[notice.outcome - 1] !== job.status)
+          throw Error('Missing child completion');
       }
       if (job.resident && job.status === 'input' && !job.error) return;
       if (job.status !== 'finished') throw Error(job.error || 'Process stopped');
@@ -173,8 +180,7 @@ export class Terminal {
     // Only a request accepted by the guest Director can launch a child.
     switch (request) {
       case 240: {
-        const job = this.system.submit(name, message, '', true);
-        job.compileOnly = true;
+        const job = this.system.submit(name, message, '', true, d.process);
         await this.run(job);
         const object = job.result!;
         if (!d.saveObject(target, object)) throw Error('Object save failed');

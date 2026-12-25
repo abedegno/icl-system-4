@@ -35,7 +35,7 @@ The resident [IMP and RUN commands](src/file-commands.ts) manage the files and r
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). IMP 9/18 compiles it when the terminal starts.
 
-`JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. [P2 Usercode](EMAS.md#creating-a-process) allocates each process record and transfers the saved program into the child before putting it on the run queue. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
+`JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. [P2 Usercode](EMAS.md#creating-a-process) allocates each process record and transfers the saved program into the child before putting it on the run queue. When the child exits, [P2 releases its record and wakes the terminal](EMAS.md#process-termination-and-parent-notification) with the job number and outcome. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
 
 The [file commands](src/file-commands.ts) are external IMP routines linked to the interpreter. Try `RENAME(TEST,DEMO1)`, `LIST(DEMO1)` and `FILES`. They run in job 1. The terminal also uses IMP to save source when you finish an edit.
 

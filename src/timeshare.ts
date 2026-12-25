@@ -15,7 +15,9 @@ const pageSize = 4096,
   firstFrame = 9;
 type GuestProgram = { imageParent: Process };
 type ResidentImage = { space: Uint8Array; services: Uint8Array };
-type Status = 'input' | 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
+export const outcomes = ['finished', 'failed', 'cancelled'] as const;
+type Outcome = (typeof outcomes)[number];
+type Status = 'child' | 'input' | 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
 type Task = ReturnType<typeof compilerTask>;
 export class Process {
   readonly rebuild: boolean;
@@ -43,6 +45,7 @@ export class Process {
   memory: Uint8Array;
   missingEntry = -1;
   commandFrame?: Uint8Array;
+  parent?: Process;
   compiler?: Task;
   result?: ReturnType<Task['finish']>;
   get output() {
@@ -127,10 +130,19 @@ export class TimeShare {
       throw Error('Invalid quantum or frame count');
     this.capacity = capacity;
     const { cpu, view } = this;
-    if (queueBase + queue.bytes.length > k('TERMSVC') || gateAt + kernel.bytes.length > st)
+    // P3 TERMSVC occupies the gap between the two P2 code regions.
+    const split = k('TERMSVC') - queueBase;
+    const tail = queue.symbols.get('REGISTER')!;
+    if (
+      queueBase + queue.bytes.length > st ||
+      gateAt + kernel.bytes.length > queueBase + tail ||
+      q('PAGESIZE') + 4 > k('TERMSVC')
+    )
       throw Error('Supervisor overlap');
     cpu.memory.set(kernel.bytes, gateAt);
-    cpu.memory.set(queue.bytes, queueBase);
+    cpu.memory.set(queue.bytes.subarray(0, split), queueBase);
+    cpu.memory.set(queue.bytes.subarray(tail), queueBase + tail);
+    view.setUint32(k('ENDPC'), q('TERMINATE'));
     view.setUint32(k('GIVEPC'), q('CPUGIVE'));
     view.setUint32(k('WAITPC'), q('WAIT'));
     view.setUint32(k('TIMER'), q('TIMELEFT'));
@@ -166,6 +178,14 @@ export class TimeShare {
       if (write) cpu.memory[slot + 28] = 1;
     };
     cpu.startDevice = (selector) => {
+      // SCANCORE leaves the operation in R9 (2 saves, 3 discards).
+      if (cpu.state === 2 && selector === 294 && this.storage) {
+        const owner = cpu.regs[1],
+          job = this.jobs[view.getUint32(owner + 4) - 1];
+        if (!job || job.record !== owner) return 3;
+        this.storage.release(job, cpu.regs[9] === 2);
+        return 0;
+      }
       // Local image channel. P2 supplies virtual addresses and byte count.
       if (cpu.state === 2 && (selector === 292 || selector === 293)) {
         if (!this.channel) return 3;
@@ -253,14 +273,15 @@ export class TimeShare {
     if (!job.resident) job.memory.set(cpu.memory.subarray(0x3200, 0x3230), 0x3200);
     view.setUint32(q('ARG'), job.record);
     view.setUint32(q('NEWID'), job.id);
+    view.setUint32(q('PARENT'), parent?.record ?? 0);
     const at = q('NEWSTAT');
     [job.faults, job.evictions, job.writebacks, job.pruned, job.memory.length].forEach((value, i) =>
       view.setUint32(at + i * 4, value),
     );
     view.setUint8(at + 20, Number(!job.compiler));
     view.setUint8(at + 21, Number(job.resident));
-    view.setUint8(at + 22, Number(!!parent));
-    if (parent) this.channel = { parent, child: job };
+    view.setUint8(at + 22, Number(!!parent && !job.compiler));
+    if (parent && !job.compiler) this.channel = { parent, child: job };
     try {
       view.setUint8(q('OP'), 7);
       cpu.step();
@@ -272,6 +293,11 @@ export class TimeShare {
     if (!slot) throw Error('All process records are in use');
     if (slot === 1) throw Error('Child image transfer failed');
     job.record = slot;
+    if (parent) {
+      job.parent = parent;
+      parent.status = 'child';
+      if (job.compiler) job.compileOnly = true;
+    }
     job.director = false;
   }
   // The P1 loop starts by issuing SVC 253. Only a new request puts it
@@ -317,7 +343,7 @@ export class TimeShare {
     }
   }
   private abandonCommand(job: Process) {
-    this.release(job, true);
+    this.flush(job);
     this.cpu.memory.set(job.commandFrame!, job.record + 8);
     this.cpu.memory[job.record + 125] = 3;
     job.director = false;
@@ -366,11 +392,12 @@ export class TimeShare {
     source: string | LinkedObject | GuestProgram,
     input = '',
     pagedCompiler = false,
+    compilerParent?: Process,
   ) {
     const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(
       job,
-      typeof source === 'object' && 'imageParent' in source ? source.imageParent : undefined,
+      typeof source === 'object' && 'imageParent' in source ? source.imageParent : compilerParent,
     );
     this.jobs.push(job);
     this.log('#' + job.id + ' admitted · ' + name);
@@ -382,14 +409,14 @@ export class TimeShare {
     if (action === 'resume' && job.status === 'held') this.command('append', job.record);
     if (action !== 'resume' && job.status === 'ready' && !job.waiting)
       this.command('remove', job.record);
-    job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
+    if (action !== 'cancel') job.status = action === 'hold' ? 'held' : 'ready';
     if (action === 'cancel' && job.commandFrame) {
       job.error = 'Command stopped';
       this.abandonCommand(job);
       return;
     }
-    if (action === 'hold') this.release(job, true);
-    if (action === 'cancel') this.dispose(job);
+    if (action === 'hold') this.flush(job);
+    if (action === 'cancel') this.retire(job, 'cancelled');
     this.log('#' + job.id + ' ' + job.status);
   }
   private readStats() {
@@ -402,52 +429,53 @@ export class TimeShare {
       job.pruned = this.view.getUint32(at + 12);
     }
   }
-  private release(job: Process, save: boolean) {
-    this.command(save ? 'flush' : 'discard', job.record);
-    this.storage?.release(job, save);
+  private flush(job: Process) {
+    this.command('flush', job.record);
     job.waiting = false;
-    this.cpu.memory[job.record + 125] = 0;
     this.readStats();
   }
-  private dispose(job: Process) {
-    this.release(job, false);
-    this.view.setUint32(job.record + 4, 0);
+  private retire(job: Process, outcome: Outcome) {
+    this.view.setUint32(q('OUTCOME'), outcomes.indexOf(outcome) + 1);
+    this.command('discard', job.record);
+    this.collect(job);
+  }
+  // Mirror P2's completed transition in the UI and drop host backing arrays.
+  private collect(job: Process) {
+    this.readStats();
+    job.status = outcomes[this.view.getUint32(q('OUTCOME')) - 1];
     job.record = 0;
+    job.waiting = false;
     job.memory = new Uint8Array();
     job.compiler = undefined;
+    const parent = job.parent;
+    if (parent && parent.status === 'child' && this.cpu.memory[parent.record + 125] === 0) {
+      parent.status = 'ready';
+      parent.requestStart = parent.instructions;
+    }
   }
   private saveTerminal(job: Process) {
     const { cpu } = this;
     job.director = !!cpu.memory[k('ACTIVE')];
     job.terminal.set(cpu.memory.subarray(dirFrame, dirFrame + pageSize));
   }
-  private finish(job: Process, exitPC: number) {
+  private finishCompiler(job: Process, compiler: Task, exitPC: number) {
     const before = this.cpu.steps;
-    this.release(job, true);
+    this.flush(job);
     job.instructions += this.cpu.steps - before;
-    if (job.compiler) {
-      job.result = job.compiler.finish(job.instructions, exitPC);
-      if (job.compiler.rebuild || job.compileOnly) {
-        job.status = 'finished';
-        this.dispose(job);
-        this.log(
-          '#' +
-            job.id +
-            (job.rebuild ? ' verified all five sections and 87 links' : ' object saved'),
-        );
-        return;
-      }
-      job.memory = programMemory(job.result);
-      job.compiler = undefined;
-      this.launch(job);
+    job.result = compiler.finish(job.instructions, exitPC);
+    if (compiler.rebuild || job.compileOnly) {
+      this.retire(job, 'finished');
       this.log(
-        '#' + job.id + ' IMP 9/18 compiled ' + job.result.count + ' statements · executable queued',
+        '#' + job.id + (job.rebuild ? ' verified all five sections and 87 links' : ' object saved'),
       );
-    } else {
-      job.status = 'finished';
-      this.dispose(job);
-      this.log('#' + job.id + ' completed · ' + job.instructions + ' instructions');
+      return;
     }
+    job.memory = programMemory(job.result);
+    job.compiler = undefined;
+    this.launch(job);
+    this.log(
+      '#' + job.id + ' IMP 9/18 compiled ' + job.result.count + ' statements · executable queued',
+    );
   }
   private completeIO(idle: boolean) {
     const { cpu, view, storage } = this;
@@ -507,15 +535,14 @@ export class TimeShare {
             (job.compiler?.rebuild ? 300000000 : 30000000)
         )
           throw Error('Instruction limit');
-        if (cpu.done && job.commandFrame) {
-          throw Error('Unexpected command exit');
-        }
-        if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
+        if (cpu.state === 2 && cpu.pc === q('BADEXIT')) throw Error('Unexpected command exit');
+        if (cpu.done) throw Error('Unexpected supervisor stop');
+        if (job.compiler && cpu.state === 1 && cpu.pc === 40) {
           this.saveTerminal(job);
           const exitPC = cpu.pc;
           this.restartMonitor();
           job.instructions += cpu.steps - before;
-          this.finish(job, exitPC);
+          this.finishCompiler(job, job.compiler, exitPC);
           return job;
         }
         if (cpu.state === 3 && cpu.pc === k('FAIL')) throw Error('Supervisor request rejected');
@@ -548,6 +575,13 @@ export class TimeShare {
           if (!mode) job.calls++;
         }
         if (cpu.state === 2 && cpu.pc === q('WAIT')) {
+          if (!this.view.getUint32(record + 4)) {
+            this.saveTerminal(job);
+            job.instructions += cpu.steps - before;
+            this.collect(job);
+            this.log('#' + job.id + ' completed · ' + job.instructions + ' instructions');
+            return job;
+          }
           if (job.resident && cpu.memory[record + 125] === 3) {
             this.readStats();
             this.saveTerminal(job);
@@ -589,8 +623,7 @@ export class TimeShare {
       job.error = e instanceof Error ? e.message : String(e);
       if (job.commandFrame) this.abandonCommand(job);
       else {
-        job.status = 'failed';
-        this.dispose(job);
+        this.retire(job, 'failed');
       }
       this.log('#' + job.id + ' stopped · ' + job.error);
       return job;

@@ -1,12 +1,12 @@
 import { packSource, workspace, unpackSource, loaderObject, } from './program-file.js?v=2123ef22af1d';
-import { installConsole } from './paged-imp.js?v=7b7f4d7a621a';
+import { installConsole } from './paged-imp.js?v=a9ffe5a388ce';
 import { commandStart, loader, residentImage, commandCaller } from './linkage.js?v=d68f3adec82f';
 import { buildSource } from './build-program.js?v=af5c5bf838da';
 import { bciSource } from './bci.js?v=1a9e88bdeb3a';
 import { fileCommands } from './file-commands.js?v=89ffd7ff7f66';
 import { compile918, start } from './imp-self.js?v=1f4d7a7ef64d';
 import { origin } from './imp-object.js?v=daa503ca3fa5';
-import { TimeShare } from './timeshare.js?v=61254dcac15f';
+import { TimeShare } from './timeshare.js?v=3f816d768a6a';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
@@ -110,6 +110,10 @@ ZEROMAP XC 0(256,1),0(1)
  BCT 2,ZEROMAP
  LM 1,2,OBJREG
  BCR 15,15
+ ORG 640
+RECEIVE STM 1,2,NOTICE
+ B ENTRY
+NOTICE DS 2F
  ORG 1024
 OP DS F
 RESULT DS F
@@ -448,6 +452,10 @@ export class Director {
         for (let i = 0; i < count; i++)
             v.setUint32(index + 24 * i + 20, (48 + i) * segment);
         this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
+    }
+    completion() {
+        const notice = new DataView(this.get(loc('NOTICE'), 8).buffer);
+        return { id: notice.getUint32(0), outcome: notice.getUint32(4) };
     }
     forgetCommands() {
         this.enter(9);

@@ -132,6 +132,7 @@ The emulator uses an instruction clock. P2 counts the runnable jobs including th
 | --- | --- |
 | 3600 | P3 SWITCH3 and supervisor call gate |
 | 3800 | P2 CPUGIVE, queue operations, clock and operator command words |
+| 3E40 | P2 parent registration, storage release and termination |
 | 4200–4FFF | 28 process records of 128 bytes each |
 
 Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. For a new process the [host](src/timeshare.ts) requests a slot. To resume an existing one it supplies the record address. System 4 instructions update HEAD, TAIL and CURRENT.
@@ -150,7 +151,25 @@ For a terminal RUN, [BUILD](src/build-program.ts) writes three triples at decima
 * SDV 293 writes to the new child at register 5. Register 7 holds the transfer length. P2 advances both addresses.
 * On a failed transfer P2 returns 1 in ARG. A full table returns zero. Neither path publishes a record or changes the queue.
 
-These device numbers, the plan and the routines are reconstructions. TypeScript supplies the job number, initial runtime or compiler image, backing memory, console and device emulation. It also handles completion and releases the record. The [tests](test.mjs) fill all 28 slots, reuse a cancelled slot and interrupt a multi-page transfer before admission.
+These device numbers, the plan and the routines are reconstructions. TypeScript supplies the job number, initial runtime or compiler image, backing memory, console and device emulation. The [tests](test.mjs) fill all 28 slots, reuse a cancelled slot and interrupt a multi-page transfer before admission.
+
+### Process termination and parent notification
+
+A terminal can wait for one child at a time. On admission, REGISTER saves the parent’s record address and job number at offsets 32 and 36 of the child’s statistics block. It writes the expected child number at offset 40 of the parent’s block. The terminal’s wait byte changes from 3 (console input) to 4 (waiting for a child).
+
+In the time-sharing emulator a program exits through SVC 2. [P3](src/paged-imp.ts) sends control to TERMINATE in [P2](src/runq.ts). RETIRE discards private frames and page mappings. With queued paging enabled it issues SDV 294 to cancel outstanding reads, drop completed buffers and release drum sites. Only then does it clear the 128-byte process record. A held job keeps its record and saves dirty pages so it can resume.
+
+P2 checks the parent’s identity, wait byte and expected child number before waking it. NOTIFY writes the child number to saved register 1 and the outcome to register 2. It sets the saved counter to decimal 640 and appends the parent to the run queue. The [terminal’s P1 routine](src/director.ts) stores the two words and returns to its console wait. The child’s slot can be reused before the terminal runs.
+
+| R2 | Outcome |
+| --- | --- |
+| 1 | Finished |
+| 2 | Failed |
+| 3 | Cancelled |
+
+These conventions are local reconstructions. TypeScript still catches emulator faults, accepts cancellation requests and reads the compiler’s result at the MINPERM return. Those paths request the same P2 retirement routine with an explicit outcome. The host emulates SDV 294, releases backing arrays, checks the terminal’s receipt and reports errors. A command running inside the terminal uses its saved command frame for recovery because it has no child record.
+
+The [regressions](test.mjs) trace SVC 2 through P3 and P2, reuse the freed slot before the parent receives the result, and cancel a page read with two terminals present. They also check that a failed compilation or an unresolved dynamic call leaves the terminal ready for another command.
 
 ### Sharing core
 
@@ -158,12 +177,12 @@ The [P2 memory routines](src/core.ts) share a 256 KiB machine with up to 48 page
 
 - [PAGETURN2, E8.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=160) reads the fault address from scratchpad word 5. It checks the process extent and selects a free frame. Under pressure it reuses the least recently referenced frame across all jobs. TOCORE fetches the page and installs its page table entry before P3 retries the interrupted instruction.
 - [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at each clock expiry for that job. It shifts the bit into an eight-bit history and prunes pages whose history becomes zero. The display counts these separately from evictions caused by a full machine.
-- [CORETAKE, E8.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=163) releases the remaining frames on hold or completion. [FROMCORE, E8.5](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=165) writes back modified pages. Cancellation discards the job’s pages.
+- [CORETAKE, E8.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=163) saves the remaining frames on hold or before reading compiler output. [FROMCORE, E8.5](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=165) writes back modified pages. DISCARD releases private pages on exit, failure or cancellation.
 - MAPCORE reinstalls the selected job’s mappings. Virtual page 16 belongs to Director during an application service call. The compiler uses the same address for ordinary data. The tests check that restoring a compiler job keeps a single copy of that page.
 
 The frame table starts at hexadecimal 39000. Each 32-byte entry records its owner, virtual and physical addresses, page table entry address and value, use history, reference timestamp and flags. The host models reference and change signals, including accesses through the translation cache. P2 makes the replacement decisions.
 
-The eight-sample window, global replacement policy and device selectors are local choices. Sixteen MVC instructions move a page between its frame and the buffer at hexadecimal 7000. The [host](src/timeshare.ts) clears the translation cache, attaches terminal buffers, links programs and restarts the monitor after completion or failure.
+The eight-sample window, global replacement policy and device selectors are local choices. Sixteen MVC instructions move a page between its frame and the buffer at hexadecimal 7000. The [host](src/timeshare.ts) clears the translation cache, attaches terminal buffers and restarts the monitor for compiler handoff or fault recovery.
 
 ### Channel 2 and active storage
 
@@ -176,7 +195,7 @@ The eight-sample window, global replacement policy and device selectors are loca
 
 Process record byte 125 holds the wait state. Zero means no request, one means a page read is pending, two means the page is ready for collection and three means the terminal is waiting for input. Holding or cancelling a job withdraws outstanding requests before the record can be reused.
 
-The host implements the serial read queue and replaces the least recently used drum site. Dirty pages go to the drum synchronously via SDV 290 and reach disc on replacement, hold or completion. The experiment omits physical channel command chains for paging, shared pages, historical bulk movers, rotation and seek timing. The synchronous option bypasses the drum and connects SDV 289 and 290 directly to the process image.
+The host implements the serial read queue and replaces the least recently used drum site. Dirty pages go to the drum synchronously via SDV 290 and reach disc on replacement, hold or compiler handoff. The experiment omits physical channel command chains for paging, shared pages, historical bulk movers, rotation and seek timing. The synchronous option bypasses the drum and connects SDV 289 and 290 directly to the process image.
 
 ### Repeating the self-build
 

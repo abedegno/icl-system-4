@@ -1,3 +1,4 @@
+import { compilerExit } from './compiler-port.js?v=b7a6416a9f0d';
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=3b386a03a23d';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=b28553dd7417';
@@ -75,6 +76,8 @@ function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity
 function prepareCompiler(bytes, compiler, listingSize, options) {
     const { cpu, v } = start(compiler, 8388608);
     v.setUint32(3404, listing + listingSize);
+    if (!bytes)
+        return { cpu, v };
     const map = gla + 3072;
     v.setUint32(map + 46 * 4, file);
     v.setUint32(map + 27 * 4, options);
@@ -86,9 +89,13 @@ function prepareCompiler(bytes, compiler, listingSize, options) {
 // Prepare and read the same virtual image used by the flat loader. The
 // scheduler runs the instructions and writes dirty frames back before readout.
 export function compilerTask(source) {
-    const rebuild = typeof source !== 'string';
+    const rebuild = source instanceof Uint8Array;
     const size = rebuild ? 2000000 : 131072;
-    const { cpu, v } = prepareCompiler(rebuild ? source : sourceBytes(source), compiler, size, rebuild ? 0x81007e : 0x81007c);
+    const { cpu, v } = prepareCompiler(typeof source === 'string' ? sourceBytes(source) : source, compiler, size, rebuild ? 0x81007e : 0x81007c);
+    if (source === undefined) {
+        cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
+        cpu.memory.set(compilerExit.bytes.subarray(3500), 3500);
+    }
     // IOCP(3/5) emits a symbol. IOCP(15) emits a length-prefixed string.
     // Keep both loops in P1 so that either stream can fault and restart.
     const print = assemble(` ORG 1850

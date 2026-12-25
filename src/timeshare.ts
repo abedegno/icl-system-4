@@ -1,3 +1,4 @@
+import { reportAt, reportTo, reportLimit } from './compiler-port.js';
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js';
 import { programMemory, supervisor } from './paged-imp.js';
 import { ActiveStore } from './storage.js';
@@ -13,7 +14,7 @@ const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt
   supervisor;
 const pageSize = 4096,
   firstFrame = 9;
-type GuestProgram = { imageParent: Process };
+type GuestProgram = { imageParent: Process; compiler?: boolean };
 type ResidentImage = { space: Uint8Array; services: Uint8Array };
 export const outcomes = ['finished', 'failed', 'cancelled'] as const;
 type Outcome = (typeof outcomes)[number];
@@ -24,7 +25,7 @@ export class Process {
   readonly resident: boolean;
   inputWaits = 0;
   requestStart = 0;
-  compileOnly = false;
+  readonly guestCompiler: boolean;
   status: Status = 'ready';
   error = '';
   instructions = 0;
@@ -64,6 +65,7 @@ export class Process {
     if (input.length > 512 || /[^\x00-\x7f]/.test(input))
       throw Error('Input must be up to 512 ASCII characters');
     this.rebuild = source instanceof Uint8Array;
+    this.guestCompiler = typeof source === 'object' && 'imageParent' in source && !!source.compiler;
 
     this.resident = typeof source === 'object' && 'space' in source;
     if (typeof source === 'object' && 'space' in source) {
@@ -71,7 +73,10 @@ export class Process {
       this.terminal.set(source.services);
       return;
     }
-    if (typeof source === 'object' && 'imageParent' in source) {
+    if (this.guestCompiler) {
+      this.compiler = compilerTask();
+      this.memory = this.compiler.memory;
+    } else if (typeof source === 'object' && 'imageParent' in source) {
       this.missingEntry = origin + loader.symbols.get('MISSING')!;
       this.memory = programMemory();
     } else if (typeof source === 'object' && 'sections' in source) {
@@ -178,6 +183,30 @@ export class TimeShare {
       if (write) cpu.memory[slot + 28] = 1;
     };
     cpu.startDevice = (selector) => {
+      // P2 copies compiler output while both address spaces still exist.
+      if (cpu.state === 2 && selector === 295) {
+        const owner = cpu.regs[1],
+          child = this.jobs[view.getUint32(owner + 4) - 1];
+        const parent = child?.parent;
+        const from = cpu.regs[4],
+          to = cpu.regs[5],
+          n = cpu.regs[7];
+        if (
+          !child?.guestCompiler ||
+          child.record !== owner ||
+          parent?.status !== 'child' ||
+          from < reportAt ||
+          from + n > reportLimit ||
+          to - reportTo !== from - reportAt ||
+          n <= 0 ||
+          n > pageSize
+        )
+          return 3;
+        const buffer = cpu.memory.subarray(staging, staging + n);
+        this.port(child, from, buffer, false);
+        this.port(parent, to, buffer, true);
+        return 0;
+      }
       // SCANCORE leaves the operation in R9 (2 saves, 3 discards).
       if (cpu.state === 2 && selector === 294 && this.storage) {
         const owner = cpu.regs[1],
@@ -280,8 +309,9 @@ export class TimeShare {
     );
     view.setUint8(at + 20, Number(!job.compiler));
     view.setUint8(at + 21, Number(job.resident));
-    view.setUint8(at + 22, Number(!!parent && !job.compiler));
-    if (parent && !job.compiler) this.channel = { parent, child: job };
+    view.setUint8(at + 22, Number(!!parent));
+    view.setUint8(at + 23, Number(job.guestCompiler));
+    if (parent) this.channel = { parent, child: job };
     try {
       view.setUint8(q('OP'), 7);
       cpu.step();
@@ -296,7 +326,6 @@ export class TimeShare {
     if (parent) {
       job.parent = parent;
       parent.status = 'child';
-      if (job.compiler) job.compileOnly = true;
     }
     job.director = false;
   }
@@ -357,6 +386,9 @@ export class TimeShare {
   // in a physical frame, on the drum, or in the process's disc image.
   transfer(job: Process, at: number, bytes: Uint8Array, write = false) {
     this.checkPort(job);
+    this.port(job, at, bytes, write);
+  }
+  private port(job: Process, at: number, bytes: Uint8Array, write: boolean) {
     if (!Number.isInteger(at) || at < 0 || at + bytes.length > job.memory.length)
       throw Error('Invalid terminal address');
     for (let offset = 0; offset < bytes.length; ) {
@@ -392,12 +424,11 @@ export class TimeShare {
     source: string | LinkedObject | GuestProgram,
     input = '',
     pagedCompiler = false,
-    compilerParent?: Process,
   ) {
     const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(
       job,
-      typeof source === 'object' && 'imageParent' in source ? source.imageParent : compilerParent,
+      typeof source === 'object' && 'imageParent' in source ? source.imageParent : undefined,
     );
     this.jobs.push(job);
     this.log('#' + job.id + ' admitted · ' + name);
@@ -463,11 +494,9 @@ export class TimeShare {
     this.flush(job);
     job.instructions += this.cpu.steps - before;
     job.result = compiler.finish(job.instructions, exitPC);
-    if (compiler.rebuild || job.compileOnly) {
+    if (compiler.rebuild) {
       this.retire(job, 'finished');
-      this.log(
-        '#' + job.id + (job.rebuild ? ' verified all five sections and 87 links' : ' object saved'),
-      );
+      this.log('#' + job.id + ' verified all five sections and 87 links');
       return;
     }
     job.memory = programMemory(job.result);
@@ -537,7 +566,7 @@ export class TimeShare {
           throw Error('Instruction limit');
         if (cpu.state === 2 && cpu.pc === q('BADEXIT')) throw Error('Unexpected command exit');
         if (cpu.done) throw Error('Unexpected supervisor stop');
-        if (job.compiler && cpu.state === 1 && cpu.pc === 40) {
+        if (job.compiler && !job.guestCompiler && cpu.state === 1 && cpu.pc === 40) {
           this.saveTerminal(job);
           const exitPC = cpu.pc;
           this.restartMonitor();

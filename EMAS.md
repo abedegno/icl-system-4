@@ -167,7 +167,7 @@ P2 checks the parent’s identity, wait byte and expected child number before wa
 | 2 | Failed |
 | 3 | Cancelled |
 
-These conventions are local reconstructions. TypeScript still catches emulator faults, accepts cancellation requests and reads the compiler’s result at the MINPERM return. Those paths request the same P2 retirement routine with an explicit outcome. The host emulates SDV 294, releases backing arrays, checks the terminal’s receipt and reports errors. A command running inside the terminal uses its saved command frame for recovery because it has no child record.
+These conventions are local reconstructions. TypeScript catches emulator faults and accepts cancellation requests. Both paths request the same P2 retirement routine with an explicit outcome. The standalone operator console and self-build still use host readout at the MINPERM return. The host emulates SDV 294, releases backing arrays, checks the terminal’s receipt and reports errors. A command running inside the terminal uses its saved command frame for recovery because it has no child record.
 
 The [regressions](test.mjs) trace SVC 2 through P3 and P2, reuse the freed slot before the parent receives the result, and cancel a page read with two terminals present. They also check that a failed compilation or an unresolved dynamic call leaves the terminal ready for another command.
 
@@ -226,9 +226,9 @@ A new request wakes the process through the ordinary P2 queue. The host transfer
 
 Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
-At startup the browser uses the self-built IMP 9/18 compiler to prepare five objects, the interpreter, its file routines, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+At startup the browser uses the self-built IMP 9/18 compiler to prepare six objects, the interpreter, its file routines, PREPIMP, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
-[The host](src/terminal.ts) handles login, editing and display. It requests [P2 admission](#creating-a-process) on the same machine and returns compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+[The host](src/terminal.ts) handles login, editing and display. It supplies a compiler image and passes the service request to [P2 admission](#creating-a-process). The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
 ### File commands in IMP
 
@@ -240,7 +240,7 @@ The [interpreter](src/bci.ts) imports ten routines from a [separately compiled I
 | NEW | 173 | Check that the name is available before opening the editor. |
 | LIST and EDIT | 169, 170 | Connect the file for reading, disconnect it and return the source text from the copy in segment 32. |
 | SAVE | 162, 169, 170 | Save editor text. For compiler output, check the target again with 173 before writing the object. |
-| IMP | 173, 169, 170, 240 | Check the target and read the source before requesting a compiler job. |
+| IMP | 173, 169, 170, 240 | Prepare the input, request a compiler job, wait for its return and call SAVE on success. |
 | RUN | 169, 170, 241 | Read a program object, reject source files and libraries, then request execution. |
 | LOADOBJ | 169, 170 | Read an object supplying external routines for the linker. |
 | RENAME and DESTROY | 164 and 163 respectively | Check the service result and report the change or error. |
@@ -301,13 +301,21 @@ Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. 
 
 ### Compiling a saved file
 
-`IMP TEST,TESTOBJ` enters the external IMP routine in job 1. It checks that TESTOBJ can be written without replacing source, then connects TEST for reading and disconnects it. The source remains in segment 32. Service 240 tells the host to start a paged compiler job using that text.
+The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into segment 32. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input in segment 38. It sets up three transfers for P2. They carry the source file with its 24-byte header, the options at COMREG(27) and the file address at COMREG(46).
 
-On success the host transfers the compiler’s padded section buffers and 24-byte LPUT records to segment 35 onwards. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segment 33 and writes its length last. If it would exceed 65,536 bytes, SAVE stops before CREATE. Before CREATE, UNPACK checks the finished file and builds the export list in segment 34. On disconnect Director copies the file into its backing store and publishes the names.
+Service 240 requests a compiler process. WAITIMP at decimal 768 saves the terminal’s registers and issues SVC 253. The call to IMP stays on its stack. TypeScript supplies the initial IMP 9/18 and MINPERM image, requests admission, runs the emulator and models the transfer devices.
+
+On return from MINPERM at address 40, the compiler child branches to [Usercode at decimal 3500](src/compiler-port.ts). This routine checks COMREG(24) and the LPUT close flag. It collects the statement count from COMREG(47), the padded section lengths, the section bytes and the 24-byte link records. On a compiler error it returns up to 180 bytes from the end of the listing.
+
+The child issues SVC 2 with its outcome in register 0 and the return length in register 1. Before releasing the child, P2 reads those registers and uses local device 295 to transfer the result in blocks of up to 4 KiB. The 16-byte report arrives just before segment 35, so PACKOBJ can read the workspace at its usual address. These addresses, the exit routine and device 295 are reconstructions.
+
+RECEIVE restores the saved registers. Execution continues inside the original IMP command, which calls SAVE only for a successful child. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segment 33 and writes its length last. If it would exceed 65,536 bytes, SAVE stops before CREATE. Before CREATE, UNPACK checks the finished file and builds the export list in segment 34. On disconnect Director copies the file into its backing store and publishes the names.
 
 `RUN TESTOBJ` calls UNPACK on the file in segment 32. Only a successful decode allows RUN to request service 241. The host then re-enters the interpreter at [BUILD](#building-the-loader-tables) while the main program and its decoded records are still in memory. LOADOBJ calls the same UNPACK routine for each library. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
 
-The [tests](test.mjs) disable the host file helpers during compilation and execution, trace the Director service numbers and count the bytes copied by the child loader. They also check that a failed compilation or oversized result leaves the previous object usable and that replacing a library removes its old exported names.
+The terminal stores the program in the guest file system. To inspect it from a test, use `director.library('TESTOBJ')`. The terminal compiler job no longer retains a second copy in `job.result`. Standalone compiler jobs and the self-build retain their existing result interface.
+
+The [tests](test.mjs) disable host compiler readout and object saving for a multi-page compilation, compare the saved sections and links with flat IMP 9/18, interrupt the return channel, trace the Director service numbers and count the bytes copied by the child loader. They also check that a failed compilation or oversized result leaves the previous object usable and that replacing a library removes its old exported names.
 
 ### Binary program files
 

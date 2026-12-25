@@ -1,4 +1,4 @@
-import { loader, commandStart } from './linkage.js?v=d68f3adec82f';
+import { loader, commandStart } from './linkage.js?v=20a1e85f495c';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 // Job 1 uses segment 37 for the queue and loader template. Sections grow
 // up from segment 38, links down from 48. After discovery the file window

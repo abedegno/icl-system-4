@@ -1,12 +1,13 @@
-import { packSource, workspace, unpackSource, loaderObject, } from './program-file.js?v=2123ef22af1d';
-import { installConsole } from './paged-imp.js?v=a9ffe5a388ce';
-import { commandStart, loader, residentImage, commandCaller } from './linkage.js?v=d68f3adec82f';
-import { buildSource } from './build-program.js?v=af5c5bf838da';
+import { prepareSource, reportTo } from './compiler-port.js?v=b7a6416a9f0d';
+import { packSource, workspace, unpackSource, loaderObject, } from './program-file.js?v=6a921ae2671b';
+import { installConsole } from './paged-imp.js?v=391d033e1c62';
+import { commandStart, loader, residentImage, commandCaller } from './linkage.js?v=20a1e85f495c';
+import { buildSource } from './build-program.js?v=68080a1123cf';
 import { bciSource } from './bci.js?v=1a9e88bdeb3a';
-import { fileCommands } from './file-commands.js?v=89ffd7ff7f66';
-import { compile918, start } from './imp-self.js?v=1f4d7a7ef64d';
+import { fileCommands } from './file-commands.js?v=b5d58d47596d';
+import { compile918, start } from './imp-self.js?v=68390351ad45';
 import { origin } from './imp-object.js?v=daa503ca3fa5';
-import { TimeShare } from './timeshare.js?v=3f816d768a6a';
+import { TimeShare } from './timeshare.js?v=ba3d911faf1f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
@@ -71,7 +72,8 @@ INTERPRET CLI OP,9
  BC 7,CONTINUE
  MVI BLOCK+1,243
  B CALL
-CONTINUE XC ERROR(30),ERROR
+CONTINUE MVI COMPILING,0
+ XC ERROR(30),ERROR
  XC RESPONSE(16),RESPONSE
  L 10,INIT
  CLI LOADED,1
@@ -112,8 +114,19 @@ ZEROMAP XC 0(256,1),0(1)
  BCR 15,15
  ORG 640
 RECEIVE STM 1,2,NOTICE
- B ENTRY
+ CLI COMPILING,1
+ BC 7,ENTRY
+ MVI COMPILING,0
+ XC TRACE(4),TRACE
+ LM 0,15,IMPREG
+ BCR 15,15
+ ORG 704
 NOTICE DS 2F
+ ORG 768
+WAITIMP STM 0,15,IMPREG
+ SVC 253
+ B POLL
+IMPREG DS 16F
  ORG 1024
 OP DS F
 RESULT DS F
@@ -155,6 +168,7 @@ RANGES DS 9F
 NEXTCMD DC F'${cache}'
 CMDINDEX DC F'${cache}'
 CMDSTART DC F'${commandStart}'
+COMPILING DS F
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -169,8 +183,10 @@ REL EQU *
  LH 11,BLOCK
  LA 12,240
  CR 11,12
- BC 8,SUBMIT
- LA 12,241
+ BC 7,RUNTEST
+ MVI COMPILING,1
+ B SUBMIT
+RUNTEST LA 12,241
  CR 11,12
  BC 7,FILE
 SUBMIT ST 11,JOB
@@ -427,6 +443,7 @@ export class Director {
             ...compile918(bciSource),
             libraries: [
                 compile918(fileCommands),
+                compile918(prepareSource),
                 compile918(packSource),
                 compile918(unpackSource),
                 compile918(buildSource),
@@ -452,6 +469,19 @@ export class Director {
         for (let i = 0; i < count; i++)
             v.setUint32(index + 24 * i + 20, (48 + i) * segment);
         this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
+    }
+    compilerReport() {
+        const v = new DataView(this.get(reportTo, 16).buffer);
+        const n = v.getUint32(0);
+        if (n === 1)
+            throw Error('File exceeds one segment');
+        if (n === 2)
+            throw Error('Invalid compiler output');
+        if (n > 0 && n <= 180)
+            throw Error(text.decode(this.get(reportTo + 16, n)).trim());
+        if (!this.response().changed)
+            throw Error('Object save failed');
+        return { count: v.getUint32(4), size: v.getUint32(8) };
     }
     completion() {
         const notice = new DataView(this.get(loc('NOTICE'), 8).buffer);
@@ -580,6 +610,10 @@ export class Director {
                 this.note(service);
         const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
         const status = response.getUint32(0), size = response.getUint32(8);
+        if (status === 10)
+            throw Error('Use up to 16,000 ASCII characters');
+        if (status === 9)
+            throw Error('Missing %ENDOFPROGRAM or %ENDOFFILE');
         if (status === 4)
             throw Error('Invalid System 4 program file');
         if (status === 5)

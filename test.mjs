@@ -1440,7 +1440,8 @@ test('terminal login, compile-only, reload and independent paged execution',asyn
   assert.match(await t.line('imp maths,mathobj'),/9 STATEMENTS/);
   assert.equal(t.last.output,'');
   assert.ok(t.last.waits>0);
-  assert.deepEqual(t.last.result.sections,compile918(examples.squares).sections);
+  assert.equal(t.last.result,undefined);
+  assert.deepEqual(t.director.library('MATHOBJ').sections,compile918(examples.squares).sections);
   await t.line('DESTROY MATHS');
   await t.line('LOGOFF');
   const session=new Terminal(t.snapshot());
@@ -1558,7 +1559,7 @@ test('resident BCI enters IMP and issues compile and load requests through Direc
   assert.match(await t.line('iMp( sum , ABCDEFGH )'),/9 STATEMENTS/);
   assert.equal(await t.line('run(abcdefgh)'),'Sum of squares = 385');
   assert.deepEqual(requests,[240,241]);
-  assert.equal(entries,4); // IMP, SAVE on compiler return, RUN and BUILD
+  assert.equal(entries,3); // IMP resumes inside its original call, then RUN and BUILD
   assert.equal(t.revision,1);
   assert.equal(d.interpret('run(ABCDEFGH,MiXeD (23))').input,'MiXeD (23)');
   assert.equal(d.interpret('RUN ABCDEFGH  x').input,' x');
@@ -1805,7 +1806,7 @@ test('file commands disconnect object files on type errors and preserve source o
 test('resident IMP and RUN own file transfers and the child installs even a standalone object',async()=>{
   const t=new Terminal(),d=t.director,cpu=t.system.cpu,step=cpu.step.bind(cpu);
   for(const line of ['GUEST1','DEMO'])await t.line(line);
-  for(const key of ['files','read','write','listing','call'])d[key]=()=>assert.fail(key);
+  for(const key of ['files','read','write','listing','call','saveObject'])d[key]=()=>assert.fail(key);
   d.calls.length=0;
   let copies=0;
   cpu.step=()=>{
@@ -1816,7 +1817,8 @@ test('resident IMP and RUN own file transfers and the child installs even a stan
   };
   assert.match(await t.line('IMP(SUM,ABCDEFGH)'),/9 STATEMENTS/);
   assert.deepEqual(d.calls,[173,169,170,240,173,162,169,170]);
-  const saved=t.last.result;
+  assert.equal(t.last.result,undefined);
+  const saved=compile918(examples.squares);
   assert.equal(await t.line('RUN ABCDEFGH'),'Sum of squares = 385');
   assert.deepEqual(d.calls.slice(-3),[169,170,241]);
   assert.equal(copies,saved.sections.reduce((sum,b,i)=>i===2?sum:sum+b.length,0));
@@ -2137,7 +2139,9 @@ test('SVC 2 retires the child in P2 and the terminal receives its result after s
 
 test('P2 cancels an outstanding child read without waking an unrelated terminal',()=>{
   const sys=new TimeShare(50,8,4),a=new Director(sys),b=new Director(sys);
-  const child=sys.submit('IMP',examples.squares,'',true,a.process);
+  a.write('SRC','S'+examples.squares);
+  assert.equal(a.interpret('IMP SRC,OBJ').job,240);
+  const child=sys.submit('IMP',{imageParent:a.process,compiler:true});
   const slot=child.record;
   assert.equal(sys.runSlice(),child);
   assert.equal(child.waiting,true);
@@ -2172,4 +2176,60 @@ test('the terminal receives compiler and runtime failures and can launch another
   assert.deepEqual(d.completion(),{id:t.last.id,outcome:1});
   assert.equal(d.process.status,'input');
   assert.deepEqual(t.system.runQueue,[]);
+});
+
+test('resident IMP sleeps once and resumes to save a multi-page result through the image channel',async()=>{
+  const t=new Terminal('[]'),d=t.director,sys=t.system,cpu=sys.cpu;
+  const source=['%begin',...Array(110).fill("%printtext '"+"MiXeD".repeat(9)+"'"),'%endofprogram'].join('\n');
+  d.write('SRC','S'+source);
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const step=cpu.step.bind(cpu),io=cpu.startDevice,events=[],pages=[];
+  cpu.step=()=>{
+    const pc=cpu.pc,user=cpu.state===1;
+    step();
+    if(!user||cpu.pageFault)return;
+    if(pc===768)events.push('wait');
+    if(pc===3500)events.push('return');
+    if(pc===640)events.push('wake');
+  };
+  cpu.startDevice=selector=>{
+    if(selector===295){
+      assert.equal(cpu.state,2);
+      pages.push(cpu.regs[7]);
+    }
+    return io(selector);
+  };
+  const submit=sys.submit.bind(sys);
+  sys.submit=(name,request,...args)=>{
+    assert.equal(request.imageParent,d.process);
+    assert.equal(request.compiler,true);
+    const job=submit(name,request,...args);
+    job.compiler.finish=()=>assert.fail('host compiler readout');
+    return job;
+  };
+  d.saveObject=()=>assert.fail('host object save');
+  assert.match(await t.line('IMP SRC,OBJ'),/STATEMENTS COMPILED SUCCESSFULLY/);
+  assert.deepEqual(events,['wait','return','wake']);
+  assert.equal(pages[0],4096);
+  assert.ok(pages.length>1);
+  const observed=d.library('OBJ'),expected=compile918(source);
+  assert.deepEqual(observed.sections,expected.sections);
+  assert.deepEqual(new Set(observed.links),new Set(expected.links));
+});
+
+test('compiler channel failure or missing end marker cannot replace an existing program',async()=>{
+  const t=new Terminal(),cpu=t.system.cpu;
+  for(const s of ['GUEST1','DEMO','IMP SUM,OBJ','NEW BAD','%begin','.END'])await t.line(s);
+  const before=t.snapshot(),jobs=t.system.jobs.length;
+  await assert.rejects(t.line('IMP BAD,OBJ'),/Missing %ENDOFPROGRAM/);
+  assert.equal(t.system.jobs.length,jobs);
+  const io=cpu.startDevice;
+  cpu.startDevice=selector=>selector===295?3:io(selector);
+  await assert.rejects(t.line('IMP HELLO,OBJ'),/transfer failed/);
+  cpu.startDevice=io;
+  assert.equal(t.snapshot(),before);
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+  assert.match(await t.line('IMP HELLO,OBJ'),/STATEMENTS COMPILED/);
+  assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
 });

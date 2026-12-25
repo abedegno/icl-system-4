@@ -37,6 +37,10 @@ export const packSource = `! One IMP 9/18 compilation unit. Work areas are suppl
  l=p
  %cycle i=1,1,n
   k=integer(j)
+  %unless 11<=k<=13 %or k=16 %or 18<=k<=21 %then %start
+   integer(1320)=4
+   %return
+  %finish
   l=l+40 %if k=12 %or k=13
   j=j+24
  %repeat

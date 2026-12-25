@@ -90,6 +90,8 @@ export class Terminal {
         if (notice.id !== job.id || outcomes[notice.outcome - 1] !== job.status)
           throw Error('Missing child completion');
       }
+      if (job.guestCompiler && job.status === 'failed' && !job.error)
+        this.director.compilerReport();
       if (job.resident && job.status === 'input' && !job.error) return;
       if (job.status !== 'finished') throw Error(job.error || 'Process stopped');
     } finally {
@@ -180,17 +182,16 @@ export class Terminal {
     // Only a request accepted by the guest Director can launch a child.
     switch (request) {
       case 240: {
-        const job = this.system.submit(name, message, '', true, d.process);
+        const job = this.system.submit(name, { imageParent: d.process, compiler: true });
         await this.run(job);
-        const object = job.result!;
-        if (!d.saveObject(target, object)) throw Error('Object save failed');
+        const object = d.compilerReport();
         this.revision++;
         return (
           object.count +
           ' STATEMENTS COMPILED SUCCESSFULLY\n' +
           target +
           ' · ' +
-          object.sizes[5] +
+          object.size +
           ' object bytes'
         );
       }

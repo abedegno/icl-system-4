@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=27874cb5ee60';
+import { Terminal, banner } from './terminal.js?v=b2c3c556db23';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);

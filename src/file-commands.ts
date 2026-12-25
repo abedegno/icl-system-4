@@ -123,15 +123,6 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %repeat
  fail("File index full") %if integer(parm+4)=80
 %end
-%externalroutine imp
- target(string(second))
- %return %if integer(status)#0
- fetch(83)
- %return %if integer(status)#0
- restore
- string(parm+9)=string(second)
- service(240)
-%end
 %externalroutine run
  fetch(79)
  %return %unless integer(status)=3
@@ -152,6 +143,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   %return %if integer(status)#0
   kind=79
   packobj %if byteinteger(1024)=4
+  %return %if integer(status)#0
   %if byteinteger(1024)=6 %or integer(integer(1356))#0 %then %start
    unpack
    %return %if integer(status)#0
@@ -195,6 +187,24 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %finish
  integer(change)=1
  send(string(first)." saved") %if kind=83
+%end
+%externalroutine imp
+ %externalroutinespec prepimp
+ target(string(second))
+ %return %if integer(status)#0
+ fetch(83)
+ %return %if integer(status)#0
+ prepimp
+ %return %if integer(status)#0
+ restore
+ string(parm+9)=string(second)
+ service(240)
+ ! Wait with the IMP frame intact. P2 wakes us through RECEIVE.
+ *BAL_15,768
+ %return %unless integer(708)=1
+ byteinteger(1024)=4
+ string(first)=string(second)
+ save
 %end
 %externalroutine list
  fetch(83)

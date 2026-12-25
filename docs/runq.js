@@ -1,6 +1,7 @@
+import { reportAt, reportTo } from './compiler-port.js?v=b7a6416a9f0d';
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=a9ffe5a388ce';
+import { supervisor } from './paged-imp.js?v=391d033e1c62';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -265,6 +266,26 @@ ENDHERE EQU *
  BC 8,BADEXIT
  LA 2,1
  ST 2,OUTCOME
+ LR 8,1
+ A 8,STATOFF
+ CLI 23(8),1
+ BC 7,RETIRE
+ SSP 96(2),OUTCOME
+ L 6,RETURNLEN
+ LTR 6,6
+ BC 12,BADEXIT
+ L 4,REPORT
+ L 5,DEST
+RESULTPG LR 7,6
+ C 7,PAGESIZE
+ BC 12,SENDPG
+ L 7,PAGESIZE
+SENDPG SDV 295,0
+ BC 7,IOFAIL
+ AR 4,7
+ AR 5,7
+ SR 6,7
+ BC 2,RESULTPG
 RETIRE MVI OP,0
  L 12,MEMBASE
  BAL 14,DISCARD
@@ -300,6 +321,9 @@ BADEXIT IDL 0,0
 QBASEPTR DC A(BASE+${queueBase})
 PARENT DS F
 OUTCOME DS F
+RETURNLEN DS F
+REPORT DC F'${reportAt}'
+DEST DC F'${reportTo}'
 MAILPC DC F'640'
 `;
 export const queue = assemble(runSource);

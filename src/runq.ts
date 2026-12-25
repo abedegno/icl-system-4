@@ -1,3 +1,4 @@
+import { reportAt, reportTo } from './compiler-port.js';
 import { coreSource, staging, statsOffset } from './core.js';
 import { assemble } from './usercode.js';
 import { supervisor } from './paged-imp.js';
@@ -270,6 +271,26 @@ ENDHERE EQU *
  BC 8,BADEXIT
  LA 2,1
  ST 2,OUTCOME
+ LR 8,1
+ A 8,STATOFF
+ CLI 23(8),1
+ BC 7,RETIRE
+ SSP 96(2),OUTCOME
+ L 6,RETURNLEN
+ LTR 6,6
+ BC 12,BADEXIT
+ L 4,REPORT
+ L 5,DEST
+RESULTPG LR 7,6
+ C 7,PAGESIZE
+ BC 12,SENDPG
+ L 7,PAGESIZE
+SENDPG SDV 295,0
+ BC 7,IOFAIL
+ AR 4,7
+ AR 5,7
+ SR 6,7
+ BC 2,RESULTPG
 RETIRE MVI OP,0
  L 12,MEMBASE
  BAL 14,DISCARD
@@ -305,6 +326,9 @@ BADEXIT IDL 0,0
 QBASEPTR DC A(BASE+${queueBase})
 PARENT DS F
 OUTCOME DS F
+RETURNLEN DS F
+REPORT DC F'${reportAt}'
+DEST DC F'${reportTo}'
 MAILPC DC F'640'
 `;
 export const queue = assemble(runSource);

@@ -1,0 +1,189 @@
+import { assemble } from './usercode.js?v=bb435afe2daf';
+import { base, file, gla } from './imp-object.js?v=daa503ca3fa5';
+// Terminal IMP prepares a source file and two COMREG words in segment 38.
+// The three descriptors use the same P2 image channel as RUN.
+export const prepareSource = `%externalroutine prepimp
+ %integer a,p,i,n,c,q,start,finish,found,j
+ %string(16) token
+ a=38<<16
+ p=integer(1324)
+ n=integer(1328)
+ integer(1328)=0
+ integer(1324)=0
+ integer(integer(1364)-16)=0
+ %if n>16000 %then %start
+  integer(1320)=10
+  %return
+ %finish
+ %while n>0 %cycle
+  %exit %if byteinteger(p+n-1)>32
+  n=n-1
+ %repeat
+ q=0
+ found=0
+ start=0
+ %cycle i=0,1,n
+  c=10
+  c=byteinteger(p+i) %if i<n
+  %if c=10 %then %start
+   q=0
+   finish=i
+   start=start+1 %while start<finish %and byteinteger(a+24+start)<=32
+   %while finish>start %cycle
+    %exit %if byteinteger(a+23+finish)>32
+    finish=finish-1
+   %repeat
+   %if 10<=finish-start<=13 %then %start
+    token=""
+    %cycle j=start,1,finish-1
+     token=token.tostring(byteinteger(a+24+j))
+    %repeat
+    found=1 %if token="%ENDOFPROGRAM" %or token="%ENDOFFILE"
+   %finish
+   start=i+1
+  %finish
+  %if q=0 %then %start
+   c=c-32 %if 97<=c<=122
+   q=c %if c=39 %or c=34
+  %finish %else %start
+   q=0 %if c=q
+  %finish
+  byteinteger(a+24+i)=c
+ %repeat
+ %if found=0 %then %start
+  integer(1320)=9
+  %return
+ %finish
+ integer(a)=n+25
+ integer(a+4)=24
+ integer(a+8)=0
+ integer(a+12)=0
+ integer(a+16)=0
+ integer(a+20)=0
+ integer(a+16032)=x'81007C'
+ integer(a+16036)=${file}
+ integer(1420)=a
+ integer(1424)=${file}
+ integer(1428)=n+25
+ integer(1432)=a+16032
+ integer(1436)=${gla + 3072 + 108}
+ integer(1440)=4
+ integer(1444)=a+16036
+ integer(1448)=${gla + 3072 + 184}
+ integer(1452)=4
+%end
+%endoffile
+`;
+// The child returns to address 40 via MINPERM. Its P1 exit routine copies
+// LPUT's padded sections and raw 24-byte records to a contiguous buffer.
+// R0 holds the outcome and R1 the return length on SVC 2.
+export const reportAt = 7000000;
+export const reportTo = 35 * 65536 - 16;
+const maxSections = 16 + 32 + 65536;
+const maxLinks = 24 * 4096;
+export const reportLimit = reportAt + maxSections + maxLinks;
+export const compilerExit = assemble(` ORG 40
+ BC 15,3500
+ ORG 3500
+ L 12,PERM
+ L 13,COMREG
+ L 9,OUTPUT
+ L 3,96(13)
+ LTR 3,3
+ BC 7,ERROR
+ CLI 3000(12),2
+ BC 7,ERROR
+ L 3,3080(12)
+ LTR 3,3
+ BC 7,INVALID
+ MVC 4(4,9),188(13)
+ MVC 8(4,9),3092(12)
+ MVC 16(20,9),3072(12)
+ XC 40(8,9),40(9)
+ CLC 3096(5,12),MAIN
+ BC 7,BODY
+ MVI 43(9),1
+BODY LA 5,48(9)
+ SR 8,8
+SECT L 4,3020(8,12)
+ L 6,3072(8,12)
+ BAL 14,COPY
+ LA 8,4(8)
+ LA 2,16
+ CR 8,2
+ BC 4,SECT
+ L 4,3116(12)
+ L 6,3088(12)
+ BAL 14,COPY
+ LR 3,5
+ SR 3,9
+ C 3,MAXBODY
+ BC 2,BIG
+ L 4,3116(12)
+ A 4,3044(12)
+ L 6,3104(12)
+ SR 6,4
+ LTR 6,6
+ BC 12,INVALID
+ C 6,MAXLINK
+ BC 2,INVALID
+ SR 2,2
+ LR 3,6
+ D 2,LINKSIZE
+ LTR 2,2
+ BC 7,INVALID
+ ST 3,36(9)
+ BAL 14,COPY
+ LR 1,5
+ SR 1,9
+ LA 0,1
+ SVC 2
+COPY LTR 6,6
+ BCR 8,14
+ BC 4,INVALID
+ LR 3,5
+ AR 3,6
+ C 3,LIMIT
+ BC 2,BIG
+ SRL 6,3
+ LTR 6,6
+ BC 8,INVALID
+MOVE MVC 0(8,5),0(4)
+ LA 4,8(4)
+ LA 5,8(5)
+ BCT 6,MOVE
+ BCR 15,14
+BIG LA 2,1
+ B FAIL
+INVALID LA 2,2
+FAIL ST 2,0(9)
+ LA 1,16
+ B QUIT
+ERROR L 4,3400
+ LR 2,4
+ S 2,LIST
+ LTR 2,2
+ BC 12,INVALID
+ LA 3,180
+ CR 2,3
+ BC 12,TAIL
+ LR 2,3
+TAIL SR 4,2
+ ST 2,0(9)
+ LA 1,16(2)
+ LA 5,16(9)
+CHAR MVC 0(1,5),0(4)
+ LA 4,1(4)
+ LA 5,1(5)
+ BCT 2,CHAR
+QUIT LA 0,2
+ SVC 2
+PERM DC F'${base}'
+COMREG DC F'${gla + 3072}'
+OUTPUT DC F'${reportAt}'
+LIST DC F'6000000'
+MAXBODY DC F'${maxSections}'
+MAXLINK DC F'${maxLinks}'
+LIMIT DC F'${reportLimit}'
+LINKSIZE DC F'24'
+MAIN DC X'045323474F'`);

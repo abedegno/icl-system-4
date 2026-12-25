@@ -1,5 +1,6 @@
+import { coreSource } from './core.js?v=09fea66240a2';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=4a7ef0f45e68';
+import { supervisor } from './paged-imp.js?v=fdf7c6b54834';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -23,6 +24,8 @@ SAVEBASE EQU *
  L 9,GATE
  MVC 120(4,1),${saved}(9)
  MVC 124(1,1),${active}(9)
+ L 12,MEMBASE
+ BAL 14,COREMEM
  B APPEND
  DROP 10
 WAIT BALR 10,0
@@ -34,6 +37,10 @@ BASE EQU *
  L 1,ARG
  CLI OP,2
  BC 8,ADMIT
+ CLI OP,4
+ BC 8,REMOVE
+ CLI OP,5
+ BC 8,ABANDON
  CLI OP,3
  BC 7,BAD
  MVI OP,0
@@ -56,6 +63,14 @@ UNLINK L 4,0(1)
 NEWTAIL ST 2,TAIL
 CLEAR SR 4,4
  ST 4,0(1)
+ BCR 15,11
+REMOVE MVI OP,0
+ L 12,MEMBASE
+ BAL 14,CORETAKE
+ BCR 15,11
+ABANDON MVI OP,0
+ L 12,MEMBASE
+ BAL 14,DISCARD
  BCR 15,11
 ADMIT MVI OP,0
 APPEND BALR 10,0
@@ -114,7 +129,9 @@ CAP C 5,QUANTUM
  L 5,QUANTUM
 ARM ST 5,GRANT
  ST 5,TIMELEFT
-SELECTED PC 0(11),2
+SELECTED L 12,MEMBASE
+ BAL 14,MAPCORE
+ PC 0(11),2
 EMPTY BCR 15,11
 BAD IDL 0,0
 WAITADR DC A(WAIT+${queueBase})
@@ -126,6 +143,8 @@ QUANTUM DS F
 GRANT DS F
 TIMELEFT DS F
 ARG DS F
-OP DS F`;
+OP DS F
+MEMBASE DC A(COREBASE+14336)
+${coreSource}`;
 export const queue = assemble(runSource);
 export const q = (name) => queueBase + queue.symbols.get(name);

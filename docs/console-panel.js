@@ -1,6 +1,6 @@
-import { TimeShare } from './timeshare.js?v=d054ed2d2541';
+import { TimeShare } from './timeshare.js?v=2028ec1df499';
 import { images } from './imp-images.js?v=c0b670b686fb';
-import { archived } from './paged-imp.js?v=4a7ef0f45e68';
+import { archived } from './paged-imp.js?v=fdf7c6b54834';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const config = el('config');
@@ -47,6 +47,8 @@ function card(job) {
                 ' faults · ' +
                 number(job.evictions) +
                 ' evictions · ' +
+                number(job.pruned) +
+                ' pruned · ' +
                 number(job.writebacks) +
                 ' writebacks';
         output.textContent =
@@ -79,7 +81,7 @@ function render() {
             ' · ' +
             number(system.slices) +
             ' slices · ' +
-            system.frames.length +
+            system.capacity +
             ' frames · ' +
             number(system.quantum) +
             ' instructions maximum';
@@ -97,8 +99,12 @@ function render() {
         cell.textContent = f
             ? '#' + f.job.id + ' · ' + f.page.toString(16).toUpperCase() + (f.dirty ? ' •' : '')
             : '–';
-        if (f)
+        if (f) {
             cell.dataset.color = String(f.job.id % 3);
+            cell.title =
+                'Use over the last eight slices (newest on right) · ' +
+                    f.history.toString(2).padStart(8, '0');
+        }
         return cell;
     }));
     el('log').textContent = system.events.join('\n');

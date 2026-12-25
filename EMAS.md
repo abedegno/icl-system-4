@@ -124,7 +124,7 @@ The [P3 interrupt handler](src/paged-imp.ts) checks the interrupt weight. A supe
 
 CPUGIVE saves P1’s mask, status, counter, pending flags, sixteen general registers, four floating-point registers and Director return state. It appends the outgoing record to the tail. P2 unlinks the next record, restores the registers, arms the clock and returns via P3. A pending supervisor call can interrupt that return before P1 executes another instruction.
 
-The emulator uses an instruction clock. P2 counts the runnable jobs including the one selected. It divides twice the configured limit by that count, rounds down and clamps the result between one instruction and the limit. With a ceiling of 5,000 instructions, three jobs get 3,333 each. When one finishes the other two get 5,000 each. This is an approximation to the policy in E7.1. It omits the historical strobe period, metering and core allocation services.
+The emulator uses an instruction clock. P2 counts the runnable jobs including the one selected. It divides twice the configured limit by that count, rounds down and clamps the result between one instruction and the limit. With a ceiling of 5,000 instructions, three jobs get 3,333 each. When one finishes the other two get 5,000 each. This is an approximation to the policy in E7.1. It omits the historical timing, metering and job categories.
 
 ### Inspecting the queue
 
@@ -138,15 +138,24 @@ Each process record begins with the address of its successor and the job number.
 
 The [Usercode manual, §§6.6.2–3, PDF pages 134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=134) specifies LSP (D8) and SSP (D0). The length field encodes one less than the word count. The emulator implements aligned transfers in ordinary scratchpad addresses 0–127. The scheduler uses words 32–35 and 96–111. Associative memory and special behaviour when loading the executing state’s counter remain outside this model.
 
-One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps the CPU alone. It checks the next process number, counter, floating-point register and time grant before the host maps the new address space. Another interrupts a job inside Director after a single instruction, runs a second job to completion and resumes the first.
+One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps the CPU alone. It checks the next process number, counter, floating-point register and time grant before P2 maps the new address space. Another interrupts a job inside Director after a single instruction, runs a second job to completion and resumes the first.
 
 ### Sharing core
 
-One 256 KiB machine provides up to 48 pageable frames of 4 KiB. The host tracks references and committed stores across jobs. With no free frame it chooses the least recently used page and saves any changes to that job’s backing store in host memory. The reconstructed P2 mover copies the incoming page from a staging area in 16 blocks. The interrupted instruction then retries. The host still maps the selected job’s resident pages, swaps the terminal buffer, links executables and restarts the monitor after job completion or a fatal error. The Usercode is a reconstruction from the specification. We have no original scheduler binary to compare it with.
+The [P2 memory routines](src/core.ts) share a 256 KiB machine with up to 48 pageable frames of 4 KiB. The EMAP specification separates a process’s core residence from the transfer of individual pages. The reconstruction uses those responsibilities as follows.
+
+- [PAGETURN2, E8.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=160) reads the fault address from scratchpad word 5. It checks the process extent and selects a free frame. Under pressure it reuses the least recently referenced frame across all jobs. TOCORE fetches the page and installs its page table entry before P3 retries the interrupted instruction.
+- [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at the end of a job’s slice. It shifts the bit into an eight-bit history and prunes pages whose history becomes zero. The display counts these separately from evictions caused by a full machine.
+- [CORETAKE, E8.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=163) releases the remaining frames on hold or completion. [FROMCORE, E8.5](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=165) writes back modified pages. Cancellation discards the job’s pages.
+- MAPCORE reinstalls the selected job’s mappings. Virtual page 16 belongs to Director during an application service call. The compiler uses the same address for ordinary data. The tests check that restoring a compiler job keeps a single copy of that page.
+
+The frame table starts at hexadecimal 39000. Each 32-byte entry records its owner, virtual and physical addresses, page table entry address and value, use history, reference timestamp and flags. The host models reference and change signals, including accesses through the translation cache. P2 makes the replacement decisions.
+
+The eight-slice window, global replacement policy and device selectors are local choices. The original design could suspend the faulting process and queue transfers. Here P2 executes SDV 289 or 290 against a synchronous memory-backed device. Sixteen MVC instructions move a page between the frame and the buffer at hexadecimal 7000. The [host](src/timeshare.ts) supplies the device, clears the translation cache, attaches terminal buffers, links programs and restarts the monitor after completion or failure. The historical drum, active storage queues, shared pages and residence categories remain unimplemented.
 
 ### Repeating the self-build
 
-Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 48,807,068 instructions including supervisor work, with 9,594 clock interrupts, 793 page faults, 745 evictions and 465 writebacks including the final flush. These counts depend on the other job and the configuration.
+Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 61,257,040 instructions including supervisor work, with 9,594 clock interrupts, 4,805 page faults, 172 pressure evictions, 4,600 pages pruned and 1,900 writebacks including the final flush. These counts depend on the other job and the configuration.
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 

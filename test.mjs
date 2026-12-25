@@ -1222,3 +1222,80 @@ test('guest P3 clock handler and P2 CPUGIVE switch contexts without host selecti
   assert.equal(cpu.scratch[0x22]&0xffffff,0x3200);
   assert.equal(v.getUint32(q('TIMELEFT')),1);
 });
+
+test('P2 maps compiler page 16 once across successive dispatches',()=>{
+  const sys=new TimeShare(1,5);
+  const job=sys.submit('compiler',examples.squares,'',true);
+  // Step a tiny probe from the compiler's ordinary page at the Director address.
+  new DataView(sys.cpu.memory.buffer).setUint32(job.record+16,0x10000);
+  job.memory.set(assemble(' LA 4,1\n LA 4,2').bytes,0x10000);
+  sys.runSlice();
+  sys.runSlice();
+  assert.equal(job.faults,1);
+  assert.equal(sys.cpu.bank(1)[4],2);
+  assert.equal(sys.frames.filter(f=>f?.page===16).length,1);
+  assert.equal(sys.frames.find(f=>f?.page===16).history,3);
+});
+
+test('COREMEM ages the bootstrap over eight unused slices and CORETAKE preserves dirty pages',()=>{
+  const sys=new TimeShare(24,24);
+  const job=sys.submit('sum',examples.squares,'',true);
+  const bootstrap=()=>sys.frames.find(f=>f?.page===3);
+  for(let i=0;i<8;i++){
+    sys.runSlice();
+    assert.equal(bootstrap()?.history,1<<i);
+  }
+  sys.runSlice();
+  assert.equal(bootstrap(),undefined);
+  assert.ok(job.pruned>0);
+  const dirty=sys.frames.filter(f=>f?.dirty).length;
+  assert.ok(dirty>0);
+  const writes=job.writebacks;
+  sys.control(job,'hold');
+  assert.equal(job.writebacks,writes+dirty);
+  assert.ok(sys.frames.every(f=>!f));
+  sys.control(job,'resume');
+  drain(sys);
+  assert.equal(job.output,'Sum of squares = 385');
+  assert.deepEqual(job.result.sections,compile918(examples.squares).sections);
+});
+
+test('guest P2 requests device transfers, evicts across jobs and only writes dirty frames',()=>{
+  const sys=new TimeShare(100,5);
+  const jobs=[sys.submit('letters',examples.checksum,'EXAMP002290QZ9'),sys.submit('sum',examples.squares)];
+  const io=sys.cpu.startDevice,seen=new Set(),step=sys.cpu.step.bind(sys.cpu);
+  let reads=0,writes=0;
+  sys.cpu.startDevice=selector=>{
+    assert.equal(sys.cpu.state,2);
+    if(selector===289)reads++;
+    else {
+      assert.equal(selector,290);
+      const v=new DataView(sys.cpu.memory.buffer);
+      assert.equal(v.getUint8(v.getUint32(q('REQUEST'))+28),1);
+      writes++;
+    }
+    return io(selector);
+  };
+  sys.cpu.step=()=>{if(sys.cpu.state===2)seen.add(sys.cpu.pc);step()};
+  drain(sys);
+  for(const name of ['PAGETURN2','TOCORE','FROMCORE','CORETAKE','COREMEM','MAPCORE','EVICT'])
+    assert.ok(seen.has(q(name)),name);
+  assert.deepEqual(jobs.map(j=>j.output),['GF','Sum of squares = 385']);
+  assert.equal(writes,jobs[0].writebacks+jobs[1].writebacks);
+  assert.equal(reads,jobs[0].faults+jobs[1].faults);
+  assert.ok(reads>writes&&writes>0);
+});
+
+test('a failed read does not publish a mapping or strand a frame',()=>{
+  const sys=new TimeShare(10,4);
+  const bad=sys.submit('read failure',examples.squares);
+  const good=sys.submit('survivor',examples.hello);
+  const io=sys.cpu.startDevice;
+  sys.cpu.startDevice=()=>3;
+  sys.runSlice();
+  assert.match(bad.error,/Page transfer failed/);
+  assert.ok(sys.frames.every(f=>!f));
+  sys.cpu.startDevice=io;
+  drain(sys);
+  assert.equal(good.output,'Hello, Swansea!');
+});

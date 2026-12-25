@@ -4,26 +4,13 @@ import { StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
 import { base } from './imp-object.js';
+import { frameMap, statsOffset, staging } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
 
-const {
-  boot,
-  bootProgram,
-  kernel,
-  support,
-  gateAt,
-  dirFrame,
-  dirVirtual,
-  st,
-  pt,
-  k,
-  d,
-  tableEntry,
-  present,
-} = supervisor;
+const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } =
+  supervisor;
 const pageSize = 4096,
-  firstFrame = 9,
-  transfer = 0x7000;
+  firstFrame = 9;
 type Status = 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
 type Task = ReturnType<typeof compilerTask>;
 export class Process {
@@ -34,6 +21,7 @@ export class Process {
   slices = 0;
   faults = 0;
   evictions = 0;
+  pruned = 0;
   writebacks = 0;
   clock = 0;
   calls = 0;
@@ -71,12 +59,27 @@ export class Process {
   }
 }
 
-type Frame = { job: Process; page: number; last: number; dirty: boolean };
+type Frame = { job: Process; page: number; last: number; history: number; dirty: boolean };
 export class TimeShare {
   readonly cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, 0x40000);
   private readonly view = new DataView(this.cpu.memory.buffer);
   readonly jobs: Process[] = [];
-  readonly frames: (Frame | undefined)[];
+  readonly capacity: number;
+  get frames() {
+    const v = this.view;
+    return Array.from({ length: this.capacity }, (_, i): Frame | undefined => {
+      const slot = frameMap + 32 * i,
+        owner = v.getUint32(slot);
+      if (!owner) return undefined;
+      return {
+        job: this.jobs[v.getUint32(owner + 4) - 1],
+        page: v.getUint32(slot + 4) >>> 12,
+        last: v.getUint32(slot + 24),
+        history: v.getUint32(slot + 20),
+        dirty: !!v.getUint8(slot + 28),
+      };
+    });
+  }
   private readonly template: Int32Array;
 
   private tick = 0;
@@ -95,7 +98,7 @@ export class TimeShare {
       capacity > 48
     )
       throw Error('Invalid quantum or frame count');
-    this.frames = Array(capacity).fill(undefined);
+    this.capacity = capacity;
     const { cpu, view } = this;
     cpu.memory.set(kernel.bytes, gateAt);
     cpu.memory.set(queue.bytes, queueBase);
@@ -105,7 +108,11 @@ export class TimeShare {
     view.setUint32(k('CURPTR'), q('CURRENT'));
     view.setUint32(q('QUANTUM'), quantum);
     cpu.scratch[0] = (127 << 24) | st;
-    cpu.scratch[4] = k('PAGEFLT');
+    cpu.scratch[4] = k('PAGEIN');
+    view.setUint32(k('TURNPC'), q('PAGETURN2'));
+    view.setUint32(q('NFRAME'), capacity);
+    for (let i = 0; i < capacity; i++)
+      view.setUint32(frameMap + 32 * i + 8, (firstFrame + i) * pageSize);
     for (let segment = 0; segment < 128; segment++)
       view.setUint32(st + 4 * segment, pt + 64 * segment);
     for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
@@ -113,12 +120,27 @@ export class TimeShare {
     this.template = cpu.scratch.slice(32, 36);
     cpu.timer = q('TIMELEFT');
     this.restartMonitor();
+    // Model the hardware reference and change indications, even on TLB hits.
     cpu.paging.touch = (addr, write) => {
-      const slot = this.frames[(addr >>> 12) - firstFrame];
-      if (slot) {
-        slot.last = ++this.tick;
-        if (write) slot.dirty = true;
-      }
+      const index = (addr >>> 12) - firstFrame;
+      if (index < 0 || index >= capacity) return;
+      const slot = frameMap + 32 * index;
+      view.setUint32(slot + 24, ++this.tick);
+      cpu.memory[slot + 29] = 1;
+      if (write) cpu.memory[slot + 28] = 1;
+    };
+    cpu.startDevice = (selector) => {
+      if (cpu.state !== 2 || (selector !== 289 && selector !== 290)) return 3;
+      const slot = view.getUint32(q('REQUEST'));
+      if (slot < frameMap || slot >= frameMap + 32 * capacity || slot % 32) return 3;
+      const owner = view.getUint32(slot),
+        at = view.getUint32(slot + 4);
+      const job = this.jobs[view.getUint32(owner + 4) - 1];
+      if (!job || job.record !== owner || at % pageSize || at + pageSize > job.memory.length)
+        return 3;
+      if (selector === 289) cpu.memory.set(job.memory.subarray(at, at + pageSize), staging);
+      else job.memory.set(cpu.memory.subarray(staging, staging + pageSize), at);
+      return 0;
     };
     this.log('System loaded · ' + capacity + ' pageable frames');
   }
@@ -127,8 +149,9 @@ export class TimeShare {
     if (this.events.length > 60) this.events.pop();
   }
   private until(...addresses: number[]) {
-    for (let i = 0; i < 512; i++) {
+    for (let i = 0; i < 20000; i++) {
       if (this.cpu.state === 2 && addresses.includes(this.cpu.pc)) return;
+      if (this.cpu.state === 2 && this.cpu.pc === q('IOFAIL')) throw Error('Page transfer failed');
       if (this.cpu.state === 2 && this.cpu.pc === q('BAD'))
         throw Error('Run queue request rejected');
       this.cpu.step();
@@ -139,10 +162,10 @@ export class TimeShare {
     this.cpu.monitor(k('STARTQ'));
     this.until(q('WAIT'));
   }
-  private command(op: 'append' | 'remove', record: number) {
+  private command(op: 'append' | 'remove' | 'flush' | 'discard', record: number) {
     const { view, cpu } = this;
     if (cpu.state !== 2 || cpu.pc !== q('WAIT')) throw Error('Supervisor busy');
-    view.setUint8(q('OP'), { append: 2, remove: 3 }[op]);
+    view.setUint8(q('OP'), { append: 2, remove: 3, flush: 4, discard: 5 }[op]);
     view.setUint32(q('ARG'), record);
     cpu.step();
     this.until(q('WAIT'));
@@ -169,6 +192,13 @@ export class TimeShare {
     job.memory.set(this.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
     this.cpu.memory.fill(0, slot, slot + stride);
     this.view.setUint32(slot + 4, job.id);
+    const stats = slot + statsOffset;
+    this.view.setUint32(stats, job.faults);
+    this.view.setUint32(stats + 4, job.evictions);
+    this.view.setUint32(stats + 8, job.writebacks);
+    this.view.setUint32(stats + 12, job.pruned);
+    this.view.setUint32(stats + 16, job.memory.length);
+    this.view.setUint8(stats + 20, Number(!job.compiler));
     this.template.forEach((word, i) => this.view.setInt32(slot + 8 + i * 4, word));
     job.director = false;
     this.command('append', slot);
@@ -195,23 +225,23 @@ export class TimeShare {
     if (action === 'resume' && job.status === 'held') this.command('append', job.record);
     if (action !== 'resume' && job.status === 'ready') this.command('remove', job.record);
     job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
+    if (action === 'hold') this.release(job, true);
     if (action === 'cancel') this.dispose(job);
     this.log('#' + job.id + ' ' + job.status);
   }
-  private writeback(index: number) {
-    const slot = this.frames[index];
-    if (!slot?.dirty) return;
-    const at = (firstFrame + index) * pageSize;
-    slot.job.memory.set(this.cpu.memory.subarray(at, at + pageSize), slot.page * pageSize);
-    slot.job.writebacks++;
-    slot.dirty = false;
+  private readStats() {
+    for (const job of this.jobs) {
+      if (!job.record) continue;
+      const at = job.record + statsOffset;
+      job.faults = this.view.getUint32(at);
+      job.evictions = this.view.getUint32(at + 4);
+      job.writebacks = this.view.getUint32(at + 8);
+      job.pruned = this.view.getUint32(at + 12);
+    }
   }
   private release(job: Process, save: boolean) {
-    this.frames.forEach((f, i) => {
-      if (f?.job !== job) return;
-      if (save) this.writeback(i);
-      this.frames[i] = undefined;
-    });
+    this.command(save ? 'flush' : 'discard', job.record);
+    this.readStats();
   }
   private dispose(job: Process) {
     this.release(job, false);
@@ -220,49 +250,15 @@ export class TimeShare {
     job.memory = new Uint8Array();
     job.compiler = undefined;
   }
-  private pageIn(job: Process) {
-    const { cpu, view, frames } = this;
-    const fault = cpu.pageFault!,
-      page = cpu.scratch[5] >>> 12;
-    const at = page * pageSize;
-    if (at >= job.memory.length || (!job.compiler && page === 16))
-      throw Error('Unallocated process page ' + page);
-    let index = frames.indexOf(undefined);
-    if (index < 0) {
-      index = 0;
-      for (let i = 1; i < frames.length; i++) if (frames[i]!.last < frames[index]!.last) index = i;
-      const previous = frames[index]!;
-      this.writeback(index);
-      previous.job.evictions++;
-      if (previous.job === job) view.setUint32(tableEntry(previous.page), 0);
-      cpu.paging.flush();
-    }
-    const dest = (firstFrame + index) * pageSize;
-    cpu.memory.set(job.memory.subarray(at, at + pageSize), transfer);
-    frames[index] = { job, page, last: ++this.tick, dirty: false };
-    [transfer, dest, 16, fault.entry, present(page, dest)].forEach((word, i) =>
-      view.setUint32(k('PARAMS') + i * 4, word),
-    );
-    job.faults++;
-  }
-  private mapPages(job: Process) {
-    const { cpu, view } = this;
-    cpu.memory.fill(0, pt, transfer);
-    this.frames.forEach((slot, i) => {
-      if (slot?.job === job)
-        view.setUint32(tableEntry(slot.page), present(slot.page, (firstFrame + i) * pageSize));
-    });
-    cpu.memory.set(job.terminal, dirFrame);
-    if (cpu.memory[k('ACTIVE')]) view.setUint32(tableEntry(16), present(16, dirFrame));
-    cpu.paging.flush();
-  }
   private saveTerminal(job: Process) {
     const { cpu } = this;
     job.director = !!cpu.memory[k('ACTIVE')];
     job.terminal.set(cpu.memory.subarray(dirFrame, dirFrame + pageSize));
   }
   private finish(job: Process, exitPC: number) {
+    const before = this.cpu.steps;
     this.release(job, true);
+    job.instructions += this.cpu.steps - before;
     if (job.compiler) {
       job.result = job.compiler.finish(job.instructions, exitPC);
       if (job.compiler.rebuild) {
@@ -287,7 +283,7 @@ export class TimeShare {
     const { cpu, jobs } = this;
     const before = cpu.steps;
     // P2 continues from WAIT without a host dispatch request. Stop only to
-    // map the chosen address space, or when the guest finds the queue empty.
+    // attach the selected terminal, or when the guest finds the queue empty.
     cpu.step();
     this.until(q('WAIT'), q('SELECTED'));
     if (cpu.pc === q('WAIT')) return undefined;
@@ -299,10 +295,11 @@ export class TimeShare {
     const prior = job.instructions;
 
     try {
-      this.mapPages(job);
+      cpu.memory.set(job.terminal, dirFrame);
+      cpu.paging.flush();
       while (true) {
         if (
-          cpu.steps - before > this.quantum * 500 + 5000 ||
+          cpu.steps - before > this.quantum * 1500 + 10000 ||
           job.instructions + cpu.steps - before > (job.compiler?.rebuild ? 200000000 : 5000000)
         )
           throw Error('Instruction limit');
@@ -325,7 +322,10 @@ export class TimeShare {
           throw Error('Unsupported compiler service');
         const mode = cpu.memory[k('ACTIVE')];
         cpu.step();
-        if (cpu.pageFault) this.pageIn(job);
+        if (cpu.pageFault) cpu.paging.flush();
+        if (cpu.state === 2 && cpu.pc === q('INVALID'))
+          throw Error('Unallocated process page ' + (cpu.scratch[5] >>> 12));
+        if (cpu.state === 2 && cpu.pc === q('IOFAIL')) throw Error('Page transfer failed');
 
         if (cpu.memory[k('ACTIVE')] !== mode) {
           cpu.paging.flush();
@@ -333,6 +333,7 @@ export class TimeShare {
         }
         if (cpu.state === 2 && cpu.pc === q('WAIT')) {
           job.clock++;
+          this.readStats();
           this.saveTerminal(job);
           job.instructions += cpu.steps - before;
           this.log(

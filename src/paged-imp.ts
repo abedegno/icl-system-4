@@ -114,7 +114,15 @@ COPY MVC 0(256,2),0(1)
  ST 5,0(4)
  PC WORK,2
  ORG 384
-PARAMS DS 5F`;
+PARAMS DS 5F
+ DROP 10
+ ORG 416
+PAGEIN BALR 12,0
+PFBASE EQU *
+ USING PFBASE,12
+ L 6,TURNPC
+ PC 3870(11),4
+TURNPC DS F`;
 // One shared Director page, visible only while the service is running.
 // Read (1), character output (3/5) and counted strings (6/7).
 const director = `SWITCH1 BALR 5,0

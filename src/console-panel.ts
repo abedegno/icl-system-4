@@ -51,6 +51,8 @@ function card(job: Process) {
       ' faults · ' +
       number(job.evictions) +
       ' evictions · ' +
+      number(job.pruned) +
+      ' pruned · ' +
       number(job.writebacks) +
       ' writebacks';
     output.textContent =
@@ -82,7 +84,7 @@ function render() {
     ' · ' +
     number(system.slices) +
     ' slices · ' +
-    system.frames.length +
+    system.capacity +
     ' frames · ' +
     number(system.quantum) +
     ' instructions maximum';
@@ -99,7 +101,12 @@ function render() {
       cell.textContent = f
         ? '#' + f.job.id + ' · ' + f.page.toString(16).toUpperCase() + (f.dirty ? ' •' : '')
         : '–';
-      if (f) cell.dataset.color = String(f.job.id % 3);
+      if (f) {
+        cell.dataset.color = String(f.job.id % 3);
+        cell.title =
+          'Use over the last eight slices (newest on right) · ' +
+          f.history.toString(2).padStart(8, '0');
+      }
       return cell;
     }),
   );

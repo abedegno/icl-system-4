@@ -48,6 +48,8 @@ To watch the compiler rebuild itself under time sharing, select **48 frames**, p
 
 The queue above the jobs shows who runs next. [CPUGIVE](src/runq.ts) runs on the emulated processor. It saves the current job, moves it to the back of the queue and gives the next job a turn. Add a third job and watch the grant shrink as the processor shares its time among more jobs.
 
+Try **Next slice**, then **Hold**. The job’s pages disappear from the frame display. [CORETAKE](src/core.ts) writes back the modified ones first. Resume the job and step again to watch it fetch the pages it needs. Hover over a frame to see its last eight slices of use.
+
 The [time-sharing notes](EMAS.md#time-sharing) describe the reconstruction and the work the host still does. Run `npm run verify:paged` to repeat the full rebuild locally alongside a small Hello program.
 
 ## Running the May 1970 compiler

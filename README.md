@@ -1,0 +1,31 @@
+# ICL System 4
+
+[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Verification notes](VERIFICATION.md)
+
+Can a compiler from the 1970s still compile itself? Edinburgh’s IMP 9/18 does, on a System 4 emulator written in TypeScript.
+
+Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 lines of its own source. After 47,970,532 instructions, the new compiler matches the one that built it. The browser compares all 112,048 bytes across five sections, checks the entry point and verifies 87 link and relocation records.
+
+The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
+
+## How it works
+
+The [original IMP source](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt) survives in the University of Edinburgh’s computing archive. I couldn't find a matching executable, so I built a translator for the dialect used by the compiler. That first build compiled the original source. Its output is the compiler the browser loads.
+
+The [emulator](src/machine.ts) runs System 4 instructions. The [loader](src/imp-object.ts) relocates the code and connects it to selected runtime services. The project includes a [Usercode assembler](src/usercode.ts), code from Edinburgh’s MINPERM and reconstructed EMAS services. It doesn't boot EMAS or reproduce hardware timings. The matching builds establish reproducibility on this emulator. There is no historical binary for comparison.
+
+This project grew out of [an investigation into GB driving licence check letters](https://github.com/abedegno/gb-licence-check). The [checksum example](examples/checksum.imp) is a modern implementation in IMP. The language of the original Swansea program remains unknown.
+
+## Run locally
+
+Use Node.js 22 and npm. The packaged compiler and source are included.
+
+```sh
+npm ci
+npm test
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+Open [localhost:8000](http://localhost:8000/). The self-compile uses Web Crypto, which requires localhost or HTTPS. The [build notes](VERIFICATION.md#reproducing-the-build) cover the initial bootstrap from the Edinburgh files.
+
+GitHub Pages serves `docs/` on `main`. Run `npm run build` after editing TypeScript and commit the generated files with their sources.

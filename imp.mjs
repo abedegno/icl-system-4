@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { checkLetters } from './docs/licence.js';
+import { checkLetters } from './examples/checksum.mjs';
 import { createImp } from './docs/imp.js';
 import { assemble, emasOperations } from './docs/usercode.js';
 

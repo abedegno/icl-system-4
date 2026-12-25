@@ -1,0 +1,12 @@
+{
+  "name": "icl-system-4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node version-emulator.mjs",
+    "test": "npm run build && node --test test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

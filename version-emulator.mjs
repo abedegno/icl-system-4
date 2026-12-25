@@ -17,5 +17,5 @@ function version(file){
   versions.set(file,url);
   return url;
 }
-version('imp.html');
+version('index.html');
 version('emulator.html');

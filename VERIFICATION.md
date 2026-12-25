@@ -136,7 +136,7 @@ The driver reuses the compiled binary for 3,091 checks. These include the worked
 
 ### Browser build
 
-The [IMP page](docs/imp.html) defaults to the [self-compiled IMP 9/18 object](src/imp-self-image.ts). The [browser runtime](src/imp-self.ts) uppercases ASCII source outside quoted constants and loads it into an emulated EMAS file. The compiler executes on an 8 MiB System 4 machine. The [object loader](src/imp-object.ts) applies relocations and links the compiler output on a fresh machine. The trace starts at the first instruction of the user program. Input and source edits stay in the browser.
+The [IMP page](docs/index.html) defaults to the [self-compiled IMP 9/18 object](src/imp-self-image.ts). The [browser runtime](src/imp-self.ts) uppercases ASCII source outside quoted constants and loads it into an emulated EMAS file. The compiler executes on an 8 MiB System 4 machine. The [object loader](src/imp-object.ts) applies relocations and links the compiler output on a fresh machine. The trace starts at the first instruction of the user program. Input and source edits stay in the browser.
 
 For `EXAMP002290QZ9` the compiler reads 20 statements and executes 167,546 instructions. It emits 248 bytes of code, 168 bytes of globals and 160 bytes of shared data. The program takes 460 instructions, reads 14 symbols through IOCP, performs three divisions and prints `GF`. The variables in the table above have the same values in both builds. The tests compare the generated code's output with the calculator for one synthetic input per possible remainder.
 
@@ -169,7 +169,7 @@ Yes. The System 4 emulator ran IMP 9/18 on its own source, then loaded the resul
 
 ### Rebuilding in the browser
 
-On the [IMP page](https://abedegno.github.io/gb-licence-check/imp.html), select **Compile IMP with itself**. The page fetches [imp918s.txt](docs/imp918s.txt), an unmodified copy from [Edinburgh’s computing archive](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt), on demand. The 395,243 bytes include 116 bytes following the first standalone end marker. The browser checks the entire file against the SHA-256 digest below and passes it directly to the compiler without editor normalisation.
+On the [IMP page](https://abedegno.github.io/icl-system-4/index.html), select **Compile IMP with itself**. The page fetches [imp918s.txt](docs/imp918s.txt), an unmodified copy from [Edinburgh’s computing archive](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt), on demand. The 395,243 bytes include 116 bytes following the first standalone end marker. The browser checks the entire file against the SHA-256 digest below and passes it directly to the compiler without editor normalisation.
 
 The emulator yields every million instructions so the page can update progress and accept cancellation. The rebuild has an 80 million instruction limit and a two million byte listing buffer. The packaged compiler takes 47,970,532 instructions. The browser verifies the statement count, entry point, directory, link records and every byte in all five sections before selecting **IMP 9/18 · rebuilt here**. A failed or cancelled build leaves the current compiler available. Reloading clears the browser build.
 

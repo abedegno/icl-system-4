@@ -1,0 +1,675 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkLetters } from './examples/checksum.mjs';
+
+import {Machine, program, input, output} from './docs/machine.js';
+
+function execute(s) {
+  const cpu=new Machine(s);
+  while(!cpu.done && cpu.steps<150) cpu.step();
+  assert.equal(cpu.done,true);
+  assert.equal(cpu.steps,program.length+13*5);
+  assert.equal(cpu.letters,checkLetters(s));
+  return cpu;
+}
+test('machine executes the worked example from encoded memory',()=>{
+  const cpu=execute('EXAMP002290QZ9');
+  assert.equal(cpu.memory[input],0xc5);
+  assert.equal(cpu.regs[5],26552);
+  assert.equal(cpu.regs[7],121);
+  assert.deepEqual([...cpu.regs.slice(8,10)],[6,5]);
+  assert.deepEqual([...cpu.memory.slice(output,output+2)],[0xc7,0xc6]);
+  const corrupt=new Machine('EXAMP002290QZ9');
+  corrupt.memory[0]=0xff;
+  assert.throws(()=>corrupt.step(),/Unsupported/);
+});
+test('emulator agrees with calculator for all 523 residues',()=>{
+  const seen=new Set();
+  let seed=523;
+  for(let i=0;i<12000 && seen.size<523;i++){
+    let s='';
+    for(let j=0;j<14;j++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      s+=(seed>>>16).toString(36).slice(-1).toUpperCase();
+    }
+    seen.add(execute(s).regs[7]);
+  }
+  assert.equal(seen.size,523);
+});
+
+// Hand-encoded independently of the program builder. Page references are to
+// RCA 70-35-601 (March 1966), printed pagination. See VERIFICATION.md.
+function instruction(...bytes) {
+  const cpu = new Machine('00000000000000');
+  cpu.memory.set(bytes);
+  cpu.cc = 2;
+  return cpu;
+}
+
+test('LR, AR, SR preserve or update condition codes and wrap signed words (111, 118, 121)', () => {
+  const cpu = instruction(0x18, 0x12, 0x1a, 0x13, 0x1b, 0x13, 0x1b, 0x12, 0x1b, 0x13);
+  cpu.regs[2] = 0x7fffffff;
+  cpu.regs[3] = 1;
+  cpu.cc = 1;
+  for (const [word, cc] of [[2147483647,1],[-2147483648,3],[2147483647,3],[0,0],[-1,1]]) {
+    cpu.step();
+    assert.deepEqual([cpu.regs[1], cpu.cc], [word, cc]);
+  }
+  assert.equal(cpu.pc, 10);
+});
+
+test('DR uses a signed double word and truncates towards zero (128)', () => {
+  const cpu = instruction(0x1d, 0x46);
+  cpu.regs.set([-1, -17, 5], 4);
+  cpu.step();
+  assert.deepEqual([...cpu.regs.slice(4, 7)], [-2, -3, 5]);
+  assert.equal(cpu.cc, 2);
+  for (const [pair, high, divisor] of [[0x46,1,1],[0x46,0,0],[0x36,0,1]]) {
+    const bad = instruction(0x1d, pair);
+    bad.regs[4] = high;
+    bad.regs[6] = divisor;
+    assert.throws(() => bad.step(), /Invalid register pair|Quotient overflow/);
+  }
+});
+
+test('IC and STC transfer only the low byte, LA wraps at 24 bits (162–164)', () => {
+  const cpu = instruction(0x43,0x12,0x31,0x23, 0x42,0x10,0x01,0x50, 0x41,0x42,0x30,0x01);
+  cpu.regs.set([100, 0x12345678, 2, 16]);
+  cpu.memory[0x135] = 0xc1;
+  cpu.step();
+  assert.equal(cpu.regs[1], 0x123456c1);
+  cpu.step();
+  assert.equal(cpu.memory[0x150], 0xc1);
+  cpu.regs[3] = 0xffffff;
+  cpu.step();
+  assert.deepEqual([cpu.regs[4], cpu.pc, cpu.cc], [2,12,2]);
+});
+
+test('BCT decrements before testing and never reads an unused target (180)', () => {
+  for (const [count, next] of [[0,32],[1,4],[2,32]]) {
+    const cpu = instruction(0x46,0x20,0x00,0x20);
+    cpu.regs[2] = count;
+    cpu.step();
+    assert.deepEqual([cpu.regs[2],cpu.pc,cpu.cc], [count-1,next,2]);
+  }
+  const cpu = instruction(0x46,0x20,0x30,0x00);
+  cpu.regs[2] = 1;
+  cpu.regs[3] = 0x1000;
+  cpu.step();
+  assert.equal(cpu.pc, 4);
+});
+
+test('an out-of-range branch target fails on the following instruction fetch', () => {
+  const cpu = instruction(0x46,0x20,0x30,0x00);
+  cpu.regs[2] = 2;
+  cpu.regs[3] = 0x1000;
+  cpu.step();
+  assert.equal(cpu.pc, 0x1000);
+  assert.throws(() => cpu.step(), /Unmapped instruction/);
+});
+
+import { assemble } from './docs/usercode.js';
+
+test('Usercode reproduces every byte of the demonstration', () => {
+  const listing = program.map(row => (row.address === 4 ? 'LOOP ' : '     ') + row.asm).join('\n');
+  const image = assemble(listing);
+  assert.deepEqual([...image.bytes], program.flatMap(row => row.bytes));
+  assert.equal(image.codeEnd, image.bytes.length);
+});
+
+test('EMAS DXB index, explicit base, aligned literal and branch aliases', () => {
+  const image = assemble(`LINK EQU 15
+     IC 2,0(1)
+     IC 2,0(0,1)
+     N 2,=F'-2'
+     BZ DONE
+DONE BR LINK`);
+  assert.deepEqual([...image.bytes], [
+    0x43,0x21,0,0, 0x43,0x20,0x10,0, 0x54,0x20,0,24,
+    0x47,0x80,0,16, 7,0xff, 0,0,0,0,0,0, 255,255,255,254
+  ]);
+  const cpu = new Machine(image);
+  cpu.regs[1] = 512;
+  cpu.regs[15] = image.codeEnd;
+  cpu.memory[512] = 9;
+  for (let i=0; i<5; i++) cpu.step();
+  assert.ok(cpu.done);
+  assert.equal(cpu.regs[2],8);
+});
+
+test('EX changes CLC length for one execution only', () => {
+  const image = assemble(`     EX 4,CMP
+CMP  CLC 0(1,1),0(2)`);
+  const cpu = new Machine(image);
+  cpu.regs[1]=100;
+  cpu.regs[2]=200;
+  cpu.regs[4]=1;
+  cpu.memory[201]=255;
+  cpu.step();
+  assert.equal(cpu.cc,1);
+  cpu.step();
+  assert.equal(cpu.cc,0);
+  assert.ok(cpu.done);
+});
+
+test('LM and SRDA prepare signed register pairs', () => {
+  const cpu = new Machine(assemble(' LM 2,3,0(2)\n SRDA 2,32'));
+  cpu.regs[2]=128;
+  new DataView(cpu.memory.buffer).setInt32(128,-13);
+  cpu.step();
+  cpu.step();
+  assert.deepEqual([cpu.regs[2],cpu.regs[3],cpu.cc],[-1,-13,1]);
+});
+
+test('Usercode reports invalid input with source line numbers', () => {
+  for (const line of [' B NOPE',' LA 1,4096',' LR 16,0',' LM 1,2,0(1,2)','A EQU 3',' BAD 1']){
+    assert.throws(()=>assemble('A EQU *\n'+line),/Line 2/);
+  }
+});
+
+test('USING selects a forward base and DROP restores the previous one', () => {
+  const image = assemble(`MOD START
+    DC A(FIN-MOD)
+    USING CODE,12
+CODE LA 1,ITEM
+    USING AREA,4
+    L 2,ITEM
+    DROP 4
+    ST 2,ITEM
+    ORG CODE+20
+AREA DS 1F
+ITEM DC F'-1'
+FIN DS 0D
+    END`);
+  assert.deepEqual([...image.bytes.slice(0,16)],[
+    0,0,0,32, 0x41,0x10,0xc0,24, 0x58,0x20,0x40,4, 0x50,0x20,0xc0,24
+  ]);
+  assert.equal(new DataView(image.bytes.buffer).getInt32(28),-1);
+});
+
+test('MVC copies a disjoint 256-byte page and preserves the condition code', () => {
+  const cpu = new Machine(assemble(' MVC 768(256,0),512(0)'));
+  for (let i = 0; i < 256; i++) cpu.memory[512 + i] = i;
+  cpu.cc = 2;
+  cpu.step();
+  assert.equal(cpu.cc, 2);
+  assert.deepEqual(cpu.memory.slice(768, 1024), Uint8Array.from({length: 256}, (_, i) => i));
+});
+
+test('EX propagates a byte through overlapping MVC with a zero length template', () => {
+  const image = assemble(`     EX 2,MOVE
+MOVE MVC 101(0,0),100(0)`);
+  const cpu = new Machine(image);
+  cpu.memory[100]=65;
+  cpu.regs[2]=3;
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(100,106)],[65,65,65,65,65,0]);
+  assert.equal(cpu.memory[5],0);
+});
+
+test('LTORG preserves first use order and aligns each literal', () => {
+  const image=assemble(`    SH 1,=H'12'
+    N 2,=F'-2'
+    SH 3,=H'12'
+    LTORG`);
+  assert.deepEqual([...image.literals.values()],[16,20]);
+  assert.deepEqual([...image.bytes.slice(16)],[0,12,0,0,255,255,255,254]);
+});
+
+test('BAL captures status and the following address before branching', () => {
+  const cpu = new Machine(assemble(' BAL 15,8(12)\n B 0\n BR 15'));
+  cpu.cc=2;
+  cpu.step();
+  assert.equal(cpu.regs[15]>>>0,0xa0000004);
+  assert.equal(cpu.pc,8);
+  cpu.step();
+  assert.equal(cpu.pc,4);
+});
+
+test('Compiler halfword operations truncate, sign extend and shift logically', () => {
+  const cpu = new Machine(assemble(' STH 1,100\n AH 2,100\n SRL 2,1'));
+  cpu.regs[1]=0x1fffe;
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.regs[2],-2);
+  cpu.step();
+  assert.equal(cpu.regs[2],0x7fffffff);
+});
+
+test('BXLE increments before signed comparison and preserves the condition code', () => {
+  const image = assemble('LOOP BXLE 1,2,LOOP');
+  assert.deepEqual([...image.bytes], [0x87, 0x12, 0, 0]);
+  const cpu = new Machine(image);
+  cpu.cc = 3;
+  cpu.regs[1] = -3;
+  cpu.regs[2] = 2;
+  cpu.regs[3] = -1;
+  cpu.step();
+  assert.deepEqual([cpu.regs[1], cpu.pc, cpu.cc], [-1, 0, 3]);
+  cpu.step();
+  assert.deepEqual([cpu.regs[1], cpu.pc, cpu.cc], [1, 4, 3]);
+});
+
+import {readFileSync} from 'node:fs';
+import {imp, examples} from './docs/imp-browser.js';
+
+test('Pages examples match the source files and compile in the packaged engine', () => {
+  for (const [name, source] of Object.entries(examples)) {
+    assert.equal(source, readFileSync(new URL('examples/'+name+'.imp',import.meta.url),'utf8'));
+  }
+  const run = source => imp.execute(imp.compile(source).bytes).output;
+  assert.equal(run(examples.hello),'Hello, Swansea!');
+  assert.equal(run(examples.squares),'Sum of squares = 385');
+  assert.equal(run(examples.squares.replace('1,1,10','1,1,3')),'Sum of squares = 14');
+  assert.throws(()=>imp.compile(examples.squares.replace('1,1,10','1,0,10')),/cycle bounds/);
+});
+
+test('Pages checksum goes through MINPERM and stops after 584 steps', () => {
+  const p=imp.compile(examples.checksum);
+  assert.deepEqual([p.bytes.length,p.steps,p.grammarSteps],[580,5158,30]);
+  const it=imp.run(p.bytes,'EXAMP002290QZ9',p.slots);
+  let step=0, prints=0;
+  for (;;) {
+    const frame=it.next();
+    assert.equal(frame.value.cpu.steps,step);
+    if(frame.done){
+      assert.equal(frame.value.output,'GF');
+      assert.equal(frame.value.values.TOTAL,26552);
+      assert.deepEqual([step,prints,frame.value.reads,frame.value.divisions],[584,2,14,3]);
+      break;
+    }
+    if(frame.value.cpu.pc===imp.addressOf('P14'))prints++;
+    step++;
+  }
+  assert.throws(()=>imp.execute(p.bytes,'SHORT'),/End of input/);
+});
+
+test('Pages IMP output agrees with the calculator at every residue', () => {
+  const p=imp.compile(examples.checksum);
+  const seen=new Set();
+  let seed=523;
+  for(let i=0;i<12000&&seen.size<523;i++){
+    let s='';
+    for(let j=0;j<14;j++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      s+=(seed>>>16).toString(36).slice(-1).toUpperCase();
+    }
+    const run=imp.execute(p.bytes,s,p.slots);
+    assert.equal(run.output,checkLetters(s));
+    seen.add(run.values.REM);
+  }
+  assert.equal(seen.size,523);
+});
+
+test('Expanded memory supports READ LINE operations beyond the first 64 KiB', () => {
+  const image=assemble(` LNR 3,1
+ OI 0(1),128
+ XI 1(1),1
+ EX 2,TAG
+TAG OC 2(0,1),4(1)`);
+  const c=new Machine(image,131072);
+  c.regs[1]=65536;
+  c.regs[2]=1;
+  c.memory.set([65,1,66,67,128,128],65536);
+  c.step();
+  assert.equal(c.regs[3],-65536);
+  assert.equal(c.cc,1);
+  c.step();
+  assert.equal(c.cc,1);
+  c.step();
+  assert.equal(c.cc,0);
+  c.step();
+  assert.equal(c.cc,1);
+  assert.deepEqual([...c.memory.slice(65536,65540)],[193,0,194,195]);
+  assert.equal(new Machine(image).memory.length,4096);
+  assert.throws(()=>new Machine(image,0x1000001),/memory size/);
+});
+
+test('EX follows register and indexed branches embedded in the IMP grammar', () => {
+  for (const [instruction, target] of [['BCR 15,3', 42], ['BC 15,8(3)', 50]]) {
+    const cpu = new Machine(assemble(' EX 0,4\n ' + instruction));
+    cpu.regs[3] = 42;
+    cpu.step();
+    assert.equal(cpu.pc, target);
+  }
+});
+
+test('UNPK expands signed packed fields and pads or truncates on the left', () => {
+  const cpu = new Machine(assemble(' UNPK 128(6),160(3)\n UNPK 144(2),160(3)'));
+  cpu.memory.set([0x12, 0x34, 0x5d], 160);
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(128, 134)], [0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xd5]);
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(144, 146)], [0xf4, 0xd5]);
+});
+
+test('PACK and CVB convert zoned label digits with a dynamic length', () => {
+  const cpu = new Machine(assemble(' EX 1,8\n CVB 4,128\n PACK 128(8),160(1)'));
+  cpu.memory.set([0xf1, 0xf2, 0xf3], 160);
+  cpu.regs[1] = 2;
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(128,136)], [0,0,0,0,0,0,0x12,0x3f]);
+  cpu.step();
+  assert.equal(cpu.regs[4], 123);
+});
+
+import { literal, list } from './imp-builtins.mjs';
+test('IMP packed characters and numeric literals preserve their bits', () => {
+  assert.equal(literal("M'CNOP'").value, 0x434e4f50);
+  assert.equal(literal("M''''").value, 39);
+  assert.equal(literal("M'ABCDE'"), undefined);
+  assert.equal(literal("X'80000000'").value, -2147483648);
+  assert.equal(literal("K'77'").value, 63);
+  assert.equal(literal("B'1001'").value, 9);
+  assert.equal(literal("X'GG'"), undefined);
+  assert.equal(literal('0.5').real, 0x4080000000000000n);
+});
+test('IMP array data handles repeats, continuation, signed words and fixed strings', () => {
+  assert.equal(list("M'AB',\n-1(2);", 4).data.toString('hex'), '00004142ffffffffffffffff');
+  assert.equal(list('65535,-2', 2).data.toString('hex'), 'fffffffe');
+  assert.equal(list("'AB'(2)", -3).data.toString('hex'), '0241420002414200');
+  assert.equal(list('256', 1), undefined);
+  assert.equal(list('1(0)', 1), undefined);
+});
+
+import { analyse } from './imp-semantics.mjs';
+test('IMP lexical lookup, label fixups and displacement checks', () => {
+  const records = [
+    [1,12], [2,7,1,1,3,1,1], [3,9,3,4,1,2,2,2], [4,7,1,1,3,1,1],
+    [5,24,3,2,71,15,1,2,1,42,2], [6,4,42], [7,24,3,1,7,15,15],
+    [8,8,5], [9,8,1],
+  ].map(record => ({record}));
+  const model = analyse(records, ['', 'X', 'SUB']);
+  assert.equal(model.variable(records[1].scope,1).B,9);
+  assert.equal(model.variable(records[4].scope,1).B,8);
+  assert.deepEqual(model.resolve(records[4],7),{B:10,D:4,p:10});
+  const operand = record => model.resolve({...records[4], record},0);
+  assert.equal(operand([1,1,2,4]).D,60);
+  assert.equal(operand([3,1,8]).D,8);
+  assert.throws(()=>operand([1,1,1,4032]),/range/);
+  assert.throws(()=>operand([2,1,43]),/label/);
+  assert.throws(()=>operand([1,2,3]),/unbound/);
+});
+
+import { compileSubset, encode } from './imp-subset.mjs';
+test('IMP subset translates indexing, arithmetic, guarded calls and loops', () => {
+  const slots = {I:512,TOTAL:516,OUT:520};
+  const {requests,pc}=compileSubset([
+    'TOTAL=0',
+    '%CYCLE I=1,1,4',
+    'OUT(I)=I*2+1',
+    'TOTAL=TOTAL+OUT(I) %UNLESS I=2',
+    '%REPEAT',
+    '%IF TOTAL=19 %AND I>4 %THEN SAVE(TOTAL,1) %ELSE TOTAL=0',
+  ], {
+    slot(name){ return {B:0,D:slots[name],size:4}; },
+    call(name,emit,n){
+      assert.equal(name,'SAVE');
+      assert.equal(n,2);
+      emit(0x45,6,0,0,800);
+    },
+  });
+  const cpu=new Machine({bytes:Uint8Array.from(requests.flatMap(encode)),codeEnd:pc});
+  cpu.memory.set([0x50,0x10,0x03,0x00,0x07,0xf6],800);
+  while(!cpu.done && cpu.steps<500)cpu.step();
+  assert.ok(cpu.done);
+  assert.equal(new DataView(cpu.memory.buffer).getInt32(768),19);
+  assert.equal(new DataView(cpu.memory.buffer).getInt32(536),9);
+});
+test('IMP subset fails on missing destinations or incomplete control flow',()=>{
+  assert.throws(()=>compileSubset(['->MISSING'],{}),/MISSING/);
+  assert.throws(()=>compileSubset(['%CYCLE'],{}));
+});
+
+test('IMP dispatch checks both switch bounds and runs pre- and post-test loops', () => {
+  const { requests, pc } = compileSubset([
+    '->CHOICE(I)',
+    'OK:%WHILE I<3 %CYCLE',
+    'I=I+1',
+    '%REPEAT',
+    '%UNTIL I=3 %CYCLE',
+    'I=I+1',
+    '%IF I=4 %THEN %START',
+    'INTEGER(768)=I',
+    '%FINISH %ELSE %START',
+    'INTEGER(768)=0',
+    '%FINISH',
+    'I=I-1',
+    '%REPEAT',
+  ], {
+    slot: () => ({ B: 0, D: 512, size: 4 }),
+    switches: { CHOICE: { 1: 'OK' } },
+    external: { UNSUPPORTED: 900 },
+  });
+  for (const index of [-1, 0, 1, 2]) {
+    const cpu = new Machine({ bytes: Uint8Array.from(requests.flatMap(encode)), codeEnd: pc });
+    const memory = new DataView(cpu.memory.buffer);
+    memory.setInt32(512, index);
+    while (!cpu.done && cpu.pc !== 900 && cpu.steps < 200) cpu.step();
+    assert.equal(cpu.pc, index === 1 ? pc : 900);
+    assert.equal(memory.getInt32(768), index === 1 ? 4 : 0);
+  }
+});
+
+test('System 4 XR sets the logical condition code', () => {
+  const cpu = new Machine({ bytes: Uint8Array.of(0x17, 0x12, 0x17, 0x11), codeEnd: 4 });
+  cpu.regs[1] = 23;
+  cpu.regs[2] = 5;
+  cpu.step();
+  assert.equal(cpu.regs[1], 18);
+  assert.equal(cpu.cc, 1);
+  cpu.step();
+  assert.equal(cpu.regs[1], 0);
+  assert.equal(cpu.cc, 0);
+});
+
+import { prepareControl, fixControl, vectors } from './imp-control.mjs';
+
+test('IMP section branches use final offsets and reject chains ending in a trap', () => {
+  const names = ['', 'COMPARE', 'PNAME'];
+  for (const callee of [2, 1]) {
+    const rows = [
+      [1, 12],
+      [2, 9, 1, 1, 1, 2, 1, 2],
+      [3, 1, 4, 2, 1, 8, 4],
+      [4, 4, 8],
+      [5, 1, 4, 2, 1, 9, 4],
+      [6, 4, 9],
+      [7, 1, 8, 1, 4, callee, 2, 2, 2, 2, 4],
+      [8, 8, 2],
+      [9, 8, 1],
+    ];
+    const seed = rows.map(record => ({ record }));
+    const model = analyse(seed, names, { layoutOnly: true });
+    const records = rows.map(record => ({ record, dispatch: { status: 'OTHER' } }));
+    prepareControl(records, seed, model, names);
+    analyse(records, names, { native: true });
+    const counts = fixControl(records);
+    if (callee === 2) {
+      assert.deepEqual(counts, { branch: 2, call: 1 });
+      assert.deepEqual(records[2].ops, [[0x47, 15, 0, 10, 4]]);
+      assert.deepEqual(records[4].ops, [[0x47, 15, 0, 10, 8]]);
+      assert.deepEqual(records[6].ops, [[0x45, 15, 0, 12, vectors.PNAME]]);
+    } else {
+      assert.deepEqual(counts, {});
+      for (const i of [2, 4, 6]) assert.equal(records[i].kind, 'gap');
+    }
+  }
+});
+
+test('IMP shifts bind more tightly than multiplication in the archived hexadecimal scanner', () => {
+  const { requests, pc } = compileSubset(['S=S<<4+I&15+9*I>>6'], {
+    slot: (name) => ({ B: 0, D: name === 'I' ? 512 : 516, size: 4 }),
+  });
+  const cpu = new Machine({ bytes: Uint8Array.from(requests.flatMap(encode)), codeEnd: pc });
+  const data = new DataView(cpu.memory.buffer);
+  for (const digit of '01ABCDEF') {
+    data.setInt32(512, digit.charCodeAt(0));
+    cpu.pc = 0;
+    while (!cpu.done && cpu.steps < 500) cpu.step();
+    assert.ok(cpu.done);
+  }
+  assert.equal(data.getUint32(516), 0x01abcdef);
+});
+
+test('XC clears a field and reports whether any result byte is nonzero', () => {
+  const cpu = new Machine(assemble(' XC 256(4),260\n XC 256(4),256'));
+  cpu.memory.set([0xff, 0, 0x33, 0, 0xff, 0x81, 0x33, 0], 256);
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(256, 260)], [0, 0x81, 0, 0]);
+  assert.equal(cpu.cc, 1);
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(256, 260)], [0, 0, 0, 0]);
+  assert.equal(cpu.cc, 0);
+});
+
+test('System 4 long hexadecimal conversion, comparison and cancellation', () => {
+  const cpu = new Machine(assemble(` SDR 0,0
+ AD 0,512
+ STD 0,528
+ LD 2,520
+ CDR 0,2
+ ADR 0,2
+ SD 0,520
+ CD 0,520
+ LDR 4,0
+ AW 4,520`));
+  const v = new DataView(cpu.memory.buffer);
+  v.setBigUint64(512, 0x4e00000000000001n);
+  v.setBigUint64(520, 0xc110000000000000n);
+  for (let i = 0; i < 5; i++) cpu.step();
+  assert.equal(v.getBigUint64(528), 0x4110000000000000n);
+  assert.equal(cpu.cc, 2);
+  cpu.step();
+  assert.equal(cpu.fp[0], 0n);
+  assert.equal(cpu.cc, 0);
+  while (!cpu.done) cpu.step();
+  assert.equal(cpu.fp[0], 0x4110000000000000n);
+  assert.equal(cpu.fp[2], 0n);
+  assert.throws(() => new Machine(assemble(' LD 1,512')).step(), /floating-point register/);
+});
+
+test('MD and DD normalise long hexadecimal fractions and preserve CC', () => {
+  const cpu = new Machine(assemble(' LD 0,512\n MD 0,520\n DD 0,520\n DD 0,528\n DD 0,536'));
+  const v = new DataView(cpu.memory.buffer);
+  v.setBigUint64(512, 0x4110000000000000n);
+  v.setBigUint64(520, 0xc080000000000000n);
+  v.setBigUint64(528, 0x4130000000000000n);
+  cpu.cc = 3;
+  for (const result of [0x4110000000000000n, 0xc080000000000000n, 0x4110000000000000n, 0x4055555555555555n]) {
+    cpu.step();
+    assert.equal(cpu.fp[0], result);
+    assert.equal(cpu.cc, 3);
+  }
+  assert.throws(() => cpu.step(), /division by zero/);
+});
+
+test('MVN copies numeric nibbles and preserves the zone and CC', () => {
+  const cpu = new Machine(assemble(' MVN 128(3),160'));
+  cpu.memory.set([0x12, 0xab, 0xff], 128);
+  cpu.memory.set([0xeb, 0xc3, 0x40], 160);
+  cpu.cc = 2;
+  cpu.step();
+  assert.deepEqual([...cpu.memory.slice(128, 131)], [0x1b, 0xa3, 0xf0]);
+  assert.equal(cpu.cc, 2);
+});
+
+test('Memory multiply and divide share signed pair semantics with MR and DR', () => {
+  const program = assemble(' M 2,64\n D 2,68');
+  const m = new Machine({ bytes: program.bytes, codeEnd: 8 });
+  const v = new DataView(m.memory.buffer);
+  v.setInt32(64, 11);
+  v.setInt32(68, 4);
+  m.regs[3] = -7;
+  m.cc = 3;
+  m.step();
+  assert.deepEqual([...m.regs.slice(2, 4)], [-1, -77]);
+  m.step();
+  assert.deepEqual([...m.regs.slice(2, 4)], [-1, -19]);
+  assert.equal(m.cc, 3);
+  m.pc = 4;
+  v.setInt32(68, 0);
+  assert.throws(() => m.step(), /divisor/);
+});
+
+test('SLR distinguishes borrow, equality and positive difference, X reports zero', () => {
+  const program = assemble(' SLR 1,2\n X 1,64');
+  for (const [a, b, difference, cc] of [[0, 1, -1, 1], [5, 5, 0, 2], [-1, 1, -2, 3]]) {
+    const m = new Machine({ bytes: program.bytes, codeEnd: 6 });
+    m.regs[1] = a;
+    m.regs[2] = b;
+    m.step();
+    assert.deepEqual([m.regs[1], m.cc], [difference, cc]);
+    new DataView(m.memory.buffer).setInt32(64, difference);
+    m.step();
+    assert.deepEqual([m.regs[1], m.cc], [0, 0]);
+  }
+});
+
+import { compile918, run918 } from './docs/imp-self.js';
+import { frame as impFrame } from './docs/imp-object.js';
+
+function finish918(program, stream) {
+  const execution = run918(program, stream);
+  let result;
+  do { result = execution.next(); } while (!result.done);
+  return result.value;
+}
+
+test('Self-compiled IMP 9/18 emits and runs the checksum for all 523 residues', () => {
+  const program = compile918(examples.checksum);
+  assert.match(program.log, /IMPS COMPILER RELEASE 9 VERSION 18/);
+  assert.equal(program.count, 20);
+  assert.equal(program.bytes.length, 248);
+  const result = finish918(program, 'EXAMP002290QZ9');
+  assert.equal(result.output, 'GF');
+  assert.equal(result.reads, 14);
+  assert.equal(result.divisions, 3);
+  const view = new DataView(result.cpu.memory.buffer);
+  assert.deepEqual(Array.from({length:8}, (_,i)=>view.getInt32(impFrame+76+4*i)),
+    [14,57,3199,26552,402,121,5,6]);
+  assert.throws(()=>finish918(program,'SHORT'), /End of input/);
+  const seen = new Set();
+  let seed = 523;
+  for (let i=0;i<12000 && seen.size<523;i++) {
+    let input = '';
+    for(let j=0;j<14;j++) {
+      seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+      input += (seed>>>16).toString(36).slice(-1).toUpperCase();
+    }
+    const expected = checkLetters(input);
+    if(seen.has(expected)) continue;
+    assert.equal(finish918(program,input).output,expected,input);
+    seen.add(expected);
+  }
+  assert.equal(seen.size,523);
+});
+
+test('IMP 9/18 compiles edits, preserves registers across PRINTTEXT and rejects syntax errors', () => {
+  const run = source => finish918(compile918(source)).output;
+  assert.equal(run(examples.hello),'Hello, Swansea!');
+  assert.equal(run(examples.squares),'Sum of squares = 385');
+  assert.equal(run(examples.squares.replace('1,1,10','1,1,3')),'Sum of squares = 14');
+  assert.throws(()=>compile918('%begin\nbad\n%endofprogram'),/FAULT|SYNTAX|UNDECLARED/);
+});
+
+import { rebuild918 } from './docs/imp-self.js';
+
+test('Browser rebuild verifies the archive and executes the next generation', async () => {
+  const source = readFileSync(new URL('docs/imp918s.txt',import.meta.url));
+  await assert.rejects(rebuild918(source.subarray(1),async()=>{}), /digest mismatch/);
+  let last = 0;
+  const next = await rebuild918(source,async steps=>{
+    assert.ok(steps>last);
+    last = steps;
+  });
+  assert.ok(last>0 && last<next.steps);
+  assert.equal(next.steps,47970532);
+  assert.equal(next.count,9024);
+  assert.equal(next.hash,'ee7be27f5bb2d98963dc2b7abc261b29f4c0b5774746e2c8936a6291a3f47915');
+  assert.deepEqual(next.sizes,[102080,1256,0,7184,1528,112048]);
+  assert.equal(next.links.length,87);
+  const checksum = compile918(examples.checksum,next);
+  assert.equal(finish918(checksum,'EXAMP002290QZ9').output,'GF');
+  assert.equal(finish918(compile918(examples.squares,next)).output,'Sum of squares = 385');
+});

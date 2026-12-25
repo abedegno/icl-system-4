@@ -1,8 +1,13 @@
+import { Director } from './docs/director.js';
 import { TimeShare } from './docs/timeshare.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 const system = new TimeShare(5000, 48, process.argv.includes('--async') ? 64 : 0);
+const director = process.argv.includes('--terminal') ? new Director(system) : undefined;
+const record = director?.process.record;
+const payload = 'S' + 'ABcd'.repeat(3500);
+if (director) director.write('TEST', payload);
 const compiler = await system.rebuild(readFileSync(new URL('./docs/imp918s.txt', import.meta.url)));
 const hello = system.submit('hello', "%begin\n%printtext 'Hello!'\n%endofprogram", '', true);
 while (hello.status === 'ready') assert.ok(system.runSlice());
@@ -11,6 +16,13 @@ assert.equal(hello.output, 'Hello!');
 assert.equal(compiler.status, 'ready', compiler.error);
 assert.ok(compiler.clock > 0);
 console.log(hello.output, 'IMP 9/18 is still compiling itself.');
+if (director) {
+  assert.equal(director.cpu, system.cpu);
+  assert.equal(director.command('FILES'), 'FILES');
+  assert.deepEqual(director.listing(), ['TEST']);
+  assert.equal(director.read('TEST'), payload);
+  assert.equal(compiler.status, 'ready');
+}
 while (system.runSlice()) {
   if (system.slices % 1000 === 0)
     console.log(compiler.instructions, 'instructions', compiler.faults, 'faults');
@@ -26,6 +38,26 @@ assert.equal(hash, '99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a5721227
 const { instructions, faults, clock, evictions, pruned, writebacks } = compiler;
 console.log({ instructions, faults, clock, evictions, pruned, writebacks, count, sizes, hash });
 
+if (director) {
+  const tty = director.process;
+  assert.equal(director.read('TEST'), payload);
+  assert.equal(tty.record, record);
+  assert.equal(tty.status, 'input');
+  assert.ok(tty.evictions > 0 && tty.waits > 0);
+  assert.equal(system.runSlice(), undefined);
+  console.log(
+    'Terminal',
+    tty.id,
+    'record',
+    record.toString(16),
+    'input waits',
+    tty.inputWaits,
+    'evictions',
+    tty.evictions,
+    'faults',
+    tty.faults,
+  );
+}
 if (system.storage) {
   const {
     reads,
@@ -42,6 +74,7 @@ if (system.storage) {
   console.log({ reads, hits, preemptions, discReads, discWrites, interrupts, overlaps, idle });
   assert.ok(preemptions > 0 && overlaps > 0 && hits > 0 && discReads > 0 && discWrites > 0);
   assert.equal(interrupts, reads);
-  assert.equal(reads, compiler.faults + hello.faults);
-  assert.equal(pending + resident, 0);
+  assert.equal(reads, compiler.faults + hello.faults + (director?.process.faults ?? 0));
+  assert.equal(pending, 0);
+  if (!director) assert.equal(resident, 0);
 }

@@ -1,6 +1,6 @@
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=3a8d067770de';
+import { supervisor } from './paged-imp.js?v=13c7a1ec6fd3';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -25,8 +25,8 @@ SAVEBASE EQU *
  MVC 120(4,1),${saved}(9)
  MVC 124(1,1),${active}(9)
  L 12,MEMBASE
- CLI 125(1),1
- BC 8,SLEEP
+ CLI 125(1),0
+ BC 7,SLEEP
  BAL 14,COREMEM
  B APPEND
 SLEEP BAL 14,UNMAP

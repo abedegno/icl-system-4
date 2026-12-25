@@ -162,7 +162,7 @@ The eight-sample window, global replacement policy and device selectors are loca
 3. Channel 2 requests interrupt weight 16, following the [processor specification, PDF page 52](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=52). [SWITCH3](src/paged-imp.ts) can interrupt a running P1 job or enter from the P2 idle path. The handler links the waiting process at the tail of the run queue and returns to the interrupted state.
 4. On the next dispatch P2 chooses a frame and uses SDV 289 to collect the completed page. A private transfer buffer protects the result if another read reuses the drum site. MAPCORE installs the entry and P1 retries the instruction.
 
-Process record byte 125 holds the transfer state. Zero means no request, one means waiting and two means ready for collection. Holding or cancelling a job withdraws outstanding requests before the record can be reused.
+Process record byte 125 holds the wait state. Zero means no request, one means a page read is pending, two means the page is ready for collection and three means the terminal is waiting for input. Holding or cancelling a job withdraws outstanding requests before the record can be reused.
 
 The host implements the serial read queue and replaces the least recently used drum site. Dirty pages go to the drum synchronously via SDV 290 and reach disc on replacement, hold or completion. The experiment omits physical channel command chains for paging, shared pages, historical bulk movers, rotation and seek timing. The synchronous option bypasses the drum and connects SDV 289 and 290 directly to the process image.
 
@@ -183,11 +183,17 @@ The result matched the packaged compiler across all 112,048 bytes, the entry poi
 
 The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows the [September 1971 login dialogue](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=24) and uses the [default colon prompt](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=82). The [naming rules](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=15) describe six-character user names and simple file names of up to eight characters. This demonstration has one public account, GUEST1, and accepts letters and digits in simple file names. Anyone using the same browser profile can see the files. Use only the demonstration password DEMO.
 
-The [Usercode front end](src/director.ts) runs on a separate System 4 machine. P1 searches a table of command words with CLC. [TypeScript](src/terminal.ts) parses the arguments and coordinates the commands. The command vocabulary and editor are reconstruction choices. The manual does not establish this exact command session.
+### A resident terminal process
+
+The [Usercode command loop](src/director.ts), IMP 9/18 and the application share one [time-sharing machine](src/timeshare.ts). Job 1 exists from initialisation until the browser reloads the terminal page. Logging off ends the demonstration login session. The terminal returns to the name prompt with its process record intact. A reload starts a fresh machine and restores the saved files.
+
+The first P1 instruction is SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
+
+A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. P1 scans the command word, folds it to upper case with TR and looks it up with CLC. It returns the argument position without changing the case of program input. FILES invokes service 173 directly. [The host](src/terminal.ts) interprets operands, formats replies, handles the demonstration login and editor, and submits child jobs. JOBS displays scheduler counters. The command vocabulary, waiting protocol and record layout are reconstruction choices.
 
 ### Calling Director
 
-The [service call diagram, Z3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=61) puts the two-byte destination service number at offset zero in FPR0. The [parameter area](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=62) begins at byte 12 of the four floating-point registers. P1 loads the 32-byte record with LD and issues SVC 254. P3 stores the registers, handles the call in Usercode, loads the reply and returns through PC. The tests inspect the actual interrupt weight, service number and file name at entry.
+The [service call diagram, Z3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=61) puts the two-byte destination service number at offset zero in FPR0. The [parameter area](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=62) begins at byte 12 of the four floating-point registers. P1 loads the 32-byte record with LD and issues SVC 254. P3 checks the caller, saves the return counter and maps the terminal’s Director at virtual page 16. The file routines execute in P1 with access to the calling process’s data. They can fault, sleep and resume during a copy. SVC 4 removes the mapping and restores the caller, which stores the reply from the floating-point registers. Ordinary application jobs retain their own MINPERM service page. The tests inspect the actual interrupt weight, service number and file name at entry.
 
 | Documented service | Reconstructed operation |
 | --- | --- |
@@ -203,6 +209,12 @@ Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. 
 `IMP TEST,TESTOBJ` reads TEST through the connection window, starts a paged IMP 9/18 job and stops after successful compilation. The object file carries the five sections and relocation records in a local JSON envelope. Failed compilations leave any previous object intact. `RUN TESTOBJ` reads that file and links it into a separate paged process with MINPERM. The compiler and application run on the time-sharing machine. Login, terminal editing and job submission still run in the host.
 
 One test deletes the source, restores the volume in a new session and executes the object with no compiler job. Another checks that a failed recompilation leaves the last successful object usable.
+
+### Verifying the shared machine
+
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal lists and reads the file while compilation is in progress and reads it again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 71 evictions and 105 page faults. All five compiler sections and 87 link records matched.
+
+A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 
 ## Release 5
 

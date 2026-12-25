@@ -12,10 +12,14 @@ const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt
   supervisor;
 const pageSize = 4096,
   firstFrame = 9;
-type Status = 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
+type ResidentImage = { space: Uint8Array; services: Uint8Array };
+type Status = 'input' | 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
 type Task = ReturnType<typeof compilerTask>;
 export class Process {
   readonly rebuild: boolean;
+  readonly resident: boolean;
+  inputWaits = 0;
+  requestStart = 0;
   compileOnly = false;
   status: Status = 'ready';
   error = '';
@@ -46,7 +50,7 @@ export class Process {
   constructor(
     readonly id: number,
     readonly name: string,
-    source: string | Uint8Array | ImpObject,
+    source: string | Uint8Array | ImpObject | ResidentImage,
     input: string,
     pagedCompiler: boolean,
   ) {
@@ -54,6 +58,12 @@ export class Process {
       throw Error('Input must be up to 512 ASCII characters');
     this.rebuild = source instanceof Uint8Array;
 
+    this.resident = typeof source === 'object' && 'space' in source;
+    if (typeof source === 'object' && 'space' in source) {
+      this.memory = source.space;
+      this.terminal.set(source.services);
+      return;
+    }
     if (typeof source === 'object' && 'sections' in source) this.memory = programMemory(source);
     else if (pagedCompiler || typeof source !== 'string') {
       this.compiler = compilerTask(source);
@@ -108,6 +118,8 @@ export class TimeShare {
       throw Error('Invalid quantum or frame count');
     this.capacity = capacity;
     const { cpu, view } = this;
+    if (queueBase + queue.bytes.length > k('TERMSVC') || gateAt + kernel.bytes.length > st)
+      throw Error('Supervisor overlap');
     cpu.memory.set(kernel.bytes, gateAt);
     cpu.memory.set(queue.bytes, queueBase);
     view.setUint32(k('GIVEPC'), q('CPUGIVE'));
@@ -214,7 +226,7 @@ export class TimeShare {
       job.record = slot;
     }
     const slot = job.record;
-    job.memory.set(this.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
+    if (!job.resident) job.memory.set(this.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
     this.cpu.memory.fill(0, slot, slot + stride);
     this.view.setUint32(slot + 4, job.id);
     const stats = slot + statsOffset;
@@ -225,8 +237,62 @@ export class TimeShare {
     this.view.setUint32(stats + 16, job.memory.length);
     this.view.setUint8(stats + 20, Number(!job.compiler));
     this.template.forEach((word, i) => this.view.setInt32(slot + 8 + i * 4, word));
+    if (job.resident) {
+      this.view.setUint32(slot + 16, 0);
+      this.cpu.memory[slot + 126] = 1;
+    }
     job.director = false;
     this.command('append', slot);
+  }
+  // The P1 loop starts by issuing SVC 253. Only a new request puts it
+  // back on the queue. Its record, page ownership and PC survive the wait.
+  attachTerminal(image: ResidentImage) {
+    const job = new Process(this.jobs.length + 1, 'Terminal', image, '', false);
+    this.launch(job);
+    this.jobs.push(job);
+    this.awaitInput(job);
+    return job;
+  }
+  private awaitInput(job: Process) {
+    while (job.status === 'ready') if (!this.runSlice()) throw Error('Terminal stalled');
+    if (job.status !== 'input') throw Error(job.error || 'Terminal stopped');
+  }
+  wakeTerminal(job: Process) {
+    this.checkPort(job);
+    this.cpu.memory[job.record + 125] = 0;
+    job.status = 'ready';
+    job.requestStart = job.instructions;
+    this.command('append', job.record);
+    this.awaitInput(job);
+  }
+  private checkPort(job: Process) {
+    if (!job.resident || job.status !== 'input' || this.jobs[job.id - 1] !== job)
+      throw Error('Terminal is not waiting for input');
+  }
+  // Host-side terminal I/O while P1 sleeps. The authoritative copy may be
+  // in a physical frame, on the drum, or in the process's disc image.
+  transfer(job: Process, at: number, bytes: Uint8Array, write = false) {
+    this.checkPort(job);
+    if (!Number.isInteger(at) || at < 0 || at + bytes.length > job.memory.length)
+      throw Error('Invalid terminal address');
+    for (let offset = 0; offset < bytes.length; ) {
+      const base = at & ~4095,
+        within = at - base,
+        n = Math.min(bytes.length - offset, pageSize - within);
+      const i = this.frames.findIndex((f) => f?.job === job && f.page === base >>> 12);
+      let page: Uint8Array;
+      if (i >= 0) {
+        const addr = (firstFrame + i) * pageSize;
+        page = this.cpu.memory.subarray(addr, addr + pageSize);
+        if (write) this.cpu.memory[frameMap + 32 * i + 28] = 1;
+      } else
+        page =
+          this.storage?.portPage(job, base, write) ?? job.memory.subarray(base, base + pageSize);
+      if (write) page.set(bytes.subarray(offset, offset + n), within);
+      else bytes.set(page.subarray(within, within + n), offset);
+      offset += n;
+      at += n;
+    }
   }
   async rebuild(bytes: Uint8Array) {
     const source = bytes.slice();
@@ -356,8 +422,9 @@ export class TimeShare {
       while (true) {
         if (
           cpu.steps - before > this.quantum * 1500 + 10000 ||
-          job.userInstructions > (job.compiler?.rebuild ? 200000000 : 5000000) ||
-          job.instructions + cpu.steps - before > (job.compiler?.rebuild ? 300000000 : 30000000)
+          (!job.resident && job.userInstructions > (job.compiler?.rebuild ? 200000000 : 5000000)) ||
+          job.instructions - job.requestStart + cpu.steps - before >
+            (job.compiler?.rebuild ? 300000000 : 30000000)
         )
           throw Error('Instruction limit');
         if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
@@ -371,6 +438,7 @@ export class TimeShare {
         if (cpu.state === 3 && cpu.pc === k('FAIL')) throw Error('Supervisor request rejected');
         if (
           cpu.state === 1 &&
+          !job.resident &&
           cpu.memory[k('ACTIVE')] &&
           cpu.pc === dirVirtual + support.symbols.get('FAIL')!
         )
@@ -395,6 +463,15 @@ export class TimeShare {
           if (!mode) job.calls++;
         }
         if (cpu.state === 2 && cpu.pc === q('WAIT')) {
+          if (job.resident && cpu.memory[record + 125] === 3) {
+            this.readStats();
+            this.saveTerminal(job);
+            job.instructions += cpu.steps - before;
+            job.status = 'input';
+            job.inputWaits++;
+            this.log('#' + job.id + ' terminal waiting for input');
+            return job;
+          }
           job.waiting = cpu.memory[record + 125] === 1;
           if (job.waiting) job.waits++;
           else job.clock++;

@@ -1,14 +1,26 @@
-import { StateMachine, flags } from './states.js';
+import { TimeShare, type Process } from './timeshare.js';
 import { assemble } from './usercode.js';
 
-// A separate console address space. One 16-page connection at segment 32.
+// The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
 const count = 80,
   index = 8192,
   list = 12288,
   segment = 65536,
   windowAt = 32 * segment;
-const words = ['HELP', 'FILES', 'NEW', 'EDIT', 'LIST', 'RENAME', 'DESTROY', 'IMP', 'RUN', 'LOGOFF'];
+const words = [
+  'HELP',
+  'FILES',
+  'NEW',
+  'EDIT',
+  'LIST',
+  'RENAME',
+  'DESTROY',
+  'IMP',
+  'RUN',
+  'LOGOFF',
+  'JOBS',
+];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
 const table = words
@@ -21,8 +33,11 @@ const table = words
   .join('\n');
 
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
-// R0..3 and R8..10 of P3 alias processor control words.
-export const directorSource = `ENTRY PC SUPERV,6
+// SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
+// SVC 4 unmaps Director and resumes the caller after the service instruction.
+export const directorSource = `ENTRY SVC 253
+POLL CLI OP,1
+ BC 8,COMMAND
 CALL LD 0,BLOCK
  LD 2,BLOCK+8
  LD 4,BLOCK+16
@@ -32,8 +47,33 @@ CALL LD 0,BLOCK
  STD 2,BLOCK+8
  STD 4,BLOCK+16
  STD 6,BLOCK+24
- B DONE
-COMMAND LA 1,WORDS
+ B ENTRY
+COMMAND LA 4,LINE
+ MVC VERB(8),BLANKS
+ LA 5,VERB
+ LA 6,8
+SCANWORD CLI 0(4),0
+ BC 8,ENDWORD
+ CLI 0(4),32
+ BC 8,ENDWORD
+ CLI 0(4),9
+ BC 8,ENDWORD
+ LTR 6,6
+ BC 8,UNKNOWN
+ MVC 0(1,5),0(4)
+ LA 4,1(4)
+ LA 5,1(5)
+ BCTR 6,0
+ B SCANWORD
+ENDWORD CLI 0(4),32
+ BC 8,SPACE
+ CLI 0(4),9
+ BC 7,SEARCH
+SPACE LA 4,1(4)
+ B ENDWORD
+SEARCH ST 4,ARG
+ TR VERB(8),UPPER
+ LA 1,WORDS
  LA 2,${words.length}
  LA 3,1
 MATCH CLC VERB(8),0(1)
@@ -41,9 +81,41 @@ MATCH CLC VERB(8),0(1)
  LA 1,8(1)
  LA 3,1(3)
  BCT 2,MATCH
- SR 3,3
-DONE IDL 0,0
-SUPERV STD 0,BLOCK
+UNKNOWN SR 3,3
+DONE ST 3,RESULT
+ LA 1,${words.indexOf('FILES') + 1}
+ CR 3,1
+ BC 7,ENTRY
+ LA 1,173
+ STH 1,BLOCK
+ L 1,LISTING
+ ST 1,PARAM
+ B CALL
+ ORG 1024
+OP DS F
+RESULT DS F
+ARG DS F
+BLOCK DS 3F
+PARAM DS 5F
+DIR DC F'${index}'
+LISTING DC F'${list}'
+WINDOW DC F'${windowAt}'
+OPEN DS F
+MODE DS F
+SECOND DS F
+FIRST DS 9C
+VERB DS 8C
+WORDS EQU *
+${table}
+BLANKS DC X'2020202020202020'
+UPPER DS 256C
+LINE DS 768C
+ ORG 3072
+SUPERV BALR 10,0
+REL EQU *
+ USING REL,10
+ USING 0,0
+ STD 0,BLOCK
  STD 2,BLOCK+8
  STD 4,BLOCK+16
  STD 6,BLOCK+24
@@ -196,20 +268,7 @@ REPLY ST 4,PARAM
  LD 2,BLOCK+8
  LD 4,BLOCK+16
  LD 6,BLOCK+24
- PC SUPERV,6
- ORG 1024
-BLOCK DS 3F
-PARAM DS 5F
-DIR DC F'${index}'
-LISTING DC F'${list}'
-WINDOW DC F'${windowAt}'
-OPEN DS F
-MODE DS F
-SECOND DS F
-FIRST DS 9C
-VERB DS 8C
-WORDS EQU *
-${table}`;
+ SVC 4`;
 const code = assemble(directorSource);
 const loc = (name: string) => code.symbols.get(name)!;
 const block = loc('BLOCK'),
@@ -220,32 +279,57 @@ export function simple(name: string) {
   return n;
 }
 export class Director {
-  readonly cpu = new StateMachine({ bytes: code.bytes, codeEnd: loc('DONE') }, 128 * segment);
-  private v = new DataView(this.cpu.memory.buffer);
-  readonly calls: number[] = [];
-  constructor() {
-    for (let i = 0; i < count; i++) this.v.setUint32(index + 24 * i + 20, (48 + i) * segment);
+  readonly process: Process;
+  get cpu() {
+    return this.system.cpu;
   }
-  private enter(label: string) {
-    const cpu = this.cpu;
-    cpu.monitor(0);
-    cpu.regs[0] = flags.svc;
-    cpu.regs[1] = 0x400;
-    cpu.regs[2] = loc(label);
-    for (let i = 0; i < 5000 && !cpu.done; i++) cpu.step();
-    if (!cpu.done || cpu.state !== 1) throw Error('Director did not return');
+  readonly calls: number[] = [];
+  constructor(readonly system = new TimeShare(512, 24, 64)) {
+    const space = new Uint8Array(128 * segment);
+    // SUPERV is separately mapped at 0x10000. Its branches use R10,
+    // while the caller's low addresses remain accessible via base zero.
+    space.set(code.bytes.subarray(0, loc('SUPERV')));
+    for (let i = 0; i < 256; i++) space[loc('UPPER') + i] = i >= 97 && i <= 122 ? i - 32 : i;
+    const v = new DataView(space.buffer);
+    for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
+    this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
+  }
+  private get(at: number, size: number) {
+    const bytes = new Uint8Array(size);
+    this.system.transfer(this.process, at, bytes);
+    return bytes;
+  }
+  private put(at: number, data: Uint8Array) {
+    this.system.transfer(this.process, at, data, true);
+  }
+  private enter(op: number) {
+    this.put(loc('OP'), Uint8Array.of(op));
+    this.system.wakeTerminal(this.process);
   }
   command(verb: string) {
-    if (!/^[A-Z]{1,8}$/.test(verb)) return undefined;
-    this.cpu.memory.set(ascii.encode(verb.padEnd(8)), loc('VERB'));
-    this.enter('COMMAND');
-    return words[this.cpu.regs[3] - 1];
+    return this.parse(verb).action;
+  }
+  parse(line: string) {
+    const input = line.trim();
+    if (input.length >= 768 || /[^\t -~]/.test(input))
+      throw Error('Use up to 767 ASCII characters');
+    this.put(loc('LINE'), ascii.encode(input + '\0'));
+    this.enter(1);
+    const reply = new DataView(this.get(loc('RESULT'), 8).buffer);
+    const action = words[reply.getUint32(0) - 1];
+    const arg = action ? input.slice(reply.getUint32(4) - loc('LINE')) : '';
+    if (action === 'FILES') this.note(173);
+    return { action, arg };
+  }
+  private note(service: number) {
+    this.calls.push(service);
+    if (this.calls.length > 100) this.calls.shift();
   }
   call(service: number, name = '', other = '', mode = 2) {
-    const m = this.cpu.memory,
-      v = this.v;
-    m.fill(0, block, block + 32);
-    v.setUint16(block, service);
+    const m = new Uint8Array(32),
+      v = new DataView(m.buffer),
+      param = 12;
+    v.setUint16(0, service);
     function put(at: number, key: string) {
       const n = simple(key);
       m[at] = n.length;
@@ -259,29 +343,36 @@ export class Director {
       v.setUint16(param + 16, 32);
       v.setUint16(param + 18, mode);
     }
-    this.enter('CALL');
-    this.calls.push(service);
-    if (this.calls.length > 100) this.calls.shift();
+    this.put(block, m);
+    this.enter(0);
+    m.set(this.get(block, 32));
+    this.note(service);
     return v.getUint32(param);
   }
   files() {
-    if (this.call(173)) throw Error('Directory unavailable');
-    return Array.from({ length: this.v.getUint32(param + 4) }, (_, i) => {
-      const at = list + 20 * i;
-      return text.decode(this.cpu.memory.subarray(at + 1, at + 1 + this.cpu.memory[at]));
+    this.call(173);
+    return this.listing();
+  }
+  listing() {
+    if (new DataView(this.get(param, 4).buffer).getUint32(0)) throw Error('Directory unavailable');
+    const length = new DataView(this.get(param + 4, 4).buffer).getUint32(0);
+    if (length > count) throw Error('Invalid directory length');
+    const entries = this.get(list, 20 * length);
+    return Array.from({ length }, (_, i) => {
+      const at = 20 * i;
+      return text.decode(entries.subarray(at + 1, at + 1 + entries[at]));
     }).sort();
   }
   private connect(name: string, mode: number) {
     const flag = this.call(169, name, '', mode);
     if (flag) throw Error(flag === 3 ? 'File not found · ' + name : 'Connect failed · ' + flag);
-    return this.cpu.memory.subarray(windowAt, windowAt + segment);
   }
   read(name: string) {
-    const m = this.connect(name, 2);
+    this.connect(name, 2);
     try {
-      const size = new DataView(m.buffer, m.byteOffset).getUint32(0);
+      const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
       if (size > segment - 4) throw Error('Invalid file length');
-      return text.decode(m.subarray(4, size + 4));
+      return text.decode(this.get(windowAt + 4, size));
     } finally {
       this.call(170, name);
     }
@@ -291,10 +382,12 @@ export class Director {
     if (data.length > segment - 4) throw Error('File exceeds one segment');
     const flag = this.call(162, name);
     if (flag !== 0 && flag !== 3) throw Error('File index full');
-    const m = this.connect(name, 3);
+    this.connect(name, 3);
     try {
-      new DataView(m.buffer, m.byteOffset).setUint32(0, data.length);
-      m.set(data, 4);
+      const header = new Uint8Array(4);
+      new DataView(header.buffer).setUint32(0, data.length);
+      this.put(windowAt, header);
+      this.put(windowAt + 4, data);
     } finally {
       this.call(170, name);
     }

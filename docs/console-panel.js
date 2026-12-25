@@ -1,6 +1,6 @@
-import { TimeShare } from './timeshare.js?v=31f973a37ad1';
+import { TimeShare } from './timeshare.js?v=b9eb273c45a0';
 import { images } from './imp-images.js?v=c0b670b686fb';
-import { archived } from './paged-imp.js?v=3a8d067770de';
+import { archived } from './paged-imp.js?v=13c7a1ec6fd3';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const config = el('config');

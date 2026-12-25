@@ -44,7 +44,7 @@ HERE EQU *
  BC 8,CALL
  LA 14,4
  CR 13,14
- BC 7,FAIL
+ BC 7,TERMSVC
  CLI ACTIVE,1
  BC 7,FAIL
  L 14,DPTE
@@ -140,7 +140,25 @@ NOTEMPTY ST 13,0(15)
  ST 13,4(14)
  PC 3582(11),1
 IOJOB DS F
-QADDR DS F`;
+QADDR DS F
+ ORG 2048
+TERMSVC L 14,CURPTR
+ LTR 14,14
+ BC 8,FAIL
+ L 14,0(14)
+ CLI 126(14),1
+ BC 7,FAIL
+ LA 15,254
+ CR 13,15
+ BC 8,CALL
+ LA 15,253
+ CR 13,15
+ BC 7,FAIL
+ CLI ACTIVE,0
+ BC 7,FAIL
+ MVI 125(14),3
+ L 6,GIVEPC
+ PC BACK,4`;
 // One shared Director page, visible only while the service is running.
 // Read (1), character output (3/5) and counted strings (6/7).
 const director = `SWITCH1 BALR 5,0

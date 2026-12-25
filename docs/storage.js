@@ -41,6 +41,14 @@ export class ActiveStore {
             this.flush(this.sites.shift());
         this.sites.push(site);
     }
+    // The console port may address a page while its owner sleeps.
+    // Keep an existing drum site coherent without changing its LRU order.
+    portPage(job, at, write) {
+        const site = this.sites[this.find(job, at)];
+        if (site && write)
+            site.dirty = true;
+        return site?.data;
+    }
     write(job, at, bytes) {
         const i = this.find(job, at);
         if (i >= 0)

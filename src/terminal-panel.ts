@@ -25,16 +25,24 @@ function print(s: string) {
   paper.textContent = ((paper.textContent || '') + s + '\n').slice(-100000);
   paper.scrollTop = paper.scrollHeight;
 }
+// Painting the sidebar must never start guest work or advance a child job.
+let directory: string[] = [];
+function refresh(image: string) {
+  const files: [string, string][] = JSON.parse(image);
+  directory = files.map(([name, raw]) => name.padEnd(10) + (raw[0] === 'S' ? 'SOURCE' : 'OBJECT'));
+}
+refresh(saved && canSave ? saved : term.snapshot());
 function store() {
-  if (canSave)
-    try {
-      if ((localStorage.getItem(key) ?? undefined) !== saved) throw Error('Volume changed');
-      const image = term.snapshot();
-      localStorage.setItem(key, image);
-      saved = image;
-    } catch {
-      canSave = false;
-    }
+  const image = term.snapshot();
+  refresh(image);
+  if (!canSave) return;
+  try {
+    if ((localStorage.getItem(key) ?? undefined) !== saved) throw Error('Volume changed');
+    localStorage.setItem(key, image);
+    saved = image;
+  } catch {
+    canSave = false;
+  }
 }
 function render() {
   const editing = term.phase === 'edit',
@@ -60,19 +68,28 @@ function render() {
     b.disabled = busy || term.phase !== 'command';
   el('owner').textContent = connected ? 'GUEST1' : '';
   el('directory').textContent = connected
-    ? term.director
-        .files()
-        .map(
-          (name) => name.padEnd(10) + (term.director.read(name)[0] === 'S' ? 'SOURCE' : 'OBJECT'),
-        )
-        .join('\n') || 'No files'
+    ? directory.join('\n') || 'No files'
     : 'Log in to view files.';
+  const tty = term.director.process;
+  el('resident').textContent =
+    'Terminal #' +
+    tty.id +
+    ' · ' +
+    (tty.status === 'input' ? 'waiting for input' : tty.status) +
+    ' · ' +
+    tty.calls.toLocaleString('en-GB') +
+    ' file calls · ' +
+    tty.faults.toLocaleString('en-GB') +
+    ' faults';
   el('storage').textContent = canSave
     ? 'Local storage · 16 pages per file'
     : 'Session only. Browser storage unavailable, full or changed in another tab.';
   if (connected && term.last) {
     const j = term.last;
     el('metrics').textContent =
+      'Job #' +
+      j.id +
+      ' · ' +
       j.name +
       ' · ' +
       j.status +
@@ -147,7 +164,7 @@ button('abort').onclick = () => {
 for (const b of document.querySelectorAll<HTMLButtonElement>('#shortcuts button'))
   b.onclick = () => void submit([b.textContent!]);
 button('demo').onclick = () => {
-  const names = term.director.files();
+  const names = directory.map((s) => s.slice(0, 8).trim());
   let i = 1;
   while (names.includes('DEMO' + i) || names.includes('OBJ' + i)) i++;
   void submit([

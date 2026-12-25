@@ -27,12 +27,17 @@ FILES
 LIST TEST
 IMP TEST,TESTOBJ
 RUN TESTOBJ
+JOBS
 LOGOFF
 ```
 
 `IMP` saves a compiled object. `RUN` loads the saved bytes in a fresh process. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
 
+`JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
+
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
+
+Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test checks that the same terminal can read its file after its pages have been evicted.
 
 ## Debug an IMP program
 

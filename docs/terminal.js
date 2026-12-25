@@ -1,8 +1,9 @@
-import { Director, simple } from './director.js?v=7761572c0c31';
-import { TimeShare } from './timeshare.js?v=31f973a37ad1';
+import { Director, simple } from './director.js?v=be63a3df4aba';
+import { TimeShare } from './timeshare.js?v=b9eb273c45a0';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `FILES                  List files
+JOBS                   Show terminal and child jobs
 NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
@@ -38,8 +39,8 @@ function pair(arg) {
     return parts;
 }
 export class Terminal {
-    director = new Director();
     system = new TimeShare(512, 24, 64);
+    director = new Director(this.system);
     phase = 'name';
     editing = '';
     lines = [];
@@ -140,8 +141,7 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const [, verb, arg] = line.trim().match(/^(\S+)\s*(.*)$/);
-        const action = d.command(verb.toUpperCase());
+        const { action, arg } = d.parse(line);
         switch (action) {
             case 'HELP':
                 return help;
@@ -149,9 +149,22 @@ export class Terminal {
                 this.phase = 'name';
                 this.login = '';
                 return 'PROCESS STOPPED\n\n' + banner;
+            case 'JOBS':
+                return [
+                    'JOB  NAME      STATE       P1 STEPS   FAULTS',
+                    ...this.system.jobs.map((j) => {
+                        const state = j.waiting ? 'page wait' : j.status === 'input' ? 'input wait' : j.status;
+                        const name = j.resident ? 'TERMINAL' : j.name;
+                        return (String(j.id).padEnd(5) +
+                            name.padEnd(10) +
+                            state.padEnd(11) +
+                            String(j.userInstructions).padStart(9) +
+                            String(j.faults).padStart(9));
+                    }),
+                ].join('\n');
             case 'FILES':
                 return (d
-                    .files()
+                    .listing()
                     .map((name) => {
                     const raw = d.read(name);
                     return name.padEnd(10) + (raw[0] === 'O' ? 'OBJECT' : 'SOURCE') + '    16 pages';

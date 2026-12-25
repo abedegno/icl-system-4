@@ -571,6 +571,7 @@ nav, .paged .controls { flex-wrap: wrap; }
 .tty #editor {height:14em;resize:vertical;padding:8px}
 .tty .controls,#shortcuts {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .tty #enter {background:var(--lime);color:var(--ink)}
+.tty #resident {font:13px/1.6 var(--mono);color:var(--lime)}
 .tty #metrics {min-height:2em;overflow-wrap:anywhere}
 .tty [hidden] {display:none}
 .tty #shortcuts button {font:14px var(--mono);padding:7px}

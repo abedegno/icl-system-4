@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=da07771a3ac5';
+import { Terminal, banner } from './terminal.js?v=7ff48347d1e8';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -23,18 +23,27 @@ function print(s) {
     paper.textContent = ((paper.textContent || '') + s + '\n').slice(-100000);
     paper.scrollTop = paper.scrollHeight;
 }
+// Painting the sidebar must never start guest work or advance a child job.
+let directory = [];
+function refresh(image) {
+    const files = JSON.parse(image);
+    directory = files.map(([name, raw]) => name.padEnd(10) + (raw[0] === 'S' ? 'SOURCE' : 'OBJECT'));
+}
+refresh(saved && canSave ? saved : term.snapshot());
 function store() {
-    if (canSave)
-        try {
-            if ((localStorage.getItem(key) ?? undefined) !== saved)
-                throw Error('Volume changed');
-            const image = term.snapshot();
-            localStorage.setItem(key, image);
-            saved = image;
-        }
-        catch {
-            canSave = false;
-        }
+    const image = term.snapshot();
+    refresh(image);
+    if (!canSave)
+        return;
+    try {
+        if ((localStorage.getItem(key) ?? undefined) !== saved)
+            throw Error('Volume changed');
+        localStorage.setItem(key, image);
+        saved = image;
+    }
+    catch {
+        canSave = false;
+    }
 }
 function render() {
     const editing = term.phase === 'edit', connected = editing || term.phase === 'command';
@@ -59,18 +68,29 @@ function render() {
         b.disabled = busy || term.phase !== 'command';
     el('owner').textContent = connected ? 'GUEST1' : '';
     el('directory').textContent = connected
-        ? term.director
-            .files()
-            .map((name) => name.padEnd(10) + (term.director.read(name)[0] === 'S' ? 'SOURCE' : 'OBJECT'))
-            .join('\n') || 'No files'
+        ? directory.join('\n') || 'No files'
         : 'Log in to view files.';
+    const tty = term.director.process;
+    el('resident').textContent =
+        'Terminal #' +
+            tty.id +
+            ' · ' +
+            (tty.status === 'input' ? 'waiting for input' : tty.status) +
+            ' · ' +
+            tty.calls.toLocaleString('en-GB') +
+            ' file calls · ' +
+            tty.faults.toLocaleString('en-GB') +
+            ' faults';
     el('storage').textContent = canSave
         ? 'Local storage · 16 pages per file'
         : 'Session only. Browser storage unavailable, full or changed in another tab.';
     if (connected && term.last) {
         const j = term.last;
         el('metrics').textContent =
-            j.name +
+            'Job #' +
+                j.id +
+                ' · ' +
+                j.name +
                 ' · ' +
                 j.status +
                 ' · ' +
@@ -157,7 +177,7 @@ button('abort').onclick = () => {
 for (const b of document.querySelectorAll('#shortcuts button'))
     b.onclick = () => void submit([b.textContent]);
 button('demo').onclick = () => {
-    const names = term.director.files();
+    const names = directory.map((s) => s.slice(0, 8).trim());
     let i = 1;
     while (names.includes('DEMO' + i) || names.includes('OBJ' + i))
         i++;

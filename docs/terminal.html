@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · EMAS terminal</title>
-  <link rel="stylesheet" href="emulator.css?v=766fddcbc67a" />
-  <script type="module" src="terminal-panel.js?v=b4426cf55ab4"></script>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <script type="module" src="terminal-panel.js?v=18c7c5f474b4"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -46,6 +46,7 @@
           <button id="enter">Enter</button><button id="abort" hidden>Cancel</button
           ><button id="demo">Run example session</button>
         </div>
+        <div id="resident"></div>
         <div id="metrics"></div>
       </section>
       <div class="right">
@@ -54,7 +55,7 @@
           <p>After login, enter each command below or select it to run it.</p>
           <div id="shortcuts">
             <button>FILES</button><button>LIST SUM</button><button>IMP SUM,SUMOBJ</button
-            ><button>RUN SUMOBJ</button>
+            ><button>RUN SUMOBJ</button><button>JOBS</button>
           </div>
           <p>
             To write a program, enter <code>NEW TEST</code>. Save the source, then enter
@@ -77,9 +78,9 @@
         <details>
           <summary>About the reconstruction</summary>
           <p>
-            The terminal follows the 1971 login dialogue. System 4 instructions recognise commands
-            and handle file requests. The host manages the prompts and starts jobs on the paged
-            emulator. The sample account provides no security.
+            The terminal follows the 1971 login dialogue. The terminal, compiler and applications
+            share one emulated CPU. The terminal sleeps between requests. The browser manages
+            prompts, editing and job submission. The sample account provides no security.
           </p>
           <a
             href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#terminal-and-file-services"

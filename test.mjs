@@ -1385,7 +1385,9 @@ test('file calls enter P3 through SVC 254 with the DSN in FPR0 and parameters at
     step();
     if(cpu.interruptWeight!==80)return;
     assert.equal(cpu.state,3);
-    assert.equal(cpu.regs[1]&255,254);
+    const svc=cpu.regs[1]&255;
+    assert.ok([253,254,4].includes(svc));
+    if(svc!==254)return;
     services.push(Number(cpu.fp[0]>>48n));
     if(services.at(-1)===162)assert.equal(cpu.fp[1]&0xffffffffn,0x03494d50n);
   };
@@ -1407,7 +1409,7 @@ test('Director enforces connected-file flags, lengths and unshared access',()=>{
   assert.equal(d.call(163,'ONE'),3);
   assert.equal(d.call(164,'ONE','NEXT'),3);
   // Altering the connection window in read mode must leave the file unchanged.
-  d.cpu.memory[32*65536+3]=3;
+  d.system.transfer(d.process,32*65536+3,Uint8Array.of(3),true);
   assert.equal(d.call(170,'ONE'),0);
   assert.equal(d.read('ONE'),'');
   assert.equal(d.call(170,'ONE'),2);
@@ -1441,7 +1443,11 @@ test('terminal login, compile-only, reload and independent paged execution',asyn
   await session.line('GUEST1');
   await session.line('DEMO');
   assert.equal(await session.line('run mathobj'),'Sum of squares = 385');
-  assert.equal(session.system.jobs.length,1);
+  assert.deepEqual(session.system.jobs,[session.director.process,session.last]);
+  assert.equal(session.director.process.status,'input');
+  const jobs=await session.line('jobs');
+  assert.match(jobs,/1 +TERMINAL +input wait/);
+  assert.match(jobs,/2 +MATHOBJ +finished/);
   assert.equal(session.last.result,undefined);
   assert.ok(session.last.waits>0);
 });
@@ -1457,4 +1463,75 @@ test('an unsuccessful edit or compilation preserves the previous program',async(
   assert.equal(await t.line('RUN KEY EXAMP002290QZ9'),'GF');
   await assert.rejects(t.line('IMP SUM,CHECK'),/overwrite/);
   await assert.rejects(t.line('RUN SUM'),/object/);
+});
+
+test('terminal sleeps at its saved counter and competes with IMP on the same CPU',()=>{
+  const sys=new TimeShare(64,5,4);
+  const d=new Director(sys),tty=d.process,cpu=sys.cpu;
+  assert.equal(d.cpu,cpu);
+  const record=tty.record,view=new DataView(cpu.memory.buffer);
+  const parked=()=>{
+    assert.equal(tty.status,'input');
+    assert.equal(tty.record,record);
+    assert.equal(view.getUint8(record+125),3);
+    assert.equal(view.getUint32(record+16)&0xffffff,2);
+    assert.ok(!sys.runQueue.includes(tty.id));
+  };
+  parked();
+  const before=tty.instructions;
+  assert.equal(sys.runSlice(),undefined);
+  assert.equal(tty.instructions,before);
+  const child=sys.submit('squares',examples.squares,'',true);
+  let service=false,returned=false;
+  const step=cpu.step.bind(cpu);
+  cpu.step=()=>{
+    if(cpu.state===1&&cpu.pc===0x10000&&view.getUint32(q('CURRENT'))===record){
+      service=true;
+      assert.equal(cpu.memory[supervisor.k('ACTIVE')],1);
+    }
+    step();
+    if(service&&cpu.state===1&&cpu.pc<1024&&view.getUint32(q('CURRENT'))===record){
+      returned=true;
+      assert.equal(cpu.memory[supervisor.k('ACTIVE')],0);
+    }
+  };
+  assert.deepEqual(d.parse('rUn\tTEST MiXeD 23'),{action:'RUN',arg:'TEST MiXeD 23'});
+  assert.ok(child.instructions>0);
+  const payload='S'+'ABcd'.repeat(3500);
+  d.write('MULTI',payload);
+  assert.ok(service&&returned);
+  assert.ok(tty.clock&&tty.waits&&tty.evictions);
+  assert.equal(child.status,'ready');
+  parked();
+  const slept=tty.instructions;
+  drain(sys);
+  assert.equal(tty.instructions,slept);
+  assert.ok(sys.storage.overlaps>0);
+  assert.equal(child.output,'Sum of squares = 385');
+  assert.equal(d.read('MULTI'),payload);
+  parked();
+  assert.equal(sys.jobs.length,2);
+});
+
+test('a one-instruction grant preserves terminal calls across simultaneous clocks',()=>{
+  const sys=new TimeShare(1,6),d=new Director(sys);
+  assert.equal(d.command('abcdefghij'),undefined);
+  assert.equal(d.command('files'),'FILES');
+  assert.deepEqual(d.listing(),[]);
+  d.write('T','survives');
+  assert.equal(d.read('T'),'survives');
+  assert.ok(d.process.clock>100);
+  assert.equal(d.process.status,'input');
+  assert.equal(sys.runSlice(),undefined);
+});
+
+test('ordinary application records cannot invoke terminal-only supervisor calls',()=>{
+  for(const svc of [253,254]){
+    const sys=new TimeShare(32,8);
+    const job=sys.submit('probe',examples.hello);
+    job.memory.set(assemble(' SVC '+svc).bytes,0x3200);
+    drain(sys);
+    assert.equal(job.status,'failed');
+    assert.match(job.error,/Supervisor request rejected/);
+  }
 });

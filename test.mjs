@@ -1535,3 +1535,49 @@ test('ordinary application records cannot invoke terminal-only supervisor calls'
     assert.match(job.error,/Supervisor request rejected/);
   }
 });
+
+test('resident BCI enters IMP and issues compile and load requests through Director',async()=>{
+  const t=new Terminal(),d=t.director,cpu=d.cpu;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  let entries=0;
+  const requests=[],step=cpu.step.bind(cpu);
+  cpu.step=()=>{
+    const entering=cpu.state===1 && cpu.pc===impOrigin && !t.active;
+    if(cpu.state===1 && cpu.pc===0x10000){
+      const service=Number(cpu.fp[0]>>48n);
+      if(service===240||service===241)requests.push(service);
+    }
+    step();
+    if(entering && cpu.state===1)entries++;
+  };
+  assert.match(await t.line('iMp( sum , ABCDEFGH )'),/9 STATEMENTS/);
+  assert.equal(await t.line('run(abcdefgh)'),'Sum of squares = 385');
+  assert.deepEqual(requests,[240,241]);
+  assert.equal(entries,2);
+  assert.equal(t.revision,1);
+  assert.equal(d.interpret('run(ABCDEFGH,MiXeD (23))').input,'MiXeD (23)');
+  assert.equal(d.interpret('RUN ABCDEFGH  x').input,' x');
+  assert.equal(d.interpret('help()').job,0);
+});
+
+test('BCI validates operands before requesting a service and preserves the directory on errors',async()=>{
+  const t=new Terminal(),d=t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const before=t.snapshot();
+  for(const line of ['IMP(SUM,sum)','IMP(SUM,X','IMP SUM,','DESTROY(SUM) extra',
+    'RENAME(SUM,TOOLONG99)','RUN','RUN()','LIST@SUM','FILES(SUM)','DESTROY SUM,HELLO']){
+    await assert.rejects(t.line(line),undefined,line);
+  }
+  assert.equal(t.system.jobs.length,1);
+  assert.equal(t.revision,0);
+  assert.equal(t.snapshot(),before);
+  assert.equal(await t.line('rename(hello,h)'),'HELLO renamed H');
+  assert.equal(d.calls.at(-1),164);
+  await assert.rejects(t.line('RENAME(H,SUM)'),/exists/);
+  assert.equal(await t.line('destroy(h)'),'H destroyed');
+  assert.equal(d.calls.at(-1),163);
+  assert.equal(t.revision,2);
+  assert.deepEqual(d.files(),['CHECK','SUM']);
+});

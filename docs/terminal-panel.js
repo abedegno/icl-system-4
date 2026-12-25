@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=7ff48347d1e8';
+import { Terminal, banner } from './terminal.js?v=94849ccc0a1b';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -107,14 +107,14 @@ function render() {
 async function send(command) {
     const phase = term.phase;
     print(term.prompt + ' ' + (phase === 'password' ? '' : command));
+    const revision = term.revision;
     const task = term.line(command);
     if (term.active)
         render();
     const response = await task;
     if (response)
         print(response);
-    if ((phase === 'edit' && term.phase === 'command' && command !== '.CANCEL') ||
-        (phase === 'command' && /^(IMP|RENAME|DESTROY)\s/i.test(command.trim())))
+    if (term.revision !== revision)
         store();
     if (phase === 'command' && term.phase === 'edit')
         editor.value = term.draft;

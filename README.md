@@ -33,6 +33,8 @@ LOGOFF
 
 `IMP` saves a compiled object. `RUN` loads the saved bytes in a fresh process. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
 
+Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). IMP 9/18 compiles it when the terminal starts.
+
 `JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
 
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
@@ -61,7 +63,7 @@ This project grew out of [an investigation into GB driving licence check letters
 
 Try **Clock and supervisor call** to see the processor choose between simultaneous interrupts. **Wrong volume** and **Invalid process record** show where recovery stops. The shorter **Load supervisor** experiment ends at INITIAL.
 
-The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. The separate paged experiment adds a small part of Director. A full EMAS session would also need a command interpreter and terminal services.
+The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. The separate paged experiment adds a small part of Director. The terminal adds a subset of the command interpreter and file services.
 
 ## Running IMP with virtual memory
 

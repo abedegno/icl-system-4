@@ -185,11 +185,19 @@ The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows th
 
 ### A resident terminal process
 
-The [Usercode command loop](src/director.ts), IMP 9/18 and the application share one [time-sharing machine](src/timeshare.ts). Job 1 exists from initialisation until the browser reloads the terminal page. Logging off ends the demonstration login session. The terminal returns to the name prompt with its process record intact. A reload starts a fresh machine and restores the saved files.
+The [reconstructed IMP command interpreter](src/bci.ts), IMP 9/18 and the application share one [time-sharing machine](src/timeshare.ts). Job 1 exists from initialisation until the browser reloads the terminal page. Logging off ends the demonstration login session. The terminal returns to the name prompt with its process record intact. A reload starts a fresh machine and restores the saved files.
 
 The first P1 instruction is SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
 
-A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. P1 scans the command word, folds it to upper case with TR and looks it up with CLC. It returns the argument position without changing the case of program input. FILES invokes service 173 directly. [The host](src/terminal.ts) interprets operands, formats replies, handles the demonstration login and editor, and submits child jobs. JOBS displays scheduler counters. The command vocabulary, waiting protocol and record layout are reconstruction choices.
+A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/director.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal then issues any requested service and goes back to sleep.
+
+### Basic Command Interpreter
+
+Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The implementation here uses eleven fixed commands and also accepts the terminal’s space-separated shorthand. General external routine lookup remains unimplemented.
+
+The browser runs the self-built IMP 9/18 compiler once to prepare the interpreter. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. It builds the service block for FILES (173), RENAME (164) and DESTROY (163). For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+
+[The host](src/terminal.ts) handles login, editing and display. It loads files, submits the requested child to the same machine and saves a successful compilation. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
 ### Calling Director
 

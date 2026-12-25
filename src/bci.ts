@@ -1,0 +1,101 @@
+export const bciSource = `%begin
+! Reconstructed terminal BCI. Absolute byte addresses in the P1 caller.
+%constinteger result=1028,arg=1032,dsn=1037,parm=1048,line=1536
+%conststring(8)%array verb(1:11)="HELP","FILES","NEW","EDIT","LIST",%c
+ "RENAME","DESTROY","IMP","RUN","LOGOFF","JOBS"
+%integer p,last,k,bracket,c
+%string(8) word,a,b
+%routine spaces
+ p=p+1 %while byteinteger(p)=32 %or byteinteger(p)=9
+%end
+%routine token
+ word=""
+ %cycle
+  c=byteinteger(p)
+  c=c-32 %if 97<=c<=122
+  %return %unless 65<=c<=90 %or 48<=c<=57
+  %exit %if length(word)=8
+  word=word.tostring(c)
+  p=p+1
+ %repeat
+ word=""
+%end
+integer(result)=0
+p=line
+token
+%cycle k=1,1,11
+ ->found %if word=verb(k)
+%repeat
+->done
+found:
+integer(result)=k
+c=byteinteger(p)
+->syntax %unless c=0 %or c=32 %or c=9 %or c=40
+spaces
+bracket=0
+%if byteinteger(p)=40 %then %start
+ bracket=1
+ p=p+1
+ spaces
+%finish
+integer(arg)=p
+last=p
+last=last+1 %while byteinteger(last)#0
+%if bracket=1 %then %start
+ ->syntax %if last=p %or byteinteger(last-1)#41
+ last=last-1
+ byteinteger(last)=0
+%finish
+%if k<=2 %or k>=10 %then %start
+ ->syntax %if p#last
+ %if k=2 %then %start
+  byteinteger(dsn)=173
+  ! Directory listing buffer at X3000 in the cleared parameter block.
+  byteinteger(parm+2)=48
+ %finish
+ ->done
+%finish
+token
+->badname %if word=""
+a=word
+string(parm)=a
+%if k=9 %then %start
+ %if p#last %then %start
+  c=byteinteger(p)
+  ->syntax %unless c=32 %or c=9 %or c=44
+  p=p+1
+ %finish
+ integer(1288)=p
+ ->request
+%finish
+spaces
+%if k=6 %or k=8 %then %start
+ ->pair %unless byteinteger(p)=44
+ p=p+1
+ spaces
+ token
+ b=word
+ ->pair %if b="" %or b=a
+ string(parm+9)=b
+ spaces
+%finish
+->badname %if p#last
+request:
+%if byteinteger(1024)=2 %then %start
+ byteinteger(dsn)=164 %if k=6
+ byteinteger(dsn)=163 %if k=7
+ byteinteger(dsn)=240 %if k=8
+ byteinteger(dsn)=241 %if k=9
+%finish
+->done
+syntax:
+integer(1280)=1
+->done
+badname:
+integer(1280)=2
+->done
+pair:
+integer(1280)=3
+done:
+%endofprogram
+`;

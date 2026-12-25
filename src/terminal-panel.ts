@@ -105,15 +105,12 @@ function render() {
 async function send(command: string) {
   const phase = term.phase;
   print(term.prompt + ' ' + (phase === 'password' ? '' : command));
+  const revision = term.revision;
   const task = term.line(command);
   if (term.active) render();
   const response = await task;
   if (response) print(response);
-  if (
-    (phase === 'edit' && term.phase === 'command' && command !== '.CANCEL') ||
-    (phase === 'command' && /^(IMP|RENAME|DESTROY)\s/i.test(command.trim()))
-  )
-    store();
+  if (term.revision !== revision) store();
   if (phase === 'command' && term.phase === 'edit') editor.value = term.draft;
 }
 async function submit(commands: string[]) {

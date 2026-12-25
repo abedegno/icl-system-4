@@ -1,5 +1,10 @@
+import { bciSource } from './bci.js';
+import { compile918, start } from './imp-self.js';
+import { origin, frame, base, gla } from './imp-object.js';
 import { TimeShare, type Process } from './timeshare.js';
 import { assemble } from './usercode.js';
+
+let interpreter: ReturnType<typeof compile918> | undefined;
 
 // The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
@@ -23,21 +28,23 @@ const words = [
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
-const table = words
-  .map(
-    (w) =>
-      " DC X'" +
-      Array.from(ascii.encode(w.padEnd(8)), (b) => b.toString(16).padStart(2, '0')).join('') +
-      "'",
-  )
-  .join('\n');
-
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
+// OP 0 calls Director directly, 1 probes a verb and 2 executes a line.
+// IMP exits via MINPERM vector 24 to RETURN at 40. Save the two counted
+// names before Director replaces the first parameter with a status word.
 // SVC 4 unmaps Director and resumes the caller after the service instruction.
 export const directorSource = `ENTRY SVC 253
-POLL CLI OP,1
- BC 8,COMMAND
+POLL CLI OP,0
+ BC 8,CALL
+ XC BLOCK(32),BLOCK
+ XC ERROR(30),ERROR
+ LM 10,13,INIT
+ BCR 15,10
+ ORG 40
+RETURN MVC NAMESOUT(18),PARAM
+ CLI BLOCK+1,0
+ BC 8,ENTRY
 CALL LD 0,BLOCK
  LD 2,BLOCK+8
  LD 4,BLOCK+16
@@ -48,49 +55,10 @@ CALL LD 0,BLOCK
  STD 4,BLOCK+16
  STD 6,BLOCK+24
  B ENTRY
-COMMAND LA 4,LINE
- MVC VERB(8),BLANKS
- LA 5,VERB
- LA 6,8
-SCANWORD CLI 0(4),0
- BC 8,ENDWORD
- CLI 0(4),32
- BC 8,ENDWORD
- CLI 0(4),9
- BC 8,ENDWORD
- LTR 6,6
- BC 8,UNKNOWN
- MVC 0(1,5),0(4)
- LA 4,1(4)
- LA 5,1(5)
- BCTR 6,0
- B SCANWORD
-ENDWORD CLI 0(4),32
- BC 8,SPACE
- CLI 0(4),9
- BC 7,SEARCH
-SPACE LA 4,1(4)
- B ENDWORD
-SEARCH ST 4,ARG
- TR VERB(8),UPPER
- LA 1,WORDS
- LA 2,${words.length}
- LA 3,1
-MATCH CLC VERB(8),0(1)
- BC 8,DONE
- LA 1,8(1)
- LA 3,1(3)
- BCT 2,MATCH
-UNKNOWN SR 3,3
-DONE ST 3,RESULT
- LA 1,${words.indexOf('FILES') + 1}
- CR 3,1
- BC 7,ENTRY
- LA 1,173
- STH 1,BLOCK
- L 1,LISTING
- ST 1,PARAM
- B CALL
+INIT DC F'${origin}'
+ DC F'${frame}'
+ DC F'${base}'
+ DC F'${gla}'
  ORG 1024
 OP DS F
 RESULT DS F
@@ -104,11 +72,12 @@ OPEN DS F
 MODE DS F
 SECOND DS F
 FIRST DS 9C
-VERB DS 8C
-WORDS EQU *
-${table}
-BLANKS DC X'2020202020202020'
-UPPER DS 256C
+ ORG 1280
+ERROR DS F
+JOB DS F
+INPUT DS F
+NAMESOUT DS 18C
+ ORG 1536
 LINE DS 768C
  ORG 3072
 SUPERV BALR 10,0
@@ -120,6 +89,15 @@ REL EQU *
  STD 4,BLOCK+16
  STD 6,BLOCK+24
  LH 11,BLOCK
+ LA 12,240
+ CR 11,12
+ BC 8,SUBMIT
+ LA 12,241
+ CR 11,12
+ BC 7,FILE
+SUBMIT ST 11,JOB
+ B OK
+FILE EQU *
  LA 12,173
  CR 11,12
  BC 8,NAMES
@@ -285,11 +263,11 @@ export class Director {
   }
   readonly calls: number[] = [];
   constructor(readonly system = new TimeShare(512, 24, 64)) {
-    const space = new Uint8Array(128 * segment);
+    interpreter ??= compile918(bciSource);
+    const space = start(interpreter, 128 * segment).cpu.memory;
     // SUPERV is separately mapped at 0x10000. Its branches use R10,
     // while the caller's low addresses remain accessible via base zero.
     space.set(code.bytes.subarray(0, loc('SUPERV')));
-    for (let i = 0; i < 256; i++) space[loc('UPPER') + i] = i >= 97 && i <= 122 ? i - 32 : i;
     const v = new DataView(space.buffer);
     for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
     this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
@@ -310,16 +288,44 @@ export class Director {
     return this.parse(verb).action;
   }
   parse(line: string) {
+    const { action, arg } = this.interpret(line, false);
+    return { action, arg };
+  }
+  interpret(line: string, execute = true) {
     const input = line.trim();
     if (input.length >= 768 || /[^\t -~]/.test(input))
       throw Error('Use up to 767 ASCII characters');
     this.put(loc('LINE'), ascii.encode(input + '\0'));
-    this.enter(1);
+    this.enter(execute ? 2 : 1);
     const reply = new DataView(this.get(loc('RESULT'), 8).buffer);
     const action = words[reply.getUint32(0) - 1];
-    const arg = action ? input.slice(reply.getUint32(4) - loc('LINE')) : '';
-    if (action === 'FILES') this.note(173);
-    return { action, arg };
+    const data = this.get(loc('ERROR'), 30);
+    const view = new DataView(data.buffer);
+    const error = view.getUint32(0);
+    if (execute && error)
+      throw Error(
+        [
+          '',
+          'Invalid arguments',
+          'Use one to eight letters or digits for a file name',
+          'Give two different names separated by a comma',
+        ][error],
+      );
+    const raw = this.get(loc('LINE'), input.length + 1);
+    const tail = (at: number) => text.decode(raw.subarray(at - loc('LINE'), raw.indexOf(0)));
+    const arg = action ? tail(reply.getUint32(4)) : '';
+    const service = new DataView(this.get(block, 16).buffer);
+    if (service.getUint16(0)) this.note(service.getUint16(0));
+    const name = (at: number) => text.decode(data.subarray(at + 1, at + 1 + data[at]));
+    return {
+      action,
+      arg,
+      name: action === 'FILES' ? '' : name(12),
+      target: action === 'FILES' ? '' : name(21),
+      job: view.getUint32(4),
+      input: action === 'RUN' ? tail(view.getUint32(8)) : '',
+      flag: service.getUint16(0) ? service.getUint32(12) : 0,
+    };
   }
   private note(service: number) {
     this.calls.push(service);

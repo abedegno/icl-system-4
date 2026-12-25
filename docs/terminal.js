@@ -1,8 +1,9 @@
-import { Director, simple } from './director.js?v=be63a3df4aba';
+import { Director, simple } from './director.js?v=890e621dd5c8';
 import { TimeShare } from './timeshare.js?v=b9eb273c45a0';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
-const help = `FILES                  List files
+const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
+FILES                  List files
 JOBS                   Show terminal and child jobs
 NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
@@ -32,12 +33,6 @@ function decode(raw) {
         links,
     };
 }
-function pair(arg) {
-    const parts = arg.split(',').map((s) => simple(s.trim()));
-    if (parts.length !== 2 || parts[0] === parts[1])
-        throw Error('Give two different names separated by a comma');
-    return parts;
-}
 export class Terminal {
     system = new TimeShare(512, 24, 64);
     director = new Director(this.system);
@@ -48,6 +43,7 @@ export class Terminal {
     active;
     last;
     draft = '';
+    revision = 0;
     constructor(volume) {
         const files = volume === undefined
             ? [
@@ -131,8 +127,10 @@ export class Terminal {
                 this.lines.push(line);
                 return '';
             }
-            if (cmd === '.END')
+            if (cmd === '.END') {
                 d.write(this.editing, 'S' + this.lines.join('\n') + '\n');
+                this.revision++;
+            }
             const result = cmd === '.END' ? this.editing + ' saved' : 'Edit cancelled';
             this.lines = [];
             this.draft = this.editing = '';
@@ -141,7 +139,7 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const { action, arg } = d.parse(line);
+        const { action, name, target, input, job: request, flag } = d.interpret(line);
         switch (action) {
             case 'HELP':
                 return help;
@@ -172,7 +170,6 @@ export class Terminal {
                     .join('\n') || 'No files');
             case 'NEW':
             case 'EDIT': {
-                const name = simple(arg);
                 if (action === 'NEW' && d.files().includes(name))
                     throw Error('File already exists');
                 this.draft = action === 'EDIT' ? this.source(name) : '';
@@ -181,22 +178,24 @@ export class Terminal {
                 return name + ' · enter source, then .END on a line of its own';
             }
             case 'LIST':
-                return this.source(simple(arg));
+                return this.source(name);
             case 'RENAME': {
-                const [before, after] = pair(arg);
-                const flag = d.call(164, before, after);
                 if (flag)
-                    throw Error(flag === 4 ? 'File already exists' : 'Cannot rename ' + before);
-                return before + ' renamed ' + after;
+                    throw Error(flag === 4 ? 'File already exists' : 'Cannot rename ' + name);
+                this.revision++;
+                return name + ' renamed ' + target;
             }
             case 'DESTROY': {
-                const name = simple(arg);
-                if (d.call(163, name))
+                if (flag)
                     throw Error('Cannot destroy ' + name);
+                this.revision++;
                 return name + ' destroyed';
             }
-            case 'IMP': {
-                const [source, target] = pair(arg);
+        }
+        // Only a request accepted by the guest Director can launch a child.
+        switch (request) {
+            case 240: {
+                const source = name;
                 if (d.files().includes(target) && d.read(target)[0] !== 'O')
                     throw Error('Object would overwrite source');
                 const job = this.system.submit(source, this.source(source), '', true);
@@ -204,6 +203,7 @@ export class Terminal {
                 await this.run(job);
                 const object = job.result;
                 d.write(target, encode(object));
+                this.revision++;
                 return (object.count +
                     ' STATEMENTS COMPILED SUCCESSFULLY\n' +
                     target +
@@ -211,12 +211,8 @@ export class Terminal {
                     object.sizes[5] +
                     ' object bytes');
             }
-            case 'RUN': {
-                const [, name, input] = arg.match(/^(\S+)\s?(.*)$/) || [];
-                if (!name)
-                    throw Error('Give an object file name');
-                const key = simple(name);
-                const job = this.system.submit(key, decode(d.read(key)), input);
+            case 241: {
+                const job = this.system.submit(name, decode(d.read(name)), input);
                 await this.run(job);
                 return job.output;
             }

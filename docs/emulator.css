@@ -438,3 +438,28 @@ nav [aria-current] {
     flex-wrap: wrap;
   }
 }
+.compiler-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 24px;
+}
+.compiler-bar label {
+  color: inherit;
+  margin: 0;
+}
+.compiler-bar a {
+  font-size: 14px;
+}
+#rebuild {
+  background: var(--lime);
+}
+.rebuild-info {
+  margin: 10px 0 18px;
+  font-size: 14px;
+}
+#rebuild-progress {
+  width: 100%;
+  accent-color: var(--ink);
+}

@@ -45,9 +45,21 @@ function sourceBytes(source: string) {
       .join('\n') + '\n',
   );
 }
-export function compile918(source: string) {
-  const bytes = sourceBytes(source);
+export function compile918(source: string, compilerImage: ImpObject = compiler) {
+  const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 4096).next();
+  if (!step.done) throw Error('Unexpected compiler pause');
+  return step.value;
+}
+
+function* compileBytes(
+  bytes: Uint8Array,
+  compiler: ImpObject,
+  budget: number,
+  listingSize: number,
+  interval = Infinity,
+) {
   const { cpu, v } = start(compiler, 8388608);
+  v.setUint32(3404, listing + listingSize);
   const map = gla + 3072;
   for (let i = 0; i < 64; i++) v.setUint32(base + 256 + 4 * i, i * 4096);
   v.setUint32(map + 46 * 4, file);
@@ -55,9 +67,16 @@ export function compile918(source: string) {
   v.setUint32(file, bytes.length + 24);
   v.setUint32(file + 4, 24);
   cpu.memory.set(bytes, file + 24);
-  while (!cpu.done && cpu.pc !== base + 1500 && cpu.steps < 5000000) cpu.step();
+  let next = interval;
+  while (!cpu.done && cpu.pc !== base + 1500 && cpu.steps < budget) {
+    cpu.step();
+    if (cpu.steps >= next) {
+      yield cpu.steps;
+      next += interval;
+    }
+  }
   const log = new TextDecoder()
-    .decode(cpu.memory.subarray(listing, Math.min(listing + 4096, v.getUint32(3400))))
+    .decode(cpu.memory.subarray(listing, Math.min(listing + listingSize, v.getUint32(3400))))
     .trim();
   const count = v.getInt32(map + 47 * 4);
   if (
@@ -67,7 +86,7 @@ export function compile918(source: string) {
     !log.includes(count + ' STATEMENTS COMPILED')
   )
     throw Error(
-      cpu.steps >= 5000000
+      cpu.steps >= budget
         ? 'Compiler instruction limit'
         : log.slice(-180) || 'IMP compilation failed',
     );
@@ -84,11 +103,14 @@ export function compile918(source: string) {
     if (links.length >= 4096 || cpu.memory[p + 12] > 8) throw Error('Bad link record');
     links.push({
       kind: v.getUint32(p),
+      extra: v.getUint32(p + 4),
       offset: v.getUint32(p + 8),
       name: String.fromCharCode(...cpu.memory.subarray(p + 13, p + 13 + cpu.memory[p + 12])),
     });
   }
-  return { sections, links, steps: cpu.steps, count, bytes: sections[0], log };
+  const main = String.fromCharCode(...cpu.memory.slice(base + 3096, base + 3101));
+  const sizes = Array.from({ length: 6 }, (_, i) => v.getUint32(base + 3072 + i * 4));
+  return { main, sizes, sections, links, steps: cpu.steps, count, bytes: sections[0], log };
 }
 // IOCP(1) returns the next ISO symbol in R1. IOCP(5) uses the loader's
 // existing output routine. Restore the registers saved by the caller.
@@ -141,4 +163,43 @@ export function* run918(program: ImpObject, stream = '') {
     if (cpu.pc >= origin && [0x1d, 0x5d].includes(cpu.memory[cpu.pc])) divisions++;
     cpu.step();
   }
+}
+
+async function digest(bytes: Uint8Array) {
+  const sha = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+  return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// The archived file must bypass editor normalisation, including its trailing bytes.
+export async function rebuild918(bytes: Uint8Array, progress: (steps: number) => Promise<void>) {
+  if ((await digest(bytes)) !== compiler.sourceSha256) throw Error('IMP source digest mismatch');
+  const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000);
+  let result = build.next();
+  while (!result.done) {
+    await progress(result.value);
+    result = build.next();
+  }
+  const rebuilt = result.value;
+  if (
+    rebuilt.count !== 9024 ||
+    rebuilt.main !== compiler.main ||
+    !rebuilt.sizes.every((n, i) => n === compiler.sizes[i])
+  )
+    throw Error('Compiler directory mismatch');
+  if (
+    rebuilt.links.length !== compiler.links.length ||
+    rebuilt.links.some(({ kind, extra, offset, name }, i) => {
+      const link = compiler.links[i];
+      return (
+        kind !== link.kind || extra !== link.extra || offset !== link.offset || name !== link.name
+      );
+    })
+  )
+    throw Error('Compiler link records differ');
+  for (const [i, section] of rebuilt.sections.entries()) {
+    const original = compiler.sections[i];
+    if (original.length !== section.length || section.some((b, j) => b !== original[j]))
+      throw Error('Compiler section ' + (i + 1) + ' differs');
+  }
+  return { ...rebuilt, hash: await digest(rebuilt.bytes) };
 }

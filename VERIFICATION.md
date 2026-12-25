@@ -167,6 +167,14 @@ Step executes one machine instruction. Back replays the program from the beginni
 
 Yes. The System 4 emulator ran IMP 9/18 on its own source, then loaded the resulting compiler into a fresh machine and repeated the compilation. Both runs compiled 9,024 statements from 9,420 source lines. The five object sections matched byte for byte. The entry point (`S#GO`) and all 87 normalised relocation and link records also matched.
 
+### Rebuilding in the browser
+
+On the [IMP page](https://abedegno.github.io/gb-licence-check/imp.html), select **Compile IMP with itself**. The page fetches [imp918s.txt](docs/imp918s.txt), an unmodified copy from [Edinburgh’s computing archive](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt), on demand. The 395,243 bytes include 116 bytes following the first standalone end marker. The browser checks the entire file against the SHA-256 digest below and passes it directly to the compiler without editor normalisation.
+
+The emulator yields every million instructions so the page can update progress and accept cancellation. The rebuild has an 80 million instruction limit and a two million byte listing buffer. The packaged compiler takes 47,970,532 instructions. The browser verifies the statement count, entry point, directory, link records and every byte in all five sections before selecting **IMP 9/18 · rebuilt here**. A failed or cancelled build leaves the current compiler available. Reloading clears the browser build.
+
+The editor recompiles the current source with the new compiler. **Finish** runs that program. **Compile & run** repeats both steps. The automated rebuild test runs the checksum and sum of squares using this new compiler.
+
 ### Reproducing the build
 
 Run these commands from the project directory with a writable copy of the archive. Adjust `p` to point to the directory containing `asss.txt` and `imp918s.txt`.
@@ -207,7 +215,7 @@ The first experiment exercises the compiler's input routine. Run `npm test` and 
 
 The emulator executed 1,045,216 instructions through the first standalone %ENDOFPROGRAM on line 9,420. The harness verified the file pointer, length and raw copy of each line, restoring the saved column 73 in a separate buffer for comparison. It also checked the keyword encoding of %BEGIN and %ENDOFPROGRAM. The chosen input spans 395,127 bytes. The 116 trailing bytes contain fragments and repeated end markers and remain in the archive copy. This test does not verify all tokenised text, multiline strings, continuation handling, syntax analysis or object generation.
 
-The self-compilation runs in Node.js. The GitHub Pages emulator loads the resulting compiler to compile the source in the editor.
+The initial bootstrap runs in Node.js. Both Node.js and the browser can run the resulting compiler on its own source.
 
 ### Running the parser locally
 

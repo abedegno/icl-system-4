@@ -5,11 +5,11 @@
   <meta name="referrer" content="no-referrer" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4 · IMP and MINPERM</title>
-  <link rel="stylesheet" href="emulator.css?v=bde21d679bf5" />
-  <script type="module" src="imp-panel.js?v=76124938d989"></script>
+  <link rel="stylesheet" href="emulator.css?v=b1cd4fad4309" />
+  <script type="module" src="imp-panel.js?v=49f93cf57d33"></script>
   <header>
     <a href="./">← Calculator</a><span>GB DRIVER NUMBER LAB</span
     ><a href="https://github.com/abedegno/gb-licence-check">Source ↗</a>
@@ -22,14 +22,19 @@
         ><a href="imp.html" aria-current="page">IMP &amp; MINPERM</a>
       </nav>
     </div>
-    <p>
+    <div class="compiler-bar">
       <label for="engine">Compiler</label>
       <select id="engine">
         <option value="self">IMP 9/18 · self-compiled</option>
         <option value="subset">Earlier subset</option>
       </select>
-      <span>Compile locally, then step through the generated System 4 code.</span>
-    </p>
+      <button id="rebuild">Compile IMP with itself</button>
+      <a href="imp918s.txt" target="_blank" rel="noopener">View compiler source ↗</a>
+    </div>
+    <div class="rebuild-info">
+      <progress hidden id="rebuild-progress" aria-label="Compiler rebuild" max="47970532"></progress>
+      <div id="rebuild-status" role="status">Rebuild IMP 9/18 from 9,420 lines of source, then compare the result byte for byte.</div>
+    </div>
     <section class="deck">
       <div class="rack">
         <div>
@@ -97,6 +102,12 @@
     </div>
     <details>
       <summary>What runs in the browser?</summary>
+      <p>
+        The rebuild uses a byte-for-byte copy of the
+        <a href="https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt">Edinburgh archive source</a>.
+        It checks the source digest, recompiles the compiler and compares the new object with
+        the packaged copy. A successful build becomes the active compiler in this tab.
+      </p>
       <p>
         The default compiler is Edinburgh’s IMP Release 9 version 18, compiled by itself.
         Your browser loads its System 4 object code, runs it on the source in the editor and

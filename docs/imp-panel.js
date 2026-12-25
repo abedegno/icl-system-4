@@ -1,5 +1,5 @@
 import { imp, examples } from './imp-browser.js?v=53588098f7dd';
-import { compile918, run918 } from './imp-self.js?v=0db3fae3909b';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=200a492802f8';
 import { origin, frame as mainFrame, base } from './imp-object.js?v=68231beb1e59';
 import { programStart } from './imp.js?v=754610efaa12';
 import { hex } from './machine.js?v=b0ab208799a2';
@@ -11,10 +11,11 @@ const input = el('prefix');
 const source = el('source');
 const example = el('example');
 const engine = el('engine');
-const selfHosted = () => engine.value === 'self';
+let rebuilt;
+const selfHosted = () => engine.value !== 'subset';
 const startAddress = () => (selfHosted() ? origin : programStart);
 function compileNative(source) {
-    const built = compile918(source);
+    const built = compile918(source, engine.value === 'rebuilt' ? rebuilt : undefined);
     // These are the main-frame offsets in the unedited OPT examples.
     const names = source === examples.checksum
         ? ['I', 'CH', 'RUNNING', 'TOTAL', 'REM', 'VALUE', 'HIGH', 'LOW']
@@ -169,7 +170,7 @@ function compile() {
         if (selfHosted()) {
             const built = compileNative(source.value);
             program = built;
-            text('buildinfo', 'IMP 9/18 · ' +
+            text('buildinfo', (engine.value === 'rebuilt' ? 'Rebuilt IMP 9/18 · ' : 'IMP 9/18 · ') +
                 built.count +
                 ' statements · ' +
                 built.bytes.length +
@@ -279,3 +280,57 @@ window.addEventListener('pagehide', () => {
     load();
 });
 load();
+const rebuildButton = button('rebuild');
+const progress = el('rebuild-progress');
+let pending;
+rebuildButton.onclick = async () => {
+    if (pending) {
+        pending.abort();
+        return;
+    }
+    pending = new AbortController();
+    const { signal } = pending;
+    const report = (message) => text('rebuild-status', message);
+    rebuildButton.textContent = 'Cancel rebuild';
+    progress.hidden = false;
+    progress.value = 0;
+    report('Loading and checking the archived source…');
+    try {
+        const response = await fetch('imp918s.txt', { signal });
+        if (!response.ok)
+            throw Error('Source request failed (HTTP ' + response.status + ')');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const next = await rebuild918(bytes, async (steps) => {
+            signal.throwIfAborted();
+            progress.value = steps;
+            report('Compiling IMP 9/18 · ' + steps.toLocaleString('en-GB') + ' instructions');
+            await new Promise((resolve) => window.setTimeout(resolve, 0));
+        });
+        signal.throwIfAborted();
+        if (!rebuilt)
+            engine.add(new Option('IMP 9/18 · rebuilt here', 'rebuilt'), 1);
+        rebuilt = next;
+        engine.value = 'rebuilt';
+        compile();
+        report('Verified ' +
+            next.count.toLocaleString('en-GB') +
+            ' statements in ' +
+            next.steps.toLocaleString('en-GB') +
+            ' instructions. All five sections (' +
+            next.sizes[5].toLocaleString('en-GB') +
+            ' bytes) and ' +
+            next.links.length +
+            ' link records match. The editor now uses your build.');
+    }
+    catch (e) {
+        report(signal.aborted
+            ? 'Rebuild cancelled. The selected compiler is unchanged.'
+            : 'Rebuild failed. ' + (e instanceof Error ? e.message : String(e)));
+    }
+    finally {
+        pending = undefined;
+        progress.hidden = true;
+        rebuildButton.textContent = 'Compile IMP with itself';
+    }
+};
+window.addEventListener('pagehide', () => pending?.abort());

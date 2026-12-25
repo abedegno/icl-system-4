@@ -463,3 +463,55 @@ nav [aria-current] {
   width: 100%;
   accent-color: var(--ink);
 }
+.source-box {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  background: #e7eee5;
+  border-radius: 8px;
+}
+#gutter {
+  height: 0;
+  min-height: 100%;
+  overflow: hidden;
+  padding: 13px 0;
+}
+#gutter button {
+  font: 12px/21px var(--mono);
+  display: block;
+  width: 100%;
+  padding: 0 8px 0 0;
+  text-align: right;
+  border: 0;
+  border-radius: 0;
+}
+#gutter button[aria-pressed=true]::before {
+  content: "● ";
+  color: #ad3820;
+}
+#gutter .here { background: var(--lime); font-weight: bold; }
+.source-box #source {
+  line-height: 21px;
+  padding-left: 6px;
+  background: linear-gradient(#d6fb8d99,#d6fb8d99) 0 var(--line,-30px) / 100% 21px no-repeat #f4f6f2;
+}
+#break-info { font-size: 13px; margin-top: 6px; }
+.imp-grid details { margin: 12px 0 0; padding: 12px; }
+.imp-grid summary { font: 600 14px system-ui; cursor: pointer; }
+.imp-grid pre, #reading {
+  overflow: auto;
+  max-height: 24em;
+  font: 12px/1.5 var(--mono);
+  margin: 12px 0 0;
+}
+#memory-panel label { color: inherit; display: inline; }
+#address { display: inline; font: 14px var(--mono); width: 90px; margin-top: 10px; }
+#monitor { background: #133e38; color: white; border-radius: 10px; padding: 14px; margin: 8px 0; }
+#meters { display: flex; gap: 10px 22px; flex-wrap: wrap; }
+#meters .reg { color: white; background: transparent; }
+#meters b, #reading { color: var(--lime); }
+#reading { white-space: pre-wrap; overflow-wrap: anywhere; }
+#variables button {
+  font: 12px var(--mono);
+  padding: 8px 4px;
+  overflow-wrap: anywhere;
+}

@@ -1,3 +1,4 @@
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=c2a0c420c576';
 import { Machine } from './machine.js?v=b0ab208799a2';
 import { image } from './imp-self-image.js?v=454d624612c0';
 import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=68231beb1e59';
@@ -9,6 +10,8 @@ function start(object, size) {
     const cpu = new Machine({ bytes: low, codeEnd: 40 }, size);
     cpu.memory.set(perm, base);
     loadObject(cpu, image, object);
+    // Browser MINPERM restores R4–R13 on return from its string writer.
+    cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
     const v = new DataView(cpu.memory.buffer);
     v.setUint16(base + 76, 0x07ff);
     cpu.pc = cpu.regs[10] = origin;
@@ -31,27 +34,34 @@ function sourceBytes(source) {
         .join('\n') + '\n');
 }
 export function compile918(source, compilerImage = compiler) {
-    const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 4096).next();
+    const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 131072).next();
     if (!step.done)
         throw Error('Unexpected compiler pause');
     return step.value;
 }
-function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity) {
+function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity, printMap = false) {
     const { cpu, v } = start(compiler, 8388608);
     v.setUint32(3404, listing + listingSize);
     const map = gla + 3072;
     for (let i = 0; i < 64; i++)
         v.setUint32(base + 256 + 4 * i, i * 4096);
     v.setUint32(map + 46 * 4, file);
-    v.setUint32(map + 27 * 4, 0x81007e);
+    v.setUint32(map + 27 * 4, interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e);
     v.setUint32(file, bytes.length + 24);
     v.setUint32(file + 4, 24);
     cpu.memory.set(bytes, file + 24);
+    const lineAt = sourceLines(bytes);
+    const debug = debugInfo(cpu, v, lineAt);
     let next = interval;
     while (!cpu.done && cpu.pc !== base + 1500 && cpu.steps < budget) {
+        if (interval === Infinity) {
+            debug.observe();
+            if (cpu.pc === base + 1512 && listingCall(cpu, v))
+                continue;
+        }
         cpu.step();
         if (cpu.steps >= next) {
-            yield cpu.steps;
+            yield snapshot(cpu, v, lineAt);
             next += interval;
         }
     }
@@ -63,9 +73,9 @@ function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity
         v.getInt32(map + 24 * 4) ||
         cpu.memory[base + 3000] !== 2 ||
         !log.includes(count + ' STATEMENTS COMPILED'))
-        throw Error(cpu.steps >= budget
+        throw new ListingError(cpu.steps >= budget
             ? 'Compiler instruction limit'
-            : log.slice(-180) || 'IMP compilation failed');
+            : log.slice(-180) || 'IMP compilation failed', log);
     // LPUT closes the object by writing five padded lengths and a total.
     const sections = Array.from({ length: 5 }, (_, i) => {
         const addr = v.getUint32(base + (i === 4 ? 3116 : 3020 + i * 4));
@@ -88,7 +98,19 @@ function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity
     }
     const main = String.fromCharCode(...cpu.memory.slice(base + 3096, base + 3101));
     const sizes = Array.from({ length: 6 }, (_, i) => v.getUint32(base + 3072 + i * 4));
-    return { main, sizes, sections, links, steps: cpu.steps, count, bytes: sections[0], log };
+    return {
+        arrays: debug.arrays,
+        slots: debug.slots,
+        addresses: debug.addresses,
+        main,
+        sizes,
+        sections,
+        links,
+        steps: cpu.steps,
+        count,
+        bytes: sections[0],
+        log,
+    };
 }
 // IOCP(1) returns the next ISO symbol in R1. IOCP(5) uses the loader's
 // existing output routine. Restore the registers saved by the caller.
@@ -151,13 +173,13 @@ async function digest(bytes) {
     return Array.from(new Uint8Array(sha), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 // The archived file must bypass editor normalisation, including its trailing bytes.
-export async function rebuild918(bytes, progress) {
+export async function rebuild918(bytes, progress, printMap = false) {
     if ((await digest(bytes)) !== compiler.sourceSha256)
         throw Error('IMP source digest mismatch');
-    const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000);
+    const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000, printMap);
     let result = build.next();
     while (!result.done) {
-        await progress(result.value);
+        await progress(result.value.steps, result.value);
         result = build.next();
     }
     const rebuilt = result.value;

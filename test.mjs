@@ -659,7 +659,10 @@ test('Browser rebuild verifies the archive and executes the next generation', as
   const source = readFileSync(new URL('docs/imp918s.txt',import.meta.url));
   await assert.rejects(rebuild918(source.subarray(1),async()=>{}), /digest mismatch/);
   let last = 0;
-  const next = await rebuild918(source,async steps=>{
+  const next = await rebuild918(source,async (steps,state)=>{
+    assert.ok(state.line>0 && state.line<=9420);
+    assert.ok(state.stack>0 && state.routine.length>0);
+    if(steps===20000000) assert.equal(state.code,42708);
     assert.ok(steps>last);
     last = steps;
   });
@@ -672,4 +675,34 @@ test('Browser rebuild verifies the archive and executes the next generation', as
   const checksum = compile918(examples.checksum,next);
   assert.equal(finish918(checksum,'EXAMP002290QZ9').output,'GF');
   assert.equal(finish918(compile918(examples.squares,next)).output,'Sum of squares = 385');
+});
+
+import { arrayLocations } from './docs/imp-debug.js';
+import { origin as impOrigin } from './docs/imp-object.js';
+
+test('IMP listing, physical source positions and compiler symbol table follow edits', () => {
+  const source = examples.squares.replaceAll('total','sum').replace('%cycle','\n    %cycle');
+  const program = compile918(source);
+  assert.match(program.log,/SUM = SUM \+ I\*I/);
+  assert.match(program.log,/CODE\s+104 BYTES/);
+  assert.equal(program.slots.get('SUM'),80);
+  assert.equal(program.slots.has('TOTAL'),false);
+  const hits = [];
+  for (const {cpu} of run918(program)) {
+    const line = program.addresses.get(cpu.pc - impOrigin);
+    if (line) hits.push(line);
+  }
+  assert.equal(hits.filter(n=>n===6).length,10);
+  assert.throws(()=>compile918('%begin\nbad\n%endofprogram'),
+    e=>e instanceof Error && typeof e.log==="string" && /FAULT 16.*BAD/.test(e.log));
+});
+
+test('Constant array inspection follows relocated descriptors and statement locations', () => {
+  const program = compile918(examples.checksum);
+  assert.equal(program.addresses.get(54),17);
+  const cpu = run918(program,'EXAMP002290QZ9').next().value.cpu;
+  const arrays = arrayLocations(new DataView(cpu.memory.buffer),program.arrays);
+  assert.equal(cpu.memory[arrays.get('EBCDIC(0:90)')+65],193);
+  const at = arrays.get('LETTERS(0:22)');
+  assert.equal(String.fromCharCode(...cpu.memory.slice(at,at+23)),'ABCDEFGHJKLMNPRSTUVWXYZ');
 });

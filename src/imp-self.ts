@@ -1,3 +1,11 @@
+import {
+  debugInfo,
+  listingCall,
+  ListingError,
+  snapshot,
+  sourceLines,
+  type Snapshot,
+} from './imp-debug.js';
 import { Machine } from './machine.js';
 import { image } from './imp-self-image.js';
 import {
@@ -20,6 +28,8 @@ function start(object: ImpObject, size: number) {
   const cpu = new Machine({ bytes: low, codeEnd: 40 }, size);
   cpu.memory.set(perm, base);
   loadObject(cpu, image, object);
+  // Browser MINPERM restores R4–R13 on return from its string writer.
+  cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
   const v = new DataView(cpu.memory.buffer);
   v.setUint16(base + 76, 0x07ff);
   cpu.pc = cpu.regs[10] = origin;
@@ -46,7 +56,7 @@ function sourceBytes(source: string) {
   );
 }
 export function compile918(source: string, compilerImage: ImpObject = compiler) {
-  const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 4096).next();
+  const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 131072).next();
   if (!step.done) throw Error('Unexpected compiler pause');
   return step.value;
 }
@@ -57,21 +67,28 @@ function* compileBytes(
   budget: number,
   listingSize: number,
   interval = Infinity,
+  printMap = false,
 ) {
   const { cpu, v } = start(compiler, 8388608);
   v.setUint32(3404, listing + listingSize);
   const map = gla + 3072;
   for (let i = 0; i < 64; i++) v.setUint32(base + 256 + 4 * i, i * 4096);
   v.setUint32(map + 46 * 4, file);
-  v.setUint32(map + 27 * 4, 0x81007e);
+  v.setUint32(map + 27 * 4, interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e);
   v.setUint32(file, bytes.length + 24);
   v.setUint32(file + 4, 24);
   cpu.memory.set(bytes, file + 24);
+  const lineAt = sourceLines(bytes);
+  const debug = debugInfo(cpu, v, lineAt);
   let next = interval;
   while (!cpu.done && cpu.pc !== base + 1500 && cpu.steps < budget) {
+    if (interval === Infinity) {
+      debug.observe();
+      if (cpu.pc === base + 1512 && listingCall(cpu, v)) continue;
+    }
     cpu.step();
     if (cpu.steps >= next) {
-      yield cpu.steps;
+      yield snapshot(cpu, v, lineAt);
       next += interval;
     }
   }
@@ -85,10 +102,11 @@ function* compileBytes(
     cpu.memory[base + 3000] !== 2 ||
     !log.includes(count + ' STATEMENTS COMPILED')
   )
-    throw Error(
+    throw new ListingError(
       cpu.steps >= budget
         ? 'Compiler instruction limit'
         : log.slice(-180) || 'IMP compilation failed',
+      log,
     );
   // LPUT closes the object by writing five padded lengths and a total.
   const sections = Array.from({ length: 5 }, (_, i) => {
@@ -110,7 +128,19 @@ function* compileBytes(
   }
   const main = String.fromCharCode(...cpu.memory.slice(base + 3096, base + 3101));
   const sizes = Array.from({ length: 6 }, (_, i) => v.getUint32(base + 3072 + i * 4));
-  return { main, sizes, sections, links, steps: cpu.steps, count, bytes: sections[0], log };
+  return {
+    arrays: debug.arrays,
+    slots: debug.slots,
+    addresses: debug.addresses,
+    main,
+    sizes,
+    sections,
+    links,
+    steps: cpu.steps,
+    count,
+    bytes: sections[0],
+    log,
+  };
 }
 // IOCP(1) returns the next ISO symbol in R1. IOCP(5) uses the loader's
 // existing output routine. Restore the registers saved by the caller.
@@ -171,12 +201,16 @@ async function digest(bytes: Uint8Array) {
 }
 
 // The archived file must bypass editor normalisation, including its trailing bytes.
-export async function rebuild918(bytes: Uint8Array, progress: (steps: number) => Promise<void>) {
+export async function rebuild918(
+  bytes: Uint8Array,
+  progress: (steps: number, state: Snapshot) => Promise<void>,
+  printMap = false,
+) {
   if ((await digest(bytes)) !== compiler.sourceSha256) throw Error('IMP source digest mismatch');
-  const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000);
+  const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000, printMap);
   let result = build.next();
   while (!result.done) {
-    await progress(result.value);
+    await progress(result.value.steps, result.value);
     result = build.next();
   }
   const rebuilt = result.value;

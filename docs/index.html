@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>ICL System 4 · IMP 9/18</title>
-  <link rel="stylesheet" href="emulator.css?v=b1cd4fad4309" />
-  <script type="module" src="imp-panel.js?v=49f93cf57d33"></script>
+  <link rel="stylesheet" href="emulator.css?v=7a19834a6c9c" />
+  <script type="module" src="imp-panel.js?v=69068e97137d"></script>
   <header>
     <a href="./">ICL System 4</a><span>EDINBURGH IMP 9/18</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -33,6 +33,10 @@
     </div>
     <div class="rebuild-info">
       <progress hidden id="rebuild-progress" aria-label="Compiler rebuild" max="47970532"></progress>
+      <div id="monitor" hidden>
+        <div id="meters"></div>
+        <pre id="reading"></pre>
+      </div>
       <div id="rebuild-status" role="status">Rebuild IMP 9/18 from 9,420 lines of source, then compare the result byte for byte.</div>
     </div>
     <section class="deck">
@@ -72,17 +76,25 @@
             <option value="hello">Hello, Swansea!</option>
           </select>
         </h2>
-        <textarea
+        <div class="source-box">
+        <div id="gutter" aria-label="Source breakpoints"></div>
+        <textarea wrap="off"
           id="source"
           spellcheck="false"
           autocapitalize="off"
           autocomplete="off"
           maxlength="16000"
         ></textarea>
+        </div>
+        <div id="break-info"></div>
         <div class="controls">
-          <button id="build">Compile</button><button id="restore">Restore example</button>
+          <button id="build">Compile</button>
+          <button id="statement">Step statement</button>
+          <button id="continue">Continue</button><button id="restore">Restore example</button>
         </div>
         <div id="buildinfo" role="status"></div>
+        <details id="listing-panel"><summary>Compiler listing</summary><pre id="listing"></pre></details>
+        <details><summary>Generated code</summary><pre id="object"></pre></details>
       </section>
       <div class="right">
         <section>
@@ -91,8 +103,14 @@
           <div id="trace" aria-label="Instruction history and next instruction"></div>
         </section>
         <section>
-          <h2>Variables <span>Signed integers</span></h2>
+          <h2>Variables <span>Main block</span></h2>
           <div id="variables"></div>
+          <details id="memory-panel"><summary>Memory · hexadecimal</summary>
+            <label for="address">Address</label>
+            <input id="address" value="804C" maxlength="6" spellcheck="false">
+            <button id="follow">Show PC</button>
+            <pre id="memory"></pre>
+          </details>
         </section>
         <section>
           <h2>Registers <button id="format">Show hex</button></h2>
@@ -121,7 +139,10 @@
       </p>
       <p>
         Use ASCII source ending in %ENDOFPROGRAM. The loader supports a limited set of runtime calls.
-        Variable names are available for the original examples. The earlier subset uses a
+        The debugger reads main-block integer names from the compiler. Click a constant byte array to inspect its contents. Optimised code can keep
+        values in registers before storing them in memory. Select a numbered line to toggle a
+        breakpoint. Continue stops at the next breakpoint and Finish ignores breakpoints.
+        A statement may share code with a neighbour or produce no instructions. The earlier subset uses a
         TypeScript front end and MINPERM, with a 1,080-byte program limit.
       </p>
       <p>

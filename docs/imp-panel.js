@@ -1,5 +1,6 @@
+import { arrayLocations, ListingError } from './imp-debug.js?v=c2a0c420c576';
 import { imp, examples } from './imp-browser.js?v=53588098f7dd';
-import { compile918, run918, rebuild918 } from './imp-self.js?v=200a492802f8';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=5bae2a7cdbc3';
 import { origin, frame as mainFrame, base } from './imp-object.js?v=68231beb1e59';
 import { programStart } from './imp.js?v=754610efaa12';
 import { hex } from './machine.js?v=b0ab208799a2';
@@ -16,13 +17,7 @@ const selfHosted = () => engine.value !== 'subset';
 const startAddress = () => (selfHosted() ? origin : programStart);
 function compileNative(source) {
     const built = compile918(source, engine.value === 'rebuilt' ? rebuilt : undefined);
-    // These are the main-frame offsets in the unedited OPT examples.
-    const names = source === examples.checksum
-        ? ['I', 'CH', 'RUNNING', 'TOTAL', 'REM', 'VALUE', 'HIGH', 'LOW']
-        : source === examples.squares
-            ? ['I', 'TOTAL']
-            : [];
-    return { ...built, slots: new Map(names.map((n, i) => [n, 76 + i * 4])) };
+    return built;
 }
 let program;
 let run;
@@ -77,6 +72,117 @@ function trace() {
     }
     return row;
 }
+const breaks = new Set();
+const address = el('address');
+let highlighted = 0;
+function listingRows() {
+    const lines = source.value.split('\n');
+    const active = new Set(program && 'addresses' in program ? program.addresses.values() : []);
+    breaks.forEach((n) => {
+        if (!active.has(n))
+            breaks.delete(n);
+    });
+    el('gutter').replaceChildren(...lines.map((_, i) => {
+        const n = i + 1, b = document.createElement('button');
+        b.textContent = String(n);
+        b.disabled = !active.has(n);
+        b.setAttribute('aria-label', 'Breakpoint line ' + n);
+        b.setAttribute('aria-pressed', String(breaks.has(n)));
+        b.onclick = () => {
+            if (breaks.has(n))
+                breaks.delete(n);
+            else
+                breaks.add(n);
+            b.setAttribute('aria-pressed', String(breaks.has(n)));
+            describeBreaks();
+        };
+        return b;
+    }));
+    highlighted = 0;
+    describeBreaks();
+    syncSource();
+}
+function describeBreaks() {
+    text('break-info', !selfHosted()
+        ? 'Statement stepping requires IMP 9/18.'
+        : breaks.size
+            ? 'Breakpoints · ' + [...breaks].sort((a, b) => a - b).join(', ')
+            : 'Click a dark line number to set a breakpoint.');
+}
+function syncSource() {
+    el('gutter').scrollTop = source.scrollTop;
+    source.style.setProperty('--line', highlighted ? 12 + 21 * (highlighted - 1) - source.scrollTop + 'px' : '-30px');
+}
+source.onscroll = syncSource;
+el('gutter').onwheel = (e) => {
+    source.scrollTop += e.deltaY;
+    e.preventDefault();
+};
+function showLine(n) {
+    if (n === highlighted)
+        return;
+    const rows = el('gutter').children;
+    rows[highlighted - 1]?.classList.remove('here');
+    rows[n - 1]?.classList.add('here');
+    highlighted = n;
+    const y = 21 * (n - 1);
+    if (n && (y < source.scrollTop || y > source.scrollTop + source.clientHeight - 48))
+        source.scrollTop = Math.max(0, y - source.clientHeight / 3);
+    syncSource();
+}
+function dump(bytes, at) {
+    const rows = [];
+    for (let i = 0; i < bytes.length; i += 8) {
+        const part = bytes.subarray(i, i + 8);
+        rows.push(hex(at + i, 6) +
+            '  ' +
+            [...part]
+                .map((b) => hex(b))
+                .join(' ')
+                .padEnd(23) +
+            '  ' +
+            [...part].map((b) => (b >= 32 && b <= 126 ? String.fromCharCode(b) : '.')).join(''));
+    }
+    return rows.join('\n');
+}
+function memory() {
+    const cpu = current?.value.cpu;
+    const at = parseInt(address.value, 16);
+    text('memory', !cpu
+        ? ''
+        : /^[0-9a-f]{1,6}$/i.test(address.value) && at < cpu.memory.length
+            ? dump(cpu.memory.subarray(at, at + 96), at)
+            : 'Enter an address in mapped memory.');
+}
+address.oninput = memory;
+button('follow').onclick = () => {
+    if (current) {
+        address.value = hex(current.value.cpu.pc, 6);
+        memory();
+    }
+};
+function boundary() {
+    if (!current || current.done || !program || !('addresses' in program))
+        return;
+    return program.addresses.get(current.value.cpu.pc - origin);
+}
+function until(nextStatement) {
+    stop();
+    try {
+        while (current && !current.done) {
+            advance();
+            const line = boundary();
+            if (line && (nextStatement || breaks.has(line)))
+                break;
+        }
+        render();
+    }
+    catch (e) {
+        fail(e);
+    }
+}
+button('statement').onclick = () => until(true);
+button('continue').onclick = () => until(false);
 function render() {
     const frame = current?.value, cpu = frame?.cpu;
     const done = !!current?.done;
@@ -104,6 +210,9 @@ function render() {
         button(id).disabled = !live;
     button('back').disabled = !cpu?.steps;
     button('reset').disabled = !program;
+    for (const id of ['statement', 'continue'])
+        button(id).disabled = !live || !selfHosted();
+    memory();
     const next = trace();
     next?.classList.add('active');
     el('trace').replaceChildren(...history, ...(next ? [next] : []));
@@ -111,6 +220,10 @@ function render() {
     text('phase', !cpu ? '' : done ? 'Stopped' : cpu.pc < start ? runtime : 'Compiled IMP');
     let note = 'Compile the source and enter a valid input to begin.';
     if (cpu && program && frame) {
+        const line = 'addresses' in program && cpu.pc >= start && !done
+            ? [...program.addresses].reverse().find(([at]) => at <= cpu.pc - start)?.[1]
+            : undefined;
+        showLine(line ?? (done ? 0 : highlighted));
         const stmt = 'sections' in program
             ? undefined
             : program.statements
@@ -127,12 +240,28 @@ function render() {
                     mnemonic(cpu.memory[cpu.pc])
                 : (stmt?.text ??
                     (selfHosted() ? 'IMP 9/18 · code +' + hex(cpu.pc - start, 4) : 'Program entry'));
+        if (line)
+            note = 'Line ' + line + ' · ' + source.value.split('\n')[line - 1]?.trim();
         const v = new DataView(cpu.memory.buffer);
         const variables = [...program.slots].map(([name, addr]) => field(name, String(v.getInt32((selfHosted() ? mainFrame : gla) + addr))));
+        if ('arrays' in program) {
+            for (const [name, at] of arrayLocations(v, program.arrays)) {
+                const b = document.createElement('button');
+                b.textContent = name;
+                b.title = 'Inspect at ' + hex(at, 6);
+                b.onclick = () => {
+                    address.value = hex(at, 6);
+                    el('memory-panel').open = true;
+                    memory();
+                };
+                variables.push(b);
+            }
+        }
         el('variables').replaceChildren(...(variables.length ? variables : ['No variable map for this source.']));
         el('registers').replaceChildren(...Array.from(cpu.regs, (n, i) => field('R' + i, useHex ? hex(n, 8) : String(n))));
     }
     else {
+        showLine(0);
         el('variables').replaceChildren();
         el('registers').replaceChildren();
     }
@@ -165,11 +294,18 @@ function reset() {
     render();
 }
 function compile() {
+    address.value = selfHosted() ? hex(mainFrame + 76, 6) : hex(gla, 6);
     program = undefined;
+    text('listing', 'No IMP 9/18 listing.');
+    text('object', '');
+    showLine(0);
     try {
         if (selfHosted()) {
             const built = compileNative(source.value);
             program = built;
+            listingRows();
+            text('listing', built.log);
+            text('object', dump(built.bytes, origin));
             text('buildinfo', (engine.value === 'rebuilt' ? 'Rebuilt IMP 9/18 · ' : 'IMP 9/18 · ') +
                 built.count +
                 ' statements · ' +
@@ -184,6 +320,8 @@ function compile() {
         if (built.bytes.length > 1080)
             throw Error('Program exceeds 1,080 bytes');
         program = built;
+        listingRows();
+        text('object', dump(built.bytes, programStart));
         text('buildinfo', built.bytes.length +
             ' bytes · ' +
             built.steps.toLocaleString('en-GB') +
@@ -193,6 +331,11 @@ function compile() {
         reset();
     }
     catch (e) {
+        listingRows();
+        if (e instanceof ListingError) {
+            text('listing', e.log);
+            el('listing-panel').open = true;
+        }
         text('buildinfo', 'Compilation failed');
         fail(e);
     }
@@ -214,6 +357,10 @@ function move(count) {
                 current = run.next();
             else
                 advance();
+            if (timer !== undefined && breaks.has(boundary() ?? 0)) {
+                stop();
+                break;
+            }
         }
         render();
     }
@@ -233,6 +380,8 @@ function finish() {
     }
 }
 function load() {
+    breaks.clear();
+    source.scrollTop = 0;
     source.value = examples[example.value];
     input.parentElement.hidden = example.value !== 'checksum';
     compile();
@@ -240,6 +389,9 @@ function load() {
 input.oninput = reset;
 source.oninput = () => {
     program = undefined;
+    listingRows();
+    text('listing', 'Compile to update the listing.');
+    text('object', '');
     text('buildinfo', 'Edited · compile to update the program');
     reset();
 };
@@ -300,7 +452,11 @@ rebuildButton.onclick = async () => {
         if (!response.ok)
             throw Error('Source request failed (HTTP ' + response.status + ')');
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const next = await rebuild918(bytes, async (steps) => {
+        const lines = new TextDecoder().decode(bytes).split('\n');
+        el('monitor').hidden = false;
+        const next = await rebuild918(bytes, async (steps, state) => {
+            el('meters').replaceChildren(field('Reading', state.line.toLocaleString('en-GB') + ' / 9,420'), field('Routine', state.routine), field('PC', hex(state.pc, 6)), field('Stack', state.stack.toLocaleString('en-GB') + ' B'), field('Code', state.code.toLocaleString('en-GB') + ' B'), field('Written', state.written.toLocaleString('en-GB') + ' B'));
+            text('reading', lines[state.line - 1] || ' ');
             signal.throwIfAborted();
             progress.value = steps;
             report('Compiling IMP 9/18 · ' + steps.toLocaleString('en-GB') + ' instructions');
@@ -310,6 +466,8 @@ rebuildButton.onclick = async () => {
         if (!rebuilt)
             engine.add(new Option('IMP 9/18 · rebuilt here', 'rebuilt'), 1);
         rebuilt = next;
+        el('meters').replaceChildren(field('Source', '9,420 lines'), field('Code', next.sizes[0].toLocaleString('en-GB') + ' B'), field('Object', next.sizes[5].toLocaleString('en-GB') + ' B'));
+        text('reading', 'Code SHA-256  ' + next.hash);
         engine.value = 'rebuilt';
         compile();
         report('Verified ' +
@@ -323,6 +481,7 @@ rebuildButton.onclick = async () => {
             ' link records match. The editor now uses your build.');
     }
     catch (e) {
+        el('monitor').hidden = true;
         report(signal.aborted
             ? 'Rebuild cancelled. The selected compiler is unchanged.'
             : 'Rebuild failed. ' + (e instanceof Error ? e.message : String(e)));

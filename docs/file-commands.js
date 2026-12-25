@@ -56,7 +56,8 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
    send(" ")
   %repeat
   %if byteinteger(p+15)=79 %then send("OBJECT") %else send("SOURCE")
-  send("    16 pages")
+  %if integer(p+16)=32 %then send("    32 pages") %else %c
+   send("    16 pages")
  %repeat
 %end
 ! Director returns its flag and page count over the counted name.
@@ -89,7 +90,8 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("Disconnect failed")
   %return
  %finish
- %if n<1 %or n>65536 %or marker#kind %then %start
+ n=0 %if kind=83 %and n>65532
+ %if n<1 %or n>131072 %or marker#kind %then %start
   %if kind=83 %then fail("Source file required") %else %c
    fail("An object file is required")
   %return
@@ -148,16 +150,17 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
    unpack
    %return %if integer(status)#0
   %finish
-  limit=65536
+  limit=131072
   p=integer(1356)
  %finish
  n=integer(p)
  %if n<1 %or n>limit %then %start
-  fail("File exceeds one segment")
+  fail("File exceeds two segments")
   %return
  %finish
  restore
  integer(parm+12)=16
+ integer(parm+12)=32 %if n>65536
  service(162)
  %if integer(parm)#0 %and integer(parm)#3 %then %start
   fail("File index full")
@@ -190,12 +193,31 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
 %end
 %externalroutine imp
  %externalroutinespec prepimp
+ %externalroutinespec prepcode
+ %integer p,n
+ %string(8) old
  target(string(second))
  %return %if integer(status)#0
+ n=integer(parm+4)
  fetch(83)
  %return %if integer(status)#0
  prepimp
  %return %if integer(status)#0
+ p=integer(directory)
+ %while n>0 %cycle
+  %if string(p)="IMP918" %then %start
+   old=string(first)
+   string(first)="IMP918"
+   fetch(79)
+   string(first)=old
+   %return %unless integer(status)=3
+   prepcode
+   %return %if integer(status)#0
+   %exit
+  %finish
+  n=n-1
+  p=p+20
+ %repeat
  restore
  string(parm+9)=string(second)
  service(240)

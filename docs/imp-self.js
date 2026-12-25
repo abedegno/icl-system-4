@@ -1,10 +1,13 @@
-import { compilerExit } from './compiler-port.js?v=b7a6416a9f0d';
+import { compilerExit } from './compiler-port.js?v=289e71431e7f';
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=3b386a03a23d';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=b28553dd7417';
 import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=daa503ca3fa5';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
+export function compilerSeed() {
+    return structuredClone(compiler);
+}
 const low = unpack(image.low), perm = unpack(image.perm);
 const listing = 6000000;
 export function start(object, size, services) {
@@ -88,10 +91,10 @@ function prepareCompiler(bytes, compiler, listingSize, options) {
 }
 // Prepare and read the same virtual image used by the flat loader. The
 // scheduler runs the instructions and writes dirty frames back before readout.
-export function compilerTask(source) {
+export function compilerTask(source, stored = false) {
     const rebuild = source instanceof Uint8Array;
     const size = rebuild ? 2000000 : 131072;
-    const { cpu, v } = prepareCompiler(typeof source === 'string' ? sourceBytes(source) : source, compiler, size, rebuild ? 0x81007e : 0x81007c);
+    const { cpu, v } = prepareCompiler(typeof source === 'string' ? sourceBytes(source) : source, stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler, size, rebuild ? 0x81007e : 0x81007c);
     if (source === undefined) {
         cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
         cpu.memory.set(compilerExit.bytes.subarray(3500), 3500);

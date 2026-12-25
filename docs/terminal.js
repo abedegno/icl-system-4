@@ -1,6 +1,7 @@
-import { Director, simple } from './director.js?v=1a25acfe539a';
-import { TimeShare, outcomes } from './timeshare.js?v=ba3d911faf1f';
+import { Director, simple } from './director.js?v=af85f655256c';
+import { TimeShare, outcomes } from './timeshare.js?v=75e5ce4ef0d3';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
+import { compilerSeed } from './imp-self.js?v=dba2e864587e';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -59,6 +60,8 @@ export class Terminal {
             else
                 this.director.restoreObject(name, unpack(value.slice(1)));
         }
+        if (volume === undefined)
+            this.director.saveObject('IMP918', compilerSeed());
     }
     snapshot() {
         return JSON.stringify(this.director.files().map((name) => [name, this.director.read(name, true)]));
@@ -178,7 +181,7 @@ export class Terminal {
         // Only a request accepted by the guest Director can launch a child.
         switch (request) {
             case 240: {
-                const job = this.system.submit(name, { imageParent: d.process, compiler: true });
+                const job = this.system.submit(name, d.compilerProgram());
                 await this.run(job);
                 const object = d.compilerReport();
                 this.revision++;

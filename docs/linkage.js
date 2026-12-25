@@ -1,6 +1,6 @@
 import { assemble } from './usercode.js?v=bb435afe2daf';
 import { base, frame, origin } from './imp-object.js?v=daa503ca3fa5';
-import { compile918 } from './imp-self.js?v=68390351ad45';
+import { compile918 } from './imp-self.js?v=dba2e864587e';
 // Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
 const records = 0x40000, staging = 0x80000, code = 0x100000, globals = 0x180000;

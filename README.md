@@ -31,6 +31,8 @@ JOBS
 LOGOFF
 ```
 
+On a new volume, `FILES` lists `IMP918` as a 32-page object. That’s the compiler. Each `IMP` command reads it from the same file system as your source and loads it into a new process. The five sections total 112,048 bytes. With its header and linkage records, the file occupies 113,648 bytes across two segments. Older volumes without `IMP918` continue to use the bundled compiler.
+
 The resident [IMP and RUN commands](src/file-commands.ts) manage the files and request separate jobs. The [IMP command](EMAS.md#compiling-a-saved-file) prepares the compiler input and waits while IMP 9/18 runs. P2 transfers the result back and resumes the same command. On success, the IMP routine [PACKOBJ](src/program-file.ts) writes a [binary program file](EMAS.md#binary-program-files) using the 1970 EMAS header and linkage lists with extensions for IMP 9/18. A second IMP routine, [UNPACK](EMAS.md#reading-a-program-file), checks the file and follows its linkage lists for both programs and libraries. `RUN` starts a fresh process whose [System 4 loader](src/linkage.ts) installs the saved code and data before entering the program. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). IMP 9/18 compiles it when the terminal starts.
@@ -41,7 +43,7 @@ The [file commands](src/file-commands.ts) are external IMP routines linked to th
 
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
-Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test checks that the same terminal can read its file after its pages have been evicted.
+Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test saves the newly built compiler as `IMP918` and uses it to compile a second program. Running that program prints `Rebuilt IMP`. The self-build reads the full compiler source from the repository. The terminal editor still accepts up to 16,000 characters.
 
 ## Make your own terminal command
 

@@ -1,6 +1,7 @@
 import { Director, simple } from './director.js';
 import { TimeShare, outcomes, type Process } from './timeshare.js';
 import { unpack, type ImpObject } from './imp-object.js';
+import { compilerSeed } from './imp-self.js';
 import { images } from './imp-images.js';
 
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -61,6 +62,7 @@ export class Terminal {
       else if (value.startsWith('O{')) this.director.saveObject(name, decodeLegacy(value.slice(1)));
       else this.director.restoreObject(name, unpack(value.slice(1)));
     }
+    if (volume === undefined) this.director.saveObject('IMP918', compilerSeed());
   }
   snapshot() {
     return JSON.stringify(
@@ -182,7 +184,7 @@ export class Terminal {
     // Only a request accepted by the guest Director can launch a child.
     switch (request) {
       case 240: {
-        const job = this.system.submit(name, { imageParent: d.process, compiler: true });
+        const job = this.system.submit(name, d.compilerProgram());
         await this.run(job);
         const object = d.compilerReport();
         this.revision++;

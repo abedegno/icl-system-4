@@ -86,7 +86,7 @@ function render() {
     tty.faults.toLocaleString('en-GB') +
     ' faults';
   el('storage').textContent = canSave
-    ? 'Local storage · 16 pages per file'
+    ? 'Local storage · 16 or 32 pages per file'
     : 'Session only. Browser storage unavailable, full or changed in another tab.';
   if (connected && term.last) {
     const j = term.last;

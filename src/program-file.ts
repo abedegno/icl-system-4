@@ -24,7 +24,7 @@ export const packSource = `! One IMP 9/18 compilation unit. Work areas are suppl
  %end
  b=integer(1356)
  r=integer(1364)
- limit=b+65536
+ limit=b+131072
  *BAL_15,384
  code=integer(r)
  glap=integer(r+4)
@@ -96,7 +96,7 @@ function check(ok: boolean): asserts ok {
   if (!ok) throw Error('Invalid System 4 program file');
 }
 const identifier = /^[A-Z0-9#]{1,8}$/;
-const segment = 65536;
+const maxProgram = 131072;
 export type CompilerOutput = ImpObject & { linkRecords?: Uint8Array; main?: string };
 
 // Transfer the five compiler buffers and its 24-byte LPUT records to PACKOBJ.
@@ -107,7 +107,7 @@ export function workspace(object: CompilerOutput) {
     sections.length === 5 && sections[2].length === 0 && sections.every((s) => s.length % 8 === 0),
   );
   const size = sections.reduce((n, s) => n + s.length, 0);
-  if (size > segment) throw Error('File exceeds one segment');
+  if (size > maxProgram) throw Error('File exceeds two segments');
   check(links.length > 0 && links.length <= 4096);
   const bytes = new Uint8Array(32 + size + 24 * links.length);
   const v = new DataView(bytes.buffer);
@@ -140,8 +140,8 @@ export function workspace(object: CompilerOutput) {
   return bytes;
 }
 
-// Director clears the 8 KiB occupancy map and export catalogue at 448.
-// A record consumes at least 16 bytes, so even a full segment fits in
+// Director clears the 16 KiB occupancy map and export catalogue at 448.
+// A record consumes at least 16 bytes, so up to 4096 records fit in
 // two workspace segments after expansion to 24-byte LPUT records.
 export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offsets checked before addition.
 %externalroutine unpack
@@ -165,7 +165,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
  b=integer(1356) %if byteinteger(1024)=8
  n=integer(b)
  %return %if byteinteger(1024)=6 %and n#integer(1368)
- %return %unless 64<=n<=65536
+ %return %unless 64<=n<=131072
  %return %if n&7#0 %or integer(b+4)#0
  g=integer(b+8)
  l=integer(b+12)
@@ -188,6 +188,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
  main=0
  exports=0
  %cycle list=1,1,7
+  %return %if t>=r+40+98304 %and list=6
   %if list=6 %then %start
    a=integer(b+l+24)
    %return %unless 0<a<=d-8
@@ -208,6 +209,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
    %finish
    off=integer(b+l+4*list)
    %while off#0 %cycle
+    %return %if t>=r+40+98304
     %return %unless lo-base<=off<=hi-width-base
     %return %if off&7#0
     p=base+off

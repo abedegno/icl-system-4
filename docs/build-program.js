@@ -1,4 +1,4 @@
-import { loader, commandStart } from './linkage.js?v=20a1e85f495c';
+import { loader, commandStart } from './linkage.js?v=213fb5ea77ce';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 // Job 1 uses segment 37 for the queue and loader template. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
@@ -43,7 +43,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  entry=${origin}
  entry=integer(freecmd) %if byteinteger(1024)=8
  stub=integer(1380)
- root=integer(1372)+8192
+ root=integer(1372)+16384
  area=integer(1344)
  r=integer(1364)
  last=root

@@ -78,3 +78,25 @@ if (system.storage) {
   assert.equal(pending, 0);
   if (!director) assert.equal(resident, 0);
 }
+
+// Install this run's compiler and compile a second program from the volume.
+if (director) {
+  assert.ok(director.saveObject('IMP918', compiler.result));
+  const stored = director.library('IMP918');
+  assert.deepEqual(stored.sections, compiler.result.sections);
+  assert.equal(stored.links.length, links.length);
+  director.saveSource('SECOND', "%begin\n%printtext 'Rebuilt IMP'\n%endofprogram\n");
+  assert.equal(director.interpret('IMP SECOND,SECONDOB').job, 240);
+  const plan = director.compilerProgram();
+  assert.ok(plan.stored);
+  const child = system.submit('SECOND', plan);
+  while (system.runSlice()) {}
+  assert.equal(child.status, 'finished', child.error);
+  const report = director.compilerReport();
+  assert.equal(director.interpret('RUN SECONDOB').job, 241);
+  const program = system.submit('SECONDOB', director.buildProgram());
+  while (system.runSlice()) {}
+  assert.equal(program.status, 'finished', program.error);
+  assert.equal(program.output, 'Rebuilt IMP');
+  console.log('Stored IMP918', report, program.output);
+}

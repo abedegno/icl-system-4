@@ -1584,7 +1584,7 @@ test('BCI validates operands before requesting a service and preserves the direc
   assert.equal(await t.line('destroy(h)'),'H destroyed');
   assert.equal(d.calls.at(-1),163);
   assert.equal(t.revision,2);
-  assert.deepEqual(d.files(),['CHECK','SUM']);
+  assert.deepEqual(d.files(),['CHECK','IMP918','SUM']);
 });
 
 import {loader as externalLoader} from './docs/linkage.js';
@@ -1816,7 +1816,7 @@ test('resident IMP and RUN own file transfers and the child installs even a stan
     if(copying&&!cpu.pageFault)copies++;
   };
   assert.match(await t.line('IMP(SUM,ABCDEFGH)'),/9 STATEMENTS/);
-  assert.deepEqual(d.calls,[173,169,170,240,173,162,169,170]);
+  assert.deepEqual(d.calls,[173,169,170,169,170,240,173,162,169,170]);
   assert.equal(t.last.result,undefined);
   const saved=compile918(examples.squares);
   assert.equal(await t.line('RUN ABCDEFGH'),'Sum of squares = 385');
@@ -1852,7 +1852,7 @@ test('guest SAVE rechecks the target and rejects oversize results before replaci
   const before=t.snapshot();
   const o=compile918(examples.hello);
   assert.throws(()=>d.saveObject('HELLO',o),/overwrite/);
-  assert.throws(()=>d.saveObject('OBJ',{...o,sections:[new Uint8Array(65280),...o.sections.slice(1)]}),/segment/);
+  assert.throws(()=>d.saveObject('OBJ',{...o,sections:[new Uint8Array(130816),...o.sections.slice(1)]}),/segment/);
   assert.throws(()=>d.saveObject('OBJ',{sections:o.sections,links:Array(114).fill({kind:11,name:'NAME',offset:0})}),/Too many/);
   assert.equal(t.snapshot(),before);
   assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
@@ -1939,13 +1939,13 @@ test('RUN and LOADOBJ visit the guest map clear routine and expose only decoded 
   assert.equal(clears,3); // command caller and its library
 });
 
-test('UNPACK accepts a full 64 KiB file including its last linkage doubleword',()=>{
+for(const capacity of [65536,131072]) test('UNPACK accepts the last linkage doubleword at '+capacity,()=>{
   const t=new Terminal('[]'),d=t.director,o=compile918(examples.squares);
   d.saveObject('FULL',o);
-  const padding=65536-storedProgram(t).length;
+  const padding=capacity-storedProgram(t).length;
   o.sections[4]=new Uint8Array(o.sections[4].length+padding).fill(0x55);
   d.saveObject('FULL',o);
-  assert.equal(storedProgram(t).length,65536);
+  assert.equal(storedProgram(t).length,capacity);
   const restored=new Terminal(t.snapshot());
   assert.deepEqual(restored.director.library('FULL').sections,o.sections);
   assert.equal(restored.snapshot(),t.snapshot());
@@ -2232,4 +2232,63 @@ test('compiler channel failure or missing end marker cannot replace an existing 
   assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
   assert.match(await t.line('IMP HELLO,OBJ'),/STATEMENTS COMPILED/);
   assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
+});
+
+test('stored IMP918 crosses the image channel after reload and a bad replacement fails before launch',async()=>{
+  const t=new Terminal(new Terminal().snapshot()),d=t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  assert.match(await t.line('FILES'),/IMP918 +OBJECT +32 pages/);
+  const cpu=t.system.cpu,io=cpu.startDevice,received=[];
+  cpu.startDevice=selector=>{
+    if(selector===293 && cpu.regs[5]>=impOrigin && cpu.regs[5]<impOrigin+131072)
+      received.push([cpu.regs[5],cpu.regs[7]]);
+    return io(selector);
+  };
+  assert.match(await t.line('IMP SUM,OBJ'),/9 STATEMENTS/);
+  let next=impOrigin;
+  for(const [at,n] of received){
+    assert.equal(at,next);
+    next+=n;
+  }
+  assert.equal(next-impOrigin,102080+7184);
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+  await t.line('RENAME IMP918,OLD');
+  d.saveObject('IMP918',compile918(examples.hello));
+  const jobs=t.system.jobs.length;
+  await assert.rejects(t.line('IMP SUM,OBJ'),/Invalid System 4 program file/);
+  assert.equal(t.system.jobs.length,jobs);
+  await t.line('DESTROY IMP918');
+  await t.line('RENAME OLD,IMP918');
+  assert.match(await t.line('IMP HELLO,OBJ'),/STATEMENTS COMPILED/);
+  assert.equal(await t.line('RUN OBJ'),'Hello, Swansea!');
+});
+
+test('two-slot objects grow atomically, run across a segment and release slots on shrink and destroy',async()=>{
+  const t=new Terminal('[]'),d=t.director,small=compile918(examples.squares);
+  const large={...small,sections:small.sections.slice()};
+  large.sections[0]=new Uint8Array(70000);
+  large.sections[0].set(small.sections[0]);
+  d.saveObject('OBJ',small);
+  for(let i=0;i<79;i++)d.write('S'+i,'S'+i);
+  assert.throws(()=>d.saveObject('OBJ',large),/index full/);
+  assert.deepEqual(d.library('OBJ').sections,small.sections);
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  await t.line('DESTROY S7');
+  assert.throws(()=>d.saveObject('NEW',large),/index full/);
+  assert.equal(d.files().length,79);
+  d.saveObject('OBJ',large);
+  assert.equal(d.read('S8'),'S8');
+  assert.throws(()=>d.write('MORE','S1'),/index full/);
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
+  d.saveObject('OBJ',small);
+  d.write('MORE','S1');
+  assert.equal(d.files().length,80);
+  await t.line('DESTROY MORE');
+  d.saveObject('OBJ',large);
+  await t.line('DESTROY OBJ');
+  d.write('ONE','S1');
+  d.write('TWO','S2');
+  assert.equal(d.files().length,80);
 });

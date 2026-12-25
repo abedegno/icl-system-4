@@ -1,5 +1,5 @@
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { base, file, gla } from './imp-object.js?v=daa503ca3fa5';
+import { base, file, gla, origin } from './imp-object.js?v=daa503ca3fa5';
 // Terminal IMP prepares a source file and two COMREG words in segment 38.
 // The three descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp
@@ -72,6 +72,66 @@ export const prepareSource = `%externalroutine prepimp
  integer(1448)=${gla + 3072 + 184}
  integer(1452)=4
 %end
+! Relocate a compiler in the connection window. UNPACK has already
+! copied the linkage into the workspace, so COMREG can reuse its bytes.
+%externalroutine prepcode
+ %integer r,p,endp,k,a,g,c,d,s,x,b,found
+ %string(8) id
+ integer(1320)=4
+ r=integer(1364)
+ c=integer(r+4)
+ g=integer(r+8)
+ d=integer(r+12)
+ s=d+integer(r+28)
+ %return %if s>3072 %or g+3264>34<<16
+ p=r+40
+ endp=p+integer(r+32)
+ found=0
+ %while p<endp %cycle
+  k=integer(p)
+  a=g+integer(p+8)
+  %if k=12 %then %start
+   id=string(p+12)
+   x=-1
+   x=0 %if id="I#PERM"
+   x=1320 %if id="S#COMREG"
+   x=1400 %if id="S#LPUT"
+   x=1512 %if id="S#IOCP"
+   x=1500 %if id="S#RECODE"
+   %return %if x<0
+   found=1 %if x=1400
+   integer(a)=${base}
+   integer(a+4)=${gla}
+   integer(a+8)=${base}+x
+  %finish %else %start
+   %if k=16 %then %start
+    integer(a)=1
+    integer(a+4)=950000
+   %finish %else %start
+    %return %unless 18<=k<=21
+    b=${origin}
+    b=${gla} %if k=19 %or k=21
+    b=b+c %if k=18
+    b=b+d %if k=19
+    integer(a)=integer(a)+b
+   %finish
+  %finish
+  p=p+24
+ %repeat
+ %return %if found=0
+ %cycle p=g+s,4,g+3260
+  integer(p)=0
+ %repeat
+ integer(g+3072+108)=x'81007C'
+ integer(g+3072+184)=${file}
+ integer(1432)=integer(r)
+ integer(1436)=${origin}
+ integer(1440)=c+integer(r+20)
+ integer(1444)=g
+ integer(1448)=${gla}
+ integer(1452)=3264
+ integer(1320)=0
+%end
 %endoffile
 `;
 // The child returns to address 40 via MINPERM. Its P1 exit routine copies
@@ -79,7 +139,7 @@ export const prepareSource = `%externalroutine prepimp
 // R0 holds the outcome and R1 the return length on SVC 2.
 export const reportAt = 7000000;
 export const reportTo = 35 * 65536 - 16;
-const maxSections = 16 + 32 + 65536;
+const maxSections = 16 + 32 + 131072;
 const maxLinks = 24 * 4096;
 export const reportLimit = reportAt + maxSections + maxLinks;
 export const compilerExit = assemble(` ORG 40

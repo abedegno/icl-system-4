@@ -44,7 +44,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  entry=${origin}
  entry=integer(freecmd) %if byteinteger(1024)=8
  stub=integer(1380)
- root=integer(1372)+8192
+ root=integer(1372)+16384
  area=integer(1344)
  r=integer(1364)
  last=root

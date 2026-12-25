@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=b2c3c556db23';
+import { Terminal, banner } from './terminal.js?v=31e08edd2927';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -86,7 +86,7 @@ function render() {
             tty.faults.toLocaleString('en-GB') +
             ' faults';
     el('storage').textContent = canSave
-        ? 'Local storage · 16 pages per file'
+        ? 'Local storage · 16 or 32 pages per file'
         : 'Session only. Browser storage unavailable, full or changed in another tab.';
     if (connected && term.last) {
         const j = term.last;

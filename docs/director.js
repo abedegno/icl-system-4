@@ -1,18 +1,19 @@
-import { prepareSource, reportTo } from './compiler-port.js?v=b7a6416a9f0d';
-import { packSource, workspace, unpackSource, loaderObject, } from './program-file.js?v=6a921ae2671b';
-import { installConsole } from './paged-imp.js?v=391d033e1c62';
-import { commandStart, loader, residentImage, commandCaller } from './linkage.js?v=20a1e85f495c';
-import { buildSource } from './build-program.js?v=68080a1123cf';
+import { prepareSource, reportTo } from './compiler-port.js?v=289e71431e7f';
+import { packSource, workspace, unpackSource, loaderObject, } from './program-file.js?v=9988420482e0';
+import { installConsole } from './paged-imp.js?v=3bd74b56c9fb';
+import { commandStart, loader, residentImage, commandCaller } from './linkage.js?v=213fb5ea77ce';
+import { buildSource } from './build-program.js?v=cf70451f07f9';
 import { bciSource } from './bci.js?v=1a9e88bdeb3a';
-import { fileCommands } from './file-commands.js?v=b5d58d47596d';
-import { compile918, start } from './imp-self.js?v=68390351ad45';
+import { fileCommands } from './file-commands.js?v=5d1da335a1fd';
+import { compile918, start } from './imp-self.js?v=dba2e864587e';
 import { origin } from './imp-object.js?v=daa503ca3fa5';
-import { TimeShare } from './timeshare.js?v=ba3d911faf1f';
+import { TimeShare } from './timeshare.js?v=75e5ce4ef0d3';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
-// The terminal process virtual address space. One 16-page connection at segment 32.
-// Each index entry holds a STRING(15), page count and private backing address.
-const catalogue = 0x20000, editor = 0x12000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment, objectAt = 33 * segment, namesAt = 34 * segment, workspaceAt = 35 * segment, stubAt = 37 * segment + 49152;
+// The terminal process virtual address space. One connection at segments 32–33.
+// Bytes 0–8 hold the name, 9 marks a reserved slot, 10–11 point to a second
+// slot, 15 holds the type, 16 the page count and 20 the backing address.
+const catalogue = 0x20000, editor = 0x12000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment, objectAt = 46 * segment, namesAt = 34 * segment, workspaceAt = 35 * segment, stubAt = commandStart - 4096;
 const words = [
     'HELP',
     'FILES',
@@ -41,7 +42,7 @@ const text = new TextDecoder();
 // SVC 4 unmaps Director and resumes the caller after the service instruction.
 export const directorSource = `ENTRY SVC 253
 POLL MVI BRIDGE,0
- XC TRACE(4),TRACE
+ XC TRACE(6),TRACE
  CLI OP,0
  BC 8,CALL
  XC BLOCK(32),BLOCK
@@ -52,8 +53,8 @@ RETURN CLI BRIDGE,0
  MVC NAMESOUT(18),PARAM
  CLI BLOCK+1,0
  BC 8,ENTRY
-CALL MVC TRACE(3),TRACE+1
- MVC TRACE+3(1),BLOCK+1
+CALL MVC TRACE(5),TRACE+1
+ MVC TRACE+5(1),BLOCK+1
  LD 0,BLOCK
  LD 2,BLOCK+8
  LD 4,BLOCK+16
@@ -91,7 +92,7 @@ BRIDGE DS 1C
  ORG 384
 CLEAROBJ STM 1,2,OBJREG
  L 1,OBJECT
- LA 2,256
+ LA 2,512
 ZEROOBJ XC 0(256,1),0(1)
  LA 1,256(1)
  BCT 2,ZEROOBJ
@@ -106,7 +107,7 @@ CLEARMAP STM 1,2,OBJREG
  XC 512(256,1),512(1)
  XC 768(256,1),768(1)
  L 1,BITMAP
- LA 2,32
+ LA 2,64
 ZEROMAP XC 0(256,1),0(1)
  LA 1,256(1)
  BCT 2,ZEROMAP
@@ -117,7 +118,7 @@ RECEIVE STM 1,2,NOTICE
  CLI COMPILING,1
  BC 7,ENTRY
  MVI COMPILING,0
- XC TRACE(4),TRACE
+ XC TRACE(6),TRACE
  LM 0,15,IMPREG
  BCR 15,15
  ORG 704
@@ -154,7 +155,7 @@ BUFFER DC F'16384'
 DIRECTORY DC F'${list}'
 CONNECTED DC F'${windowAt}'
 EDITOR DC F'${editor}'
-TRACE DS 4C
+ DS 4C
 OBJECT DC F'${objectAt}'
 PUBLIC DC F'${namesAt}'
 WORKSPACE DC F'${workspaceAt}'
@@ -169,9 +170,10 @@ NEXTCMD DC F'${cache}'
 CMDINDEX DC F'${cache}'
 CMDSTART DC F'${commandStart}'
 COMPILING DS F
+TRACE DS 6C
  ORG 1536
 LINE DS 768C
- ORG 3072
+ ORG 2560
 SUPERV BALR 10,0
 REL EQU *
  USING REL,10
@@ -265,6 +267,8 @@ FIND L 4,DIR
  SR 7,7
 SCAN CLI 0(4),0
  BC 7,CHECK
+ CLI 9(4),0
+ BC 7,ADV
  LR 7,4
  B ADV
 CHECK CLC PARAM(9),0(4)
@@ -278,11 +282,40 @@ ADV LA 4,24(4)
 CREATE L 4,PARAM+12
  LA 5,16
  CR 4,5
+ BC 8,ALLOC
+ LA 5,32
+ CR 4,5
  BC 7,INVALID
- LTR 6,6
- BC 7,THREE
- LTR 7,7
+ CLI OP,4
+ BC 8,ALLOC
+ CLI OP,6
+ BC 7,INVALID
+ALLOC LTR 6,6
+ BC 8,FRESH
+ LR 7,6
+FRESH LTR 7,7
  BC 8,FOUR
+ LA 5,32
+ CR 4,5
+ BC 7,READY
+ LH 1,10(7)
+ LTR 1,1
+ BC 7,READY
+ L 1,DIR
+ LA 2,${count}
+SPARE CR 1,7
+ BC 8,ANOTHER
+ CLI 0(1),0
+ BC 7,ANOTHER
+ CLI 9(1),0
+ BC 8,RESERVE
+ANOTHER LA 1,24(1)
+ BCT 2,SPARE
+ B FOUR
+RESERVE MVI 9(1),1
+ STH 1,10(7)
+READY LTR 6,6
+ BC 7,THREE
  MVC 0(9,7),PARAM
  ST 4,16(7)
  L 13,20(7)
@@ -291,7 +324,15 @@ CLEAR XC 0(256,13),0(13)
  LA 13,256(13)
  BCT 15,CLEAR
  B INVALIDATE
+RELEASE LH 7,10(6)
+ LTR 7,7
+ BCR 8,14
+ MVI 9(7),0
+ XC 10(2,6),10(6)
+ MVI 19(6),16
+ BCR 15,14
 DESTROY BAL 14,UNUSED
+ BAL 14,RELEASE
  XC 0(20,6),0(6)
  B INVALIDATE
 RENAME BAL 14,UNUSED
@@ -327,7 +368,12 @@ VALID L 5,OPEN
  L 12,20(6)
  L 13,WINDOW
  BAL 14,COPY
- LA 4,1
+ CLI 19(6),32
+ BC 7,SINGLE
+ LH 7,10(6)
+ L 12,20(7)
+ BAL 14,COPY
+SINGLE LA 4,1
  ST 4,PARAM+4
  MVC PARAM+8(1),0(8)
  MVC PARAM+9(1),15(6)
@@ -343,11 +389,20 @@ DISCON LTR 6,6
  BC 8,PUBLISH
  CLI OP,4
  BC 8,PUBLISH
+ BAL 14,RELEASE
  MVC 15(1,6),4(12)
  MVI 0(8),0
  B COMMIT
 PUBLISH L 12,OBJECT
- MVI 15(6),79
+ L 1,0(12)
+ LA 2,1
+ SLL 2,16
+ CR 1,2
+ BC 2,LARGE
+ BAL 14,RELEASE
+ B MARK
+LARGE MVI 19(6),32
+MARK MVI 15(6),79
  L 7,PUBLIC
  MVC 0(256,8),0(7)
  MVC 256(256,8),256(7)
@@ -355,7 +410,12 @@ PUBLISH L 12,OBJECT
  MVC 768(256,8),768(7)
 COMMIT L 13,20(6)
  BAL 14,COPY
- BAL 14,RESETCMD
+ LH 7,10(6)
+ LTR 7,7
+ BC 8,COMMITTED
+ L 13,20(7)
+ BAL 14,COPY
+COMMITTED BAL 14,RESETCMD
 CLOSE XC OPEN(4),OPEN
  LA 4,32
  ST 4,PARAM+4
@@ -474,7 +534,7 @@ export class Director {
         const v = new DataView(this.get(reportTo, 16).buffer);
         const n = v.getUint32(0);
         if (n === 1)
-            throw Error('File exceeds one segment');
+            throw Error('File exceeds two segments');
         if (n === 2)
             throw Error('Invalid compiler output');
         if (n > 0 && n <= 180)
@@ -544,15 +604,20 @@ export class Director {
         return this.exchange(4, name).changed;
     }
     restoreObject(name, bytes) {
-        if (bytes.length > segment)
+        if (bytes.length > 2 * segment)
             throw Error('Invalid System 4 program file');
         const size = new Uint8Array(4);
         new DataView(size.buffer).setUint32(0, bytes.length);
         this.put(loc('ACTUAL'), size);
-        const slot = new Uint8Array(segment);
+        const slot = new Uint8Array(2 * segment);
         slot.set(bytes);
         this.put(objectAt, slot);
         return this.exchange(6, name).changed;
+    }
+    compilerProgram() {
+        // A stored compiler replaces the two COMREG-only transfers with code and data.
+        const stored = new DataView(this.get(loc('RANGES') + 16, 4).buffer).getUint32(0) === origin;
+        return { imageParent: this.process, compiler: true, stored };
     }
     library(name) {
         this.exchange(5, name);
@@ -605,7 +670,7 @@ export class Director {
         };
     }
     response() {
-        for (const service of this.get(loc('TRACE'), 4))
+        for (const service of this.get(loc('TRACE'), 6))
             if (service)
                 this.note(service);
         const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
@@ -706,9 +771,13 @@ export class Director {
         try {
             const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
             if (snapshot && this.get(block + 21, 1)[0] === 79) {
-                if (size > segment)
+                if (size > 2 * segment)
                     throw Error('Invalid file length');
-                return 'O' + btoa(String.fromCharCode(...this.get(windowAt, size)));
+                const bytes = this.get(windowAt, size);
+                let binary = '';
+                for (let i = 0; i < size; i += 8192)
+                    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+                return 'O' + btoa(binary);
             }
             if (size > segment - 4)
                 throw Error('Invalid file length');

@@ -240,7 +240,7 @@ The [interpreter](src/bci.ts) imports ten routines from a [separately compiled I
 | NEW | 173 | Check that the name is available before opening the editor. |
 | LIST and EDIT | 169, 170 | Connect the file for reading, disconnect it and return the source text from the copy in segment 32. |
 | SAVE | 162, 169, 170 | Save editor text. For compiler output, check the target again with 173 before writing the object. |
-| IMP | 173, 169, 170, 240 | Prepare the input, request a compiler job, wait for its return and call SAVE on success. |
+| IMP | 173, 169, 170, 169, 170, 240 | Read the source and IMP918, request a compiler job, wait for its return and call SAVE on success. |
 | RUN | 169, 170, 241 | Read a program object, reject source files and libraries, then request execution. |
 | LOADOBJ | 169, 170 | Read an object supplying external routines for the linker. |
 | RENAME and DESTROY | 164 and 163 respectively | Check the service result and report the change or error. |
@@ -272,7 +272,7 @@ The implementation supports routine linkage, MINPERM and IOCP. External data lin
 1. BUILD scans the references of each queued module and asks Director service 242 which file exports the name. It queues each file once. LOADOBJ connects and decodes it when its turn comes. A static reference marks that file for immediate installation, even if an earlier dynamic reference put it on the queue. Missing static names and ambiguous names stop the build before a child starts.
 2. Once the queue is exhausted, BUILD assigns addresses to the eager modules and then to the deferred modules. It writes 24-byte loader records and 28-byte symbols, patches the Usercode loader template and gives each deferred module its own loaded flag. A missing dynamic reference fails only if called.
 
-Segment 37 holds the queue and loader template. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. For a child, BUILD leaves the three transfer requests for [P2](#creating-a-process). For a resident command it copies the same three ranges directly into the terminal’s address space. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
+Segment 37 holds the queue after the 16 KiB map. The loader template lives at X3F000, just below the resident command area. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. For a child, BUILD leaves the three transfer requests for [P2](#creating-a-process). For a resident command it copies the same three ranges directly into the terminal’s address space. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
 
 A [regression test](test.mjs) uses two libraries that import each other. The main program declares ALPHA dynamic and BETA static. BETA also declares ALPHA static. The test counts three file connections including the main program and checks that the loader copies no code after entering MAIN. It repeats the command from the cache without opening another file.
 
@@ -293,23 +293,27 @@ The [service call diagram, Z3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/arch
 | Documented service | Reconstructed operation |
 | --- | --- |
 | [162 CREATE, 163 DESTROY, 164 RENAME](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=64) | Allocate or clear a directory entry. Check for duplicate names and reject removal or renaming of a connected file. |
-| [169 CONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) | Copy one file to segment 32 in unshared mode 2 for reading or 3 for reading and writing. |
+| [169 CONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) | Copy one file into segments 32–33 in unshared mode 2 for reading or 3 for reading and writing. |
 | [170 DISCONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=68) | Copy changes back for mode 3 and release the connection. |
 | [173 GET FILE NAMES](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70) | Return a count and a list of 20-byte records containing names and page counts. |
 
-Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. Segments 48–127 hold the backing copies. The connection window uses a copy on connect and disconnect. This model omits shared access, ownership transfer, variable file lengths and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
+Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. Segments 48–127 hold the backing copies. A source file or program of up to 65,536 bytes occupies one slot. A larger program occupies two slots, up to 131,072 bytes including linkage. CREATE reserves the second slot before changing a file. Byte 9 marks the reserved slot and the halfword at offset 10 of the named entry points to it. The slots can be anywhere in the volume. CONNECT copies them into consecutive segments. DISCONNECT writes both back on an update. Replacing the file with a smaller one or destroying it releases the extra slot. This model omits shared access, ownership transfer, arbitrary page allocation and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
 
 ### Compiling a saved file
 
-The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into segment 32. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input in segment 38. It sets up three transfers for P2. They carry the source file with its 24-byte header, the options at COMREG(27) and the file address at COMREG(46).
+The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into segment 32. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input in segment 38. The first transfer carries the source file with its 24-byte header. The other two depend on the volume.
 
-Service 240 requests a compiler process. WAITIMP at decimal 768 saves the terminal’s registers and issues SVC 253. The call to IMP stays on its stack. TypeScript supplies the initial IMP 9/18 and MINPERM image, requests admission, runs the emulator and models the transfer devices.
+New volumes start with a copy of the self-compiled IMP 9/18 image saved through PACKOBJ. The IMP command looks up `IMP918` in the directory returned by service 173. If present, the command connects and disconnects this file, then calls UNPACK and [PREPCODE](src/compiler-port.ts). PREPCODE relocates the copy in the connection window, resolves the five runtime names and sets COMREG(27) and COMREG(46). P2 transfers 109,264 bytes of code and shared symbols to address 2,000,000 and 3,264 bytes of globals, private symbols, padding and COMREG to address 24,576. The child starts with MINPERM and an empty compiler area. The file on the volume retains its original relocations.
+
+If the name is absent, the host loads the bundled compiler and P2 transfers just the two COMREG words after the source. This keeps older volumes usable. A file named `IMP918` that fails validation stops the command before service 240.
+
+Service 240 requests a compiler process. WAITIMP at decimal 768 saves the terminal’s registers and issues SVC 253. The call to IMP stays on its stack. TypeScript supplies the MINPERM runtime, requests admission, runs the emulator and models the transfer devices.
 
 On return from MINPERM at address 40, the compiler child branches to [Usercode at decimal 3500](src/compiler-port.ts). This routine checks COMREG(24) and the LPUT close flag. It collects the statement count from COMREG(47), the padded section lengths, the section bytes and the 24-byte link records. On a compiler error it returns up to 180 bytes from the end of the listing.
 
 The child issues SVC 2 with its outcome in register 0 and the return length in register 1. Before releasing the child, P2 reads those registers and uses local device 295 to transfer the result in blocks of up to 4 KiB. The 16-byte report arrives just before segment 35, so PACKOBJ can read the workspace at its usual address. These addresses, the exit routine and device 295 are reconstructions.
 
-RECEIVE restores the saved registers. Execution continues inside the original IMP command, which calls SAVE only for a successful child. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segment 33 and writes its length last. If it would exceed 65,536 bytes, SAVE stops before CREATE. Before CREATE, UNPACK checks the finished file and builds the export list in segment 34. On disconnect Director copies the file into its backing store and publishes the names.
+RECEIVE restores the saved registers. Execution continues inside the original IMP command, which calls SAVE only for a successful child. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segments 46–47 and writes its length last. If it would exceed 131,072 bytes, SAVE stops before CREATE. Before CREATE, UNPACK checks the finished file and builds the export list in segment 34. On disconnect Director copies the file into its backing store and publishes the names.
 
 `RUN TESTOBJ` calls UNPACK on the file in segment 32. Only a successful decode allows RUN to request service 241. The host then re-enters the interpreter at [BUILD](#building-the-loader-tables) while the main program and its decoded records are still in memory. LOADOBJ calls the same UNPACK routine for each library. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
 
@@ -340,7 +344,7 @@ The following details are reconstructions. There is no surviving binary in the t
 
 ### Reading a program file
 
-[UNPACK](src/program-file.ts) runs in the terminal process. It checks the header, section sizes and record bounds before following offsets. A Usercode routine at decimal 448 clears the export buffer and an 8 KiB map in segment 37. Each map byte represents eight file bytes. Marking each occupied span catches cycles and overlapping records, including overlaps between different lists.
+[UNPACK](src/program-file.ts) runs in the terminal process. It checks the header, section sizes and record bounds before following offsets. A Usercode routine at decimal 448 clears the export buffer and a 16 KiB map in segment 37. Each map byte represents eight file bytes. Marking each occupied span catches cycles and overlapping records, including overlaps between different lists.
 
 The reader returns four address and length pairs for code, globals, shared symbols and private symbols. A byte count at workspace offset 32 gives the length of the flat 24-byte records starting at offset 40. BUILD reads these records backwards to undo insertion order within each chain. A TypeScript inspection helper exposes the decoded sections and records to the round-trip tests.
 
@@ -350,7 +354,9 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 91 evictions and 126 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 92 evictions and 128 page faults. All five compiler sections and 87 link records matched.
+
+The verification then saves that build as `IMP918`, reads back its sections and checks that IMP selected the stored compiler. The new compiler compiles a three-statement program. RUN loads the resulting file and the test checks its output against `Rebuilt IMP`. The host still reads the 9,420-line compiler source and installs the build on the volume.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

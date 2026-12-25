@@ -1,7 +1,7 @@
-import { reportAt, reportTo } from './compiler-port.js?v=b7a6416a9f0d';
+import { reportAt, reportTo } from './compiler-port.js?v=289e71431e7f';
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=391d033e1c62';
+import { supervisor } from './paged-imp.js?v=3bd74b56c9fb';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.

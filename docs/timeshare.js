@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=b7a6416a9f0d';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=68390351ad45';
-import { programMemory, supervisor } from './paged-imp.js?v=391d033e1c62';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=289e71431e7f';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=dba2e864587e';
+import { programMemory, supervisor } from './paged-imp.js?v=3bd74b56c9fb';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=f85b4959758a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
 import { processDisc } from './process.js?v=45a1c01c2878';
-import { commandStart, loader } from './linkage.js?v=20a1e85f495c';
+import { commandStart, loader } from './linkage.js?v=213fb5ea77ce';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=e1e3847368a7';
+import { queue, queueBase, records, stride, q } from './runq.js?v=4fbf934e6297';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -52,7 +52,8 @@ export class Process {
         if (input.length > 512 || /[^\x00-\x7f]/.test(input))
             throw Error('Input must be up to 512 ASCII characters');
         this.rebuild = source instanceof Uint8Array;
-        this.guestCompiler = typeof source === 'object' && 'imageParent' in source && !!source.compiler;
+        const guest = typeof source === 'object' && 'imageParent' in source ? source : undefined;
+        this.guestCompiler = !!guest?.compiler;
         this.resident = typeof source === 'object' && 'space' in source;
         if (typeof source === 'object' && 'space' in source) {
             this.memory = source.space;
@@ -60,7 +61,7 @@ export class Process {
             return;
         }
         if (this.guestCompiler) {
-            this.compiler = compilerTask();
+            this.compiler = compilerTask(undefined, guest?.stored);
             this.memory = this.compiler.memory;
         }
         else if (typeof source === 'object' && 'imageParent' in source) {

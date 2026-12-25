@@ -14,7 +14,7 @@ const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt
   supervisor;
 const pageSize = 4096,
   firstFrame = 9;
-type GuestProgram = { imageParent: Process; compiler?: boolean };
+type GuestProgram = { imageParent: Process; compiler?: boolean; stored?: boolean };
 type ResidentImage = { space: Uint8Array; services: Uint8Array };
 export const outcomes = ['finished', 'failed', 'cancelled'] as const;
 type Outcome = (typeof outcomes)[number];
@@ -65,7 +65,8 @@ export class Process {
     if (input.length > 512 || /[^\x00-\x7f]/.test(input))
       throw Error('Input must be up to 512 ASCII characters');
     this.rebuild = source instanceof Uint8Array;
-    this.guestCompiler = typeof source === 'object' && 'imageParent' in source && !!source.compiler;
+    const guest = typeof source === 'object' && 'imageParent' in source ? source : undefined;
+    this.guestCompiler = !!guest?.compiler;
 
     this.resident = typeof source === 'object' && 'space' in source;
     if (typeof source === 'object' && 'space' in source) {
@@ -74,7 +75,7 @@ export class Process {
       return;
     }
     if (this.guestCompiler) {
-      this.compiler = compilerTask();
+      this.compiler = compilerTask(undefined, guest?.stored);
       this.memory = this.compiler.memory;
     } else if (typeof source === 'object' && 'imageParent' in source) {
       this.missingEntry = origin + loader.symbols.get('MISSING')!;

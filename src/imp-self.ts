@@ -22,6 +22,9 @@ import {
 import { assemble } from './usercode.js';
 
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
+export function compilerSeed() {
+  return structuredClone(compiler);
+}
 const low = unpack(image.low),
   perm = unpack(image.perm);
 const listing = 6000000;
@@ -126,12 +129,12 @@ function prepareCompiler(
 
 // Prepare and read the same virtual image used by the flat loader. The
 // scheduler runs the instructions and writes dirty frames back before readout.
-export function compilerTask(source?: string | Uint8Array) {
+export function compilerTask(source?: string | Uint8Array, stored = false) {
   const rebuild = source instanceof Uint8Array;
   const size = rebuild ? 2000000 : 131072;
   const { cpu, v } = prepareCompiler(
     typeof source === 'string' ? sourceBytes(source) : source,
-    compiler,
+    stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler,
     size,
     rebuild ? 0x81007e : 0x81007c,
   );

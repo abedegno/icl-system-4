@@ -1140,16 +1140,16 @@ test('LSP and SSP use word counts and transfer a range through a base register',
   assert.deepEqual([...obj.bytes.slice(0,12)],[0xd8,1,0,96,0x90,0,0xd0,1,0,96,0x90,8]);
   const cpu=new StateMachine(obj);
   const v=new DataView(cpu.memory.buffer);
-  cpu.regs[9]=256;
-  v.setUint32(256,0xffeeddcc);
-  v.setUint32(260,0x12345678);
+  cpu.regs[9]=1280;
+  v.setUint32(1280,0xffeeddcc);
+  v.setUint32(1284,0x12345678);
   cpu.cc=2;
   cpu.step();
   assert.equal(cpu.bank(1)[0]>>>0,0xffeeddcc);
   cpu.step();
   cpu.step();
-  assert.equal(v.getBigUint64(264),0xffeeddcc12345678n);
-  assert.equal(v.getUint32(272),0x12345678);
+  assert.equal(v.getBigUint64(1288),0xffeeddcc12345678n);
+  assert.equal(v.getUint32(1296),0x12345678);
   assert.equal(cpu.cc,2);
   const bad=new StateMachine(assemble(' SSP 96(1),257'));
   bad.regs[8]=flags.address;
@@ -2474,41 +2474,41 @@ test('1971 Director name slots and file information cross the P3 gate',()=>{
 
 // PS 4.10.70 §§19.2.2.3–5, D.2.5–6.
 test('4/75 associative cell sampling preserves invalid words and rotates LRU first',()=>{
-  const cpu=new StateMachine(assemble(` LSP 128(8),256
- SSP 255(1),300
- LSP 384(2),320
- SSP 128(9),352`),65536);
+  const cpu=new StateMachine(assemble(` LSP 128(8),1280
+ SSP 255(1),1324
+ LSP 384(2),1344
+ SSP 128(9),1376`),65536);
   const v=new DataView(cpu.memory.buffer);
   cpu.scratch[0]=512;
   v.setUint32(512,768);
-  for(let i=0;i<8;i++) v.setUint32(256+4*i,0xffffffff);
-  v.setUint32(320,0xff001005);
-  v.setUint32(324,0x002006);
+  for(let i=0;i<8;i++) v.setUint32(1280+4*i,0xffffffff);
+  v.setUint32(1344,0xff001005);
+  v.setUint32(1348,0x002006);
   cpu.step();
   cpu.step();
-  assert.equal(v.getUint32(300),0xffffff);
+  assert.equal(v.getUint32(1324),0xffffff);
   assert.equal(cpu.paging.cache.size,0);
   cpu.step();
   assert.equal(cpu.paging.translate(0x1abc),0x5abc);
   cpu.step();
-  assert.deepEqual(Array.from({length:9},(_,i)=>v.getUint32(352+i*4)),
+  assert.deepEqual(Array.from({length:9},(_,i)=>v.getUint32(1376+i*4)),
     [...Array(6).fill(0xffffff),0x2006,0x1005,0xffffff]);
   assert.throws(()=>cpu.paging.translate(0x1abc),/Page absent/);
 });
 
 test('4/75 scratchpad crosses 127, wraps 255, skips holes and aliases FPRs',()=>{
-  const cpu=new StateMachine(assemble(` LSP 127(2),256
- LSP 255(2),264
- LSP 112(2),272
- SSP 112(2),280
- SSP 127(1),288`),65536);
+  const cpu=new StateMachine(assemble(` LSP 127(2),1280
+ LSP 255(2),1288
+ LSP 112(2),1296
+ SSP 112(2),1304
+ SSP 127(1),1312`),65536);
   const v=new DataView(cpu.memory.buffer);
-  v.setUint32(256,42);
-  v.setUint32(260,0x1005);
-  v.setUint32(264,0x2006);
-  v.setUint32(268,0x03000100);
-  v.setBigUint64(272,0x8899aabbccddeeffn);
-  v.setUint32(288,42);
+  v.setUint32(1280,42);
+  v.setUint32(1284,0x1005);
+  v.setUint32(1288,0x2006);
+  v.setUint32(1292,0x03000100);
+  v.setBigUint64(1296,0x8899aabbccddeeffn);
+  v.setUint32(1312,42);
   cpu.step();
   cpu.step();
   assert.equal(cpu.bank(4)[0],0x03000100);
@@ -2519,8 +2519,8 @@ test('4/75 scratchpad crosses 127, wraps 255, skips holes and aliases FPRs',()=>
   cpu.fp[0]=0xfedcba9876543210n;
   cpu.step();
   cpu.step();
-  assert.equal(v.getBigUint64(280),cpu.fp[0]);
-  assert.equal(v.getUint32(288),0);
+  assert.equal(v.getBigUint64(1304),cpu.fp[0]);
+  assert.equal(v.getUint32(1312),0);
 });
 
 test('4/75 low operands bypass paging through byte 71, including when EX fetches low code',()=>{
@@ -2702,4 +2702,259 @@ test('4/75 time sharing keeps low process operands clear of the physical channel
   assert.deepEqual(faults,[0x13000,0x10000]);
   assert.equal(cpu.bank(1)[7]&255,0x5a);
   assert.equal(cpu.memory[1],0xa5);
+});
+
+import { Store, check, channelFlag } from './docs/store.js';
+import { readChain, startChain } from './docs/ipl.js';
+
+test('4/75 SSK and ISK preserve CC, address individual blocks and expose read/write markers',()=>{
+  const code=assemble(' SSK 4,5\n L 2,0(5)\n ISK 6,5\n ST 2,4(5)\n ISK 6,5\n SSK 4,5\n ISK 6,5');
+  assert.deepEqual([...code.bytes.slice(0,2)],[8,0x45]);
+  const cpu=new StateMachine(code);
+  cpu.cc=2;
+  cpu.regs[4]=0x123456a3;
+  cpu.regs[5]=0x12000800;
+  cpu.regs[6]=0x812345ff;
+  cpu.step();
+  assert.equal(cpu.store.storageKey(2048),0xa0);
+  assert.equal(cpu.store.storageKey(2560),0);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.regs[6]>>>0,0x812345a4);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.regs[6]>>>0,0x812345ac);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.regs[6]>>>0,0x812345a0);
+  assert.equal(cpu.cc,2);
+});
+
+test('4/75 RKC groups eight consecutive keys from a non-page boundary and ISK ORs them',()=>{
+  const cpu=new StateMachine(assemble(' PC 16,4\n ORG 32\n SSK 1,2\n ISK 3,2'),16384);
+  cpu.regs[5]=0x100;
+  cpu.regs[6]=32;
+  cpu.bank(2).set([0x21,1536,0x12340000],1);
+  cpu.step();
+  cpu.step();
+  for(let i=0;i<8;i++)assert.equal(cpu.store.storageKey(1536+i*512),32);
+  assert.equal(cpu.store.storageKey(1024),0);
+  assert.equal(cpu.store.storageKey(5632),0);
+  cpu.store.storageKey(5120,false,0x44);
+  cpu.step();
+  assert.equal(cpu.regs[3],0x12340064);
+  assert.equal(cpu.store.storageKey(5120),0x44);
+  cpu.store.storageKey(1540,false,0x90);
+  assert.ok(cpu.store.allow(1536,2));
+  assert.ok(!cpu.store.allow(1540,2));
+});
+
+test('4/75 SSK and ISK trap before accessing keys in nonprivileged mode',()=>{
+  for(const ins of ['SSK','ISK']){
+    const cpu=new StateMachine(assemble(' PC 16,6\n ORG 32\n '+ins+' 1,2'));
+    cpu.regs.set([flags.privileged,0x400,32]);
+    cpu.bank(1).set([0x90,2048],1);
+    cpu.step();
+    cpu.step();
+    assert.equal(cpu.interruptWeight,84);
+    assert.equal(cpu.store.storageKey(2048),0);
+    assert.equal(cpu.bank(1)[1],0x90);
+  }
+});
+
+test('4/75 protection checks physical frames after translation, even on cached hits',()=>{
+  for(const [key,tag,ok] of [[2,3,false],[0,3,true],[2,0,true],[2,2,true]]){
+    const {cpu,map,view}=pagingFixture();
+    map(0,6);
+    map(1,8);
+    cpu.memory.set(assemble(' L 1,0(3)\n ST 2,4(3)').bytes,0x6000);
+    cpu.regs[0]=flags.address;
+    cpu.regs[1]|=key<<24;
+    cpu.bank(1).set([77,4096],2);
+    view.setUint32(0x8000,1234);
+    cpu.store.storageKey(0x8000,false,tag<<4);
+    cpu.step();
+    cpu.step();
+    assert.equal(cpu.regs[1],1234);
+    cpu.scratch[0x21]=0;
+    cpu.step();
+    assert.equal(cpu.interruptWeight,ok?undefined:92);
+    assert.equal(view.getUint32(0x8004),ok?77:0);
+    assert.equal(cpu.store.storageKey(0x8000),(tag<<4)|(ok?12:4));
+    if(!ok)assert.equal(cpu.scratch[0x22]>>>0,0x80000008);
+  }
+});
+
+test('4/75 reserved areas block CPU and channel writes independently of key zero',()=>{
+  for(const end of [1024,2048,4096,8192]){
+    const s=new Store(new Uint8Array(16384),end);
+    assert.ok(s.allow(95,0));
+    assert.ok(!s.allow(95,0,true));
+    assert.ok(!s.allow(96,0));
+    assert.ok(!s.allow(end-1,0));
+    assert.ok(s.allow(end,0,true));
+    assert.throws(()=>s.storageKey(96,false,0),/reservation/);
+  }
+  const cpu=new StateMachine(assemble(' ST 7,96'));
+  cpu.regs[8]=flags.address;
+  cpu.regs[7]=-1;
+  cpu.step();
+  assert.equal(cpu.interruptWeight,92);
+  assert.equal(cpu.memory[96],0);
+});
+
+test('4/75 masked main and scratch parity faults accumulate until machine check enters P4',()=>{
+  const cpu=new StateMachine(assemble(' L 4,2048\n LR 5,7\n LR 6,6'));
+  cpu.regs[4]=42;
+  cpu.regs[7]=99;
+  cpu.scratch[14]=128;
+  cpu.store.injectParity(2050);
+  cpu.injectScratchParity(0x27);
+  cpu.step();
+  assert.equal(cpu.regs[4],42);
+  assert.equal(cpu.scratch[0x23],flags.machine);
+  cpu.step();
+  assert.equal(cpu.regs[5],0);
+  assert.equal(cpu.scratch[13],0);
+  cpu.regs[8]=flags.machine;
+  cpu.step();
+  assert.equal(cpu.state,4);
+  assert.equal(cpu.pc,128);
+  assert.equal(cpu.regs[15],4);
+  assert.equal(cpu.scratch[13]>>>0,0xb0000000);
+  assert.equal(cpu.scratch[0x23],0);
+  cpu.store.deposit(2050,0);
+  assert.doesNotThrow(()=>cpu.store.read(2048));
+});
+
+test('4/75 parity on table walk takes machine check instead of page turn',()=>{
+  const {cpu,map}=pagingFixture();
+  map(0,6);
+  cpu.regs[0]=flags.machine;
+  cpu.scratch[14]=128;
+  cpu.store.injectParity(512);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.state,4);
+  assert.equal(cpu.pageFault,undefined);
+  assert.equal(cpu.interruptWeight,4);
+  assert.equal(cpu.scratch[13]>>>0,0xe0000000);
+});
+
+test('4/75 channel takes CAW key once, stops at first blocked block and reports residual',()=>{
+  const cpu=processMachine(),s=cpu.store;
+  s.putWord(72,0x30000800);
+  s.putWord(2048,0x050009fe);
+  s.putWord(2052,4);
+  s.storageKey(2048,false,0x30);
+  s.storageKey(2560,false,0x40);
+  const {at,key}=startChain(cpu);
+  s.putWord(72,0);
+  assert.throws(()=>[...readChain(cpu,[Uint8Array.of(1,2,3,4)],0x120,at,key)],/protection/);
+  assert.deepEqual([...cpu.memory.slice(2558,2562)],[1,2,0,0]);
+  assert.equal(s.view.getBigUint64(88),0x2000080848110002n);
+  assert.equal(s.storageKey(2048),0x3c);
+  assert.equal(s.storageKey(2560),0x40);
+});
+
+test('4/75 CAW and CCW parity cause control check, data parity substitutes FF and inhibits chaining',()=>{
+  const cpu=processMachine(),s=cpu.store;
+  s.putWord(72,2048);
+  s.putWord(2048,0x05000c00);
+  s.putWord(2052,0x40000004);
+  for(const a of [73,2048,2055]){
+    s.injectParity(a);
+    assert.equal(startChain(cpu),undefined);
+    assert.equal(cpu.memory[93],check.control);
+    s.deposit(a,cpu.memory[a]);
+  }
+  const record=Uint8Array.of(4,5,6,7);
+  assert.throws(()=>[...readChain(cpu,[record],0x120,2048,0,false,[new Set([1])])],/data check/);
+  assert.deepEqual([...cpu.memory.slice(3072,3076)],[4,255,6,7]);
+  assert.equal(cpu.memory[93],9);
+  assert.equal(s.view.getUint16(94),0);
+  s.injectParity(3074);
+  const data=new Uint8Array(4);
+  assert.equal(s.transfer({selector:0x120,address:3072,data,direction:'out'}).error,check.data);
+  assert.deepEqual([...data],[4,255,6,7]);
+  assert.equal(cpu.scratch[0x23],0);
+});
+
+test('4/75 arbitration separates wiring priority, channel number and CPU conflicts',()=>{
+  const cpu=new StateMachine(assemble(' LR 7,7\n LR 7,7')),s=cpu.store;
+  const issue=(selector,accessway,address)=>{
+    s.route(selector,{accessway,rank:0,trunk:0,device:0});
+    return s.issue({selector,address,direction:'in',data:Uint8Array.of(selector&255)});
+  };
+  const low=issue(0x120,2,2048),high=issue(0x342,0,2056),other=issue(0x253,3,2052);
+  assert.equal(s.grant(2048),false);
+  assert.ok(high.done&&!low.done&&!other.done);
+  assert.equal(s.grant(0x40000),true);
+  assert.ok(other.done&&low.done);
+  assert.equal(s.overlaps,1);
+  assert.equal(s.stalls,1);
+  cpu.regs[8]=channelFlag(1)|channelFlag(2)|channelFlag(3);
+  cpu.step();
+  assert.equal(cpu.interruptWeight,12);
+  assert.equal(cpu.memory[88],0x20);
+  assert.equal(cpu.regs[3],channelFlag(2)|channelFlag(3));
+  cpu.step();
+  assert.equal(cpu.interruptWeight,16);
+  assert.equal(cpu.memory[88],0x53);
+});
+
+test('4/75 same-channel completions follow trunk priority and reassert the flag',()=>{
+  const cpu=new StateMachine(assemble(' LR 7,7\n LR 7,7')),s=cpu.store;
+  for(const t of [2,1]){
+    const selector=0x210+t;
+    s.route(selector,{accessway:0,rank:1,trunk:t,device:0});
+    s.issue({selector,address:2048,direction:'in',data:Uint8Array.of(t)});
+  }
+  cpu.regs[8]=flags.channel2;
+  cpu.step();
+  assert.equal(cpu.memory[88],0x11);
+  assert.equal(cpu.regs[3],flags.channel2);
+  assert.equal(cpu.memory[2048],2);
+  cpu.step();
+  assert.equal(cpu.memory[88],0x12);
+  assert.equal(cpu.regs[3],0);
+});
+
+import { diagnosticMachine, diagnostics } from './docs/store-demo.js';
+test('4/75 panel exercises real P1 protection, P4 parity and reversed interrupt order',()=>{
+  const cpu=diagnosticMachine(),weights=[];
+  for(const event of diagnostics(cpu)){
+    if(event.transition&&cpu.interruptWeight!==undefined)weights.push(cpu.interruptWeight);
+  }
+  assert.deepEqual(weights,[92,4,12,20]);
+  assert.equal(cpu.store.view.getUint32(2048),17);
+  assert.equal(cpu.memory[88],0x23);
+  assert.equal(cpu.state,1);
+  assert.ok(cpu.done);
+});
+
+test('4/75 scratchpad parity covers both halves of an FP register and a load repairs them',()=>{
+  const cpu=new StateMachine(assemble(' LDR 2,0\n LD 0,2048\n LDR 2,0'));
+  cpu.injectScratchParity(0x71);
+  cpu.fp[1]=99n;
+  cpu.step();
+  assert.equal(cpu.scratch[0x23],flags.machine);
+  assert.equal(cpu.fp[1],99n);
+  cpu.scratch[0x23]=0;
+  cpu.store.view.setBigUint64(2048,0x4100000000000001n);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.scratch[0x23],0);
+  assert.equal(cpu.fp[1],0x4100000000000001n);
+});
+
+test('4/75 four accesses need two modules and opposite words on each side',()=>{
+  const s=new Store(new Uint8Array(524288));
+  for(const address of [0x40000,0]){
+    for(const channel of [0,1])
+      s.issue({selector:channel<<8,address:2048+channel*4,direction:'in',data:new Uint8Array(4)});
+    assert.equal(s.window(address,address+4),address?2:0);
+  }
+  assert.equal(s.window(0,8),1);
+  assert.equal(s.overlaps,2);
 });

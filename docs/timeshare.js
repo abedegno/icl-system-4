@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=fd1878534775';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=09453bb7e5dd';
-import { programMemory, supervisor } from './paged-imp.js?v=1b60b44434b6';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=1182ec1e6576';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=b2fc061b95dd';
+import { programMemory, supervisor } from './paged-imp.js?v=855cda2aa064';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
-import { flags, StateMachine } from './states.js?v=a21fa7f71e67';
-import { coldBoot } from './reloader.js?v=57368bf94353';
-import { processDisc } from './process.js?v=acc63db2ddf3';
-import { commandStart, loader } from './linkage.js?v=0a38406b2210';
-import { base, origin } from './imp-object.js?v=7089b19733bb';
+import { flags, StateMachine } from './states.js?v=ed8c75392e80';
+import { coldBoot } from './reloader.js?v=035bfa149590';
+import { processDisc } from './process.js?v=6003fcfb5f20';
+import { commandStart, loader } from './linkage.js?v=73ab1558e4a8';
+import { base, origin } from './imp-object.js?v=28ed70b6e809';
 import { frameMap, statsOffset, staging, userBase } from './core.js?v=78a0ab083d37';
-import { queue, queueBase, records, stride, q } from './runq.js?v=7759c4f3d839';
+import { queue, queueBase, records, stride, q } from './runq.js?v=db9c3c3fdb38';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -240,12 +240,19 @@ export class TimeShare {
                 const data = this.storage ? this.storage.take(job) : job.memory.subarray(at, at + pageSize);
                 if (!data)
                     return 3;
-                cpu.memory.set(data, staging);
+                if (cpu.store.transfer({ selector, address: staging, data, direction: 'in' }).error)
+                    return 1;
             }
-            else if (this.storage)
-                this.storage.write(job, at, cpu.memory.subarray(staging, staging + pageSize));
-            else
-                job.memory.set(cpu.memory.subarray(staging, staging + pageSize), at);
+            else {
+                const data = new Uint8Array(pageSize);
+                const result = cpu.store.transfer({ selector, address: staging, data, direction: 'out' });
+                if (result.error)
+                    return 1;
+                if (this.storage)
+                    this.storage.write(job, at, data);
+                else
+                    job.memory.set(data, at);
+            }
             return 0;
         };
         this.log('System loaded · ' + capacity + ' pageable frames');

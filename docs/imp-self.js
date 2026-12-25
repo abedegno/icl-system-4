@@ -1,10 +1,10 @@
 import { systemCode } from './system-code.js?v=152966fcffe6';
-import { compilerExit } from './compiler-port.js?v=fd1878534775';
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=f0f588ef94a3';
-import { Machine } from './machine.js?v=fcd43077ca7d';
+import { compilerExit } from './compiler-port.js?v=1182ec1e6576';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=4c34e09569d1';
+import { Machine } from './machine.js?v=a44940bd140a';
 import { image } from './imp-self-image.js?v=b28553dd7417';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=7089b19733bb';
-import { assemble } from './usercode.js?v=6497d6b2d27c';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=28ed70b6e809';
+import { assemble } from './usercode.js?v=3aef9db61412';
 // The terminal gets its compiler and runtime from the guest volume.
 // Decode the flat images only for the standalone tools and the offline build.
 let flat;

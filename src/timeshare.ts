@@ -255,10 +255,14 @@ export class TimeShare {
       if (selector === 289) {
         const data = this.storage ? this.storage.take(job) : job.memory.subarray(at, at + pageSize);
         if (!data) return 3;
-        cpu.memory.set(data, staging);
-      } else if (this.storage)
-        this.storage.write(job, at, cpu.memory.subarray(staging, staging + pageSize));
-      else job.memory.set(cpu.memory.subarray(staging, staging + pageSize), at);
+        if (cpu.store.transfer({ selector, address: staging, data, direction: 'in' }).error) return 1;
+      } else {
+        const data = new Uint8Array(pageSize);
+        const result = cpu.store.transfer({ selector, address: staging, data, direction: 'out' });
+        if (result.error) return 1;
+        if (this.storage) this.storage.write(job, at, data);
+        else job.memory.set(data, at);
+      }
       return 0;
     };
     this.log('System loaded · ' + capacity + ' pageable frames');

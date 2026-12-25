@@ -1,5 +1,6 @@
-import { hex } from './machine.js?v=fcd43077ca7d';
-import { assemble } from './usercode.js?v=6497d6b2d27c';
+import { check } from './store.js?v=36a061b5a4d9';
+import { hex } from './machine.js?v=a44940bd140a';
+import { assemble } from './usercode.js?v=3aef9db61412';
 // PS 4.10.70 §§6.2, 6.4, 7.2. Input is the ordered data fields after
 // index on cylinder 0, head 0. No host file access or physical track parsing.
 export const caw = 72, csw = 88;
@@ -36,9 +37,9 @@ export function* initialLoad(cpu, records, selector) {
     const store = new DataView(cpu.memory.buffer);
     cpu.resetForLoad();
     yield { title: 'System reset', detail: 'Processor state 3. The channel and processor are idle.' };
-    store.setUint32(caw, 0);
-    store.setUint32(0, 0x05000000);
-    store.setUint32(4, 0x40000018);
+    cpu.store.putWord(caw, 0);
+    cpu.store.putWord(0, 0x05000000);
+    cpu.store.putWord(4, 0x40000018);
     yield {
         title: 'Load device ' + hex(selector, 3),
         detail: 'Channel ' +
@@ -47,7 +48,7 @@ export function* initialLoad(cpu, records, selector) {
             hex(selector & 255) +
             '. The channel address word points to 000000.',
     };
-    yield* readChain(cpu, records, selector, 0);
+    yield* readChain(cpu, records, selector, 0, 0, true);
     const pc = store.getUint32(0), isr = store.getUint32(4);
     if (isr !== 0)
         throw Error('This experiment requires a zero interrupt status word');
@@ -60,10 +61,35 @@ export function* initialLoad(cpu, records, selector) {
     };
     return cpu.pc;
 }
+// SDV latches the CAW. On CC1 only the low word of the CSW changes.
+export function startChain(cpu) {
+    const word = cpu.store.controlWord(caw);
+    const at = (word ?? 0) & 0xffffff;
+    let error = 0;
+    if (word === undefined)
+        error = check.control;
+    else if (at % 8 || at + 8 > cpu.memory.length)
+        error = check.program;
+    else if (cpu.store.controlWord(at) === undefined || cpu.store.controlWord(at + 4) === undefined)
+        error = check.control;
+    if (error) {
+        cpu.store.putWord(csw + 4, error << 16);
+        return;
+    }
+    return { at, key: word >>> 28 };
+}
 // Each chain starts with Read IPL to position at index, followed by Read Data.
-export function* readChain(cpu, records, selector, at) {
+export function* readChain(cpu, records, selector, at, key = 0, ipl = false, badInput = []) {
     const store = new DataView(cpu.memory.buffer);
     for (let i = 0;; i++) {
+        if (at < 0 || at % 8 || at + 8 > cpu.memory.length) {
+            cpu.store.status(selector, at, check.program, 0);
+            throw Error('Invalid channel command address');
+        }
+        if (cpu.store.controlWord(at) === undefined || cpu.store.controlWord(at + 4) === undefined) {
+            cpu.store.status(selector, at, check.control, 0);
+            throw Error('Channel control check');
+        }
         const { command, target, count, chain } = decodeCommand(store, at);
         if (command !== (i === 0 ? 0x05 : 0xa5))
             throw Error('Unsupported disc command ' + hex(command) + ' at ' + hex(at, 6));
@@ -72,10 +98,24 @@ export function* readChain(cpu, records, selector, at) {
             throw Error('Missing data record ' + (i + 1));
         if (data.length !== count)
             throw Error('Record ' + (i + 1) + ' requires ' + count + ' bytes, received ' + data.length);
-        if (target + count > cpu.memory.length)
-            throw Error('Channel transfer exceeds core');
-        // Fetch the entire command before transferring. The first read overwrites itself.
-        cpu.memory.set(data, target);
+        // Fetch both command words before the first read overwrites itself.
+        const result = cpu.store.transfer({
+            selector,
+            address: target,
+            data,
+            direction: 'in',
+            key,
+            ipl: ipl && i === 0,
+            badInput: badInput[i],
+        });
+        if (result.error) {
+            cpu.store.status(selector, at + 8, result.error, count - result.count);
+            if (result.error & check.program)
+                throw Error('Channel transfer exceeds available store');
+            if (result.error & check.protection)
+                throw Error('Channel protection check');
+            throw Error('Channel data check');
+        }
         yield {
             title: i === 0 ? 'Read IPL · 05' : 'Read data · A5',
             detail: 'CCW ' +
@@ -93,9 +133,7 @@ export function* readChain(cpu, records, selector, at) {
         if (!chain)
             break;
     }
-    // Success path only. Device number, next command, TIP + DE, CTI, zero residual.
-    store.setUint32(csw, ((selector & 255) << 24) | at);
-    store.setUint32(csw + 4, 0x48010000);
+    cpu.store.status(selector, at, 0, 0);
     yield {
         title: 'Channel complete',
         detail: 'The channel status word at 000058 reports device end and channel termination.',

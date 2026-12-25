@@ -2,6 +2,8 @@
 type Operation = { code: number; format: number };
 const formats: Record<number, Record<string, number>> = {
   0: {
+    SSK: 0x08,
+    ISK: 0x09,
     LPR: 0x10,
     LTDR: 0x22,
     LDR: 0x28,

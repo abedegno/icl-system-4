@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · Initial program load</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="ipl-panel.js?v=6ef0bd092d5a"></script>
+  <script type="module" src="ipl-panel.js?v=f791b04a7c61"></script>
   <header>
     <a href="./">ICL System 4</a><span>OPERATOR PANEL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -22,7 +22,12 @@
         ><a href="ipl.html" aria-current="page">IPL</a>
       <a href="paged.html">Paged IMP</a><a href="console.html">Console</a><a href="terminal.html">Terminal</a></nav>
     </div>
-    <p>
+    <p id="intro" hidden>
+      Step through a protected write, a parity fault and two competing channels.
+      <strong>Next switch</strong> runs to the next change of processor state.
+      <a href="https://github.com/abedegno/icl-system-4/blob/main/STORE.md">Hardware notes ↗</a>
+    </p>
+    <p id="boot-intro">
       Restart one saved test process. Use <strong>Next switch</strong> to follow control between the
       supervisor (P2 and P3) and the process (P1). <strong>Step</strong> shows each instruction.
       <strong>Finish</strong> runs to the second supervisor call.
@@ -30,13 +35,16 @@
     <section class="deck">
       <div class="rack">
         <div>
-          <label for="disc">Synthetic disc</label>
+          <label for="disc">Experiment</label>
           <select id="disc">
             <optgroup label="Process restart">
               <option value="process">Restart process 1</option>
               <option value="clock">Clock and supervisor call</option>
               <option value="volume">Wrong volume</option>
               <option value="invalid">Invalid process record</option>
+            </optgroup>
+            <optgroup label="Hardware">
+              <option value="store">Keys, parity and channels</option>
             </optgroup>
             <optgroup label="Reconstructed cold start">
               <option value="system">Load supervisor</option>
@@ -61,7 +69,7 @@
     </section>
     <div class="grid imp-grid">
       <section>
-        <h2>Load sequence</h2>
+        <h2 id="sequence">Load sequence</h2>
         <ol id="events" tabindex="0" aria-label="Load sequence"></ol>
       </section>
       <div class="right">
@@ -80,7 +88,7 @@
       <summary>Assembled Usercode source</summary>
       <pre id="source"></pre>
     </details>
-    <details open>
+    <details id="boot-notes" open>
       <summary>How far does this boot?</summary>
       <p>
         RELOADER reads the supervisor and a saved process record. SETUP and PROTECT arrange a

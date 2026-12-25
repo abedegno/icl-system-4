@@ -1,10 +1,10 @@
-import { arrayLocations, ListingError } from './imp-debug.js?v=f0f588ef94a3';
-import { imp, examples } from './imp-browser.js?v=ad99123e2a93';
-import { compile918, run918, rebuild918 } from './imp-self.js?v=09453bb7e5dd';
-import { origin, frame as mainFrame, base } from './imp-object.js?v=7089b19733bb';
-import { programStart } from './imp.js?v=ded9579e4a97';
-import { hex } from './machine.js?v=fcd43077ca7d';
-import { mnemonic } from './usercode.js?v=6497d6b2d27c';
+import { arrayLocations, ListingError } from './imp-debug.js?v=4c34e09569d1';
+import { imp, examples } from './imp-browser.js?v=b16fb5225eb3';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=b2fc061b95dd';
+import { origin, frame as mainFrame, base } from './imp-object.js?v=28ed70b6e809';
+import { programStart } from './imp.js?v=e4fb1bbf38c0';
+import { hex } from './machine.js?v=a44940bd140a';
+import { mnemonic } from './usercode.js?v=3aef9db61412';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const text = (id, s) => (el(id).textContent = s);

@@ -1,3 +1,4 @@
+import { Store } from './store.js?v=36a061b5a4d9';
 // Small System/360-compatible instruction interpreter.
 // 4 KiB by default. No privileged operations, interrupts or I/O.
 const op = { LR: 0x18, AR: 0x1a, SR: 0x1b, DR: 0x1d, LA: 0x41, STC: 0x42, IC: 0x43, BCT: 0x46 };
@@ -42,6 +43,7 @@ export const program = source.map(([name, r, n, note, x = 0]) => {
 });
 export class Machine {
     memory;
+    store;
     regs = new Int32Array(16);
     // Keep the raw long hexadecimal floating-point bits, including
     // unnormalised operands used during fixed-to-floating conversion.
@@ -124,6 +126,7 @@ export class Machine {
     // Operator reset leaves core and general register contents intact.
     resetForLoad() {
         this.startDevice = undefined;
+        this.store.resetChannels();
         this.pc = this.cc = this.mask = 0;
         this.steps = 0;
     }
@@ -146,6 +149,7 @@ export class Machine {
         if (!Number.isInteger(memorySize) || memorySize < 4096 || memorySize > 0x1000000)
             throw Error('Invalid memory size');
         this.memory = new Uint8Array(memorySize);
+        this.store = new Store(this.memory);
         if (typeof prefix !== 'string') {
             this.memory.set(prefix.bytes);
             this.stop = prefix.codeEnd;

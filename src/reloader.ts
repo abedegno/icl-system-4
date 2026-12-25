@@ -1,6 +1,6 @@
 import { systemCode } from './system-code.js';
 import { Machine, hex } from './machine.js';
-import { initialLoad, readChain, caw, LoadEvent } from './ipl.js';
+import { initialLoad, readChain, startChain, LoadEvent } from './ipl.js';
 
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
 // scratch space and the four-record disc format are experimental.
@@ -76,15 +76,12 @@ export function* coldBoot(
   program = { instructions, stop, fail: entry + image.symbols.get('FAIL')!, limit: 64 },
 ): Generator<LoadEvent, void> {
   yield* initialLoad(cpu, records, selector);
-  const v = new DataView(cpu.memory.buffer);
-  let pending: number | undefined;
+  let pending: ReturnType<typeof startChain>;
   cpu.startDevice = (device) => {
     if (device !== selector) return 3;
     if (pending !== undefined) return 2;
-    const word = v.getUint32(caw);
-    if (word % 8 || word + 8 > cpu.memory.length) return 1;
-    pending = word;
-    return 0;
+    pending = startChain(cpu);
+    return pending ? 0 : 1;
   };
   try {
     while (cpu.pc !== program.stop) {
@@ -104,12 +101,12 @@ export function* coldBoot(
             : cpu.pc === newstart
               ? 'RELOADER transferred control to NEWSTART.'
               : pending !== undefined
-                ? 'Channel accepted the chain at ' + hex(pending, 6) + '.'
+                ? 'Channel accepted the chain at ' + hex(pending.at, 6) + '.'
                 : 'Next instruction at ' + hex(cpu.pc, 6) + '.',
       };
       // Run the accepted transfer to completion before the next CPU instruction.
       if (pending !== undefined) {
-        yield* readChain(cpu, records, selector, pending);
+        yield* readChain(cpu, records, selector, pending.at, pending.key);
         pending = undefined;
       }
     }

@@ -161,6 +161,8 @@ This project grew out of [an investigation into GB driving licence check letters
 
 Try **Clock and supervisor call** to see the processor choose between simultaneous interrupts. **Wrong volume** and **Invalid process record** show where recovery stops. The shorter **Load supervisor** experiment ends at INITIAL.
 
+[Step through keys, parity and channels](https://abedegno.github.io/icl-system-4/ipl.html#store) with **Next switch** or **Step**. Watch a protected word survive a store instruction, then follow a parity error into P4. **Finish** shows why channel 3 can transfer first while channel 1 interrupts first. The [hardware notes](STORE.md) give the expected results and the manual pages behind them.
+
 The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. The separate paged experiment adds a small part of Director. The terminal adds a subset of the command interpreter and file services.
 
 ## Running IMP with virtual memory

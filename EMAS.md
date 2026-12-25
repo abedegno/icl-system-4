@@ -34,7 +34,7 @@ The [EMAP System Program Specification](https://www.gtoal.com/history.dcs.ed.ac.
 2. The [4-75 hardware summary, PDF pages 40–49](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-75%20hardware%20summary%20%28checked%29.pdf#page=40) describes the replaceable disc control unit. Command 05 reads the initial record on cylinder and head zero. Two A5 commands in our record read eight bytes each to 2400 and 2408.
 3. The [channel formats, PDF pages 70–81](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=70) describe the command and status words. The test checks successful completion at hexadecimal 58, then loads the program counter from the first word. The five instructions add 40 and 2 and store the result at 2410.
 
-[The channel model](src/ipl.ts) accepts ordered data fields. It requires a zero interrupt status word and supports command chaining only. It stops on missing, short or oversized transfers. It omits physical tracks, timing, processor state transitions and fault interrupts. Both demonstration discs contain new records. I have yet to locate RELOADER itself or a matching supervisor image.
+[The channel model](src/ipl.ts) accepts ordered data fields. It requires a zero interrupt status word and supports command chaining only. It stops on missing, short or oversized transfers. The IPL reader completes each chain synchronously and records channel status. It omits physical tracks and rotational timing. Both demonstration discs contain new records. I have yet to locate RELOADER itself or a matching supervisor image.
 
 ### Reconstructed cold start
 
@@ -83,7 +83,7 @@ See the [comparison with the RCA Spectra 70/46](PROCESSOR.md) for the processor 
 
 The [interrupt controller, PDF pages 51–57](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=51) selects the highest priority enabled flag. In the clock example the harness requests a tick just as P1 issues SVC 1. The clock wins with weight 72. SVC stays pending until the attempted return to P1, when the processor re-enters P3 with weight 80. No P1 instruction runs between the two handlers. The clock run takes 158 instructions and produces the same result.
 
-The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. Device transfers still run synchronously, the clock is injected and the emulator does not reproduce hardware fault timing, store keys or mid-instruction hardware events. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
+The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. This restart uses synchronous device transfers and an injected clock. A [separate diagnostic](STORE.md) exercises storage keys, machine checks and competing channels. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
 
 ## Paged IMP
 

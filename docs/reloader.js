@@ -1,6 +1,6 @@
 import { systemCode } from './system-code.js?v=152966fcffe6';
-import { hex } from './machine.js?v=fcd43077ca7d';
-import { initialLoad, readChain, caw } from './ipl.js?v=b0cc52cb7a7d';
+import { hex } from './machine.js?v=a44940bd140a';
+import { initialLoad, readChain, startChain } from './ipl.js?v=52b40eba7e08';
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
 // scratch space and the four-record disc format are experimental.
 export const entry = 0x2400, newstart = 0x2800, deposit = 0x2000;
@@ -66,18 +66,14 @@ export function systemDisc() {
 }
 export function* coldBoot(cpu, records, selector = 0x120, program = { instructions, stop, fail: entry + image.symbols.get('FAIL'), limit: 64 }) {
     yield* initialLoad(cpu, records, selector);
-    const v = new DataView(cpu.memory.buffer);
     let pending;
     cpu.startDevice = (device) => {
         if (device !== selector)
             return 3;
         if (pending !== undefined)
             return 2;
-        const word = v.getUint32(caw);
-        if (word % 8 || word + 8 > cpu.memory.length)
-            return 1;
-        pending = word;
-        return 0;
+        pending = startChain(cpu);
+        return pending ? 0 : 1;
     };
     try {
         while (cpu.pc !== program.stop) {
@@ -98,12 +94,12 @@ export function* coldBoot(cpu, records, selector = 0x120, program = { instructio
                     : cpu.pc === newstart
                         ? 'RELOADER transferred control to NEWSTART.'
                         : pending !== undefined
-                            ? 'Channel accepted the chain at ' + hex(pending, 6) + '.'
+                            ? 'Channel accepted the chain at ' + hex(pending.at, 6) + '.'
                             : 'Next instruction at ' + hex(cpu.pc, 6) + '.',
             };
             // Run the accepted transfer to completion before the next CPU instruction.
             if (pending !== undefined) {
-                yield* readChain(cpu, records, selector, pending);
+                yield* readChain(cpu, records, selector, pending.at, pending.key);
                 pending = undefined;
             }
         }

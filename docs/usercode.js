@@ -1,5 +1,7 @@
 const formats = {
     0: {
+        SSK: 0x08,
+        ISK: 0x09,
         LPR: 0x10,
         LTDR: 0x22,
         LDR: 0x28,

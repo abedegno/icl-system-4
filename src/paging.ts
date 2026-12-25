@@ -1,3 +1,5 @@
+import { AddressError, Store } from './store.js';
+export { AddressError };
 // PS 4.10.70 §19.2. Virtual addresses are segment:page:offset (8:4:12).
 export class PageTurn extends Error {
   constructor(
@@ -7,7 +9,6 @@ export class PageTurn extends Error {
     super('Page absent at ' + address.toString(16));
   }
 }
-export class AddressError extends Error {}
 type ByteWindow = {
   [at: number]: number;
   length: number;
@@ -41,7 +42,8 @@ export class Paging {
     return word & 0xffffff;
   }
   relocation = 0;
-  translating = true;
+  translating = false;
+  key = 0;
   // §19.1.3 exempts low operand addresses only. EX fetches instructions too.
   readonly instructions = new Proxy({} as Record<number, number>, {
     get: (_, key) => this.read(Number(key), true),
@@ -74,6 +76,7 @@ export class Paging {
   constructor(
     private core: Uint8Array,
     private scratch: Int32Array,
+    private physicalStore: Store,
   ) {
     this.table = new DataView(core.buffer, core.byteOffset, core.length);
   }
@@ -82,6 +85,7 @@ export class Paging {
   }
   private word(at: number) {
     if (at % 4 || at + 4 > this.core.length) throw new AddressError('Invalid translation table');
+    this.physicalStore.read(at);
     return this.table.getUint32(at);
   }
   translate(at: number) {
@@ -130,18 +134,24 @@ export class Paging {
   }
   read(at: number, instruction = false) {
     const p = this.physical(at, instruction);
+    this.physicalStore.read(p);
     return this.pending.get(p) ?? this.core[p];
   }
-  write(at: number, b: number) {
-    if (this.writable && !this.writable(at))
+  prepareWrite(at: number) {
+    if (this.translating && this.writable && !this.writable(at))
       throw Error('Command attempted to overwrite terminal memory');
-    this.pending.set(this.physical(at, false), b & 255);
+    const p = this.physical(at, false);
+    this.physicalStore.prepare(p, this.key);
+    return p;
   }
-  finish(commit: boolean) {
+  write(at: number, b: number) {
+    this.pending.set(this.prepareWrite(at), b & 255);
+  }
+  finish(commit: boolean, translated = this.translating) {
     if (commit)
       for (const [p, b] of this.pending) {
-        this.touch?.(p, true);
-        this.core[p] = b;
+        if (translated) this.touch?.(p, true);
+        this.physicalStore.deposit(p, b);
       }
     this.pending.clear();
   }
@@ -150,6 +160,8 @@ export class Paging {
   }
 
   copyWithin(dest: number, start: number, end: number) {
+    if (!this.translating && !this.relocation && Math.abs(dest - start) >= end - start)
+      return this.physicalStore.move(dest, start, end - start, this.key);
     for (let i = start; i < end; i++) this.write(dest++, this.read(i));
   }
   private load(at: number, size: number) {

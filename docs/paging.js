@@ -1,3 +1,5 @@
+import { AddressError } from './store.js?v=36a061b5a4d9';
+export { AddressError };
 // PS 4.10.70 §19.2. Virtual addresses are segment:page:offset (8:4:12).
 export class PageTurn extends Error {
     address;
@@ -8,11 +10,10 @@ export class PageTurn extends Error {
         this.entry = entry;
     }
 }
-export class AddressError extends Error {
-}
 export class Paging {
     core;
     scratch;
+    physicalStore;
     table;
     // PS 4.10.70 §19.2.2. Each cell retains n:N even after invalidation.
     // Keep the most recent cell first. Bit 24 is internal validity.
@@ -40,7 +41,8 @@ export class Paging {
         return word & 0xffffff;
     }
     relocation = 0;
-    translating = true;
+    translating = false;
+    key = 0;
     // §19.1.3 exempts low operand addresses only. EX fetches instructions too.
     instructions = new Proxy({}, {
         get: (_, key) => this.read(Number(key), true),
@@ -66,9 +68,10 @@ export class Paging {
         },
     });
     length = 0x1000000;
-    constructor(core, scratch) {
+    constructor(core, scratch, physicalStore) {
         this.core = core;
         this.scratch = scratch;
+        this.physicalStore = physicalStore;
         this.table = new DataView(core.buffer, core.byteOffset, core.length);
     }
     flush() {
@@ -78,6 +81,7 @@ export class Paging {
     word(at) {
         if (at % 4 || at + 4 > this.core.length)
             throw new AddressError('Invalid translation table');
+        this.physicalStore.read(at);
         return this.table.getUint32(at);
     }
     translate(at) {
@@ -134,18 +138,25 @@ export class Paging {
     }
     read(at, instruction = false) {
         const p = this.physical(at, instruction);
+        this.physicalStore.read(p);
         return this.pending.get(p) ?? this.core[p];
     }
-    write(at, b) {
-        if (this.writable && !this.writable(at))
+    prepareWrite(at) {
+        if (this.translating && this.writable && !this.writable(at))
             throw Error('Command attempted to overwrite terminal memory');
-        this.pending.set(this.physical(at, false), b & 255);
+        const p = this.physical(at, false);
+        this.physicalStore.prepare(p, this.key);
+        return p;
     }
-    finish(commit) {
+    write(at, b) {
+        this.pending.set(this.prepareWrite(at), b & 255);
+    }
+    finish(commit, translated = this.translating) {
         if (commit)
             for (const [p, b] of this.pending) {
-                this.touch?.(p, true);
-                this.core[p] = b;
+                if (translated)
+                    this.touch?.(p, true);
+                this.physicalStore.deposit(p, b);
             }
         this.pending.clear();
     }
@@ -153,6 +164,8 @@ export class Paging {
         return Uint8Array.from({ length: end - start }, (_, i) => this.read(start + i));
     }
     copyWithin(dest, start, end) {
+        if (!this.translating && !this.relocation && Math.abs(dest - start) >= end - start)
+            return this.physicalStore.move(dest, start, end - start, this.key);
         for (let i = start; i < end; i++)
             this.write(dest++, this.read(i));
     }

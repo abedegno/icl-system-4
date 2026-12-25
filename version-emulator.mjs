@@ -20,3 +20,4 @@ function version(file){
 version('index.html');
 version('emulator.html');
 version('ipl.html');
+version('paged.html');

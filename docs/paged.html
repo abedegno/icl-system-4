@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Paged IMP</title>
+  <link rel="stylesheet" href="emulator.css?v=a3a3be40818e" />
+  <script type="module" src="paged-panel.js?v=011efff8e421"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAS / PROCESS 1</span
+    ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
+  </header>
+  <main class="paged">
+    <div class="title">
+      <h1>System 4 <em>/</em> Paged IMP</h1>
+      <nav aria-label="Emulator mode">
+        <a href="emulator.html">Assembly</a><a href="index.html">IMP &amp; MINPERM</a
+        ><a href="ipl.html">IPL</a><a href="paged.html" aria-current="page">Paged IMP</a>
+      </nav>
+    </div>
+    <p>
+      Compile with Edinburgh’s IMP 9/18 and run the result as a paged process. Use
+      <strong>Next event</strong> to follow each page fault and Director call.
+    </p>
+    <section class="deck">
+      <div class="rack">
+        <div>
+          <label for="example">Example</label
+          ><select id="example">
+            <option value="squares">Sum of squares</option>
+            <option value="hello">Hello, Swansea!</option>
+            <option value="checksum">Check letters</option>
+            <option value="echo">Echo one character</option>
+            <optgroup label="Edinburgh archive">
+              <option value="prstring">PRSTRING</option>
+              <option value="writeint">WRITEINT</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="controls">
+          <button id="compile">Compile &amp; run</button><button id="next">Next event</button
+          ><button id="step">Step</button><button id="reset">Reset</button>
+        </div>
+      </div>
+      <div id="state" class="status" role="status">Ready</div>
+      <div id="error" role="alert"></div>
+    </section>
+    <div class="grid imp-grid">
+      <section class="editor">
+        <h2><label for="source">IMP source</label><span id="size"></span></h2>
+        <textarea id="source" spellcheck="false" maxlength="16000"></textarea>
+        <h3><label for="input">Character input</label></h3>
+        <input id="input" autocomplete="off" maxlength="512" />
+        <details>
+          <summary>Compiler listing</summary>
+          <pre id="listing"></pre>
+        </details>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Director output <span id="calls"></span></h2>
+          <pre id="terminal" aria-live="polite"></pre>
+          <div id="stats"></div>
+        </section>
+        <section>
+          <h2>Process events <span>Newest first</span></h2>
+          <ol id="events"></ol>
+        </section>
+        <section>
+          <h2>Resident pages <span>Hexadecimal</span></h2>
+          <pre id="pages"></pre>
+        </section>
+      </div>
+    </div>
+    <details>
+      <summary>What is reconstructed?</summary>
+      <p>
+        The original IMP compiler runs on a separate emulated machine. A new supervisor loads the
+        compiled program, MINPERM and its data in 4 KiB pages. The backing store uses reserved
+        memory. Director runs in the process and provides bounded character input and output. This
+        experiment runs one job at a time.
+      </p>
+      <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#paged-imp"
+        >Read the implementation notes ↗</a
+      >
+    </details>
+  </main>
+</html>

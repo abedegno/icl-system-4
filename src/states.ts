@@ -1,3 +1,4 @@
+import { Paging, PageTurn, AddressError } from './paging.js';
 import { Machine } from './machine.js';
 
 // PS 4.10.70 §4.4.5. P3 registers overlap all of P1–P3's control words.
@@ -8,6 +9,10 @@ const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = { power: 1, machine: 2, clock: 1 << 18, svc: 1 << 20, privileged: 1 << 21 };
 export class StateMachine extends Machine {
   readonly scratch = new Int32Array(128);
+  readonly paging = new Paging(this.memory, this.scratch);
+  opcode = 0;
+  pageFault?: PageTurn;
+  paged = false;
   state: State = 3;
   override regs = this.bank(3);
   interruptWeight?: number;
@@ -19,6 +24,9 @@ export class StateMachine extends Machine {
   override resetForLoad() {
     super.resetForLoad();
     this.interruptWeight = undefined;
+    this.paging.flush();
+    this.paged = false;
+    this.pageFault = undefined;
     this.state = 3;
     this.regs = this.bank(3);
     this.testPending = this.restricted = false;
@@ -31,9 +39,13 @@ export class StateMachine extends Machine {
     this.scratch[control[this.state] + 2] =
       (length << 29) | (this.cc << 28) | (this.mask << 24) | (address & 0xffffff);
   }
-  private enter(to: State, from: State) {
+  private enter(to: State, from: State, counter?: number) {
     const at = control[to];
-    this.loadProgramCounter(this.scratch[at + 2]);
+    this.paged = to <= 2 && !!(this.scratch[at + 1] & 0x200);
+    this.loadProgramCounter(
+      counter ?? this.scratch[at + 2],
+      this.paged ? 0x1000000 : this.memory.length,
+    );
     this.scratch[at + 1] = (this.scratch[at + 1] & ~0x60000000) | ((4 - from) << 29);
     this.restricted = !!(this.scratch[at + 1] & 0x400);
     this.state = to;
@@ -52,13 +64,50 @@ export class StateMachine extends Machine {
     return true;
   }
   override step() {
+    if (this.done) return;
     this.interruptWeight = undefined;
+    this.pageFault = undefined;
+    if (!this.paged) return this.execute();
+    const regs = this.regs.slice(),
+      fp = this.fp.slice(),
+      cc = this.cc,
+      mask = this.mask,
+      pc = this.pc,
+      test = this.testPending;
+    this.mapped = this.paging;
+    try {
+      this.execute();
+      this.paging.finish(true);
+    } catch (error) {
+      this.paging.finish(false);
+      if (!(error instanceof PageTurn || error instanceof AddressError)) throw error;
+      this.regs.set(regs);
+      this.fp.set(fp);
+      this.cc = cc;
+      this.mask = mask;
+      this.pc = pc;
+      this.testPending = test;
+      if (error instanceof AddressError) {
+        this.request(1 << 23);
+        if (!this.scan(this.state, 2)) throw error;
+        return;
+      }
+      this.pageFault = error;
+      this.save(pc, 0);
+      this.scratch[5] = error.address & 0xfff000;
+      this.enter(3, this.state, this.scratch[4]);
+    } finally {
+      this.mapped = undefined;
+    }
+  }
+  private execute() {
+    const m = this.mapped?.bytes ?? this.memory;
     const p = this.pc,
-      op = this.memory[p],
-      imm = this.memory[p + 1];
+      op = m[p],
+      imm = m[p + 1];
+    this.opcode = op;
     const length = op >= 0xc0 ? 6 : op >= 0x40 ? 4 : 2;
-    if (p < 0 || p % 2 || p + length > this.memory.length)
-      throw Error('Invalid instruction address');
+    if (p < 0 || p % 2 || p + length > m.length) throw Error('Invalid instruction address');
     const test = this.testPending;
     this.testPending = false;
     if (this.restricted && [0x80, 0x82, 0x9c].includes(op)) {
@@ -66,11 +115,11 @@ export class StateMachine extends Machine {
       this.steps++;
       this.request(flags.privileged);
     } else if (op === 0x80) {
-      if (imm || this.memory[p + 2] || this.memory[p + 3]) throw Error('Unsupported IDL operands');
+      if (imm || m[p + 2] || m[p + 3]) throw Error('Unsupported IDL operands');
       this.steps++;
     } else if (op === 0x82) {
       if (imm & 0xe0 || (!(imm & 1) && imm & 8)) throw Error('Unsupported PC control bits');
-      const db = (this.memory[p + 2] << 8) | this.memory[p + 3],
+      const db = (m[p + 2] << 8) | m[p + 3],
         b = db >>> 12;
       const resume = (db & 4095) + (b ? this.regs[b] : 0);
       const id = imm & 1 ? (this.scratch[control[this.state] + 1] >>> 29) & 3 : (imm >>> 1) & 3;

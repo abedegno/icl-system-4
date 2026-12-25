@@ -81,6 +81,37 @@ The [interrupt controller, PDF pages 51–57](https://www.gtoal.com/history.dcs.
 
 The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. Device transfers still run synchronously, the clock is injected and the emulator does not reproduce hardware fault timing, store keys or paging. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
 
+## Paged IMP
+
+[Run the experiment](https://abedegno.github.io/icl-system-4/paged.html). IMP 9/18 compiles the source on the existing compiler machine. The TypeScript loader relocates the resulting object and stages its pages, MINPERM and data in reserved memory. The [job machine](src/paged-imp.ts) has 256 KiB of physical memory. It performs the disc restart described above, with a different launcher and P1 paging enabled. It enters the compiled code at virtual address 1E8480.
+
+### The first instruction faults twice
+
+The [4/75 processor specification, §19](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=106) divides a 24-bit virtual address into an eight-bit segment, four-bit page number and 12-bit offset. [The table walker](src/paging.ts) reads the segment table base and limit from P4 R0. It checks page availability and the page number stored in the entry. The eight most recently used translations form the associative memory. Channel transfers continue to use absolute addresses.
+
+For **Sum of squares**, the first instruction fetch needs page 1E8. The P3 handler runs and P2 copies 4,096 bytes into a frame, then updates the page table. Retrying the instruction now needs page 006 for global data. Further faults bring in the stack, PERM vectors and low-memory routines. The program finishes with five page faults.
+
+[Section 19.2.4, PDF pages 114–115](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=114) gives page turning its own interrupt path. The processor saves the start address of the instruction, records the missing virtual page in P4 R5 and enters P3 at the address in P4 R4. The normal interrupt flag register is unchanged. The emulator buffers writes and restores registers on a fault. Tests cover a move spanning two non-contiguous frames and a partially executed multiple-register load.
+
+[PAGEFLT, section D2](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=61) describes handing the request to MAIN. The reconstruction takes the no-other-interrupts path. TypeScript selects a preassigned frame and supplies the transfer parameters. The P2 Usercode loop moves sixteen 256-byte blocks and installs the entry. Backing storage is RAM. There is no page replacement, dirty-page writeback, simulated disc latency or contention between jobs.
+
+### Director calls
+
+[Director’s introduction](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=233) describes a protected part of the process address space. [SWITCH1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=238) dispatches service requests. Here P3 maps a Director page at virtual 010000, saves the user counter and re-enters P1 in Director code. Director handles single-character reads and writes and counted strings, then calls P3 to remove the mapping and restore the user counter. The host clears cached translations when the mapping changes. The original MINPERM formatter supplies the text for WRITE.
+
+The SVC numbers are local choices. 3 enters Director, 4 returns and 2 ends the job. This version has a 512-character ASCII input stream, a 2,048-byte output buffer, a 16 KiB code and shared-data limit and a 50,000-instruction job budget. It omits file connections, the service permissions database, process accounting, terminal login and the command interpreter. It is an emulator experiment with no security isolation guarantee.
+
+### Reproducible runs
+
+The two ERCS07 sources below survive in the archive’s EMAS 2900 directory. Both ran unchanged. Their survival there does not establish an original System 4 date. Counts start at the loader and exclude compilation. Faulted attempts are retried and only completed instructions count.
+
+| Example | Code bytes | Instructions | Director calls | Output |
+| --- | ---: | ---: | ---: | --- |
+| [PRSTRING](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercs07/emas-2900/qfiles5apr_prstring.txt) | 72 | 678 | 2 | HELLO and a newline |
+| [WRITEINT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercs07/emas-2900/qfiles5apr_writeint.txt) | 104 | 960 | 4 | 1024 and −1024 on separate lines |
+| [Sum of squares](examples/squares.imp) | 104 | 925 | 2 | Sum of squares = 385 |
+| [Check letters](examples/checksum.imp) | 248 | 1,712 | 16 | GF for EXAMP002290QZ9 |
+
 ## Release 5
 
 A [preservation note dated 20 December 2002](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt) headed “Some 4/75 goodies!” describes a copy of the first tape from Alex Wight’s 1972 archiving work and mentions a 1970 all-IMP compiler. [ALLIMPC1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) and the [ERCC07 copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) are byte-identical. The banner dates Release 5 to 1 May 1970. The tape provenance of this particular file remains uncertain.

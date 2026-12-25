@@ -17,7 +17,7 @@ TEMPLATE DC X'0500260040000018'
  DC X'A500300000000040'
  DROP 11
  ORG 1024`;
-const control = `NEWSTART BALR 11,0
+const control = (paged: boolean) => `NEWSTART BALR 11,0
 CONTROL EQU *
  USING CONTROL,11
  LA 6,INITIAL
@@ -62,8 +62,8 @@ PLENTRY L 2,CURRENT
  LTR 2,2
  BC 8,REJECT
  L 0,IMR
- LA 1,1024
- PC SWITCH3,6
+ LA 1,${paged ? 1536 : 1024}
+ PC ${paged ? '3582(11)' : 'SWITCH3'},6
 REJECT IDL 0,0
 FINISH IDL 0,0
  DROP 11`;
@@ -150,7 +150,9 @@ ASK SVC 1
  SVC 2
  ORG 3632`;
 
-export const processSourceText = [loader(5), layout, control, main, processSource].join('\n');
+export const supervisorSource = (paged: boolean) =>
+  [loader(5), layout, control(paged), main].join('\n');
+export const processSourceText = supervisorSource(false) + '\n' + processSource;
 const image = assemble(processSourceText);
 const position = (name: string) => entry + image.symbols.get(name)!;
 export const processProgram = {
@@ -169,7 +171,7 @@ export const locations = {
   queue: position('QUEUE'),
   pid: position('PARAM'),
 };
-export function processDisc() {
+export function processDisc(bytes = image.bytes) {
   const boot = new Uint8Array(24),
     v = new DataView(boot.buffer);
   v.setUint32(0, entry);
@@ -177,10 +179,10 @@ export function processDisc() {
   v.setUint32(12, 160);
   return [
     boot,
-    image.bytes.slice(0, 160),
-    image.bytes.slice(1024, 1040),
-    image.bytes.slice(1040, 1536),
-    new Uint8Array([...image.bytes.slice(1536, 1552), ...image.bytes.slice(3584)]),
+    bytes.slice(0, 160),
+    bytes.slice(1024, 1040),
+    bytes.slice(1040, 1536),
+    new Uint8Array([...bytes.slice(1536, 1552), ...bytes.slice(3584)]),
   ];
 }
 const errors = new Map(

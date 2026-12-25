@@ -1,6 +1,6 @@
 # ICL System 4
 
-[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Verification notes](VERIFICATION.md)
+[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Run paged IMP](https://abedegno.github.io/icl-system-4/paged.html) · [Verification notes](VERIFICATION.md)
 
 Can a compiler from the 1970s still compile itself? Edinburgh’s IMP 9/18 does, on a System 4 emulator written in TypeScript.
 
@@ -30,7 +30,15 @@ This project grew out of [an investigation into GB driving licence check letters
 
 Try **Clock and supervisor call** to see the processor choose between simultaneous interrupts. **Wrong volume** and **Invalid process record** show where recovery stops. The shorter **Load supervisor** experiment ends at INITIAL.
 
-The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. A full EMAS session would also need paging, Director and terminal services.
+The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. The separate paged experiment adds a small part of Director. A full EMAS session would also need a command interpreter and terminal services.
+
+## Running IMP with virtual memory
+
+[Open Paged IMP](https://abedegno.github.io/icl-system-4/paged.html) and press **Next event** twice. The first instruction of the compiled program is missing from core. Follow the processor through P3 and P2 as it brings in the code page. When it retries the instruction, it needs a second page for the data. **Compile & run** starts a fresh job and runs it to completion.
+
+Select **Check letters** to see the original investigation running through the reconstructed system. The example reads 14 characters and prints `GF` through 16 Director calls. The menu also includes two unmodified [Edinburgh archive programs](EMAS.md#paged-imp).
+
+The original IMP 9/18 compiler runs separately. The resulting object runs as a single paged process with MINPERM, bounded character streams and a reconstructed supervisor. The [implementation notes](EMAS.md#paged-imp) describe the page tables, interrupt handling and remaining host assistance.
 
 ## Running the May 1970 compiler
 

@@ -950,3 +950,122 @@ test('the result comes from the restored disc bytes',()=>{
   }
   assert.equal(new DataView(cpu.memory.buffer).getUint32(locations.result),43);
 });
+
+import { ImpJob, archived } from './docs/paged-imp.js';
+
+// A real PC instruction switches from physical P3 to virtual P1.
+// P4 R4 points at the indirect PC used to retry a failed instruction.
+function pagingFixture() {
+  const cpu = new StateMachine(assemble(' PC 12,6\n ORG 12\n PC 12,1'),65536);
+  const view = new DataView(cpu.memory.buffer);
+  cpu.scratch[0]=256;
+  cpu.scratch[4]=12;
+  cpu.regs[1]=0x600;
+  cpu.regs[2]=0;
+  view.setUint32(256,512);
+  const map=(page,frame)=>view.setUint32(512+page*4,0x80000000|(page<<12)|frame);
+  return {cpu,view,map};
+}
+
+test('page tables check segment bounds, page numbers, presence and frame range',()=>{
+  const {cpu,map}=pagingFixture();
+  const mmu=cpu.paging;
+  assert.throws(()=>mmu.translate(0x10000),/Segment limit/);
+  assert.throws(()=>mmu.translate(0x1abc),/Page absent/);
+  map(1,16);
+  assert.throws(()=>mmu.translate(0x1000),/Frame outside/);
+  map(1,0x2003);
+  assert.throws(()=>mmu.translate(0x1000),/Page number/);
+  map(1,5);
+  assert.equal(mmu.translate(0x1abc),0x5abc);
+});
+
+test('eight associative cells promote a hit and evict the least recent translation',()=>{
+  const {cpu,map}=pagingFixture();
+  for(let i=0;i<9;i++)map(i,i+1);
+  const mmu=cpu.paging;
+  for(let i=0;i<8;i++)mmu.translate(i*4096);
+  mmu.translate(10);
+  mmu.translate(8*4096);
+  assert.deepEqual([...mmu.cache.keys()],[2,3,4,5,6,7,0,8]);
+  map(0,12);
+  assert.equal(mmu.translate(10),4106);
+  mmu.flush();
+  assert.equal(mmu.translate(10),12*4096+10);
+});
+
+test('page turning rolls back a straddling MVC and restarts it across non-adjacent frames',()=>{
+  const {cpu,map}=pagingFixture();
+  map(0,6);
+  cpu.memory.set(assemble(' MVC 4094(4,0),256(0)').bytes,0x6000);
+  cpu.memory.set([11,22,33,44],0x6100);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.state,3);
+  assert.equal(cpu.pc,12);
+  assert.equal(cpu.scratch[5],0x1000);
+  assert.equal(cpu.pageFault.entry,516);
+  assert.equal(cpu.scratch[0x22]&0xffffff,0);
+  assert.equal(cpu.scratch[0x23],0);
+  assert.deepEqual([...cpu.memory.slice(0x6ffe,0x7000)],[0,0]);
+  map(1,3);
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.pc,6);
+  assert.deepEqual([...cpu.memory.slice(0x6ffe,0x7000)],[11,22]);
+  assert.deepEqual([...cpu.memory.slice(0x3000,0x3002)],[33,44]);
+});
+
+test('a page fault during LM restores modified registers before retry',()=>{
+  const {cpu,map,view}=pagingFixture();
+  map(0,6);
+  cpu.memory.set(assemble(' LM 4,5,4092').bytes,0x6000);
+  view.setUint32(0x6ffc,17);
+  cpu.step();
+  cpu.regs[4]=99;
+  cpu.step();
+  assert.equal(cpu.bank(1)[4],99);
+  map(1,8);
+  view.setUint32(0x8000,18);
+  cpu.step();
+  cpu.step();
+  assert.deepEqual([...cpu.regs.slice(4,6)],[17,18]);
+});
+
+test('IMP 9/18 code runs through P2 page transfers, P1 Director and MINPERM',()=>{
+  const job=new ImpJob(examples.squares);
+  const faults=[];
+  let director=false;
+  for(const event of job.run()){
+    if(job.cpu.pageFault)faults.push(job.cpu.pageFault.address>>>12);
+    if(job.cpu.state===1&&job.inDirector)director=true;
+  }
+  assert.equal(job.cpu.done,true);
+  assert.equal(job.cpu.state,3);
+  assert.deepEqual(faults,[488,6,8,427,0]);
+  assert.equal(director,true);
+  assert.equal(job.services,2);
+  assert.equal(job.output,'Sum of squares = 385');
+  assert.throws(()=>job.cpu.paging.translate(0x10000),/Page absent/);
+  const changed=new ImpJob(examples.squares.replace('1,1,10','1,1,3'));
+  Array.from(changed.run());
+  assert.equal(changed.output,'Sum of squares = 14');
+});
+
+test('Director reads 14 characters and writes both check letters via SVC',()=>{
+  const input='EXAMP002290QZ9';
+  const job=new ImpJob(examples.checksum,input);
+  Array.from(job.run());
+  assert.equal(job.output,checkLetters(input));
+  assert.equal(job.services,16);
+  assert.throws(()=>Array.from(new ImpJob(examples.checksum,'X').run()),/End of Director input/);
+});
+
+test('archived ERCS07 programs preserve the newline and numeric field widths',()=>{
+  for(const [source,output] of [[archived.prstring,'HELLO\n'],[archived.writeint,'  1024\n -1024\n']]){
+    const job=new ImpJob(source);
+    Array.from(job.run());
+    assert.equal(job.output,output);
+    assert.equal(job.cpu.done,true);
+  }
+});

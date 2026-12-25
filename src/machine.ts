@@ -1,3 +1,4 @@
+import type { Paging } from './paging.js';
 // Small System/360-compatible instruction interpreter.
 // 4 KiB by default. No privileged operations, interrupts or I/O.
 const op = { LR: 0x18, AR: 0x1a, SR: 0x1b, DR: 0x1d, LA: 0x41, STC: 0x42, IC: 0x43, BCT: 0x46 };
@@ -140,9 +141,9 @@ export class Machine {
     this.pc = this.cc = this.mask = 0;
     this.steps = 0;
   }
-  loadProgramCounter(word: number) {
+  loadProgramCounter(word: number, limit = this.memory.length) {
     const address = word & 0xffffff;
-    if (address % 2 || address + 2 > this.memory.length) throw Error('Invalid program entry');
+    if (address % 2 || address + 2 > limit) throw Error('Invalid program entry');
     this.pc = address;
     this.cc = (word >>> 28) & 3;
     this.mask = (word >>> 24) & 15;
@@ -192,8 +193,9 @@ export class Machine {
     r[a + 1] = Number(q);
   }
   protected mask = 0;
+  protected mapped?: Paging;
   private storage(at: number, modifier = 0) {
-    const m = this.memory;
+    const m = this.mapped?.bytes ?? this.memory;
     if (
       at % 2 ||
       at + 6 > m.length ||
@@ -304,7 +306,7 @@ export class Machine {
   startDevice?: (selector: number) => 0 | 1 | 2 | 3;
   step() {
     if (this.done) return;
-    const m = this.memory,
+    const m = this.mapped?.bytes ?? this.memory,
       r = this.regs,
       p = this.pc,
       code = m[p];
@@ -323,7 +325,7 @@ export class Machine {
         0xffffff;
       next += 2;
       if ((code === op.IC || code === op.STC) && addr >= m.length) throw Error('Unmapped address');
-      const view = new DataView(m.buffer),
+      const view = this.mapped ?? new DataView(this.memory.buffer),
         imm = m[p + 1];
       if (code >= 0x91 && code <= 0x97 && addr >= m.length) throw Error('Unmapped byte');
       switch (code) {
@@ -470,7 +472,7 @@ export class Machine {
           this.cc = r[a] ? 1 : 0;
           break;
         case 0x54: // N
-          r[a] &= new DataView(m.buffer).getInt32(addr);
+          r[a] &= view.getInt32(addr);
           this.cc = r[a] ? 1 : 0;
           break;
         case 0x90:

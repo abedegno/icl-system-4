@@ -127,9 +127,9 @@ export class Machine {
         this.pc = this.cc = this.mask = 0;
         this.steps = 0;
     }
-    loadProgramCounter(word) {
+    loadProgramCounter(word, limit = this.memory.length) {
         const address = word & 0xffffff;
-        if (address % 2 || address + 2 > this.memory.length)
+        if (address % 2 || address + 2 > limit)
             throw Error('Invalid program entry');
         this.pc = address;
         this.cc = (word >>> 28) & 3;
@@ -181,8 +181,9 @@ export class Machine {
         r[a + 1] = Number(q);
     }
     mask = 0;
+    mapped;
     storage(at, modifier = 0) {
-        const m = this.memory;
+        const m = this.mapped?.bytes ?? this.memory;
         if (at % 2 ||
             at + 6 > m.length ||
             ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xdf, 0xf2, 0xf3].includes(m[at]))
@@ -304,7 +305,7 @@ export class Machine {
     step() {
         if (this.done)
             return;
-        const m = this.memory, r = this.regs, p = this.pc, code = m[p];
+        const m = this.mapped?.bytes ?? this.memory, r = this.regs, p = this.pc, code = m[p];
         if (p < 0 || p % 2 || p + (code >= 0x40 ? 4 : 2) > m.length)
             throw Error('Unmapped instruction address');
         const a = m[p + 1] >> 4, b = m[p + 1] & 15;
@@ -320,7 +321,7 @@ export class Machine {
             next += 2;
             if ((code === op.IC || code === op.STC) && addr >= m.length)
                 throw Error('Unmapped address');
-            const view = new DataView(m.buffer), imm = m[p + 1];
+            const view = this.mapped ?? new DataView(this.memory.buffer), imm = m[p + 1];
             if (code >= 0x91 && code <= 0x97 && addr >= m.length)
                 throw Error('Unmapped byte');
             switch (code) {
@@ -475,7 +476,7 @@ export class Machine {
                     this.cc = r[a] ? 1 : 0;
                     break;
                 case 0x54: // N
-                    r[a] &= new DataView(m.buffer).getInt32(addr);
+                    r[a] &= view.getInt32(addr);
                     this.cc = r[a] ? 1 : 0;
                     break;
                 case 0x90:

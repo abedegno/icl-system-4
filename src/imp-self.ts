@@ -157,6 +157,9 @@ ROOT EQU 0
  USING ROOT,12
  ST 15,60(11)
  L 3,3400
+ LA 2,7
+ CR 0,2
+ BC 8,STRING
  LA 2,15
  CR 0,2
  BC 8,STRING
@@ -185,6 +188,15 @@ LOOP C 3,3404
 DONE ST 3,3400
  LM 7,15,28(11)
  BCR 15,15`);
+  // ASSS supplies the code address in argument four of LPUT(1,...).
+  // Save it before LPUT advances the pointer, so the caller can recover
+  // the header and the initial data beyond the three output sections.
+  const asmPut = assemble(` ORG 1432
+ CLI 67(11),1
+ BC 7,1400(12)
+ MVC 3252(4,13),76(11)
+ BC 15,1400(12)`);
+  cpu.memory.set(asmPut.bytes.subarray(1432), base + 1432);
   if (print.bytes.length > 2048) throw Error('Listing service overlaps LPUT');
   cpu.memory.set(assemble(' BC 15,1850(12)').bytes, base + 1512);
   cpu.memory.set(print.bytes.subarray(1850), base + 1850);

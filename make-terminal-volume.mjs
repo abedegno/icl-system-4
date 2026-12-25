@@ -17,6 +17,7 @@ import { buildSource } from './docs/build-program.js';
 
 const encode = (bytes) => Buffer.from(bytes).toString('base64');
 const symbols = Object.fromEntries(code.symbols);
+assert.ok(code.bytes.length - symbols.SUPERV <= 4096);
 assert.equal(symbols.BOOTED, 1520);
 assert.equal(symbols.CMDPAGE, 2704);
 const blocks = [[0, encode(code.bytes.slice(0, symbols.SUPERV))]];

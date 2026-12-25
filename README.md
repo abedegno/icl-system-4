@@ -8,6 +8,8 @@ Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 li
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
 
+See the [search for the original Supervisor and Director](PRESERVATION.md) and the [guide to the 450-page system specification](EMAP-INDEX.md).
+
 ## Log in to EMAS
 
 Open the [terminal](https://abedegno.github.io/icl-system-4/terminal.html) and select **Run example session** to watch a login, file creation, compilation and execution. To try it yourself, enter `GUEST1` at the name prompt and `DEMO` at the password prompt. These are public demonstration values.
@@ -70,13 +72,16 @@ After installing BCI, expand **Rebuild the system volume** and choose **Load sys
 Choose **Build and boot volume**. The terminal runs the following commands, replacing the three named objects.
 
 ```text
-IMP ASSMINS,ASSMINO
+IMP ASSS,ASSO
 IMP SYSGENS,SYSGENO
 IMP CALLS,CALLO
+ASSEMBLE MINPERMS
 SYSGEN()
 ```
 
-SYSGEN assembles the original [MINPERM listing](docs/minperms.txt) and prepares a new system directory and four files. The button then boots a fresh terminal from the result. Running `SYSGEN()` by hand only stages the volume. After the boot, reload the page and try `IMP SUM,OBJ` and `RUN OBJ`. If you changed the interpreter alias earlier, `CAT` should still work.
+Edinburgh’s [ASSS](docs/asss.txt) assembles the original [MINPERM listing](docs/minperms.txt). The terminal accepts the specific output layout of MINPERM. SYSGEN uses that staged image to prepare a new system directory and four files. The button then boots a fresh terminal from the result. Running `SYSGEN()` by hand only stages the volume. After the boot, reload the page and try `IMP SUM,OBJ` and `RUN OBJ`. If you changed the interpreter alias earlier, `CAT` should still work.
+
+If a saved interpreter predates `ASSEMBLE`, use a fresh browser profile for these steps to preserve your existing work.
 
 **Restore packaged system** returns to the supplied volume with your user files intact. The [recovery link](https://abedegno.github.io/icl-system-4/terminal.html#rescue) also bypasses a saved system volume.
 

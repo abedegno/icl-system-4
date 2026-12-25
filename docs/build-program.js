@@ -1,5 +1,5 @@
-import { loader, commandStart } from './linkage.js?v=017591f6cddc';
-import { base, origin } from './imp-object.js?v=daa503ca3fa5';
+import { loader, commandStart } from './linkage.js?v=61125ebe84ba';
+import { base, origin } from './imp-object.js?v=7089b19733bb';
 // Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
 // and UNPACK buffers (32..36) can be reused for records and symbols.

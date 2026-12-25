@@ -31,14 +31,18 @@ await login(t);
 t.importInterpreterSources();
 t.importSystemSources(sources);
 for (const cmd of [...interpreterCommands, ...systemCommands]) console.log(cmd, await t.line(cmd));
+assert.equal(
+  createHash('sha256').update(sources.ASSS).digest('hex'),
+  'ac41bed927fefff6286522339dbea8e6d022966a41375b1e1de729edd126d3da',
+);
 const old = t.system;
 const bci = read(t, volume.bciAt, 16 + read(t, volume.bciAt + 12, 4).readUInt32BE());
 const files = t.snapshot(false);
 console.log(await t.bootSystem());
 assert.notEqual(old, t.system);
-// The assembler leaves the original, unpatched image in command storage.
+// The assembler leaves the unpatched image in the terminal staging area.
 const assembled = Buffer.alloc(2936);
-old.transfer(old.jobs[0], 1300000, assembled);
+old.transfer(old.jobs[0], 229376, assembled);
 assert.equal(
   createHash('sha256').update(assembled).digest('hex'),
   '5fb40930ffcdd4e8d0a51790947b44bea43b975401fb94b97a6891c750d2a405',
@@ -72,7 +76,10 @@ const bad = new Terminal(image);
 await login(bad);
 bad.director.saveSource('MINPERMS', sources.MINPERMS.replace('B     CPLRERR', 'BROKEN CPLRERR'));
 const before = bad.snapshot();
-await assert.rejects(bad.bootSystem(), /assembly failed at line +15/);
+await assert.rejects(
+  bad.bootSystem(),
+  /ASSEMBLY FAILS/,
+);
 assert.ok(bad.snapshot() === before);
 bad.restoreInterpreter();
 assert.ok(!bad.guestVolume && bad.snapshot() === bad.snapshot(false));

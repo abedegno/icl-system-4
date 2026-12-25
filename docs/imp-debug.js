@@ -1,4 +1,4 @@
-import { origin, base, file, frame, gla } from './imp-object.js?v=daa503ca3fa5';
+import { origin, base, file, frame, gla } from './imp-object.js?v=7089b19733bb';
 import { routines } from './imp-routines.js?v=3fb017fb72ba';
 export class ListingError extends Error {
     log;

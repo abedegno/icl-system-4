@@ -1,7 +1,6 @@
 ! Construct a separate terminal volume in command storage.
 %externalroutine sysgen(%string(255) args)
-%externalroutinespec assmin(%integer src,out)
-%constinteger dir=1399880,disk=1400000,min=1300000,first=1754112
+%constinteger dir=1399880,disk=1400000,min=229376,first=1754112
 %integer i,k,p,q,old,new,src,caller,compiler,next,n,bci
 %integerfn slot(%string(8) name,%integer kind)
  %integer j
@@ -36,12 +35,8 @@ compiler=slot("IMP918",79)
 ->missing %if src=0 %or caller=0 %or compiler=0
 src=integer(src+20)
 ->missing %unless 1<integer(src)<=65536
-assmin(src,min)
 %if integer(min-4)#2936 %then %start
- %if integer(min-4)<0 %then %start
-  printstring("MINPERM assembly failed at line")
-  write(-integer(min-4),1)
- %finish %else printstring("Incompatible MINPERM size")
+ printstring("Assemble MINPERMS first")
  %return
 %finish
 %cycle i=dir,4,disk+211964

@@ -1,9 +1,9 @@
-import { reportTo } from './compiler-port.js?v=b9c530c490da';
+import { reportTo } from './compiler-port.js?v=66dba4ce01e1';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
-import { base, origin, unpack } from './imp-object.js?v=daa503ca3fa5';
-import { TimeShare } from './timeshare.js?v=a5ef81e093ae';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=5ea9937a9c53';
-import { volume } from './terminal-volume.js?v=aa6208911778';
+import { base, origin, unpack } from './imp-object.js?v=7089b19733bb';
+import { TimeShare } from './timeshare.js?v=86e833d00fc0';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=56e0430d0309';
+import { volume } from './terminal-volume.js?v=eccaefe30a0d';
 export const sourceLimit = 7 * segment - 5;
 const words = [
     'HELP',
@@ -19,6 +19,7 @@ const words = [
     'JOBS',
     'EXTERNAL',
     'INSTALL',
+    'ASSEMBLE',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -109,7 +110,7 @@ export class Director {
         if (new DataView(this.get(loc('BOOTED'), 4).buffer).getUint32(0) !== 1)
             throw Error('Terminal system volume failed to boot');
     }
-    compilerReport() {
+    compilerReport(assembly = false) {
         const v = new DataView(this.get(reportTo, 16).buffer);
         const n = v.getUint32(0);
         if (n === 1)
@@ -118,7 +119,11 @@ export class Director {
             throw Error('Invalid compiler output');
         if (n > 0 && n <= 180)
             throw Error(text.decode(this.get(reportTo + 16, n)).trim());
-        if (!this.response().changed)
+        if (assembly) {
+            if (v.getUint32(8) !== 2936 || new DataView(this.get(229372, 4).buffer).getUint32(0) !== 2936)
+                throw Error('MINPERM was not staged');
+        }
+        else if (!this.response().changed)
             throw Error('Object save failed');
         return { count: v.getUint32(4), size: v.getUint32(8) };
     }
@@ -325,6 +330,48 @@ export class Director {
         if (this.calls.length > 100)
             this.calls.shift();
     }
+    // Service 160/161 use an integer index and a counted 15-byte string.
+    systemName(index, value) {
+        const m = new Uint8Array(32), v = new DataView(m.buffer);
+        const service = value === undefined ? 160 : 161;
+        if (!Number.isInteger(index) || index < 0 || index > 7)
+            throw Error('Invalid system name index');
+        v.setUint16(0, service);
+        v.setUint32(12, index);
+        if (value !== undefined) {
+            if (value.length > 15 || /[^ -~]/.test(value))
+                throw Error('Invalid system file name');
+            m[16] = value.length;
+            m.set(ascii.encode(value), 17);
+        }
+        const reply = this.exchangeBlock(m);
+        if (reply.getUint32(12))
+            throw Error('Invalid system name request');
+        return text.decode(m.subarray(17, 17 + m[16]));
+    }
+    fileInfo(name) {
+        const m = new Uint8Array(32), key = ascii.encode(simple(name));
+        new DataView(m.buffer).setUint16(0, 172);
+        m[12] = key.length;
+        m.set(key, 13);
+        const v = this.exchangeBlock(m);
+        if (v.getUint32(12))
+            throw Error('File not found');
+        return {
+            segment: v.getUint32(16),
+            pages: v.getUint32(20),
+            mode: v.getUint32(24),
+            vms: v.getUint32(28),
+        };
+    }
+    exchangeBlock(m) {
+        const v = new DataView(m.buffer);
+        this.note(v.getUint16(0));
+        this.put(block, m);
+        this.enter(0);
+        m.set(this.get(block, 32));
+        return v;
+    }
     call(service, name = '', other = '', mode = 2, pages = 16) {
         const m = new Uint8Array(32), v = new DataView(m.buffer), param = 12;
         v.setUint16(0, service);
@@ -345,11 +392,7 @@ export class Director {
             v.setUint16(param + 16, 32);
             v.setUint16(param + 18, mode);
         }
-        this.put(block, m);
-        this.enter(0);
-        m.set(this.get(block, 32));
-        this.note(service);
-        return v.getUint32(param);
+        return this.exchangeBlock(m).getUint32(param);
     }
     buildProgram(name) {
         if (name) {

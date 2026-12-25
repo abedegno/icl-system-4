@@ -1,10 +1,10 @@
-import { systemCode } from './system-code.js?v=6727a8d5c234';
-import { compilerExit } from './compiler-port.js?v=b9c530c490da';
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=3b386a03a23d';
+import { systemCode } from './system-code.js?v=c8598f0f5b56';
+import { compilerExit } from './compiler-port.js?v=66dba4ce01e1';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=f0f588ef94a3';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=b28553dd7417';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=daa503ca3fa5';
-import { assemble } from './usercode.js?v=bb435afe2daf';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=7089b19733bb';
+import { assemble } from './usercode.js?v=6497d6b2d27c';
 // The terminal gets its compiler and runtime from the guest volume.
 // Decode the flat images only for the standalone tools and the offline build.
 let flat;
@@ -115,6 +115,9 @@ ROOT EQU 0
  USING ROOT,12
  ST 15,60(11)
  L 3,3400
+ LA 2,7
+ CR 0,2
+ BC 8,STRING
  LA 2,15
  CR 0,2
  BC 8,STRING
@@ -143,6 +146,15 @@ LOOP C 3,3404
 DONE ST 3,3400
  LM 7,15,28(11)
  BCR 15,15`);
+    // ASSS supplies the code address in argument four of LPUT(1,...).
+    // Save it before LPUT advances the pointer, so the caller can recover
+    // the header and the initial data beyond the three output sections.
+    const asmPut = assemble(` ORG 1432
+ CLI 67(11),1
+ BC 7,1400(12)
+ MVC 3252(4,13),76(11)
+ BC 15,1400(12)`);
+    cpu.memory.set(asmPut.bytes.subarray(1432), base + 1432);
     if (print.bytes.length > 2048)
         throw Error('Listing service overlaps LPUT');
     cpu.memory.set(assemble(' BC 15,1850(12)').bytes, base + 1512);

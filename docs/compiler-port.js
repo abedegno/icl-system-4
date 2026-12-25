@@ -1,5 +1,5 @@
-import { systemCode } from './system-code.js?v=6727a8d5c234';
-import { base, file, gla, origin } from './imp-object.js?v=daa503ca3fa5';
+import { systemCode } from './system-code.js?v=c8598f0f5b56';
+import { base, file, gla, origin } from './imp-object.js?v=7089b19733bb';
 // Terminal IMP prepares source in segments 39–46 and sets COMREG in the compiler copy.
 // The five descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp
@@ -42,6 +42,15 @@ export const prepareSource = `%externalroutine prepimp
     %finish
    %finish
   %finish
+ %finish
+ %if integer(1028)=14 %then %start
+  integer(1480)=p
+  integer(1484)=a+24
+  integer(1488)=n
+  integer(1492)=0
+  *BAL_15,848
+  byteinteger(a+24+n)=10
+  ->header
  %finish
  q=0
  found=0
@@ -122,6 +131,7 @@ header: integer(a)=n+25
    found=1 %if x=1400
    integer(a)=${base}
    integer(a+4)=${gla}
+   x=1432 %if x=1400 %and integer(1028)=14
    integer(a+8)=${base}+x
   %finish %else %start
    %if k=16 %then %start
@@ -174,6 +184,9 @@ export const compilerExit = systemCode('compilerExit', ` ORG 40
  BC 7,ERROR
  CLI 3000(12),2
  BC 7,ERROR
+ L 4,180(13)
+ LTR 4,4
+ BC 7,ASMDONE
  L 3,3080(12)
  LTR 3,3
  BC 7,INVALID
@@ -267,4 +280,32 @@ MAXBODY DC F'${maxSections}'
 MAXLINK DC F'${maxLinks}'
 LIMIT DC F'${reportLimit}'
 LINKSIZE DC F'24'
-MAIN DC X'045323474F'`);
+MAIN DC X'045323474F'
+ ORG 3896
+ASMDONE CLC 3072(12,12),ASMSIZES
+ BC 7,INVALID
+ LA 3,16
+ SR 4,3
+ C 4,LOWASM
+ BC 4,INVALID
+ C 4,HIGHASM
+ BC 2,INVALID
+ CLC 0(16,4),ASMHEAD
+ BC 7,INVALID
+ LA 5,16(9)
+ LA 6,2936
+ BAL 14,COPY
+ LA 1,2936
+ ST 1,8(9)
+ LA 1,2952
+ LA 0,1
+ SVC 2
+LOWASM DC F'32768'
+HIGHASM DC F'947064'
+ASMSIZES DC F'1432'
+ DC F'320'
+ DC F'56'
+ASMHEAD DC F'1824'
+ DC F'16'
+ DC F'1448'
+ DC F'1768'`);

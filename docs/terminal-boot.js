@@ -12,7 +12,7 @@ import { catalogue, editor, cache, slotSize, count, index, list, windowAt, objec
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
 // FIND advances R8 through the export catalogue in step with R4 in the directory.
-// SVC 4 unmaps Director and resumes the caller after the service instruction.
+// Service 80 (control to user) unmaps Director and resumes the caller after the service instruction.
 // MOVETEXT uses four words at 1480 for source, destination, length and
 // a lower-case scan flag. TRT leaves the flag set if PREPIMP must fold case.
 // CREATE links reserved slots privately in R9 and attaches the chain only
@@ -296,7 +296,13 @@ RUNTEST LA 12,241
  BC 7,FILE
 SUBMIT ST 11,JOB
  B OK
-FILE LA 12,243
+FILE LA 12,160
+ CR 11,12
+ BC 8,NAMESLOT
+ LA 12,161
+ CR 11,12
+ BC 8,NAMESLOT
+ LA 12,243
  CR 11,12
  BC 8,INVALIDATE
  LA 12,242
@@ -336,6 +342,9 @@ SYSHIT LR 6,4
  B FOUND
 USERFILE BAL 14,FIND
 FOUND EQU *
+ LA 12,172
+ CR 11,12
+ BC 8,INFO
  LA 12,162
  CR 11,12
  BC 8,CREATE
@@ -515,7 +524,8 @@ READSEG L 12,20(7)
  BAL 14,COPY
  LH 7,10(7)
  BCT 5,READSEG
-SINGLE LA 4,1
+SINGLE L 4,16(6)
+ SRL 4,4
  ST 4,PARAM+4
  MVC PARAM+8(1),0(8)
  MVC PARAM+9(1),15(6)
@@ -555,10 +565,12 @@ WRITESEG L 13,20(7)
 CONTSEG LH 7,10(7)
  B WRITESEG
 COMMITTED BAL 14,RESETCMD
-CLOSE XC OPEN(4),OPEN
+CLOSE L 6,OPEN
+ XC OPEN(4),OPEN
  LA 4,32
  ST 4,PARAM+4
- LA 4,1
+ L 4,16(6)
+ SRL 4,4
  ST 4,PARAM+8
  B OK
 COPY LA 15,256
@@ -597,7 +609,45 @@ REPLY ST 4,PARAM
  LD 2,BLOCK+8
  LD 4,BLOCK+16
  LD 6,BLOCK+24
- SVC 4
+ SVC 80
+INFO CLI PARAM,0
+ BC 8,INVALID
+ CLI PARAM,8
+ BC 2,INVALID
+ LTR 6,6
+ BC 8,THREE
+ XC PARAM+4(16),PARAM+4
+ MVC PARAM+8(4),16(6)
+ C 6,OPEN
+ BC 7,OK
+ MVI PARAM+7,32
+ MVC PARAM+12(4),MODE
+ MVI PARAM+19,1
+ B OK
+NAMESLOT L 4,PARAM
+ LTR 4,4
+ BC 4,INVALID
+ LA 5,7
+ CR 4,5
+ BC 2,INVALID
+ SLL 4,4
+ LA 6,SYSNAMES
+ AR 6,4
+ CLI BLOCK+1,160
+ BC 8,GETNAME
+ LTR 4,4
+ BC 8,INVALID
+ CLI PARAM+4,15
+ BC 2,INVALID
+ MVC 0(16,6),PARAM+4
+ B OK
+GETNAME MVC PARAM+4(16),0(6)
+ B OK
+SYSNAMES DC X'06475545535431'
+ DS 9C
+ DC X'0423424349'
+ DS 11C
+ DS 96C
 RESETCMD L 8,CACHE
  MVI 0(8),0
  ST 8,NEXTCMD
@@ -619,4 +669,5 @@ INVOKE L 10,CACHED
 WARM BC 15,${loader.symbols.get('MAIN')}(10)
 CACHED DS F
 NEWCMD DS F`);
-export const code = assemble(directorSource);
+// The bootstrap and the separately mapped Director are assembled together.
+export const code = assemble(directorSource, undefined, 8192);

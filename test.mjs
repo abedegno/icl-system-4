@@ -1390,7 +1390,7 @@ test('file calls enter P3 through SVC 254 with the DSN in FPR0 and parameters at
     if(cpu.interruptWeight!==80)return;
     assert.equal(cpu.state,3);
     const svc=cpu.regs[1]&255;
-    assert.ok([253,254,4].includes(svc));
+    assert.ok([253,254,80].includes(svc));
     if(svc!==254)return;
     services.push(Number(cpu.fp[0]>>48n));
     if(services.at(-1)===162)assert.equal(cpu.fp[1]&0xffffffffn,0x03494d50n);
@@ -2430,7 +2430,7 @@ test('BCI source import protects existing files and rescue bypasses a damaged in
   assert.equal(await t.line('DIR'),await t.line('FILES'));
 });
 
-test('system source import protects existing objects and rescue ignores both boot overrides',async()=>{
+test('system source import protects existing output names and rescue ignores both boot overrides',async()=>{
   const t=new Terminal('[]');
   await t.line('GUEST1');
   await t.line('DEMO');
@@ -2441,6 +2441,30 @@ test('system source import protects existing objects and rescue ignores both boo
   const damaged=JSON.stringify([...JSON.parse(before),['#SYS','VAAAA'],['#BCI','BAAAA']]);
   assert.throws(()=>new Terminal(damaged),/system volume length/);
   assert.equal(new Terminal(damaged,true).snapshot(),before);
-  await assert.rejects(t.bootSystem(),/Missing SYSGEN/);
+  await assert.rejects(t.bootSystem(),/File not found/);
   assert.equal(t.snapshot(),before);
+});
+
+test('1971 Director name slots and file information cross the P3 gate',()=>{
+  const d=new Director();
+  assert.equal(d.systemName(0),'GUEST1');
+  assert.equal(d.systemName(1),'#BCI');
+  assert.throws(()=>d.systemName(0,'CHANGE'),/Invalid/);
+  assert.equal(d.systemName(7,'ABCDEFGHIJKLMNO'),'ABCDEFGHIJKLMNO');
+  assert.equal(d.systemName(7),'ABCDEFGHIJKLMNO');
+  assert.equal(d.systemName(2),'');
+  assert.equal(d.call(172,'MISSING'),3);
+  assert.equal(d.call(162,'TRIPLE','',2,48),0);
+  assert.deepEqual(d.fileInfo('TRIPLE'),{segment:0,pages:48,mode:0,vms:0});
+  const size=(offset)=>{
+    const b=Buffer.alloc(4);
+    d.system.transfer(d.process,1048+offset,b);
+    return b.readUInt32BE();
+  };
+  assert.equal(d.call(169,'TRIPLE','',3),0);
+  assert.equal(size(4),3);
+  assert.deepEqual(d.fileInfo('TRIPLE'),{segment:32,pages:48,mode:3,vms:1});
+  assert.equal(d.call(170,'TRIPLE'),0);
+  assert.equal(size(8),3);
+  assert.equal(d.fileInfo('TRIPLE').segment,0);
 });

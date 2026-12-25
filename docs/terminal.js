@@ -1,12 +1,12 @@
-import { Director, simple, sourceLimit } from './director.js?v=57879c49fe37';
-import { TimeShare, outcomes } from './timeshare.js?v=a5ef81e093ae';
-import { unpack } from './imp-object.js?v=daa503ca3fa5';
-import { checkCompilerSource } from './imp-self.js?v=055c8f7306c7';
-import { bciSource } from './bci.js?v=3c0917f0723e';
-import { fileCommands } from './file-commands.js?v=c81d53562a8b';
-import { prepareSource } from './compiler-port.js?v=b9c530c490da';
+import { Director, simple, sourceLimit } from './director.js?v=86d6208366a5';
+import { TimeShare, outcomes } from './timeshare.js?v=86e833d00fc0';
+import { unpack } from './imp-object.js?v=7089b19733bb';
+import { checkCompilerSource } from './imp-self.js?v=bf9aa7e87374';
+import { bciSource } from './bci.js?v=bfc8bb2a1e1e';
+import { fileCommands } from './file-commands.js?v=25e2ef77c1c0';
+import { prepareSource } from './compiler-port.js?v=66dba4ce01e1';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=00b3372a7b29';
+import { buildSource } from './build-program.js?v=4ee04d34ba60';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -19,8 +19,8 @@ const sources = {
 export const interpreterCommands = Object.keys(sources)
     .map((key) => 'IMP ' + key + 'S,' + key + 'O')
     .concat('INSTALL BCIO');
-export const systemSources = ['MINPERMS', 'ASSMINS', 'SYSGENS', 'CALLS'];
-export const systemCommands = ['IMP ASSMINS,ASSMINO', 'IMP SYSGENS,SYSGENO', 'IMP CALLS,CALLO'];
+export const systemSources = ['MINPERMS', 'ASSS', 'SYSGENS', 'CALLS'];
+export const systemCommands = ['IMP ASSS,ASSO', 'IMP SYSGENS,SYSGENO', 'IMP CALLS,CALLO'];
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 FILES                  List files
@@ -29,6 +29,7 @@ NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
 IMP source,object      Compile and save
+ASSEMBLE MINPERMS      Stage MINPERM using ASSO
 INSTALL object         Replace the interpreter
 RUN object [input]     Load and execute
 name(argument)         Call a compiled external routine
@@ -166,6 +167,9 @@ export class Terminal {
     async bootSystem() {
         if (this.phase !== 'command' || this.active)
             throw Error('Wait for the command prompt');
+        if (this.director.command('ASSEMBLE MINPERMS') !== 'ASSEMBLE')
+            throw Error('Rebuild the command interpreter to enable ASSEMBLE');
+        await this.line('ASSEMBLE MINPERMS');
         const image = await this.director.generateSystem((job) => this.run(job));
         const files = JSON.parse(this.snapshot(false));
         const trial = new Terminal(JSON.stringify([...files, ['#SYS', 'V' + image]]));
@@ -327,7 +331,9 @@ export class Terminal {
             case 240: {
                 const job = this.system.submit(name, d.compilerProgram());
                 await this.run(job);
-                const object = d.compilerReport();
+                const object = d.compilerReport(action === 'ASSEMBLE');
+                if (action === 'ASSEMBLE')
+                    return 'ASSS · ' + object.size + ' bytes staged';
                 this.revision++;
                 return (object.count +
                     ' STATEMENTS COMPILED SUCCESSFULLY\n' +

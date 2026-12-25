@@ -262,6 +262,7 @@ async function systemWork(load: boolean) {
       );
     } else {
       for (const command of systemCommands) await send(command);
+      print(': ASSEMBLE MINPERMS');
       print(': SYSGEN()');
       const boot = term.bootSystem();
       render();

@@ -49,6 +49,10 @@ p=line
 token
 ! An alias that can be changed in the guest to identify a rebuilt BCI.
 word="FILES" %if word="DIR"
+%if word="ASSEMBLE" %then %start
+ k=14
+ ->found
+%finish
 %if word="INSTALL" %then %start
  k=13
  ->found
@@ -132,7 +136,7 @@ request:
  list %if k=5
  rename %if k=6
  destroy %if k=7
- imp %if k=8
+ imp %if k=8 %or k=14
  run %if k=9
 %finish
 ->done

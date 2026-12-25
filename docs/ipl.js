@@ -1,5 +1,5 @@
 import { hex } from './machine.js?v=2dbe9982abd0';
-import { assemble } from './usercode.js?v=bb435afe2daf';
+import { assemble } from './usercode.js?v=6497d6b2d27c';
 // PS 4.10.70 §§6.2, 6.4, 7.2. Input is the ordered data fields after
 // index on cylinder 0, head 0. No host file access or physical track parsing.
 export const caw = 72, csw = 88;

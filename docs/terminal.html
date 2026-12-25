@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="terminal-panel.js?v=2841e75828a8"></script>
+  <script type="module" src="terminal-panel.js?v=eb96f55d7313"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -86,7 +86,7 @@
             <summary>Rebuild the system volume</summary>
             <p>First build and install BCI above. Keep IMP918 in your files. Allow seven more free segments.</p>
             <button id="sys-source" disabled>Load system sources</button>
-            <p>The guest compiles ASSMINS, SYSGENS and CALLS, replacing ASSMINO, SYSGENO and CALLO. SYSGEN assembles MINPERMS and builds a new volume with the active interpreter and a recovery copy of IMP918.</p>
+            <p>The guest compiles the original EMAS assembler ASSS, SYSGENS and CALLS, replacing ASSO, SYSGENO and CALLO. ASSS assembles MINPERMS. SYSGEN builds a new volume with the active interpreter and a recovery copy of IMP918.</p>
             <button id="sys-build" disabled>Build and boot volume</button>
             <p id="sys-state"></p>
             <p>To return to the packaged system and keep your files, use the restore button above.</p>

@@ -1,11 +1,11 @@
-import { systemCode } from './system-code.js?v=6727a8d5c234';
-import { stageProgram } from './linkage.js?v=017591f6cddc';
+import { systemCode } from './system-code.js?v=c8598f0f5b56';
+import { stageProgram } from './linkage.js?v=61125ebe84ba';
 import { StateMachine } from './states.js?v=f85b4959758a';
-import { compile918, start } from './imp-self.js?v=055c8f7306c7';
-import { base, origin, gla, frame } from './imp-object.js?v=daa503ca3fa5';
-import { processDisc, supervisorSource } from './process.js?v=86f111f9eb7f';
-import { entry, coldBoot, listing } from './reloader.js?v=b8e0f6e63918';
-import { assemble, mnemonic } from './usercode.js?v=bb435afe2daf';
+import { compile918, start } from './imp-self.js?v=bf9aa7e87374';
+import { base, origin, gla, frame } from './imp-object.js?v=7089b19733bb';
+import { processDisc, supervisorSource } from './process.js?v=2e195f869f9b';
+import { entry, coldBoot, listing } from './reloader.js?v=cbba5c76c1d5';
+import { assemble, mnemonic } from './usercode.js?v=6497d6b2d27c';
 import { hex } from './machine.js?v=2dbe9982abd0';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
 export const archived = {
@@ -43,8 +43,11 @@ HERE EQU *
  BC 8,CALL
  LA 14,4
  CR 13,14
+ BC 8,RETURNP1
+ LA 14,80
+ CR 13,14
  BC 7,TERMSVC
- CLI ACTIVE,1
+RETURNP1 CLI ACTIVE,1
  BC 7,FAIL
  L 14,DPTE
  SR 13,13

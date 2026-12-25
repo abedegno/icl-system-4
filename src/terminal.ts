@@ -20,8 +20,8 @@ const sources = {
 export const interpreterCommands = Object.keys(sources)
   .map((key) => 'IMP ' + key + 'S,' + key + 'O')
   .concat('INSTALL BCIO');
-export const systemSources = ['MINPERMS', 'ASSMINS', 'SYSGENS', 'CALLS'] as const;
-export const systemCommands = ['IMP ASSMINS,ASSMINO', 'IMP SYSGENS,SYSGENO', 'IMP CALLS,CALLO'];
+export const systemSources = ['MINPERMS', 'ASSS', 'SYSGENS', 'CALLS'] as const;
+export const systemCommands = ['IMP ASSS,ASSO', 'IMP SYSGENS,SYSGENO', 'IMP CALLS,CALLO'];
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 FILES                  List files
@@ -30,6 +30,7 @@ NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
 IMP source,object      Compile and save
+ASSEMBLE MINPERMS      Stage MINPERM using ASSO
 INSTALL object         Replace the interpreter
 RUN object [input]     Load and execute
 name(argument)         Call a compiled external routine
@@ -171,6 +172,9 @@ export class Terminal {
   }
   async bootSystem() {
     if (this.phase !== 'command' || this.active) throw Error('Wait for the command prompt');
+    if (this.director.command('ASSEMBLE MINPERMS') !== 'ASSEMBLE')
+      throw Error('Rebuild the command interpreter to enable ASSEMBLE');
+    await this.line('ASSEMBLE MINPERMS');
     const image = await this.director.generateSystem((job) => this.run(job));
     const files = JSON.parse(this.snapshot(false));
     const trial = new Terminal(JSON.stringify([...files, ['#SYS', 'V' + image]]));
@@ -335,7 +339,8 @@ export class Terminal {
       case 240: {
         const job = this.system.submit(name, d.compilerProgram());
         await this.run(job);
-        const object = d.compilerReport();
+        const object = d.compilerReport(action === 'ASSEMBLE');
+        if (action === 'ASSEMBLE') return 'ASSS · ' + object.size + ' bytes staged';
         this.revision++;
         return (
           object.count +

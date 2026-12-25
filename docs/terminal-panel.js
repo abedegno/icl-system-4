@@ -1,5 +1,5 @@
-import { sourceLimit } from './director.js?v=57879c49fe37';
-import { Terminal, banner, interpreterCommands, systemSources, systemCommands, } from './terminal.js?v=4b444f69c29d';
+import { sourceLimit } from './director.js?v=86d6208366a5';
+import { Terminal, banner, interpreterCommands, systemSources, systemCommands, } from './terminal.js?v=372201be2343';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -279,6 +279,7 @@ async function systemWork(load) {
         else {
             for (const command of systemCommands)
                 await send(command);
+            print(': ASSEMBLE MINPERMS');
             print(': SYSGEN()');
             const boot = term.bootSystem();
             render();

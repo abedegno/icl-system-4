@@ -203,15 +203,21 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %externalroutinespec prepcode
  %integer p,n
  %string(8) old
- target(string(second))
- %return %if integer(status)#0
- n=integer(parm+4)
+ %if integer(1028)=14 %then %start
+  integer(229372)=0
+  n=0
+ %finish %else %start
+  target(string(second))
+  %return %if integer(status)#0
+  n=integer(parm+4)
+ %finish
  fetch(83)
  %return %if integer(status)#0
  prepimp
  %return %if integer(status)#0
  old=string(first)
  string(first)="#IMP918"
+ string(first)="ASSO" %if integer(1028)=14
  p=integer(directory)
  %while n>0 %cycle
   %if string(p)="IMP918" %then %start
@@ -232,6 +238,16 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  ! Wait with the IMP frame intact. P2 wakes us through RECEIVE.
  *BAL_15,768
  %return %unless integer(708)=1
+ %if integer(1028)=14 %then %start
+  ! Preserve the assembler output outside the connection and link workspaces.
+  integer(1480)=integer(1364)
+  integer(1484)=229376
+  integer(1488)=2936
+  integer(1492)=0
+  *BAL_15,848
+  integer(229372)=2936
+  %return
+ %finish
  byteinteger(1024)=4
  string(first)=string(second)
  save

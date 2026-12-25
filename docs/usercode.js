@@ -122,7 +122,7 @@ function range(n, max) {
         throw Error('Out of range ' + n);
     return n;
 }
-export function assemble(source, operations = defaults) {
+export function assemble(source, operations = defaults, imageLimit = 4096) {
     const symbols = new Map(), literals = new Map();
     const bases = new Map();
     const data = [];
@@ -246,7 +246,7 @@ export function assemble(source, operations = defaults) {
     }));
     const codeEnd = pc;
     pool();
-    const bytes = new Uint8Array(range(pc, 4096));
+    const bytes = new Uint8Array(range(pc, imageLimit));
     const view = new DataView(bytes.buffer);
     for (const { at, line, size, count, type, body } of data)
         onLine(line, () => {

@@ -128,7 +128,11 @@ function range(n: number, max: number) {
   return n;
 }
 
-export function assemble(source: string, operations: ReadonlyMap<string, Operation> = defaults) {
+export function assemble(
+  source: string,
+  operations: ReadonlyMap<string, Operation> = defaults,
+  imageLimit: 4096 | 8192 = 4096,
+) {
   const symbols = new Map<string, number>(),
     literals = new Map<string, number>();
   const bases = new Map<number, string>();
@@ -248,7 +252,7 @@ export function assemble(source: string, operations: ReadonlyMap<string, Operati
   );
   const codeEnd = pc;
   pool();
-  const bytes = new Uint8Array(range(pc, 4096));
+  const bytes = new Uint8Array(range(pc, imageLimit));
   const view = new DataView(bytes.buffer);
   for (const { at, line, size, count, type, body } of data)
     onLine(line, () => {

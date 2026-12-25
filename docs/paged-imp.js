@@ -1,9 +1,10 @@
-import { stageProgram } from './linkage.js?v=b71ad1116584';
+import { systemCode } from './system-code.js?v=6727a8d5c234';
+import { stageProgram } from './linkage.js?v=017591f6cddc';
 import { StateMachine } from './states.js?v=f85b4959758a';
-import { compile918, start } from './imp-self.js?v=55010eac338e';
+import { compile918, start } from './imp-self.js?v=055c8f7306c7';
 import { base, origin, gla, frame } from './imp-object.js?v=daa503ca3fa5';
-import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
-import { entry, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
+import { processDisc, supervisorSource } from './process.js?v=86f111f9eb7f';
+import { entry, coldBoot, listing } from './reloader.js?v=b8e0f6e63918';
 import { assemble, mnemonic } from './usercode.js?v=bb435afe2daf';
 import { hex } from './machine.js?v=2dbe9982abd0';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
@@ -234,7 +235,7 @@ RESTART BALR 1,0
  DC F'${gla}'
  ORG 3632`;
 const bootText = supervisorSource(true) + '\n' + bootstrap;
-const boot = assemble(bootText), kernel = assemble(gate), support = assemble(director);
+const boot = systemCode('boot', bootText), kernel = systemCode('gate', gate), support = systemCode('director', director);
 const gateAt = 0x3600, dirFrame = 0x8000, dirVirtual = 0x10000, st = 0x4000, pt = 0x5000;
 const k = (label) => gateAt + kernel.symbols.get(label);
 const d = (label) => dirFrame + support.symbols.get(label);

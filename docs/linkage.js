@@ -1,20 +1,8 @@
-import { assemble } from './usercode.js?v=bb435afe2daf';
+import { systemCode } from './system-code.js?v=6727a8d5c234';
 import { base, frame, origin } from './imp-object.js?v=daa503ca3fa5';
-import { compile918 } from './imp-self.js?v=55010eac338e';
 // Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
 const records = 0x40000, staging = 0x80000, code = 0x100000, globals = 0x180000;
-let caller;
-export function commandCaller(name) {
-    caller ??= compile918(`%begin
-%dynamicroutinespec BCICALL(%string(255) argument)
-BCICALL(string(2048))
-%endofprogram`);
-    return {
-        sections: caller.sections,
-        links: caller.links.map((l) => (l.name === 'BCICALL' ? { ...l, name } : l)),
-    };
-}
 // Each symbol holds a counted name, a three-word descriptor and the address
 // of a deferred module's loaded flag (zero for resident modules). DYNAMIC
 // preserves the caller at 2500, including the return link and stack pointer.
@@ -108,7 +96,7 @@ INSTALL LM 1,15,2500
  BCR 15,14
 MISSING IDL 0,0
 SELF DC F'${origin}'`;
-export const loader = assemble(loaderSource);
+export const loader = systemCode('loader', loaderSource);
 const childLayout = {
     entry: origin,
     records,

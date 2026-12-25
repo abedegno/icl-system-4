@@ -1,4 +1,4 @@
-import { assemble } from './usercode.js';
+import { systemCode } from './system-code.js';
 import { entry, loader, coldBoot, listing } from './reloader.js';
 import { StateMachine } from './states.js';
 import { hex } from './machine.js';
@@ -153,7 +153,7 @@ ASK SVC 1
 export const supervisorSource = (paged: boolean) =>
   [loader(5), layout, control(paged), main].join('\n');
 export const processSourceText = supervisorSource(false) + '\n' + processSource;
-const image = assemble(processSourceText);
+const image = systemCode('process', processSourceText);
 const position = (name: string) => entry + image.symbols.get(name)!;
 export const processProgram = {
   stop: position('FINISH'),

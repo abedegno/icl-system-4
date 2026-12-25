@@ -1,5 +1,5 @@
+import { systemCode } from './system-code.js?v=6727a8d5c234';
 import { hex } from './machine.js?v=2dbe9982abd0';
-import { assemble } from './usercode.js?v=bb435afe2daf';
 import { initialLoad, readChain, caw } from './ipl.js?v=429a7a75e328';
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
 // scratch space and the four-record disc format are experimental.
@@ -48,7 +48,7 @@ SERVICE DC F'0'
 DEVICES DC F'0'
 PARAM DC F'0'`;
 export const source = [loader(4), layout, supervisor].join('\n');
-const image = assemble(source);
+const image = systemCode('reloader', source);
 export const stop = entry + image.symbols.get('FINISH');
 export function listing(text, offsets) {
     const lines = text.split('\n').filter((line) => !/^\w* (EQU|USING|ORG|DS|DC|DROP) /.test(line));

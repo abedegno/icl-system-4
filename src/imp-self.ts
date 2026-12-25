@@ -1,3 +1,4 @@
+import { systemCode } from './system-code.js';
 import { compilerExit } from './compiler-port.js';
 import {
   debugInfo,
@@ -21,16 +22,20 @@ import {
 } from './imp-object.js';
 import { assemble } from './usercode.js';
 
-const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
-export function compilerSeed() {
-  return structuredClone(compiler);
+// The terminal gets its compiler and runtime from the guest volume.
+// Decode the flat images only for the standalone tools and the offline build.
+let flat: ImpObject | undefined;
+function flatCompiler() {
+  return (flat ??= { sections: image.object.sections.map(unpack), links: image.object.links });
 }
-const low = unpack(image.low),
-  perm = unpack(image.perm);
+export function compilerSeed() {
+  return structuredClone({ ...image.object, ...flatCompiler() });
+}
+let low: Uint8Array | undefined, perm: Uint8Array | undefined;
 const listing = 6000000;
 export function start(object: ImpObject, size: number, services?: ReadonlyMap<string, number>) {
-  const cpu = new Machine({ bytes: low, codeEnd: 40 }, size);
-  cpu.memory.set(perm, base);
+  const cpu = new Machine({ bytes: (low ??= unpack(image.low)), codeEnd: 40 }, size);
+  cpu.memory.set((perm ??= unpack(image.perm)), base);
   loadObject(cpu, image, object, services);
   // Browser MINPERM restores R4–R13 on return from its string writer.
   cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
@@ -59,7 +64,7 @@ function sourceBytes(source: string) {
       .join('\n') + '\n',
   );
 }
-export function compile918(source: string, compilerImage: ImpObject = compiler) {
+export function compile918(source: string, compilerImage: ImpObject = flatCompiler()) {
   const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 131072).next();
   if (!step.done) throw Error('Unexpected compiler pause');
   return step.value;
@@ -68,7 +73,7 @@ export function compile918(source: string, compilerImage: ImpObject = compiler) 
 // Local archival experiments with sources longer than the browser editor limit.
 export function compileArchive(bytes: Uint8Array) {
   if (!bytes.length || bytes.length > file / 3) throw Error('Invalid archive size');
-  const result = compileBytes(bytes, compiler, 80000000, 2000000).next();
+  const result = compileBytes(bytes, flatCompiler(), 80000000, 2000000).next();
   if (!result.done) throw Error('Unexpected compiler pause');
   return result.value;
 }
@@ -135,7 +140,9 @@ export function compilerTask(source?: string | Uint8Array, stored = false, large
   const size = extended ? 2000000 : 131072;
   const { cpu, v } = prepareCompiler(
     typeof source === 'string' ? sourceBytes(source) : source,
-    stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler,
+    stored
+      ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] }
+      : flatCompiler(),
     size,
     extended ? 0x81007e : 0x81007c,
   );
@@ -256,22 +263,28 @@ function readObject(
 }
 // IOCP(1) returns the next ISO symbol in R1. IOCP(5) uses the loader's
 // existing output routine. Restore the registers saved by the caller.
-const read = assemble(` ST 15,60(11)
+const read = systemCode(
+  'read',
+  ` ST 15,60(11)
  L 2,3412
  SR 1,1
  IC 1,0(2)
  LA 2,1(2)
  ST 2,3412
  LM 7,15,28(11)
- BCR 15,15`).bytes;
-const dispatch = assemble(` LA 2,1
+ BCR 15,15`,
+).bytes;
+const dispatch = systemCode(
+  'dispatch',
+  ` LA 2,1
  CR 0,2
  BC 8,1900(12)
  LA 2,3
  CR 0,2
  BC 7,1512(12)
  LA 0,5
- BC 15,1512(12)`).bytes;
+ BC 15,1512(12)`,
+).bytes;
 export function* run918(program: ImpObject, stream = '') {
   const { cpu, v } = start(program, listing + 4096);
   const input = 3500;
@@ -319,7 +332,7 @@ export async function rebuild918(
   printMap = false,
 ) {
   await checkCompilerSource(bytes);
-  const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000, printMap);
+  const build = compileBytes(bytes, flatCompiler(), 80000000, 2000000, 1000000, printMap);
   let result = build.next();
   while (!result.done) {
     await progress(result.value.steps, result.value);
@@ -331,9 +344,11 @@ export async function rebuild918(
 }
 
 export async function checkCompilerSource(bytes: Uint8Array) {
-  if ((await digest(bytes)) !== compiler.sourceSha256) throw Error('IMP source digest mismatch');
+  if ((await digest(bytes)) !== image.object.sourceSha256)
+    throw Error('IMP source digest mismatch');
 }
 function verifyImage(rebuilt: ReturnType<typeof readObject>) {
+  const compiler = image.object;
   if (
     rebuilt.count !== 9024 ||
     rebuilt.main !== compiler.main ||
@@ -351,7 +366,7 @@ function verifyImage(rebuilt: ReturnType<typeof readObject>) {
   )
     throw Error('Compiler link records differ');
   for (const [i, section] of rebuilt.sections.entries()) {
-    const original = compiler.sections[i];
+    const original = flatCompiler().sections[i];
     if (original.length !== section.length || section.some((b, j) => b !== original[j]))
       throw Error('Compiler section ' + (i + 1) + ' differs');
   }

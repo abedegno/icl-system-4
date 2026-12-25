@@ -31,11 +31,11 @@ JOBS
 LOGOFF
 ```
 
-On a new volume, `FILES` lists `IMP918` as a 32-page object. That’s the compiler. Each `IMP` command reads it from the same file system as your source and loads it into a new process. The five sections total 112,048 bytes. With its header and linkage records, the file occupies 113,648 bytes across two segments. Older volumes without `IMP918` continue to use the bundled compiler.
+On a new volume, `FILES` lists `IMP918` as a 32-page object. That’s the compiler. Each `IMP` command reads it from the same file system as your source and loads it into a new process. The five sections total 112,048 bytes. With its header and linkage records, the file occupies 113,648 bytes across two segments. If `IMP918` is absent, the interpreter reads `#IMP918` from the read-only system volume.
 
 The resident [IMP and RUN commands](src/file-commands.ts) manage the files and request separate jobs. The [IMP command](EMAS.md#compiling-a-saved-file) prepares the compiler input and waits while IMP 9/18 runs. P2 transfers the result back and resumes the same command. On success, the IMP routine [PACKOBJ](src/program-file.ts) writes a [binary program file](EMAS.md#binary-program-files) using the 1970 EMAS header and linkage lists with extensions for IMP 9/18. A second IMP routine, [UNPACK](EMAS.md#reading-a-program-file), checks the file and follows its linkage lists for both programs and libraries. `RUN` starts a fresh process whose [System 4 loader](src/linkage.ts) installs the saved code and data before entering the program. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
 
-Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). IMP 9/18 compiles it when the terminal starts.
+Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). At [cold boot](EMAS.md#booting-the-terminal), System 4 Usercode reads MINPERM, the command caller and the interpreter from the system volume. The interpreter runs before the terminal first waits for input. The browser mounts the files and emulates the machine. The offline build assembles the fixed Usercode and uses IMP 9/18 to compile the interpreter.
 
 `JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. [P2 Usercode](EMAS.md#creating-a-process) allocates each process record and transfers the saved program into the child before putting it on the run queue. When the child exits, [P2 releases its record and wakes the terminal](EMAS.md#process-termination-and-parent-notification) with the job number and outcome. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
 
@@ -153,7 +153,7 @@ The script builds Release 5, runs it to compile a sum of squares, then runs the 
 
 ## Run locally
 
-Use Node.js 22 and npm. The packaged compiler and source are included.
+Use Node.js 22.15 or later in the 22.x series and npm. The packaged compiler and source are included.
 
 ```sh
 npm ci
@@ -162,5 +162,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 Open [localhost:8000](http://localhost:8000/). The self-compile uses Web Crypto, which requires localhost or HTTPS. The [build notes](VERIFICATION.md#reproducing-the-build) cover the initial bootstrap from the Edinburgh files.
+
+Run `npm run verify:boot` to boot the terminal with the host assembler, compiler, linker and runtime setup functions disabled. The test runs a named command before and after reloading the volume, then compiles and runs SUM with both copies of IMP 9/18.
 
 GitHub Pages serves `docs/` on `main`. Run `npm run build` after editing TypeScript and commit the generated files with their sources.

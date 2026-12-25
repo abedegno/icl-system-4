@@ -1,6 +1,5 @@
-import { assemble } from './usercode.js';
+import { systemCode } from './system-code.js';
 import { base, frame, origin, type ImpObject } from './imp-object.js';
-import { compile918 } from './imp-self.js';
 
 // Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
@@ -9,18 +8,6 @@ const records = 0x40000,
   code = 0x100000,
   globals = 0x180000;
 export type LinkedObject = ImpObject & { libraries?: ImpObject[] };
-let caller: ImpObject | undefined;
-export function commandCaller(name: string): LinkedObject {
-  caller ??= compile918(`%begin
-%dynamicroutinespec BCICALL(%string(255) argument)
-BCICALL(string(2048))
-%endofprogram`);
-  return {
-    sections: caller.sections,
-    links: caller.links.map((l) => (l.name === 'BCICALL' ? { ...l, name } : l)),
-  };
-}
-
 // Each symbol holds a counted name, a three-word descriptor and the address
 // of a deferred module's loaded flag (zero for resident modules). DYNAMIC
 // preserves the caller at 2500, including the return link and stack pointer.
@@ -114,7 +101,7 @@ INSTALL LM 1,15,2500
  BCR 15,14
 MISSING IDL 0,0
 SELF DC F'${origin}'`;
-export const loader = assemble(loaderSource);
+export const loader = systemCode('loader', loaderSource);
 
 const childLayout = {
   entry: origin,

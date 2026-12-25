@@ -1,7 +1,7 @@
-import { assemble } from './usercode.js?v=bb435afe2daf';
+import { systemCode } from './system-code.js?v=6727a8d5c234';
 import { base, file, gla, origin } from './imp-object.js?v=daa503ca3fa5';
-// Terminal IMP prepares a source file and two COMREG words in segments 39–45.
-// The three descriptors use the same P2 image channel as RUN.
+// Terminal IMP prepares source in segments 39–46 and sets COMREG in the compiler copy.
+// The five descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp
  %integer a,p,i,n,c,q,start,finish,found,j
  %string(16) token
@@ -84,18 +84,13 @@ header: integer(a)=n+25
  integer(a+12)=0
  integer(a+16)=0
  integer(a+20)=0
- integer(a+458784)=x'81007C'
- integer(a+458784)=x'81007E' %if n>16000
- integer(a+458788)=${file}
- integer(1420)=a
- integer(1424)=${file}
- integer(1428)=n+25
- integer(1432)=a+458784
- integer(1436)=${gla + 3072 + 108}
- integer(1440)=4
- integer(1444)=a+458788
- integer(1448)=${gla + 3072 + 184}
- integer(1452)=4
+ integer(1152)=a
+ integer(1156)=${file}
+ integer(1160)=n+25
+ ! Compiler low page and MINPERM follow the three input ranges.
+ integer(1188)=81920
+ integer(1188)=90112 %if n>16000
+ integer(1200)=integer(1188)+4096
 %end
 ! Relocate a compiler in the connection window. UNPACK has already
 ! copied the linkage into the workspace, so COMREG can reuse its bytes.
@@ -147,14 +142,15 @@ header: integer(a)=n+25
  %cycle p=g+s,4,g+3260
   integer(p)=0
  %repeat
- integer(g+3072+108)=integer(integer(1432))
+ integer(g+3072+108)=x'81007C'
+ integer(g+3072+108)=x'81007E' %if integer(1160)>16025
  integer(g+3072+184)=${file}
- integer(1432)=integer(r)
- integer(1436)=${origin}
- integer(1440)=c+integer(r+20)
- integer(1444)=g
- integer(1448)=${gla}
- integer(1452)=3264
+ integer(1164)=integer(r)
+ integer(1168)=${origin}
+ integer(1172)=c+integer(r+20)
+ integer(1176)=g
+ integer(1180)=${gla}
+ integer(1184)=3264
  integer(1320)=0
 %end
 %endoffile
@@ -167,7 +163,7 @@ export const reportTo = 35 * 65536 - 16;
 const maxSections = 16 + 32 + 131072;
 const maxLinks = 24 * 4096;
 export const reportLimit = reportAt + maxSections + maxLinks;
-export const compilerExit = assemble(` ORG 40
+export const compilerExit = systemCode('compilerExit', ` ORG 40
  BC 15,3500
  ORG 3500
  L 12,PERM

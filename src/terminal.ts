@@ -1,8 +1,8 @@
 import { Director, simple, sourceLimit } from './director.js';
 import { TimeShare, outcomes, type Process } from './timeshare.js';
 import { unpack, type ImpObject } from './imp-object.js';
-import { compilerSeed, checkCompilerSource } from './imp-self.js';
-import { images } from './imp-images.js';
+import { checkCompilerSource } from './imp-self.js';
+import { factory } from './terminal-factory.js';
 
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -29,7 +29,7 @@ function decodeLegacy(raw: string): ImpObject {
 }
 export class Terminal {
   readonly system = new TimeShare(2048, 48, 64);
-  readonly director = new Director(this.system);
+  readonly director: Director;
   phase: 'name' | 'password' | 'command' | 'edit' = 'name';
   private editing = '';
   private lines: string[] = [];
@@ -40,14 +40,9 @@ export class Terminal {
   draft = '';
   revision = 0;
   constructor(volume?: string) {
-    const files =
-      volume === undefined
-        ? [
-            ['SUM', images.examples.squares],
-            ['HELLO', images.examples.hello],
-            ['CHECK', images.examples.checksum],
-          ].map(([name, s]) => [name, 'S' + s])
-        : JSON.parse(volume);
+    this.director = new Director(this.system, volume === undefined ? factory : []);
+    if (volume === undefined) return;
+    const files = JSON.parse(volume);
     if (!Array.isArray(files) || files.length > 80) throw Error('Invalid volume');
     for (const entry of files) {
       if (
@@ -63,7 +58,6 @@ export class Terminal {
       else if (value.startsWith('O{')) this.director.saveObject(name, decodeLegacy(value.slice(1)));
       else this.director.restoreObject(name, unpack(value.slice(1)));
     }
-    if (volume === undefined) this.director.saveObject('IMP918', compilerSeed());
   }
   async importCompilerSource(bytes: Uint8Array) {
     const source = new Uint8Array(bytes);

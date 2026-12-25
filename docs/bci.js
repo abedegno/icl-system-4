@@ -32,6 +32,10 @@ export const bciSource = `%begin
  word=""
 %end
 integer(result)=0
+%if byteinteger(1024)=10 %then %start
+ integer(1520)=1
+ ->done
+%finish
 %if byteinteger(1024)>=3 %then %start
  %if byteinteger(1024)>=7 %then %start
   build

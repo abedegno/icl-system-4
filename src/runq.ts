@@ -1,6 +1,6 @@
+import { systemCode } from './system-code.js';
 import { reportAt, reportTo } from './compiler-port.js';
 import { coreSource, staging, statsOffset } from './core.js';
-import { assemble } from './usercode.js';
 import { supervisor } from './paged-imp.js';
 
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
@@ -16,7 +16,7 @@ const saved = kernel.symbols.get('SAVED')!,
 // OP 7 asks CREATEP to allocate a slot, or reuse ARG for compiler handoff.
 // NEWID and INITIAL are adjacent for the 20-byte copy into record+4.
 // NEWSTAT bytes 20..22 select Director space, resident entry and image I/O.
-// No slot is published until all three ranges have transferred. ARG returns
+// No slot is published until all five ranges have transferred. ARG returns
 // zero on exhaustion or one on a failed device command.
 //
 // The extension above TERMSVC handles normal SVC 2, operator cancellation
@@ -178,7 +178,6 @@ RESUMEP DC F'${supervisor.k('BACK')}'
 NEWID DS F
 INITIAL DS 4F
 NEWSTAT DS 6F
-PLAN DS 9F
 SLOTS DC F'${records}'
 ENDREC DC F'${supervisor.pt}'
 ${coreSource}
@@ -199,14 +198,14 @@ SEEK L 2,4(1)
  BCR 15,11
 SETUP CLI NEWSTAT+22,1
  BC 7,INITREC
- LA 4,1420
- LA 7,36
+ LA 4,1152
+ LA 7,60
  SDV 292,0
  BC 7,XFAIL
  L 8,BUFFER
- MVC PLAN(36),0(8)
+ MVC PLAN(60),0(8)
  LA 13,PLAN
- LA 2,3
+ LA 2,5
 RANGE LM 4,6,0(13)
 PAGE LR 7,6
  C 7,PAGESIZE
@@ -330,6 +329,7 @@ RETURNLEN DS F
 REPORT DC F'${reportAt}'
 DEST DC F'${reportTo}'
 MAILPC DC F'640'
+PLAN DS 15F
 `;
-export const queue = assemble(runSource);
+export const queue = systemCode('queue', runSource);
 export const q = (name: string) => queueBase + queue.symbols.get(name)!;

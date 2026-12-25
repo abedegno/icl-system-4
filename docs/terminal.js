@@ -1,8 +1,8 @@
-import { Director, simple, sourceLimit } from './director.js?v=61a536a1b8df';
-import { TimeShare, outcomes } from './timeshare.js?v=59663d7a47ab';
+import { Director, simple, sourceLimit } from './director.js?v=8cde9feb2ae8';
+import { TimeShare, outcomes } from './timeshare.js?v=ccdfb9517acf';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
-import { compilerSeed, checkCompilerSource } from './imp-self.js?v=55010eac338e';
-import { images } from './imp-images.js?v=c0b670b686fb';
+import { checkCompilerSource } from './imp-self.js?v=055c8f7306c7';
+import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 FILES                  List files
@@ -27,7 +27,7 @@ function decodeLegacy(raw) {
 }
 export class Terminal {
     system = new TimeShare(2048, 48, 64);
-    director = new Director(this.system);
+    director;
     phase = 'name';
     editing = '';
     lines = [];
@@ -38,13 +38,10 @@ export class Terminal {
     draft = '';
     revision = 0;
     constructor(volume) {
-        const files = volume === undefined
-            ? [
-                ['SUM', images.examples.squares],
-                ['HELLO', images.examples.hello],
-                ['CHECK', images.examples.checksum],
-            ].map(([name, s]) => [name, 'S' + s])
-            : JSON.parse(volume);
+        this.director = new Director(this.system, volume === undefined ? factory : []);
+        if (volume === undefined)
+            return;
+        const files = JSON.parse(volume);
         if (!Array.isArray(files) || files.length > 80)
             throw Error('Invalid volume');
         for (const entry of files) {
@@ -61,8 +58,6 @@ export class Terminal {
             else
                 this.director.restoreObject(name, unpack(value.slice(1)));
         }
-        if (volume === undefined)
-            this.director.saveObject('IMP918', compilerSeed());
     }
     async importCompilerSource(bytes) {
         const source = new Uint8Array(bytes);

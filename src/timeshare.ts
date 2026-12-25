@@ -26,6 +26,7 @@ export class Process {
   inputWaits = 0;
   requestStart = 0;
   readonly guestCompiler: boolean;
+  readonly extended: boolean;
   status: Status = 'ready';
   error = '';
   instructions = 0;
@@ -67,6 +68,7 @@ export class Process {
     this.rebuild = source instanceof Uint8Array;
     const guest = typeof source === 'object' && 'imageParent' in source ? source : undefined;
     this.guestCompiler = !!guest?.compiler;
+    this.extended = this.rebuild || !!guest?.large;
 
     this.resident = typeof source === 'object' && 'space' in source;
     if (typeof source === 'object' && 'space' in source) {
@@ -75,11 +77,11 @@ export class Process {
       return;
     }
     if (this.guestCompiler) {
-      this.compiler = compilerTask(undefined, guest?.stored, guest?.large);
-      this.memory = this.compiler.memory;
+      // P2 supplies the compiler and both runtime pages from the terminal.
+      this.memory = new Uint8Array(8388608);
     } else if (typeof source === 'object' && 'imageParent' in source) {
       this.missingEntry = origin + loader.symbols.get('MISSING')!;
-      this.memory = programMemory();
+      this.memory = new Uint8Array(0x200000);
     } else if (typeof source === 'object' && 'sections' in source) {
       if (source.libraries) this.missingEntry = origin + loader.symbols.get('MISSING')!;
       this.memory = programMemory(source);
@@ -308,7 +310,7 @@ export class TimeShare {
     [job.faults, job.evictions, job.writebacks, job.pruned, job.memory.length].forEach((value, i) =>
       view.setUint32(at + i * 4, value),
     );
-    view.setUint8(at + 20, Number(!job.compiler));
+    view.setUint8(at + 20, Number(!job.compiler && !job.guestCompiler));
     view.setUint8(at + 21, Number(job.resident));
     view.setUint8(at + 22, Number(!!parent));
     view.setUint8(at + 23, Number(job.guestCompiler));
@@ -330,7 +332,7 @@ export class TimeShare {
     }
     job.director = false;
   }
-  // The P1 loop starts by issuing SVC 253. Only a new request puts it
+  // After the guest bootstrap the P1 loop waits at SVC 253. Only a new request puts it
   // back on the queue. Its record, page ownership and PC survive the wait.
   attachTerminal(image: ResidentImage) {
     const job = new Process(this.jobs.length + 1, 'Terminal', image, '', false);
@@ -560,10 +562,9 @@ export class TimeShare {
       while (true) {
         if (
           cpu.steps - before > this.quantum * 1500 + 10000 ||
-          (!job.resident &&
-            job.userInstructions > (job.compiler?.extended ? 200000000 : 5000000)) ||
+          (!job.resident && job.userInstructions > (job.extended ? 200000000 : 5000000)) ||
           job.instructions - job.requestStart + cpu.steps - before >
-            (job.compiler?.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000)
+            (job.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000)
         )
           throw Error('Instruction limit');
         if (cpu.state === 2 && cpu.pc === q('BADEXIT')) throw Error('Unexpected command exit');
@@ -586,7 +587,7 @@ export class TimeShare {
           throw Error('Director request failed or stream exhausted');
         if (cpu.state === 1 && cpu.pc === job.missingEntry)
           throw Error('Unresolved dynamic routine');
-        if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
+        if (cpu.state === 1 && (job.compiler || job.guestCompiler) && cpu.pc === base + 1500)
           throw Error('Unsupported compiler service');
         if (cpu.state === 1 && disk?.pending && disk.due(cpu.steps)) this.completeIO(false);
         const mode = cpu.memory[k('ACTIVE')];

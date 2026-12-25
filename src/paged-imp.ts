@@ -1,3 +1,4 @@
+import { systemCode } from './system-code.js';
 import { stageProgram, type LinkedObject } from './linkage.js';
 import { StateMachine } from './states.js';
 import { compile918, start } from './imp-self.js';
@@ -237,9 +238,9 @@ RESTART BALR 1,0
  DC F'${gla}'
  ORG 3632`;
 const bootText = supervisorSource(true) + '\n' + bootstrap;
-const boot = assemble(bootText),
-  kernel = assemble(gate),
-  support = assemble(director);
+const boot = systemCode('boot', bootText),
+  kernel = systemCode('gate', gate),
+  support = systemCode('director', director);
 const gateAt = 0x3600,
   dirFrame = 0x8000,
   dirVirtual = 0x10000,

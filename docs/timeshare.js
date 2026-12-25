@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=27246044a286';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=55010eac338e';
-import { programMemory, supervisor } from './paged-imp.js?v=538dae0e0afc';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=b9c530c490da';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=055c8f7306c7';
+import { programMemory, supervisor } from './paged-imp.js?v=c034db7fa05d';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=f85b4959758a';
-import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
-import { processDisc } from './process.js?v=45a1c01c2878';
-import { commandStart, loader } from './linkage.js?v=b71ad1116584';
+import { coldBoot } from './reloader.js?v=b8e0f6e63918';
+import { processDisc } from './process.js?v=86f111f9eb7f';
+import { commandStart, loader } from './linkage.js?v=017591f6cddc';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=eec401c2337e';
+import { queue, queueBase, records, stride, q } from './runq.js?v=05f5fc69c0f5';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -20,6 +20,7 @@ export class Process {
     inputWaits = 0;
     requestStart = 0;
     guestCompiler;
+    extended;
     status = 'ready';
     error = '';
     instructions = 0;
@@ -54,6 +55,7 @@ export class Process {
         this.rebuild = source instanceof Uint8Array;
         const guest = typeof source === 'object' && 'imageParent' in source ? source : undefined;
         this.guestCompiler = !!guest?.compiler;
+        this.extended = this.rebuild || !!guest?.large;
         this.resident = typeof source === 'object' && 'space' in source;
         if (typeof source === 'object' && 'space' in source) {
             this.memory = source.space;
@@ -61,12 +63,12 @@ export class Process {
             return;
         }
         if (this.guestCompiler) {
-            this.compiler = compilerTask(undefined, guest?.stored, guest?.large);
-            this.memory = this.compiler.memory;
+            // P2 supplies the compiler and both runtime pages from the terminal.
+            this.memory = new Uint8Array(8388608);
         }
         else if (typeof source === 'object' && 'imageParent' in source) {
             this.missingEntry = origin + loader.symbols.get('MISSING');
-            this.memory = programMemory();
+            this.memory = new Uint8Array(0x200000);
         }
         else if (typeof source === 'object' && 'sections' in source) {
             if (source.libraries)
@@ -301,7 +303,7 @@ export class TimeShare {
         view.setUint32(q('PARENT'), parent?.record ?? 0);
         const at = q('NEWSTAT');
         [job.faults, job.evictions, job.writebacks, job.pruned, job.memory.length].forEach((value, i) => view.setUint32(at + i * 4, value));
-        view.setUint8(at + 20, Number(!job.compiler));
+        view.setUint8(at + 20, Number(!job.compiler && !job.guestCompiler));
         view.setUint8(at + 21, Number(job.resident));
         view.setUint8(at + 22, Number(!!parent));
         view.setUint8(at + 23, Number(job.guestCompiler));
@@ -327,7 +329,7 @@ export class TimeShare {
         }
         job.director = false;
     }
-    // The P1 loop starts by issuing SVC 253. Only a new request puts it
+    // After the guest bootstrap the P1 loop waits at SVC 253. Only a new request puts it
     // back on the queue. Its record, page ownership and PC survive the wait.
     attachTerminal(image) {
         const job = new Process(this.jobs.length + 1, 'Terminal', image, '', false);
@@ -559,10 +561,9 @@ export class TimeShare {
             cpu.paging.flush();
             while (true) {
                 if (cpu.steps - before > this.quantum * 1500 + 10000 ||
-                    (!job.resident &&
-                        job.userInstructions > (job.compiler?.extended ? 200000000 : 5000000)) ||
+                    (!job.resident && job.userInstructions > (job.extended ? 200000000 : 5000000)) ||
                     job.instructions - job.requestStart + cpu.steps - before >
-                        (job.compiler?.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000))
+                        (job.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000))
                     throw Error('Instruction limit');
                 if (cpu.state === 2 && cpu.pc === q('BADEXIT'))
                     throw Error('Unexpected command exit');
@@ -585,7 +586,7 @@ export class TimeShare {
                     throw Error('Director request failed or stream exhausted');
                 if (cpu.state === 1 && cpu.pc === job.missingEntry)
                     throw Error('Unresolved dynamic routine');
-                if (cpu.state === 1 && job.compiler && cpu.pc === base + 1500)
+                if (cpu.state === 1 && (job.compiler || job.guestCompiler) && cpu.pc === base + 1500)
                     throw Error('Unsupported compiler service');
                 if (cpu.state === 1 && disk?.pending && disk.due(cpu.steps))
                     this.completeIO(false);

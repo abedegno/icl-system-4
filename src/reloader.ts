@@ -1,5 +1,5 @@
+import { systemCode } from './system-code.js';
 import { Machine, hex } from './machine.js';
-import { assemble } from './usercode.js';
 import { initialLoad, readChain, caw, LoadEvent } from './ipl.js';
 
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
@@ -51,7 +51,7 @@ SERVICE DC F'0'
 DEVICES DC F'0'
 PARAM DC F'0'`;
 export const source = [loader(4), layout, supervisor].join('\n');
-const image = assemble(source);
+const image = systemCode('reloader', source);
 export const stop = entry + image.symbols.get('FINISH')!;
 export function listing(text: string, offsets: number[]) {
   const lines = text.split('\n').filter((line) => !/^\w* (EQU|USING|ORG|DS|DC|DROP) /.test(line));

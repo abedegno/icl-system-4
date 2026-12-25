@@ -1,5 +1,5 @@
-import { assemble } from './usercode.js?v=bb435afe2daf';
-import { entry, loader, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
+import { systemCode } from './system-code.js?v=6727a8d5c234';
+import { entry, loader, coldBoot, listing } from './reloader.js?v=b8e0f6e63918';
 import { hex } from './machine.js?v=2dbe9982abd0';
 // One synthetic saved process. The fifth record is staged during reload.
 // CONTROL3 uses R11–14 for work. Other registers alias scratchpad controls.
@@ -148,7 +148,7 @@ ASK SVC 1
  ORG 3632`;
 export const supervisorSource = (paged) => [loader(5), layout, control(paged), main].join('\n');
 export const processSourceText = supervisorSource(false) + '\n' + processSource;
-const image = assemble(processSourceText);
+const image = systemCode('process', processSourceText);
 const position = (name) => entry + image.symbols.get(name);
 export const processProgram = {
     stop: position('FINISH'),

@@ -2205,7 +2205,7 @@ test('resident IMP sleeps once and resumes to save a multi-page result through t
     assert.equal(request.imageParent,d.process);
     assert.equal(request.compiler,true);
     const job=submit(name,request,...args);
-    job.compiler.finish=()=>assert.fail('host compiler readout');
+    assert.equal(job.compiler,undefined,'guest must start without a host compiler task');
     return job;
   };
   d.saveObject=()=>assert.fail('host object save');
@@ -2350,4 +2350,66 @@ test('partial allocation of a seven-slot source rolls back every reservation',()
   assert.equal(d.read('OLD'),'SOriginal');
   for(let i=74;i<79;i++) d.write('S'+i,'S');
   assert.equal(d.files().length,80);
+});
+
+test('P1 connects the three boot files and enters the BCI before its first console wait',()=>{
+  const sys=new TimeShare(256,12,16),cpu=sys.cpu;
+  const attach=sys.attachTerminal.bind(sys);
+  sys.attachTerminal=image=>{
+    assert.ok(!image.space.subarray(impOrigin,impOrigin+65536).some(Boolean));
+    assert.ok(!image.space.subarray(1750000,1754096).some(Boolean));
+    return attach(image);
+  };
+  const events=[],step=cpu.step.bind(cpu);
+  cpu.step=()=>{
+    const pc=cpu.state===1?cpu.pc:-1;
+    step();
+    if(cpu.pageFault)return;
+    if(pc===0x10000){
+      const args=Buffer.alloc(16);
+      args.writeBigUInt64BE(BigInt.asUintN(64,cpu.fp[1]));
+      args.writeBigUInt64BE(BigInt.asUintN(64,cpu.fp[2]),8);
+      events.push([Number(cpu.fp[0]>>48n),args.toString('ascii',5,5+args[4])]);
+    }
+    if(pc===impOrigin)events.push('loader');
+    if(pc===impOrigin+externalLoader.symbols.get('MAIN'))events.push('BCI');
+    if(pc===0 && cpu.interruptWeight===80)events.push('wait');
+  };
+  const d=new Director(sys);
+  assert.deepEqual(events,[
+    [169,'#PERM'],[170,'#PERM'],[169,'#CALL'],[170,'#CALL'],
+    [169,'#BCI'],[170,'#BCI'],'loader','BCI','wait'
+  ]);
+  assert.equal(d.process.status,'input');
+  assert.deepEqual(d.files(),[]);
+});
+
+test('missing or mislabelled system files stop the boot before login',()=>{
+  for(const file of ['#PERM','#CALL','#BCI']){
+    const sys=new TimeShare(512,16,8),attach=sys.attachTerminal.bind(sys);
+    sys.attachTerminal=image=>{
+      const directory=Buffer.from(image.space.buffer,8192+80*24,4*24);
+      const at=directory.indexOf(file)-1;
+      assert.ok(at>=0);
+      if(file==='#CALL')image.space[directory.readUInt32BE(at+20)+1]=0;
+      else directory[at]=0;
+      return attach(image);
+    };
+    assert.throws(()=>new Director(sys),/failed to boot/);
+  }
+});
+
+test('P2 supplies both runtime pages to initially blank compiler and application jobs',async()=>{
+  const t=new Terminal(),cpu=t.system.cpu,device=cpu.startDevice,writes=[];
+  cpu.startDevice=selector=>{
+    if(selector===293)writes.push([cpu.regs[5],cpu.regs[7]]);
+    return device(selector);
+  };
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  for(const cmd of ['IMP SUM,OBJ','RUN OBJ']){
+    writes.length=0;
+    await t.line(cmd);
+    assert.deepEqual(writes.slice(-2),[[0,4096],[1750000,4096]]);
+  }
 });

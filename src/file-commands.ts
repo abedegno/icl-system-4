@@ -210,21 +210,22 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %return %if integer(status)#0
  prepimp
  %return %if integer(status)#0
+ old=string(first)
+ string(first)="#IMP918"
  p=integer(directory)
  %while n>0 %cycle
   %if string(p)="IMP918" %then %start
-   old=string(first)
    string(first)="IMP918"
-   fetch(79)
-   string(first)=old
-   %return %unless integer(status)=3
-   prepcode
-   %return %if integer(status)#0
    %exit
   %finish
   n=n-1
   p=p+20
  %repeat
+ fetch(79)
+ string(first)=old
+ %return %unless integer(status)=3
+ prepcode
+ %return %if integer(status)#0
  restore
  string(parm+9)=string(second)
  service(240)

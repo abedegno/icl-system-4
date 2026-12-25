@@ -145,13 +145,13 @@ One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps 
 
 The [P2 queue code](src/runq.ts) accepts local operation 7 at WAIT. CREATEP scans the 28 process records for a zero job number. A compiler handing over to its own program keeps its existing record. INITREC clears the saved state, copies the job number and initial P1 control words and sets up the statistics area. Terminal jobs enter at zero. Only after setup does P2 branch to APPEND.
 
-For a terminal RUN, [BUILD](src/build-program.ts) writes three triples at decimal 1420 in the parent. Each gives a source address, a child address and a byte count. The ranges contain the patched loader, the tables and the staged sections. While the terminal sleeps, SETUP reads the 36-byte plan and transfers each range in blocks of up to 4 KiB through the physical buffer at X7000.
+For a terminal RUN, [BUILD](src/build-program.ts) prepares five triples at decimal 1152 in the parent. Each gives a source address, a child address and a byte count. The ranges contain the patched loader, the tables, the staged sections, the low page and MINPERM. While the terminal sleeps, SETUP reads the 60-byte plan and transfers each range in blocks of up to 4 KiB through the physical buffer at X7000.
 
 * SDV 292 reads from the parent at register 4. The current bytes may be in a frame, on the drum or on disc.
 * SDV 293 writes to the new child at register 5. Register 7 holds the transfer length. P2 advances both addresses.
 * On a failed transfer P2 returns 1 in ARG. A full table returns zero. Neither path publishes a record or changes the queue.
 
-These device numbers, the plan and the routines are reconstructions. TypeScript supplies the job number, initial runtime or compiler image, backing memory, console and device emulation. The [tests](test.mjs) fill all 28 slots, reuse a cancelled slot and interrupt a multi-page transfer before admission.
+These device numbers, the plan and the routines are reconstructions. TypeScript supplies the job number, process entry stub, backing memory, console and device emulation. The [tests](test.mjs) fill all 28 slots, reuse a cancelled slot and interrupt a multi-page transfer before admission.
 
 ### Process termination and parent notification
 
@@ -159,7 +159,7 @@ A terminal can wait for one child at a time. On admission, REGISTER saves the pa
 
 In the time-sharing emulator a program exits through SVC 2. [P3](src/paged-imp.ts) sends control to TERMINATE in [P2](src/runq.ts). RETIRE discards private frames and page mappings. With queued paging enabled it issues SDV 294 to cancel outstanding reads, drop completed buffers and release drum sites. Only then does it clear the 128-byte process record. A held job keeps its record and saves dirty pages so it can resume.
 
-P2 checks the parent’s identity, wait byte and expected child number before waking it. NOTIFY writes the child number to saved register 1 and the outcome to register 2. It sets the saved counter to decimal 640 and appends the parent to the run queue. The [terminal’s P1 routine](src/director.ts) stores the two words and returns to its console wait. The child’s slot can be reused before the terminal runs.
+P2 checks the parent’s identity, wait byte and expected child number before waking it. NOTIFY writes the child number to saved register 1 and the outcome to register 2. It sets the saved counter to decimal 640 and appends the parent to the run queue. The [terminal’s P1 routine](src/terminal-boot.ts) stores the two words and returns to its console wait. The child’s slot can be reused before the terminal runs.
 
 | R2 | Outcome |
 | --- | --- |
@@ -218,17 +218,32 @@ The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows th
 
 The [reconstructed IMP command interpreter](src/bci.ts), IMP 9/18 and the application share one [time-sharing machine](src/timeshare.ts). Job 1 exists from initialisation until the browser reloads the terminal page. Logging off ends the demonstration login session. The terminal returns to the name prompt with its process record intact. A reload starts a fresh machine and restores the saved files.
 
-The first P1 instruction is SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
+### Booting the terminal
 
-A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/director.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal issues any outstanding request and goes back to sleep. File routines can call Director and resume inside IMP several times before that return.
+The [offline build](make-terminal-volume.mjs) compiles the reconstructed interpreter and its five libraries with IMP 9/18. It lays out the loader records, symbols, sections and destination space in a resident module. A separate [build step](make-system-code.mjs) assembles the fixed Usercode listings and saves their bytes, instruction addresses and symbol tables. These files are generated from the project sources. The boot protocol and system file formats are local reconstructions.
+
+The host mounts the low-page bootstrap, Director service code, directory and backing blocks. The interpreter area at 2,000,000 and MINPERM area at 1,750,000 start empty. The first P1 instruction branches to [BOOT](src/terminal-boot.ts) at decimal 512. BOOT replaces its entry branch with the normal console wait and uses Director 169 and 170 to connect and disconnect three files in turn.
+
+| System file | Purpose |
+| --- | --- |
+| `#PERM` | Supplies the command low page, MINPERM, the loader template and the runtime page pairs for applications and both compiler listing sizes. |
+| `#CALL` | Supplies a compiled command caller and the offset of its dynamic reference. |
+| `#BCI` | Supplies the interpreter and its libraries. The System 4 loader installs the sections, applies relocations, binds references and enters MAIN. |
+| `#IMP918` | Supplies a recovery compiler on demand if the user volume has no IMP918. |
+
+The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES and browser snapshots. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
+
+The interpreter acknowledges operation 10 at decimal 1520. Missing boot files, mismatched names or failure to reach the interpreter prevent a successful boot. Only after the interpreter returns does the terminal execute SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
+
+A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/terminal-boot.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal issues any outstanding request and goes back to sleep. File routines can call Director and resume inside IMP several times before that return.
 
 ### Basic Command Interpreter
 
 Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
-At startup the browser uses the self-built IMP 9/18 compiler to prepare six objects, the interpreter, its file routines, PREPIMP, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+The resident module contains six objects, the interpreter, its file routines, PREPIMP, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
-[The host](src/terminal.ts) handles login, editing and display. It supplies a compiler image and passes the service request to [P2 admission](#creating-a-process). The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+[The host](src/terminal.ts) handles login, editing and display. It passes the service request to [P2 admission](#creating-a-process). The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
 ### File commands in IMP
 
@@ -247,7 +262,7 @@ The [interpreter](src/bci.ts) imports ten routines from a [separately compiled I
 
 SAVE handles the editor’s `.END` and the return from a successful compilation. The host stages the text in segments 39–45. The IMP routine calls MOVETEXT at decimal 848 to copy it into the connection window in blocks of up to 256 bytes. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
 
-The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/director.ts) saves the general registers and enters the usual floating-point register service path. On return it restores the registers and branches through R15. A flag tells the interpreter’s exit code that the final request has already run. The command reply contains a status, a text address, a byte length and a change flag.
+The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/terminal-boot.ts) saves the general registers and enters the usual floating-point register service path. On return it restores the registers and branches through R15. A flag tells the interpreter’s exit code that the final request has already run. The command reply contains a status, a text address, a byte length and a change flag.
 
 On a writing disconnect Director copies the source or object marker into byte 15 of the directory entry. This local addition lets FILES list all 80 files with one call. A [test](test.mjs) disables the host file helpers and checks the actual service sequence from NEW through SAVE, LIST, EDIT, RENAME and DESTROY.
 
@@ -267,12 +282,12 @@ The implementation supports routine linkage, MINPERM and IOCP. External data lin
 
 ### Building the loader tables
 
-[BUILD](src/build-program.ts) is a reconstructed IMP routine running in job 1. It handles both RUN and the first invocation of a named command. For a command, the host supplies a small IMP caller. BUILD reads the next free address from the resident cache. PACKOBJ and UNPACK put the caller into the same form as a saved program.
+[BUILD](src/build-program.ts) is a reconstructed IMP routine running in job 1. It handles both RUN and the first invocation of a named command. For a command, BUILD copies the caller from `#CALL` at decimal 69632 and substitutes the requested name in its dynamic reference. BUILD reads the next free address from the resident cache. PACKOBJ and UNPACK put the caller into the same form as a saved program.
 
 1. BUILD scans the references of each queued module and asks Director service 242 which file exports the name. It queues each file once. LOADOBJ connects and decodes it when its turn comes. A static reference marks that file for immediate installation, even if an earlier dynamic reference put it on the queue. Missing static names and ambiguous names stop the build before a child starts.
 2. Once the queue is exhausted, BUILD assigns addresses to the eager modules and then to the deferred modules. It writes 24-byte loader records and 28-byte symbols, patches the Usercode loader template and gives each deferred module its own loaded flag. A missing dynamic reference fails only if called.
 
-Segment 37 holds the queue after the 16 KiB map. The loader template lives at X3F000, just below the resident command area. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. For a child, BUILD leaves the three transfer requests for [P2](#creating-a-process). For a resident command it copies the same three ranges directly into the terminal’s address space. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
+Segment 37 holds the queue after the 16 KiB map. The loader template lives at X3F000, just below the resident command area. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. For a child, BUILD adds the two runtime pages to these three transfer requests for [P2](#creating-a-process). For a resident command it copies the same three ranges directly into the terminal’s address space. The offline build and standalone tools use the TypeScript table builder.
 
 A [regression test](test.mjs) uses two libraries that import each other. The main program declares ALPHA dynamic and BETA static. BETA also declares ALPHA static. The test counts three file connections including the main program and checks that the loader copies no code after entering MAIN. It repeats the command from the cache without opening another file.
 
@@ -309,13 +324,13 @@ The [resident IMP command](src/file-commands.ts) checks the destination of `IMP 
 
 For listings longer than 16,000 bytes ending in a complete upper-case end directive, MOVETEXT uses the System 4 TRT instruction to check for lower-case characters while copying blocks. A match sends the listing through the ordinary quote-aware loop. Large inputs use the longer listing buffer and instruction allowance. The terminal runs with 48 pageable frames and a 2,048-instruction quantum.
 
-The first transfer carries the source file with its 24-byte header. The other two depend on the volume.
+The first transfer carries the source file with its 24-byte header. The next two carry compiler code and data. The final two carry the low page and MINPERM from the runtime templates installed during boot.
 
-New volumes start with a copy of the self-compiled IMP 9/18 image saved through PACKOBJ. The IMP command looks up `IMP918` in the directory returned by service 173. If present, the command connects and disconnects this file, then calls UNPACK and [PREPCODE](src/compiler-port.ts). PREPCODE relocates the copy in the connection window, resolves the five runtime names and sets COMREG(27) and COMREG(46). P2 transfers 109,264 bytes of code and shared symbols to address 2,000,000 and 3,264 bytes of globals, private symbols, padding and COMREG to address 24,576. The child starts with MINPERM and an empty compiler area. The file on the volume retains its original relocations.
+New volumes start with a copy of the self-compiled IMP 9/18 image saved through PACKOBJ. The IMP command looks up `IMP918` in the directory returned by service 173. If present, the command connects and disconnects this file, then calls UNPACK and [PREPCODE](src/compiler-port.ts). PREPCODE relocates the copy in the connection window, resolves the five runtime names and sets COMREG(27) and COMREG(46). P2 transfers 109,264 bytes of code and shared symbols to address 2,000,000 and 3,264 bytes of globals, private symbols, padding and COMREG to address 24,576. The compiler area and runtime pages start empty before P2 transfers the five ranges. The file on the volume retains its original relocations.
 
-If the name is absent, the host loads the bundled compiler and P2 transfers just the two COMREG words after the source. This keeps older volumes usable. A file named `IMP918` that fails validation stops the command before service 240.
+If the name is absent, the IMP command connects `#IMP918` and follows the same loading path. This keeps older volumes usable. A file named `IMP918` that fails validation stops the command before service 240.
 
-Service 240 requests a compiler process. WAITIMP at decimal 768 saves the terminal’s registers and issues SVC 253. The call to IMP stays on its stack. TypeScript supplies the MINPERM runtime, requests admission, runs the emulator and models the transfer devices.
+Service 240 requests a compiler process. WAITIMP at decimal 768 saves the terminal’s registers and issues SVC 253. The call to IMP stays on its stack. TypeScript requests admission, runs the emulator and models the transfer devices.
 
 On return from MINPERM at address 40, the compiler child branches to [Usercode at decimal 3500](src/compiler-port.ts). This routine checks COMREG(24) and the LPUT close flag. It collects the statement count from COMREG(47), the padded section lengths, the section bytes and the 24-byte link records. On a compiler error it returns up to 180 bytes from the end of the listing.
 
@@ -362,13 +377,15 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 92 evictions and 128 page faults. All five compiler sections and 87 link records matched.
+[`npm run verify:boot`](verify-terminal-boot.mjs) starts a fresh Node process and replaces eleven host helpers with traps before importing the terminal. The test covers cold startup, compilation, a named routine, a reload, RUN and recovery after removing the user compiler. The [instruction tests](test.mjs) also trace the six file services before the first console wait and check the two runtime transfers for both types of child.
+
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 115 evictions and 190 page faults. All five compiler sections and 87 link records matched.
 
 The verification then saves that build as `IMP918`, reads back its sections and checks that IMP selected the stored compiler. The new compiler compiles a three-statement program. RUN loads the resulting file and the test checks its output against `Rebuilt IMP`. That test supplies the source and installs the compiler from the host.
 
 [`npm run verify:terminal-build`](verify-terminal-build.mjs) exercises the terminal path. The browser or test harness checks the source digest and imports the archive once. The 112-page IMP918S file retains the trailing fragments after the first end-of-program directive on line 9,420. After a volume reload, the command `IMP IMP918S,NEWIMP` reads both the source and the compiler from the volume. P2 transfers the input and relocated image, the child compiles 9,024 statements and the waiting IMP command saves NEWIMP. The test compares the full 113,648-byte files. It renames the compilers, reloads again and checks that the new IMP918 can compile SUM and produce an executable that prints `Sum of squares = 385`.
 
-The host still boots the interpreter and MINPERM, emulates the hardware and persists the volume. The allocation policy, source import and compiler launch conventions are reconstructions.
+The host mounts the volumes, emulates the hardware, handles the console and persists user files. The allocation policy, source import and compiler launch conventions are reconstructions.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

@@ -1,6 +1,6 @@
-import { loader, commandStart } from './linkage.js?v=b71ad1116584';
-import { base, origin } from './imp-object.js?v=daa503ca3fa5';
-// Job 1 uses segment 37 for the queue and loader template. Sections grow
+import { loader, commandStart } from './linkage.js';
+import { base, origin } from './imp-object.js';
+// Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
 // and UNPACK buffers (32..36) can be reused for records and symbols.
 export const buildSource = `! Discover dependencies, then emit the Usercode loader tables.
@@ -10,7 +10,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %externalroutinespec loadobj
  %constinteger status=1320,parm=1048,first=1292
  ! Director control words: free address, transfer list and cache cursors.
- %constinteger freecmd=1416,ranges=1420,nextcmd=1456,cmdindex=1460
+ %constinteger freecmd=1416,ranges=1152,nextcmd=1456,cmdindex=1460
  %integer root,last,m,h,r,p,q,i,k,len,slot,a,x,y
  %integer body,data,src,top,nt,ns,tab,sym,stage,pc,gp,stop
  %integer tr,sr,delta,flag,pass,entry,stub,area,code,globals
@@ -56,6 +56,9 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  body=0
  data=0
  %if byteinteger(1024)=8 %then %start
+  ! #CALL contains the LPUT workspace and the offset of BCICALL's name.
+  copy(r,69640,integer(69632))
+  string(r+integer(69636))=string(1536)
   packobj
   unpack
   %return %if integer(status)#0
@@ -230,6 +233,8 @@ layout: %if entry=${origin} %then %start
   integer(ranges+24)=38<<16
   integer(ranges+28)=stage
   integer(ranges+32)=len
+  integer(ranges+36)=73728
+  integer(ranges+48)=77824
  %finish %else %start
   ! Publish only after the three copies complete.
   copy(entry,stub,${loader.bytes.length})

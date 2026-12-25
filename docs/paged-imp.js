@@ -1,5 +1,5 @@
-import { stageProgram } from './linkage.js?v=b5301f1d4449';
-import { StateMachine } from './states.js?v=afa6e23e9d9a';
+import { stageProgram } from './linkage.js?v=835d6dc00754';
+import { StateMachine } from './states.js?v=f85b4959758a';
 import { compile918, start } from './imp-self.js?v=ddf218cf2225';
 import { base, origin, gla, frame } from './imp-object.js?v=d5d6f450fa05';
 import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
@@ -249,9 +249,12 @@ export function programMemory(object) {
     // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
     // with calls through the paged Director. The P6 stop vector branches to 40.
     bytes.set(assemble(' SVC 2').bytes, 40);
+    installConsole(bytes);
+    return bytes;
+}
+export function installConsole(bytes) {
     bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
     bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
-    return bytes;
 }
 export const supervisor = {
     boot,

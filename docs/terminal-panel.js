@@ -1,4 +1,4 @@
-import { Terminal, banner } from './terminal.js?v=b20fad168680';
+import { Terminal, banner } from './terminal.js?v=3c7392a557c7';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -90,7 +90,7 @@ function render() {
             'Job #' +
                 j.id +
                 ' · ' +
-                j.name +
+                (j.resident ? 'Resident command' : j.name) +
                 ' · ' +
                 j.status +
                 ' · ' +

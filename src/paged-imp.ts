@@ -264,9 +264,12 @@ export function programMemory(object: LinkedObject) {
   // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
   // with calls through the paged Director. The P6 stop vector branches to 40.
   bytes.set(assemble(' SVC 2').bytes, 40);
+  installConsole(bytes);
+  return bytes;
+}
+export function installConsole(bytes: Uint8Array) {
   bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
   bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
-  return bytes;
 }
 export const supervisor = {
   boot,

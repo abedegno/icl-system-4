@@ -125,6 +125,7 @@ export class Terminal {
         } while (job.status === 'ready' && performance.now() < end);
         if (job.status === 'ready') await new Promise((r) => setTimeout(r, 0));
       }
+      if (job.resident && job.status === 'input' && !job.error) return;
       if (job.status !== 'finished') throw Error(job.error || 'Process stopped');
     } finally {
       this.active = undefined;
@@ -172,6 +173,7 @@ export class Terminal {
       case 'HELP':
         return help;
       case 'LOGOFF':
+        d.forgetCommands();
         this.phase = 'name';
         this.login = '';
         return 'PROCESS STOPPED\n\n' + banner;
@@ -250,9 +252,12 @@ export class Terminal {
         return job.output;
       }
       case 242: {
-        const job = this.system.submit(name, this.link(commandCaller(name, input), target));
-        await this.run(job);
-        return job.output;
+        return d.invoke(
+          name,
+          input,
+          () => this.link(commandCaller(name), target),
+          (job) => this.run(job),
+        );
       }
       default:
         if (flag === 4) throw Error('Ambiguous external ' + name);

@@ -1671,3 +1671,62 @@ test('RUN resolves a stored dynamic import after the calling program was compile
   assert.equal(await t.line('GREET('+'z'.repeat(255)+')'),'Hello '+'z'.repeat(255));
   await assert.rejects(t.line('GREET('+'z'.repeat(256)+')'),/255/);
 });
+
+import { commandStart } from './docs/linkage.js';
+
+test('resident commands reuse bound code across other commands and evictions',async()=>{
+  const t=new Terminal();
+  for(const s of ['GUEST1','DEMO','NEW LIB',...greetingLibrary.split('\n'),'.END','IMP LIB,OBJ'])await t.line(s);
+  const tty=t.director.process,record=tty.record,jobs=t.system.jobs.length;
+  const cpu=t.system.cpu,step=cpu.step.bind(cpu);
+  const seen=[];
+  const markers=new Map(['MAIN','BIND','INSTALL'].map(k=>[commandStart+externalLoader.symbols.get(k),k]));
+  cpu.step=()=>{
+    const mark=cpu.state===1&&markers.get(cpu.pc);
+    step();
+    if(mark&&!cpu.pageFault){
+      assert.equal(new DataView(cpu.memory.buffer).getUint32(q('CURRENT')),record);
+      seen.push(mark);
+    }
+  };
+  assert.equal(await t.line('GREET(Edinburgh)'),'Hello Edinburgh');
+  assert.deepEqual(seen,['MAIN','BIND','INSTALL']);
+  const evictions=tty.evictions;
+  assert.equal(await t.line('FIRST()'),'First');
+  await t.line('FILES');
+  assert.ok(tty.evictions>evictions);
+  const calls=t.director.calls.length;
+  assert.equal(await t.line('greet(Again)'),'Hello Again');
+  assert.deepEqual(seen,['MAIN','BIND','INSTALL','MAIN']);
+  assert.deepEqual(t.director.calls.slice(calls),[242]);
+  assert.equal(t.last,tty);
+  assert.equal(t.system.jobs.length,jobs);
+  assert.equal(tty.record,record);
+  assert.equal(tty.status,'input');
+  for(const s of ['EDIT LIB',...greetingLibrary.replace('Hello ','Hi ').split('\n'),'.END','IMP LIB,OBJ'])await t.line(s);
+  assert.equal(await t.line('GREET(new)'),'Hi new');
+  assert.deepEqual(seen.slice(-3),['MAIN','BIND','INSTALL']);
+  for(const s of ['LOGOFF','guest1','DEMO'])await t.line(s);
+  assert.equal(await t.line('GREET(back)'),'Hi back');
+  assert.equal(seen.filter(s=>s==='BIND').length,3);
+});
+
+test('a failed or stopped resident routine returns to the same terminal with files intact',async()=>{
+  const t=new Terminal();
+  for(const s of ['GUEST1','DEMO','NEW LIB','%externalroutine bad','integer(8192)=0','%end',
+    '%externalroutine slow','1: ->1','%end','%externalroutine fail','%dynamicroutinespec gone',
+    'gone','%end',...greetingLibrary.split('\n'),'.END','IMP LIB,OBJ'])await t.line(s);
+  const tty=t.director.process,record=tty.record,volume=t.snapshot();
+  await assert.rejects(t.line('BAD()'),/overwrite terminal memory/);
+  await assert.rejects(t.line('FAIL()'),/Unresolved dynamic routine/);
+  const running=t.line('SLOW()');
+  assert.equal(t.active,tty);
+  t.stop();
+  await assert.rejects(running,/Command stopped/);
+  assert.equal(tty.record,record);
+  assert.equal(tty.status,'input');
+  assert.equal(t.snapshot(),volume);
+  assert.equal(await t.line('GREET(after)'),'Hello after');
+  assert.equal(t.system.jobs.length,2);
+  assert.equal(t.system.storage.pending,0);
+});

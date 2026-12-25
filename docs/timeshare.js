@@ -1,13 +1,13 @@
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=ddf218cf2225';
-import { programMemory, supervisor } from './paged-imp.js?v=43a57685b723';
+import { programMemory, supervisor } from './paged-imp.js?v=4632380bb4b8';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
-import { flags, StateMachine } from './states.js?v=afa6e23e9d9a';
+import { flags, StateMachine } from './states.js?v=f85b4959758a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
 import { processDisc } from './process.js?v=45a1c01c2878';
-import { loader } from './linkage.js?v=b5301f1d4449';
+import { commandStart, loader } from './linkage.js?v=835d6dc00754';
 import { base, origin } from './imp-object.js?v=d5d6f450fa05';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=dc4ba3c63c88';
+import { queue, queueBase, records, stride, q } from './runq.js?v=b7e8e9aa01e0';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export class Process {
@@ -36,6 +36,7 @@ export class Process {
     terminal = new Uint8Array(pageSize);
     memory;
     missingEntry = -1;
+    commandFrame;
     compiler;
     result;
     get output() {
@@ -264,12 +265,41 @@ export class TimeShare {
             throw Error(job.error || 'Terminal stopped');
     }
     wakeTerminal(job) {
+        this.resumeTerminal(job);
+        this.awaitInput(job);
+    }
+    resumeTerminal(job) {
         this.checkPort(job);
         this.cpu.memory[job.record + 125] = 0;
         job.status = 'ready';
         job.requestStart = job.instructions;
         this.command('append', job.record);
-        this.awaitInput(job);
+    }
+    async runCommand(job, address, run) {
+        this.checkPort(job);
+        const services = job.terminal.slice();
+        job.commandFrame = this.cpu.memory.slice(job.record + 8, job.record + stride);
+        job.missingEntry = address + loader.symbols.get('MISSING');
+        job.terminal.fill(0);
+        job.terminal.set(support.bytes);
+        job.error = '';
+        try {
+            this.resumeTerminal(job);
+            await run(job);
+            return job.output;
+        }
+        finally {
+            job.terminal.set(services);
+            job.missingEntry = -1;
+            job.commandFrame = undefined;
+        }
+    }
+    abandonCommand(job) {
+        this.release(job, true);
+        this.cpu.memory.set(job.commandFrame, job.record + 8);
+        this.cpu.memory[job.record + 125] = 3;
+        job.director = false;
+        job.status = 'input';
     }
     checkPort(job) {
         if (!job.resident || job.status !== 'input' || this.jobs[job.id - 1] !== job)
@@ -326,6 +356,11 @@ export class TimeShare {
         if (action !== 'resume' && job.status === 'ready' && !job.waiting)
             this.command('remove', job.record);
         job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
+        if (action === 'cancel' && job.commandFrame) {
+            job.error = 'Command stopped';
+            this.abandonCommand(job);
+            return;
+        }
         if (action === 'hold')
             this.release(job, true);
         if (action === 'cancel')
@@ -429,6 +464,14 @@ export class TimeShare {
         this.slices++;
         const prior = job.instructions;
         try {
+            // Resident commands can change their stack, loader scratch and
+            // command storage. File pages and interpreter state remain read-only.
+            if (job.commandFrame)
+                cpu.paging.writable = (at) => (at >= commandStart && at < base) ||
+                    (at >= 32768 && at < 65536) ||
+                    (at >= 1440 && at < 3000) ||
+                    (at >= 3272 && at < 3312) ||
+                    (at >= dirVirtual && at < dirVirtual + pageSize);
             cpu.memory.set(job.terminal, dirFrame);
             cpu.paging.flush();
             while (true) {
@@ -437,6 +480,9 @@ export class TimeShare {
                     job.instructions - job.requestStart + cpu.steps - before >
                         (job.compiler?.rebuild ? 300000000 : 30000000))
                     throw Error('Instruction limit');
+                if (cpu.done && job.commandFrame) {
+                    throw Error('Unexpected command exit');
+                }
                 if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
                     this.saveTerminal(job);
                     const exitPC = cpu.pc;
@@ -448,7 +494,7 @@ export class TimeShare {
                 if (cpu.state === 3 && cpu.pc === k('FAIL'))
                     throw Error('Supervisor request rejected');
                 if (cpu.state === 1 &&
-                    !job.resident &&
+                    (!job.resident || job.commandFrame) &&
                     cpu.memory[k('ACTIVE')] &&
                     cpu.pc === dirVirtual + support.symbols.get('FAIL'))
                     throw Error('Director request failed or stream exhausted');
@@ -516,10 +562,17 @@ export class TimeShare {
             this.restartMonitor();
             job.instructions = prior + cpu.steps - before;
             job.error = e instanceof Error ? e.message : String(e);
-            job.status = 'failed';
-            this.dispose(job);
+            if (job.commandFrame)
+                this.abandonCommand(job);
+            else {
+                job.status = 'failed';
+                this.dispose(job);
+            }
             this.log('#' + job.id + ' stopped · ' + job.error);
             return job;
+        }
+        finally {
+            cpu.paging.writable = undefined;
         }
     }
 }

@@ -1,12 +1,14 @@
+import { installConsole } from './paged-imp.js?v=4632380bb4b8';
+import { commandStart, loader, residentImage } from './linkage.js?v=835d6dc00754';
 import { bciSource } from './bci.js?v=85013218cfc8';
 import { compile918, start } from './imp-self.js?v=ddf218cf2225';
 import { origin, frame, base, gla } from './imp-object.js?v=d5d6f450fa05';
-import { TimeShare } from './timeshare.js?v=1489b3c6053f';
+import { TimeShare } from './timeshare.js?v=326e9ef8e85a';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
-const catalogue = 0x40000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
+const catalogue = 0x20000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
 const words = [
     'HELP',
     'FILES',
@@ -67,6 +69,8 @@ EXPORTS DC F'${catalogue}'
 OPEN DS F
 MODE DS F
 SECOND DS F
+CACHE DC F'${cache}'
+CACHED DS F
 FIRST DS 9C
  ORG 1280
 ERROR DS F
@@ -145,7 +149,16 @@ ADVFILE LA 4,24(4)
  BCT 6,NEXTFILE
  LTR 7,7
  BC 8,TWO
- MVC PARAM+4(9),0(7)
+ XC CACHED(4),CACHED
+ L 8,CACHE
+SEARCH CLI 0(8),0
+ BC 8,RESOLVED
+ CLC PARAM(9),0(8)
+ BC 8,HIT
+ LA 8,16(8)
+ B SEARCH
+HIT MVC CACHED(4),12(8)
+RESOLVED MVC PARAM+4(9),0(7)
  MVC NAMESOUT+9(9),0(7)
  B SUBMIT
 FIND L 4,DIR
@@ -269,6 +282,21 @@ REPLY ST 4,PARAM
  LD 4,BLOCK+16
  LD 6,BLOCK+24
  SVC 4`;
+// MINPERM uses the low page for its own vectors, work area and constants.
+// Both overlays park at address zero and resume at the same saved PC.
+const runtime = assemble(`ENTRY SVC 253
+ B INVOKE
+ ORG 40
+ B ENTRY
+ ORG 3500
+INVOKE L 10,CACHED
+ LTR 10,10
+ BC 7,WARM
+ L 10,NEWCMD
+ BCR 15,10
+WARM BC 15,${loader.symbols.get('MAIN')}(10)
+CACHED DS F
+NEWCMD DS F`);
 const code = assemble(directorSource);
 const loc = (name) => code.symbols.get(name);
 const block = loc('BLOCK'), param = block + 12;
@@ -281,6 +309,7 @@ export function simple(name) {
 export class Director {
     system;
     process;
+    commandPage;
     get cpu() {
         return this.system.cpu;
     }
@@ -291,11 +320,67 @@ export class Director {
         const space = start(interpreter, 128 * segment).cpu.memory;
         // SUPERV is separately mapped at 0x10000. Its branches use R10,
         // while the caller's low addresses remain accessible via base zero.
+        installConsole(space);
+        this.commandPage = space.slice(0, 4096);
+        for (const [from, to] of [
+            [0, 6],
+            [40, 44],
+            [3500, runtime.bytes.length],
+        ])
+            this.commandPage.set(runtime.bytes.subarray(from, to), from);
         space.set(code.bytes.subarray(0, loc('SUPERV')));
         const v = new DataView(space.buffer);
         for (let i = 0; i < count; i++)
             v.setUint32(index + 24 * i + 20, (48 + i) * segment);
         this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
+    }
+    free = commandStart;
+    installed = 0;
+    forgetCommands() {
+        if (this.installed)
+            this.put(cache, new Uint8Array((this.installed + 1) * 16));
+        this.free = commandStart;
+        this.installed = 0;
+    }
+    async invoke(name, input, prepare, run) {
+        if (input.length > 255)
+            throw Error('External argument exceeds 255 characters');
+        let address = new DataView(this.get(loc('CACHED'), 4).buffer).getUint32(0);
+        const hot = address !== 0;
+        if (!address) {
+            const main = prepare();
+            let image = residentImage(main, this.free);
+            if (!image && this.installed) {
+                this.forgetCommands();
+                image = residentImage(main, this.free);
+            }
+            if (!image)
+                throw Error('Resident command space full');
+            address = this.free;
+            this.put(address, image);
+            this.free = (address + image.length + 7) & ~7;
+            const item = new Uint8Array(32);
+            item[0] = name.length;
+            item.set(ascii.encode(name), 1);
+            new DataView(item.buffer).setUint32(12, address);
+            this.put(cache + 16 * this.installed++, item);
+        }
+        const saved = this.get(0, 4096);
+        const page = this.commandPage.slice();
+        const view = new DataView(page.buffer);
+        view.setUint32(runtime.symbols.get(hot ? 'CACHED' : 'NEWCMD'), address);
+        page.set(Uint8Array.of(input.length, ...ascii.encode(input)), 2048);
+        this.put(0, page);
+        try {
+            return await this.system.runCommand(this.process, address, run);
+        }
+        catch (e) {
+            this.forgetCommands();
+            throw e;
+        }
+        finally {
+            this.put(0, saved);
+        }
     }
     get(at, size) {
         const bytes = new Uint8Array(size);
@@ -341,6 +426,11 @@ export class Director {
         if (service.getUint16(0))
             this.note(service.getUint16(0));
         const name = (at) => text.decode(data.subarray(at + 1, at + 1 + data[at]));
+        if (execute &&
+            !error &&
+            (action === 'RENAME' || action === 'DESTROY') &&
+            !service.getUint32(12))
+            this.forgetCommands();
         return {
             action,
             arg,
@@ -380,6 +470,8 @@ export class Director {
         this.enter(0);
         m.set(this.get(block, 32));
         this.note(service);
+        if (service >= 162 && service <= 164 && !v.getUint32(param))
+            this.forgetCommands();
         return v.getUint32(param);
     }
     resolve(name, optional = false) {
@@ -448,6 +540,7 @@ export class Director {
             this.put(windowAt + 4, data);
             const record = new DataView(this.get(loc('OPEN'), 4).buffer).getUint32(0);
             this.put(catalogue + ((record - index) / 24) * slotSize, names);
+            this.forgetCommands();
         }
         finally {
             this.call(170, name);

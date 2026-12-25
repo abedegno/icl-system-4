@@ -20,6 +20,7 @@ export class Paging {
   readonly cache = new Map<number, number>();
   private pending = new Map<number, number>();
   private field = new DataView(new ArrayBuffer(8));
+  writable?: (at: number) => boolean;
   touch?: (address: number, write: boolean) => void;
   hits = 0;
   misses = 0;
@@ -87,6 +88,8 @@ export class Paging {
     return this.pending.get(p) ?? this.core[p];
   }
   write(at: number, b: number) {
+    if (this.writable && !this.writable(at))
+      throw Error('Command attempted to overwrite terminal memory');
     this.pending.set(this.translate(at), b & 255);
   }
   finish(commit: boolean) {

@@ -1,13 +1,11 @@
 import { assemble } from './usercode.js?v=bb435afe2daf';
 import { base, frame, origin } from './imp-object.js?v=d5d6f450fa05';
 import { compile918 } from './imp-self.js?v=ddf218cf2225';
-// Local loader work areas in the child's virtual store. Section images are
+// Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
 const records = 0x40000, staging = 0x80000, code = 0x100000, globals = 0x180000;
 let caller;
-export function commandCaller(name, argument) {
-    if (argument.length > 255)
-        throw Error('External argument exceeds 255 characters');
+export function commandCaller(name) {
     caller ??= compile918(`%begin
 %dynamicroutinespec BCICALL(%string(255) argument)
 BCICALL(string(2048))
@@ -15,7 +13,6 @@ BCICALL(string(2048))
     return {
         sections: caller.sections,
         links: caller.links.map((l) => (l.name === 'BCICALL' ? { ...l, name } : l)),
-        argument,
     };
 }
 // Each symbol holds a counted name, a three-word descriptor and the address
@@ -112,9 +109,38 @@ INSTALL LM 1,15,2500
 MISSING IDL 0,0
 SELF DC F'${origin}'`;
 export const loader = assemble(loaderSource);
-export function stageProgram(memory, main) {
+const childLayout = {
+    entry: origin,
+    records,
+    symbols: records + 0x20000,
+    staging,
+    code,
+    globals,
+    limit: base,
+};
+// Put each resident command and its dependencies in a contiguous region.
+// Leave the terminal's own IMP image, MINPERM and connected files in place.
+export const commandStart = 0x40000;
+export function residentImage(main, entry) {
+    const modules = [main, ...(main.libraries ?? [])];
+    const links = modules.reduce((n, m) => n + m.links.length, 0);
+    const records = entry + ((loader.bytes.length + 7) & ~7);
+    const symbols = records + 24 * (links + 6 * modules.length + 1);
+    const staging = symbols + 32 * (links + 3);
+    const size = (a, b) => modules.reduce((n, m) => n + m.sections[a].length + m.sections[b].length, 0);
+    const body = size(0, 3), data = size(1, 4);
+    const code = (staging + body + data + 7) & ~7;
+    const globals = code + body, limit = globals + data;
+    if (limit > base)
+        return undefined;
+    const memory = new Uint8Array(limit);
+    stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit });
+    return memory.slice(entry);
+}
+export function stageProgram(memory, main, layout = childLayout) {
+    const { entry, records, symbols, staging, code, globals, limit } = layout;
     const v = new DataView(memory.buffer);
-    let record = records, symbol = records + 0x20000, source = staging, pc = code, gp = globals;
+    let record = records, symbol = symbols, source = staging, pc = code, gp = globals;
     const check = (ok) => {
         if (!ok)
             throw Error('Invalid or oversized linked object');
@@ -134,7 +160,7 @@ export function stageProgram(memory, main) {
         symbol += 28;
     }
     function emit(kind, to, from, length = 0) {
-        check(record + 48 <= records + 0x20000);
+        check(record + 48 <= symbols);
         v.setUint32(record, kind);
         v.setUint32(record + 4, to);
         v.setUint32(record + 8, from);
@@ -149,11 +175,15 @@ export function stageProgram(memory, main) {
         emit(1, to, source, bytes.length);
         source += bytes.length;
     }
-    memory.set(loader.bytes, origin);
-    if (main.argument !== undefined) {
-        memory[2048] = main.argument.length;
-        memory.set(new TextEncoder().encode(main.argument), 2049);
-    }
+    memory.set(loader.bytes, entry);
+    const patch = (label, value, offset = 0) => v.setUint32(entry + loader.symbols.get(label) + offset, value);
+    patch('TABLE', records);
+    patch('SYMBOLS', symbols);
+    patch('INIT', code);
+    patch('INIT', globals, 12);
+    patch('SELF', entry);
+    if (layout !== childLayout)
+        patch('LIMIT', 0x10000 - frame, 4);
     define('I#PERM', globals, base);
     define('S#IOCP', globals, base + 1512);
     // A module with any static caller must be present before execution.
@@ -171,7 +201,7 @@ export function stageProgram(memory, main) {
         const [body, data, , shared, local] = object.sections;
         check(body.length > 0 &&
             pc + body.length + shared.length <= globals &&
-            gp + data.length + local.length <= base);
+            gp + data.length + local.length <= limit);
         copy(body, pc);
         copy(shared, pc + body.length);
         copy(data, gp);

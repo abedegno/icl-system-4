@@ -1,6 +1,6 @@
-import { commandCaller } from './linkage.js?v=b5301f1d4449';
-import { Director, simple } from './director.js?v=2584eec9c4f5';
-import { TimeShare } from './timeshare.js?v=1489b3c6053f';
+import { commandCaller } from './linkage.js?v=835d6dc00754';
+import { Director, simple } from './director.js?v=48e65cee4fc8';
+import { TimeShare } from './timeshare.js?v=326e9ef8e85a';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -123,6 +123,8 @@ export class Terminal {
                 if (job.status === 'ready')
                     await new Promise((r) => setTimeout(r, 0));
             }
+            if (job.resident && job.status === 'input' && !job.error)
+                return;
             if (job.status !== 'finished')
                 throw Error(job.error || 'Process stopped');
         }
@@ -177,6 +179,7 @@ export class Terminal {
             case 'HELP':
                 return help;
             case 'LOGOFF':
+                d.forgetCommands();
                 this.phase = 'name';
                 this.login = '';
                 return 'PROCESS STOPPED\n\n' + banner;
@@ -253,9 +256,7 @@ export class Terminal {
                 return job.output;
             }
             case 242: {
-                const job = this.system.submit(name, this.link(commandCaller(name, input), target));
-                await this.run(job);
-                return job.output;
+                return d.invoke(name, input, () => this.link(commandCaller(name), target), (job) => this.run(job));
             }
             default:
                 if (flag === 4)

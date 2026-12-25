@@ -4,7 +4,7 @@ import { ActiveStore } from './storage.js';
 import { flags, StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
-import { loader, type LinkedObject } from './linkage.js';
+import { commandStart, loader, type LinkedObject } from './linkage.js';
 import { base, origin } from './imp-object.js';
 import { frameMap, statsOffset, staging } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
@@ -41,6 +41,7 @@ export class Process {
 
   memory: Uint8Array;
   missingEntry = -1;
+  commandFrame?: Uint8Array;
   compiler?: Task;
   result?: ReturnType<Task['finish']>;
   get output() {
@@ -262,12 +263,40 @@ export class TimeShare {
     if (job.status !== 'input') throw Error(job.error || 'Terminal stopped');
   }
   wakeTerminal(job: Process) {
+    this.resumeTerminal(job);
+    this.awaitInput(job);
+  }
+  private resumeTerminal(job: Process) {
     this.checkPort(job);
     this.cpu.memory[job.record + 125] = 0;
     job.status = 'ready';
     job.requestStart = job.instructions;
     this.command('append', job.record);
-    this.awaitInput(job);
+  }
+  async runCommand(job: Process, address: number, run: (job: Process) => Promise<void>) {
+    this.checkPort(job);
+    const services = job.terminal.slice();
+    job.commandFrame = this.cpu.memory.slice(job.record + 8, job.record + stride);
+    job.missingEntry = address + loader.symbols.get('MISSING')!;
+    job.terminal.fill(0);
+    job.terminal.set(support.bytes);
+    job.error = '';
+    try {
+      this.resumeTerminal(job);
+      await run(job);
+      return job.output;
+    } finally {
+      job.terminal.set(services);
+      job.missingEntry = -1;
+      job.commandFrame = undefined;
+    }
+  }
+  private abandonCommand(job: Process) {
+    this.release(job, true);
+    this.cpu.memory.set(job.commandFrame!, job.record + 8);
+    this.cpu.memory[job.record + 125] = 3;
+    job.director = false;
+    job.status = 'input';
   }
   private checkPort(job: Process) {
     if (!job.resident || job.status !== 'input' || this.jobs[job.id - 1] !== job)
@@ -321,6 +350,11 @@ export class TimeShare {
     if (action !== 'resume' && job.status === 'ready' && !job.waiting)
       this.command('remove', job.record);
     job.status = action === 'hold' ? 'held' : action === 'resume' ? 'ready' : 'cancelled';
+    if (action === 'cancel' && job.commandFrame) {
+      job.error = 'Command stopped';
+      this.abandonCommand(job);
+      return;
+    }
     if (action === 'hold') this.release(job, true);
     if (action === 'cancel') this.dispose(job);
     this.log('#' + job.id + ' ' + job.status);
@@ -421,6 +455,15 @@ export class TimeShare {
     const prior = job.instructions;
 
     try {
+      // Resident commands can change their stack, loader scratch and
+      // command storage. File pages and interpreter state remain read-only.
+      if (job.commandFrame)
+        cpu.paging.writable = (at) =>
+          (at >= commandStart && at < base) ||
+          (at >= 32768 && at < 65536) ||
+          (at >= 1440 && at < 3000) ||
+          (at >= 3272 && at < 3312) ||
+          (at >= dirVirtual && at < dirVirtual + pageSize);
       cpu.memory.set(job.terminal, dirFrame);
       cpu.paging.flush();
       while (true) {
@@ -431,6 +474,9 @@ export class TimeShare {
             (job.compiler?.rebuild ? 300000000 : 30000000)
         )
           throw Error('Instruction limit');
+        if (cpu.done && job.commandFrame) {
+          throw Error('Unexpected command exit');
+        }
         if (cpu.done || (job.compiler && cpu.state === 1 && cpu.pc === 40)) {
           this.saveTerminal(job);
           const exitPC = cpu.pc;
@@ -442,7 +488,7 @@ export class TimeShare {
         if (cpu.state === 3 && cpu.pc === k('FAIL')) throw Error('Supervisor request rejected');
         if (
           cpu.state === 1 &&
-          !job.resident &&
+          (!job.resident || job.commandFrame) &&
           cpu.memory[k('ACTIVE')] &&
           cpu.pc === dirVirtual + support.symbols.get('FAIL')!
         )
@@ -508,10 +554,15 @@ export class TimeShare {
       this.restartMonitor();
       job.instructions = prior + cpu.steps - before;
       job.error = e instanceof Error ? e.message : String(e);
-      job.status = 'failed';
-      this.dispose(job);
+      if (job.commandFrame) this.abandonCommand(job);
+      else {
+        job.status = 'failed';
+        this.dispose(job);
+      }
       this.log('#' + job.id + ' stopped · ' + job.error);
       return job;
+    } finally {
+      cpu.paging.writable = undefined;
     }
   }
 }

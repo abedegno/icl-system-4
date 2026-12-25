@@ -1,4 +1,4 @@
-import { Paging, PageTurn, AddressError } from './paging.js?v=02dbf68b7aec';
+import { Paging, PageTurn, AddressError } from './paging.js?v=5e47832015e0';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];

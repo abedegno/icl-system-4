@@ -55,6 +55,8 @@ Enter `NEW LIB` and save this source.
 
 Compile it with `IMP(LIB,OBJ)`. Enter `GREET(Edinburgh)` and the terminal prints `Hello Edinburgh`. The command name comes from the routine declaration. Rename the object with `RENAME(OBJ,TOOLS)` and `GREET` still works.
 
+Try `GREET(Again)` and enter `JOBS`. Both calls run in the terminal itself, job 1. The second call reuses the loaded code. You can run other commands between calls. Saving a file, renaming or deleting one, and logging off clear the command cache. The compiler and programs started with `RUN` still have their own job numbers.
+
 To call the same routine from another program, enter `NEW MAIN` and save the following.
 
 ```imp

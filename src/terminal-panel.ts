@@ -90,7 +90,7 @@ function render() {
       'Job #' +
       j.id +
       ' · ' +
-      j.name +
+      (j.resident ? 'Resident command' : j.name) +
       ' · ' +
       j.status +
       ' · ' +

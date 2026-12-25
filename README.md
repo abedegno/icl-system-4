@@ -37,6 +37,8 @@ Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`.
 
 `JOBS` shows the terminal as job 1 and lists the compiler and program separately. They share one emulated CPU and the same pool of page frames. The terminal gives up the processor while it waits for input. Its process record survives `LOGOFF` until the page is reloaded.
 
+The [file commands](src/file-commands.ts) are external IMP routines linked to the interpreter. Try `RENAME(TEST,DEMO1)`, `LIST(DEMO1)` and `FILES`. They run in job 1. The terminal also uses IMP to save source when you finish an edit.
+
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
 Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test checks that the same terminal can read its file after its pages have been evicted.

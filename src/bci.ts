@@ -3,6 +3,13 @@ export const bciSource = `%begin
 %constinteger result=1028,arg=1032,dsn=1037,parm=1048,line=1536
 %conststring(8)%array verb(1:11)="HELP","FILES","NEW","EDIT","LIST",%c
  "RENAME","DESTROY","IMP","RUN","LOGOFF","JOBS"
+%externalroutinespec save
+%externalroutinespec files
+%externalroutinespec list
+%externalroutinespec new
+%externalroutinespec edit
+%externalroutinespec rename
+%externalroutinespec destroy
 %integer p,last,k,bracket,c
 %string(8) word,a,b
 %routine spaces
@@ -21,6 +28,11 @@ export const bciSource = `%begin
  word=""
 %end
 integer(result)=0
+%if byteinteger(1024)=3 %then %start
+ string(1292)=string(line)
+ save
+ ->done
+%finish
 p=line
 token
 %cycle k=1,1,11
@@ -56,11 +68,7 @@ last=last+1 %while byteinteger(last)#0
 %finish
 %if k<=2 %or k>=10 %then %start
  ->syntax %if p#last
- %if k=2 %then %start
-  byteinteger(dsn)=173
-  ! Directory listing buffer at X3000 in the cleared parameter block.
-  byteinteger(parm+2)=48
- %finish
+ files %if k=2
  ->done
 %finish
 token
@@ -90,8 +98,13 @@ spaces
 ->badname %if p#last
 request:
 %if byteinteger(1024)=2 %then %start
- byteinteger(dsn)=164 %if k=6
- byteinteger(dsn)=163 %if k=7
+ string(1292)=a
+ string(1301)=b %if k=6 %or k=8
+ new %if k=3
+ edit %if k=4
+ list %if k=5
+ rename %if k=6
+ destroy %if k=7
  byteinteger(dsn)=240 %if k=8
  byteinteger(dsn)=241 %if k=9
 %finish

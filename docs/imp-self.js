@@ -1,7 +1,7 @@
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=cd20d19f7791';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=3b386a03a23d';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=b28553dd7417';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=d5d6f450fa05';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=daa503ca3fa5';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
 const low = unpack(image.low), perm = unpack(image.perm);
@@ -76,8 +76,6 @@ function prepareCompiler(bytes, compiler, listingSize, options) {
     const { cpu, v } = start(compiler, 8388608);
     v.setUint32(3404, listing + listingSize);
     const map = gla + 3072;
-    for (let i = 0; i < 64; i++)
-        v.setUint32(base + 256 + 4 * i, i * 4096);
     v.setUint32(map + 46 * 4, file);
     v.setUint32(map + 27 * 4, options);
     v.setUint32(file, bytes.length + 24);

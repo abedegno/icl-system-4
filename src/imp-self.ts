@@ -114,7 +114,6 @@ function prepareCompiler(
   const { cpu, v } = start(compiler, 8388608);
   v.setUint32(3404, listing + listingSize);
   const map = gla + 3072;
-  for (let i = 0; i < 64; i++) v.setUint32(base + 256 + 4 * i, i * 4096);
   v.setUint32(map + 46 * 4, file);
   v.setUint32(map + 27 * 4, options);
   v.setUint32(file, bytes.length + 24);

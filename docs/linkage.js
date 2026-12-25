@@ -1,6 +1,6 @@
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { base, frame, origin } from './imp-object.js?v=d5d6f450fa05';
-import { compile918 } from './imp-self.js?v=ddf218cf2225';
+import { base, frame, origin } from './imp-object.js?v=daa503ca3fa5';
+import { compile918 } from './imp-self.js?v=48bafa6fbc04';
 // Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
 const records = 0x40000, staging = 0x80000, code = 0x100000, globals = 0x180000;
@@ -121,7 +121,7 @@ const childLayout = {
 // Put each resident command and its dependencies in a contiguous region.
 // Leave the terminal's own IMP image, MINPERM and connected files in place.
 export const commandStart = 0x40000;
-export function residentImage(main, entry) {
+export function residentImage(main, entry, ceiling = base) {
     const modules = [main, ...(main.libraries ?? [])];
     const links = modules.reduce((n, m) => n + m.links.length, 0);
     const records = entry + ((loader.bytes.length + 7) & ~7);
@@ -131,7 +131,7 @@ export function residentImage(main, entry) {
     const body = size(0, 3), data = size(1, 4);
     const code = (staging + body + data + 7) & ~7;
     const globals = code + body, limit = globals + data;
-    if (limit > base)
+    if (limit > ceiling)
         return undefined;
     const memory = new Uint8Array(limit);
     stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit });

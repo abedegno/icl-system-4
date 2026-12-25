@@ -1543,7 +1543,7 @@ test('resident BCI enters IMP and issues compile and load requests through Direc
   let entries=0;
   const requests=[],step=cpu.step.bind(cpu);
   cpu.step=()=>{
-    const entering=cpu.state===1 && cpu.pc===impOrigin && !t.active;
+    const entering=cpu.state===1 && cpu.pc===impOrigin+externalLoader.symbols.get('MAIN') && !t.active;
     if(cpu.state===1 && cpu.pc===0x10000){
       const service=Number(cpu.fp[0]>>48n);
       if(service===240||service===241)requests.push(service);
@@ -1729,4 +1729,71 @@ test('a failed or stopped resident routine returns to the same terminal with fil
   assert.equal(await t.line('GREET(after)'),'Hello after');
   assert.equal(t.system.jobs.length,2);
   assert.equal(t.system.storage.pending,0);
+});
+
+import {fileCommands} from './docs/file-commands.js';
+import {bciSource} from './docs/bci.js';
+
+test('IMP file commands use real external entries and return through Director in job 1',async()=>{
+  const expected=['DESTROY','EDIT','FILES','LIST','NEW','RENAME','SAVE'];
+  assert.deepEqual(compile918(fileCommands).links.filter(l=>l.kind===11).map(l=>l.name).sort(),expected);
+  assert.deepEqual(compile918(bciSource).links.filter(l=>l.kind===12&&!l.name.includes('#')).map(l=>l.name).sort(),expected);
+  const t=new Terminal('[]'),d=t.director,tty=d.process;
+  await t.line('guest1');
+  await t.line('DEMO');
+  const cpu=d.cpu,step=cpu.step.bind(cpu),services=[];
+  cpu.step=()=>{
+    if(cpu.state===1&&cpu.pc===0x10000){
+      assert.equal(new DataView(cpu.memory.buffer).getUint32(q('CURRENT')),tty.record);
+      services.push(Number(cpu.fp[0]>>48n));
+    }
+    step();
+  };
+  // These host helpers are available for the loader and browser storage only.
+  for(const key of ['read','write','files','listing','call'])d[key]=()=>assert.fail(key);
+  assert.equal(await t.line('FILES'),'No files');
+  await t.line('NEW(ABCDEFGH)');
+  const source='Ab'.repeat(7999);
+  await t.line(source);
+  assert.equal(await t.line('.END'),'ABCDEFGH saved');
+  assert.equal(await t.line('LIST ABCDEFGH'),source+'\n');
+  await t.line('EDIT ABCDEFGH');
+  assert.equal(t.draft,source+'\n');
+  await t.line('.CANCEL');
+  assert.equal(await t.line('RENAME(ABCDEFGH,A)'),'ABCDEFGH renamed A');
+  assert.equal(await t.line('DESTROY A'),'A destroyed');
+  assert.deepEqual(services,[173,173,162,169,170,169,170,169,170,164,163]);
+  assert.deepEqual(d.calls,services);
+  assert.equal(t.revision,3);
+  assert.equal(tty.status,'input');
+  assert.equal(t.system.jobs.length,1);
+});
+
+test('FILES sorts names and reports types with one request, including a full directory', async()=>{
+  const names=Array.from({length:80},(_,i)=>'F'+(79-i));
+  const t=new Terminal(JSON.stringify(names.map(name=>[name,'Shello'])));
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  t.director.calls.length=0;
+  const lines=(await t.line('FILES')).split('\n');
+  assert.deepEqual(lines,names.sort().map(n=>n.padEnd(10)+'SOURCE    16 pages'));
+  assert.deepEqual(t.director.calls,[173]);
+  await assert.rejects(t.line('NEW F0'),/already exists/);
+  await t.line('NEW EXTRA');
+  await assert.rejects(t.line('.END'),/index full/);
+  await t.line('.CANCEL');
+  assert.equal(await t.line('LIST F0'),'hello');
+  assert.equal(t.revision,0);
+});
+
+test('file commands disconnect object files on type errors and preserve source on failed edits',async()=>{
+  const t=new Terminal();
+  for(const line of ['GUEST1','DEMO','IMP SUM,OBJ'])await t.line(line);
+  assert.match(await t.line('FILES'),/OBJ +OBJECT +16 pages/);
+  await assert.rejects(t.line('EDIT OBJ'),/Source file required/);
+  assert.deepEqual(t.director.calls.slice(-2),[169,170]);
+  assert.equal(t.phase,'command');
+  await assert.rejects(t.line('LIST ABSENT'),/File not found/);
+  assert.equal(await t.line('LIST SUM'),examples.squares);
+  assert.equal(await t.line('RUN OBJ'),'Sum of squares = 385');
 });

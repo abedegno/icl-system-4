@@ -67,6 +67,9 @@ export function loadObject(m, overlay, object, services = new Map()) {
         -8,
     ];
     constants.forEach((x, i) => v.setUint32(base + 200 + 4 * i, x));
+    // Generated backward calls subtract a multiple of 4096 from R10.
+    for (let i = 0; i < 64; i++)
+        v.setUint32(base + 256 + 4 * i, i * 4096);
     // COMREG returns an address in R1. LPUT must preserve the caller's
     // live registers even when the generated STM starts above R4.
     m.memory.set(assemble(` ST 15,60(11)

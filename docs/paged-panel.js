@@ -1,7 +1,7 @@
-import { ImpJob, archived } from './paged-imp.js?v=4632380bb4b8';
+import { ImpJob, archived } from './paged-imp.js?v=8f1aed58b7ff';
 import { images } from './imp-images.js?v=c0b670b686fb';
 import { hex } from './machine.js?v=2dbe9982abd0';
-import { ListingError } from './imp-debug.js?v=cd20d19f7791';
+import { ListingError } from './imp-debug.js?v=3b386a03a23d';
 const el = (id) => document.getElementById(id);
 const source = el('source'), input = el('input'), example = el('example');
 const examples = {

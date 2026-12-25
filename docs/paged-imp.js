@@ -1,7 +1,7 @@
-import { stageProgram } from './linkage.js?v=835d6dc00754';
+import { stageProgram } from './linkage.js?v=87efa619e99e';
 import { StateMachine } from './states.js?v=f85b4959758a';
-import { compile918, start } from './imp-self.js?v=ddf218cf2225';
-import { base, origin, gla, frame } from './imp-object.js?v=d5d6f450fa05';
+import { compile918, start } from './imp-self.js?v=48bafa6fbc04';
+import { base, origin, gla, frame } from './imp-object.js?v=daa503ca3fa5';
 import { processDisc, supervisorSource } from './process.js?v=45a1c01c2878';
 import { entry, coldBoot, listing } from './reloader.js?v=f255cb6fa0f2';
 import { assemble, mnemonic } from './usercode.js?v=bb435afe2daf';

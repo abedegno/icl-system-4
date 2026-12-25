@@ -18,9 +18,9 @@ assert.ok(compiler.clock > 0);
 console.log(hello.output, 'IMP 9/18 is still compiling itself.');
 if (director) {
   assert.equal(director.cpu, system.cpu);
-  assert.equal(director.command('FILES'), 'FILES');
+  assert.equal(director.interpret('FILES').message, 'TEST      SOURCE    16 pages');
   assert.deepEqual(director.listing(), ['TEST']);
-  assert.equal(director.read('TEST'), payload);
+  assert.equal(director.interpret('LIST(TEST)').message, payload.slice(1));
   assert.equal(compiler.status, 'ready');
 }
 while (system.runSlice()) {

@@ -1,0 +1,176 @@
+export const fileCommands = `! Trusted BCI file commands. The Director call gate preserves R0-R15.
+%constinteger parm=1048,first=1292,second=1301
+%constinteger status=1320,data=1324,size=1328,change=1332
+%constinteger buffer=1336,directory=1340,window=1344
+%routine service(%integer n)
+ byteinteger(1037)=n
+ *BAL_15,256
+%end
+%routine send(%string(48) s)
+ %integer i,p
+ p=integer(buffer)+integer(size)
+ %if length(s)>0 %then %start
+  %cycle i=1,1,length(s)
+   byteinteger(p)=charno(s,i)
+   p=p+1
+  %repeat
+ %finish
+ integer(data)=integer(buffer)
+ integer(size)=p-integer(buffer)
+%end
+%routine fail(%string(48) message)
+ integer(status)=1
+ send(message)
+%end
+%routine names
+ integer(parm)=integer(directory)
+ service(173)
+ fail("Directory unavailable") %if integer(parm)#0
+%end
+%externalroutine files
+ %integer i,j,k,n,p
+ %integerarray order(1:80)
+ names
+ %return %if integer(status)#0 %or byteinteger(1024)=1
+ n=integer(parm+4)
+ %if n=0 %then %start
+  send("No files")
+  %return
+ %finish
+ p=integer(directory)
+ %cycle i=1,1,n
+  j=i
+  %while j>1 %cycle
+   %exit %if string(order(j-1))<=string(p)
+   order(j)=order(j-1)
+   j=j-1
+  %repeat
+  order(j)=p
+  p=p+20
+ %repeat
+ %cycle i=1,1,n
+  p=order(i)
+  send(tostring(10)) %if i>1
+  send(string(p))
+  %cycle k=byteinteger(p),1,9
+   send(" ")
+  %repeat
+  %if byteinteger(p+15)=79 %then send("OBJECT") %else send("SOURCE")
+  send("    16 pages")
+ %repeat
+%end
+! Director returns its flag and page count over the counted name.
+%routine restore
+ integer(parm)=0
+ integer(parm+4)=0
+ string(parm)=string(first)
+%end
+%routine source
+ %integer w,n
+ byteinteger(parm+17)=32
+ byteinteger(parm+19)=2
+ service(169)
+ %if integer(parm)#0 %then %start
+  fail("File not found - ".string(first))
+  %return
+ %finish
+ w=integer(window)
+ n=integer(w)
+ restore
+ service(170)
+ %if integer(parm)#0 %then %start
+  fail("Disconnect failed")
+  %return
+ %finish
+ %if n<1 %or n>65532 %or byteinteger(w+4)#83 %then %start
+  fail("Source file required")
+  %return
+ %finish
+ integer(data)=w+5
+ integer(size)=n-1
+%end
+%externalroutine save
+ %integer w,p,n,i
+ p=integer(1348)
+ n=integer(p)
+ %if n<1 %or n>16000 %then %start
+  fail("Invalid source length")
+  %return
+ %finish
+ restore
+ integer(parm+12)=16
+ service(162)
+ %if integer(parm)#0 %and integer(parm)#3 %then %start
+  fail("File index full")
+  %return
+ %finish
+ restore
+ byteinteger(parm+17)=32
+ byteinteger(parm+19)=3
+ service(169)
+ %if integer(parm)#0 %then %start
+  fail("Connect failed")
+  %return
+ %finish
+ w=integer(window)
+ integer(w)=n+1
+ byteinteger(w+4)=83
+ %cycle i=1,1,n
+  byteinteger(w+4+i)=byteinteger(p+3+i)
+ %repeat
+ restore
+ service(170)
+ %if integer(parm)#0 %then %start
+  fail("Disconnect failed")
+  %return
+ %finish
+ integer(change)=1
+ send(string(first)." saved")
+%end
+%externalroutine list
+ source
+%end
+%externalroutine edit
+ source
+ integer(status)=2 %if integer(status)=0
+%end
+%externalroutine new
+ %integer p,n
+ names
+ %return %if integer(status)#0
+ n=integer(parm+4)
+ p=integer(directory)
+ %while n>0 %cycle
+  %if string(p)=string(first) %then %start
+   fail("File already exists")
+   %return
+  %finish
+  n=n-1
+  p=p+20
+ %repeat
+ integer(status)=2
+%end
+%externalroutine rename
+ service(164)
+ %if integer(parm)=4 %then %start
+  fail("File already exists")
+  %return
+ %finish
+ %if integer(parm)#0 %then %start
+  fail("Cannot rename ".string(first))
+ %finish %else %start
+  send(string(first)." renamed ".string(second))
+  integer(change)=1
+ %finish
+%end
+%externalroutine destroy
+ service(163)
+ %if integer(parm)#0 %then %start
+  fail("Cannot destroy ".string(first))
+ %finish %else %start
+  send(string(first)." destroyed")
+  integer(change)=1
+ %finish
+%end
+%endoffile
+`;

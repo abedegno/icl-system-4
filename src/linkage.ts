@@ -129,7 +129,7 @@ const childLayout = {
 // Put each resident command and its dependencies in a contiguous region.
 // Leave the terminal's own IMP image, MINPERM and connected files in place.
 export const commandStart = 0x40000;
-export function residentImage(main: LinkedObject, entry: number) {
+export function residentImage(main: LinkedObject, entry: number, ceiling = base) {
   const modules = [main, ...(main.libraries ?? [])];
   const links = modules.reduce((n, m) => n + m.links.length, 0);
   const records = entry + ((loader.bytes.length + 7) & ~7);
@@ -142,7 +142,7 @@ export function residentImage(main: LinkedObject, entry: number) {
   const code = (staging + body + data + 7) & ~7;
   const globals = code + body,
     limit = globals + data;
-  if (limit > base) return undefined;
+  if (limit > ceiling) return undefined;
   const memory = new Uint8Array(limit);
   stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit });
   return memory.slice(entry);

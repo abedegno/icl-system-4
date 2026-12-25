@@ -1,6 +1,6 @@
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=4632380bb4b8';
+import { supervisor } from './paged-imp.js?v=8f1aed58b7ff';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.

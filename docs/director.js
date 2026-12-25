@@ -1,14 +1,15 @@
-import { installConsole } from './paged-imp.js?v=4632380bb4b8';
-import { commandStart, loader, residentImage } from './linkage.js?v=835d6dc00754';
-import { bciSource } from './bci.js?v=85013218cfc8';
-import { compile918, start } from './imp-self.js?v=ddf218cf2225';
-import { origin, frame, base, gla } from './imp-object.js?v=d5d6f450fa05';
-import { TimeShare } from './timeshare.js?v=326e9ef8e85a';
+import { installConsole } from './paged-imp.js?v=8f1aed58b7ff';
+import { commandStart, loader, residentImage } from './linkage.js?v=87efa619e99e';
+import { bciSource } from './bci.js?v=5b5df8fc1244';
+import { fileCommands } from './file-commands.js?v=b936ccc3eb99';
+import { compile918, start } from './imp-self.js?v=48bafa6fbc04';
+import { origin } from './imp-object.js?v=daa503ca3fa5';
+import { TimeShare } from './timeshare.js?v=04fd7f4fffa3';
 import { assemble } from './usercode.js?v=bb435afe2daf';
 let interpreter;
 // The terminal process virtual address space. One 16-page connection at segment 32.
 // Each index entry holds a STRING(15), page count and private backing address.
-const catalogue = 0x20000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
+const catalogue = 0x20000, editor = 0x12000, cache = 0x18000, slotSize = 1024, count = 80, index = 8192, list = 12288, segment = 65536, windowAt = 32 * segment;
 const words = [
     'HELP',
     'FILES',
@@ -27,22 +28,27 @@ const ascii = new TextEncoder();
 const text = new TextDecoder();
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
-// OP 0 calls Director directly, 1 probes a verb and 2 executes a line.
-// IMP exits via MINPERM vector 24 to RETURN at 40. Save the two counted
-// names before Director replaces the first parameter with a status word.
+// OP 0 calls Director directly, 1 probes a verb, 2 executes a line and 3 saves editor input.
+// IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
+// ordinary requests (0), a call from IMP (1) and a completed file command
+// (2). The last case must not issue the final Director service twice.
 // SVC 4 unmaps Director and resumes the caller after the service instruction.
 export const directorSource = `ENTRY SVC 253
-POLL CLI OP,0
+POLL MVI BRIDGE,0
+ XC TRACE(3),TRACE
+ CLI OP,0
  BC 8,CALL
  XC BLOCK(32),BLOCK
- XC ERROR(30),ERROR
- LM 10,13,INIT
- BCR 15,10
+ B INTERPRET
  ORG 40
-RETURN MVC NAMESOUT(18),PARAM
+RETURN CLI BRIDGE,0
+ BC 7,ENTRY
+ MVC NAMESOUT(18),PARAM
  CLI BLOCK+1,0
  BC 8,ENTRY
-CALL LD 0,BLOCK
+CALL MVC TRACE(2),TRACE+1
+ MVC TRACE+2(1),BLOCK+1
+ LD 0,BLOCK
  LD 2,BLOCK+8
  LD 4,BLOCK+16
  LD 6,BLOCK+24
@@ -51,11 +57,26 @@ CALL LD 0,BLOCK
  STD 2,BLOCK+8
  STD 4,BLOCK+16
  STD 6,BLOCK+24
- B ENTRY
+ CLI BRIDGE,1
+ BC 7,ENTRY
+ MVI BRIDGE,2
+ LM 0,15,SAVED
+ BCR 15,15
+INTERPRET XC ERROR(30),ERROR
+ XC RESPONSE(16),RESPONSE
+ L 10,INIT
+ CLI LOADED,1
+ BC 8,${loader.symbols.get('MAIN')}(10)
+ MVI LOADED,1
+ BCR 15,10
 INIT DC F'${origin}'
- DC F'${frame}'
- DC F'${base}'
- DC F'${gla}'
+LOADED DS 1C
+ ORG 256
+SERVICE STM 0,15,SAVED
+ MVI BRIDGE,1
+ B CALL
+SAVED DS 16F
+BRIDGE DS 1C
  ORG 1024
 OP DS F
 RESULT DS F
@@ -77,6 +98,13 @@ ERROR DS F
 JOB DS F
 INPUT DS F
 NAMESOUT DS 18C
+ ORG 1320
+RESPONSE DS 4F
+BUFFER DC F'16384'
+DIRECTORY DC F'${list}'
+CONNECTED DC F'${windowAt}'
+EDITOR DC F'${editor}'
+TRACE DS 3C
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -132,8 +160,8 @@ RESOLVE L 4,DIR
  L 5,EXPORTS
  LA 6,${count}
  SR 7,7
-NEXTFILE CLI 0(4),0
- BC 8,ADVFILE
+NEXTFILE CLI 15(4),79
+ BC 7,ADVFILE
  LR 8,5
 NEXTNAME CLI 0(8),0
  BC 8,ADVFILE
@@ -237,6 +265,7 @@ DISCON LTR 6,6
  CLI MODE+3,3
  BC 7,CLOSE
  L 12,WINDOW
+ MVC 15(1,6),4(12)
  L 13,20(6)
  BAL 14,COPY
 CLOSE XC OPEN(4),OPEN
@@ -316,8 +345,11 @@ export class Director {
     calls = [];
     constructor(system = new TimeShare(512, 24, 64)) {
         this.system = system;
-        interpreter ??= compile918(bciSource);
-        const space = start(interpreter, 128 * segment).cpu.memory;
+        interpreter ??= residentImage({ ...compile918(bciSource), libraries: [compile918(fileCommands)] }, origin, windowAt);
+        if (!interpreter)
+            throw Error('BCI image too large');
+        const space = start({ sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] }, 128 * segment).cpu.memory;
+        space.set(interpreter, origin);
         // SUPERV is separately mapped at 0x10000. Its branches use R10,
         // while the caller's low addresses remain accessible via base zero.
         installConsole(space);
@@ -401,6 +433,19 @@ export class Director {
         const { action, arg } = this.interpret(line, false);
         return { action, arg };
     }
+    saveSource(name, source) {
+        if (source.length > 16000 || /[^\t\n -~]/.test(source))
+            throw Error('Use up to 16,000 ASCII characters');
+        const data = ascii.encode(source);
+        const header = new Uint8Array(4);
+        new DataView(header.buffer).setUint32(0, data.length);
+        this.put(editor, header);
+        this.put(editor + 4, data);
+        const key = ascii.encode(simple(name));
+        this.put(loc('LINE'), Uint8Array.of(key.length, ...key));
+        this.enter(3);
+        return this.response().message;
+    }
     interpret(line, execute = true) {
         const input = line.trim();
         if (input.length >= 768 || /[^\t -~]/.test(input))
@@ -423,16 +468,10 @@ export class Director {
         const tail = (at) => text.decode(raw.subarray(at - loc('LINE'), raw.indexOf(0)));
         const arg = action ? tail(reply.getUint32(4)) : '';
         const service = new DataView(this.get(block, 16).buffer);
-        if (service.getUint16(0))
-            this.note(service.getUint16(0));
         const name = (at) => text.decode(data.subarray(at + 1, at + 1 + data[at]));
-        if (execute &&
-            !error &&
-            (action === 'RENAME' || action === 'DESTROY') &&
-            !service.getUint32(12))
-            this.forgetCommands();
         return {
             action,
+            ...this.response(),
             arg,
             name: action === 'FILES' ? '' : name(12),
             target: action === 'FILES' ? '' : name(21),
@@ -440,6 +479,20 @@ export class Director {
             input: action === 'RUN' || action === 'EXTERNAL' ? tail(view.getUint32(8)) : '',
             flag: service.getUint16(0) ? service.getUint32(12) : 0,
         };
+    }
+    response() {
+        for (const service of this.get(loc('TRACE'), 3))
+            if (service)
+                this.note(service);
+        const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
+        const status = response.getUint32(0), size = response.getUint32(8);
+        const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
+        if (status === 1)
+            throw Error(message);
+        const changed = !!response.getUint32(12);
+        if (changed)
+            this.forgetCommands();
+        return { message, changed, edit: status === 2, handled: this.get(loc('BRIDGE'), 1)[0] === 2 };
     }
     note(service) {
         this.calls.push(service);

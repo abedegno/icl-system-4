@@ -1,7 +1,7 @@
-import { arrayLocations, ListingError } from './imp-debug.js?v=cd20d19f7791';
+import { arrayLocations, ListingError } from './imp-debug.js?v=3b386a03a23d';
 import { imp, examples } from './imp-browser.js?v=d1452297dad2';
-import { compile918, run918, rebuild918 } from './imp-self.js?v=ddf218cf2225';
-import { origin, frame as mainFrame, base } from './imp-object.js?v=d5d6f450fa05';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=48bafa6fbc04';
+import { origin, frame as mainFrame, base } from './imp-object.js?v=daa503ca3fa5';
 import { programStart } from './imp.js?v=76174ec75ee1';
 import { hex } from './machine.js?v=2dbe9982abd0';
 import { mnemonic } from './usercode.js?v=bb435afe2daf';

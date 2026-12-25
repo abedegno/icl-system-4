@@ -189,15 +189,33 @@ The [reconstructed IMP command interpreter](src/bci.ts), IMP 9/18 and the applic
 
 The first P1 instruction is SVC 253, a local convention for waiting on the console. P3 checks the terminal flag at process record byte 126 and sets byte 125 to three. [CPUGIVE](src/runq.ts) saves the registers and unmaps the process without putting it back on the run queue. The saved counter points to the next instruction at address 2. The record stays allocated, but other jobs can reuse the terminal’s physical frames.
 
-A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/director.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal then issues any requested service and goes back to sleep.
+A new request wakes the process through the ordinary P2 queue. The host transfers bytes only while the terminal is asleep, using the current copy in a frame, on the drum or in the disc image. The [Usercode caller](src/director.ts) enters the IMP program with registers 10–13 set to the entry point, stack frame, MINPERM and global area. The program returns via MINPERM to address 40. The terminal issues any outstanding request and goes back to sleep. File routines can call Director and resume inside IMP several times before that return.
 
 ### Basic Command Interpreter
 
 Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
-The browser runs the self-built IMP 9/18 compiler once to prepare the interpreter. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. It builds the service block for FILES (173), RENAME (164) and DESTROY (163). For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+At startup the browser uses the self-built IMP 9/18 compiler to prepare two objects, the interpreter and its file routines. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
 [The host](src/terminal.ts) handles login, editing and display. It loads files, submits the requested child to the same machine and saves a successful compilation. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+
+### File commands in IMP
+
+The [interpreter](src/bci.ts) imports seven routines from a [separately compiled IMP file](src/file-commands.ts). The System 4 loader resolves these references on the first command. Subsequent commands enter the linked program through MAIN. The routine bodies and the calling convention at address 256 are reconstructions.
+
+| Routine | Director services | What runs in IMP |
+| --- | --- | --- |
+| FILES | 173 | Sort directory entries by name and format the listing. |
+| NEW | 173 | Check that the name is available before opening the editor. |
+| LIST and EDIT | 169, 170 | Connect the file for reading, disconnect it and return the source text from the copy in segment 32. |
+| SAVE | 162, 169, 170 | Create or reopen the file, copy the editor text into the connected segment and commit it on disconnect. |
+| RENAME and DESTROY | 164 and 163 respectively | Check the service result and report the change or error. |
+
+SAVE is the internal operation behind the editor’s `.END`. The host stages the text at X12000. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
+
+The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/director.ts) saves the general registers and enters the usual floating-point register service path. On return it restores the registers and branches through R15. A flag tells the interpreter’s exit code that the final request has already run. The command reply contains a status, a text address, a byte length and a change flag.
+
+On a writing disconnect Director copies the source or object marker into byte 15 of the directory entry. This local addition lets FILES list all 80 files with one call. A [test](test.mjs) disables the host file helpers and checks the actual service sequence from NEW through SAVE, LIST, EDIT, RENAME and DESTROY.
 
 ### External routine linkage
 
@@ -244,7 +262,7 @@ One test deletes the source, restores the volume in a new session and executes t
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal lists and reads the file while compilation is in progress and reads it again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 71 evictions and 105 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 83 evictions and 117 page faults. All five compiler sections and 87 link records matched.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

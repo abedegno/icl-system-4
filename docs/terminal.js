@@ -1,6 +1,6 @@
-import { commandCaller } from './linkage.js?v=835d6dc00754';
-import { Director, simple } from './director.js?v=48e65cee4fc8';
-import { TimeShare } from './timeshare.js?v=326e9ef8e85a';
+import { commandCaller } from './linkage.js?v=87efa619e99e';
+import { Director, simple } from './director.js?v=1d9d24054f13';
+import { TimeShare } from './timeshare.js?v=04fd7f4fffa3';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
@@ -162,11 +162,11 @@ export class Terminal {
                 this.lines.push(line);
                 return '';
             }
-            if (cmd === '.END') {
-                d.write(this.editing, 'S' + this.lines.join('\n') + '\n');
+            const result = cmd === '.END'
+                ? d.saveSource(this.editing, this.lines.join('\n') + '\n')
+                : 'Edit cancelled';
+            if (cmd === '.END')
                 this.revision++;
-            }
-            const result = cmd === '.END' ? this.editing + ' saved' : 'Edit cancelled';
             this.lines = [];
             this.draft = this.editing = '';
             this.phase = 'command';
@@ -174,7 +174,17 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const { action, name, target, input, job: request, flag } = d.interpret(line);
+        const { action, name, target, input, job: request, flag, message, changed, edit, handled, } = d.interpret(line);
+        if (changed)
+            this.revision++;
+        if (edit) {
+            this.draft = message;
+            this.editing = name;
+            this.phase = 'edit';
+            return name + ' · enter source, then .END on a line of its own';
+        }
+        if (handled)
+            return message;
         switch (action) {
             case 'HELP':
                 return help;
@@ -196,37 +206,6 @@ export class Terminal {
                             String(j.faults).padStart(9));
                     }),
                 ].join('\n');
-            case 'FILES':
-                return (d
-                    .listing()
-                    .map((name) => {
-                    const raw = d.read(name);
-                    return name.padEnd(10) + (raw[0] === 'O' ? 'OBJECT' : 'SOURCE') + '    16 pages';
-                })
-                    .join('\n') || 'No files');
-            case 'NEW':
-            case 'EDIT': {
-                if (action === 'NEW' && d.files().includes(name))
-                    throw Error('File already exists');
-                this.draft = action === 'EDIT' ? this.source(name) : '';
-                this.editing = name;
-                this.phase = 'edit';
-                return name + ' · enter source, then .END on a line of its own';
-            }
-            case 'LIST':
-                return this.source(name);
-            case 'RENAME': {
-                if (flag)
-                    throw Error(flag === 4 ? 'File already exists' : 'Cannot rename ' + name);
-                this.revision++;
-                return name + ' renamed ' + target;
-            }
-            case 'DESTROY': {
-                if (flag)
-                    throw Error('Cannot destroy ' + name);
-                this.revision++;
-                return name + ' destroyed';
-            }
         }
         // Only a request accepted by the guest Director can launch a child.
         switch (request) {

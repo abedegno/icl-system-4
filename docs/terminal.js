@@ -1,5 +1,5 @@
-import { Director, simple } from './director.js?v=20eb887b87a8';
-import { TimeShare } from './timeshare.js?v=4995c339bf17';
+import { Director, simple } from './director.js?v=37ab3a8068a4';
+import { TimeShare } from './timeshare.js?v=61254dcac15f';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';

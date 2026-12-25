@@ -2004,3 +2004,97 @@ test('BUILD diagnoses unresolved and ambiguous indirect imports before launching
   await t.line('DESTROY TWO');
   assert.equal(await t.line('RUN APP'),'First');
 });
+
+test('P2 scans all 28 records and reinitialises a freed slot before admission',()=>{
+  const sys=new TimeShare(),o=compile918(examples.hello),cpu=sys.cpu;
+  const step=cpu.step.bind(cpu);
+  let creates=0,inits=0;
+  cpu.step=()=>{
+    if(cpu.state===2&&cpu.pc===q('CREATEP'))creates++;
+    if(cpu.state===2&&cpu.pc===q('INITREC'))inits++;
+    step();
+  };
+  const jobs=Array.from({length:28},(_,i)=>sys.submit('job'+i,o));
+  const order=sys.runQueue;
+  assert.throws(()=>sys.submit('overflow',o),/All process records/);
+  assert.deepEqual(sys.runQueue,order);
+  const slot=jobs[13].record;
+  sys.control(jobs[13],'cancel');
+  cpu.memory.fill(0xaa,slot+24,slot+stride);
+  const replacement=sys.submit('replacement',o);
+  assert.equal(replacement.record,slot);
+  assert.equal(sys.runQueue.at(-1),replacement.id);
+  assert.ok(cpu.memory.subarray(slot+24,slot+stride).every(b=>!b));
+  assert.equal(creates,30);
+  assert.equal(inits,29);
+});
+
+test('P2 transfers a multi-page image before admission and rolls back a failed write',async()=>{
+  const t=new Terminal('[]'),d=t.director,sys=t.system,cpu=sys.cpu;
+  const o=compile918(examples.hello);
+  o.sections[3]=new Uint8Array(8192);
+  d.saveObject('APP',o);
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const device=cpu.startDevice,view=new DataView(cpu.memory.buffer),writes=[];
+  let fail=true;
+  cpu.startDevice=selector=>{
+    if(selector===293){
+      assert.equal(cpu.state,2);
+      assert.equal(view.getUint32(records+stride+4),0);
+      assert.deepEqual(sys.runQueue,[]);
+      writes.push([cpu.regs[5],cpu.regs[7]]);
+      if(fail&&writes.length===4)return 3;
+    }
+    return device(selector);
+  };
+  await assert.rejects(t.line('RUN APP'),/Child image transfer failed/);
+  assert.equal(sys.jobs.length,1);
+  assert.equal(cpu.pc,q('WAIT'));
+  assert.equal(view.getUint32(records+stride+4),0);
+  fail=false;
+  writes.length=0;
+  assert.equal(await t.line('RUN APP'),'Hello, Swansea!');
+  assert.equal(writes[0][0],impOrigin);
+  assert.deepEqual(writes.slice(2,4),[[0x80000,4096],[0x81000,4096]]);
+  assert.ok(writes[4][1]>0&&writes[4][1]<4096);
+});
+
+test('IMP installs commands, reclaims the cache when full and invalidates it on logout',async()=>{
+  const t=new Terminal('[]'),d=t.director,sys=t.system;
+  d.saveObject('LIB',compile918(greetingLibrary));
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const transfer=sys.transfer.bind(sys);
+  const cached=()=>{
+    const slot=new Uint8Array(16);
+    transfer(d.process,0x18000,slot);
+    return String.fromCharCode(...slot.slice(1,1+slot[0]));
+  };
+  sys.transfer=(job,at,bytes,write)=>{
+    if(write&&job===d.process){
+      assert.ok(at<0x18000||at>=1750000,'host wrote cache or command storage');
+    }
+    return transfer(job,at,bytes,write);
+  };
+  assert.equal(await t.line('GREET(A)'),'Hello A');
+  assert.equal(cached(),'GREET');
+  // Leave eight bytes free below MINPERM to exercise the second layout pass.
+  const cursor=new Uint8Array(4);
+  new DataView(cursor.buffer).setUint32(0,1750000-8);
+  transfer(d.process,1416,cursor,true);
+  assert.equal(await t.line('FIRST()'),'First');
+  assert.equal(cached(),'FIRST');
+  assert.equal(await t.line('GREET(B)'),'Hello B');
+  await t.line('LOGOFF');
+  assert.equal(cached(),'');
+});
+
+test('Node Buffer compiler sources enter the self-build path',async()=>{
+  const sys=new TimeShare(5000,48,64);
+  const job=await sys.rebuild(readFileSync(new URL('docs/imp918s.txt',import.meta.url)));
+  assert.ok(job.compiler?.rebuild);
+  for(let i=0;i<8;i++)assert.equal(sys.runSlice(),job);
+  assert.equal(job.status,'ready',job.error);
+  sys.control(job,'cancel');
+});

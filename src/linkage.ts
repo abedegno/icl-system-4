@@ -8,7 +8,6 @@ const records = 0x40000,
   staging = 0x80000,
   code = 0x100000,
   globals = 0x180000;
-export type GuestProgram = { segments: { address: number; bytes: Uint8Array }[]; end: number };
 export type LinkedObject = ImpObject & { libraries?: ImpObject[] };
 let caller: ImpObject | undefined;
 export function commandCaller(name: string): LinkedObject {

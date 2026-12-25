@@ -1,4 +1,4 @@
-import { loader } from './linkage.js?v=d68f3adec82f';
+import { loader, commandStart } from './linkage.js?v=d68f3adec82f';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 // Job 1 uses segment 37 for the queue and loader template. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
@@ -9,6 +9,8 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %externalroutinespec unpack
  %externalroutinespec loadobj
  %constinteger status=1320,parm=1048,first=1292
+ ! Director control words: free address, transfer list and cache cursors.
+ %constinteger freecmd=1416,ranges=1420,nextcmd=1456,cmdindex=1460
  %integer root,last,m,h,r,p,q,i,k,len,slot,a,x,y
  %integer body,data,src,top,nt,ns,tab,sym,stage,pc,gp,stop
  %integer tr,sr,delta,flag,pass,entry,stub,area,code,globals
@@ -38,7 +40,8 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %end
  ! Queue records are 64 bytes. +12 is the eager flag, +16 the
  ! section staging offset, +20 the link address and +24 its length.
- entry=integer(1376)
+ entry=${origin}
+ entry=integer(freecmd) %if byteinteger(1024)=8
  stub=integer(1380)
  root=integer(1372)+8192
  area=integer(1344)
@@ -128,7 +131,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %repeat
  %return %if nt+ns>5<<16
  len=src-(38<<16)
- %if entry=${origin} %then %start
+layout: %if entry=${origin} %then %start
   tab=262144
   stage=524288
   code=1048576
@@ -141,18 +144,21 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
   globals=code+body
  %finish
  stop=globals+data
- %return %if stop>${base}
+ %if stop>${base} %then %start
+  %return %if entry=${origin} %or entry=${commandStart}
+  entry=${commandStart}
+  integer(freecmd)=entry
+  integer(nextcmd)=integer(cmdindex)
+  byteinteger(integer(nextcmd))=0
+  ->layout
+ %finish
  sym=tab+nt
- integer(1384)=nt+ns
- integer(1388)=stage
- integer(1392)=len
- integer(1396)=stop
- integer(1412)=tab
  integer(stub+${loader.symbols.get('TABLE')})=tab
  integer(stub+${loader.symbols.get('SYMBOLS')})=sym
  integer(stub+${loader.symbols.get('INIT')})=code
  integer(stub+${loader.symbols.get('INIT') + 12})=globals
  integer(stub+${loader.symbols.get('SELF')})=entry
+ integer(stub+${loader.symbols.get('LIMIT') + 4})=${commandStart - 32768}
  integer(stub+${loader.symbols.get('LIMIT') + 4})=32768 %if entry#${origin}
  delta=tab-area
  tr=area
@@ -213,6 +219,33 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
   %repeat
  %repeat
  %return %unless tr+24=area+nt %and sr+28=area+nt+ns
+ %if entry=${origin} %then %start
+  ! P2 reads these source, destination and byte count triples via SDV 292.
+  integer(ranges)=stub
+  integer(ranges+4)=entry
+  integer(ranges+8)=${loader.bytes.length}
+  integer(ranges+12)=area
+  integer(ranges+16)=tab
+  integer(ranges+20)=nt+ns
+  integer(ranges+24)=38<<16
+  integer(ranges+28)=stage
+  integer(ranges+32)=len
+ %finish %else %start
+  ! Publish only after the three copies complete.
+  copy(entry,stub,${loader.bytes.length})
+  copy(tab,area,nt+ns)
+  copy(stage,38<<16,len)
+  i=integer(nextcmd)
+  integer(i)=0
+  integer(i+4)=0
+  integer(i+8)=0
+  string(i)=string(1536)
+  integer(i+12)=entry
+  byteinteger(i+16)=0
+  integer(nextcmd)=i+16
+  integer(freecmd)=(stop+7)&(-8)
+  integer(1376)=entry
+ %finish
  integer(status)=0
 %end
 %endoffile

@@ -134,11 +134,23 @@ The emulator uses an instruction clock. P2 counts the runnable jobs including th
 | 3800 | P2 CPUGIVE, queue operations, clock and operator command words |
 | 4200–4FFF | 28 process records of 128 bytes each |
 
-Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. The [host](src/timeshare.ts) supplies the command and record address. System 4 instructions update HEAD, TAIL and CURRENT.
+Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. For a new process the [host](src/timeshare.ts) requests a slot. To resume an existing one it supplies the record address. System 4 instructions update HEAD, TAIL and CURRENT.
 
 The [Usercode manual, §§6.6.2–3, PDF pages 134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=134) specifies LSP (D8) and SSP (D0). The length field encodes one less than the word count. The emulator implements aligned transfers in ordinary scratchpad addresses 0–127. The scheduler uses words 32–35 and 96–111. Associative memory and special behaviour when loading the executing state’s counter remain outside this model.
 
 One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps the CPU alone. It checks the next process number, counter, floating-point register and time grant before P2 maps the new address space. Another interrupts a job inside Director after a single instruction, runs a second job to completion and resumes the first.
+
+### Creating a process
+
+The [P2 queue code](src/runq.ts) accepts local operation 7 at WAIT. CREATEP scans the 28 process records for a zero job number. A compiler handing over to its own program keeps its existing record. INITREC clears the saved state, copies the job number and initial P1 control words and sets up the statistics area. Terminal jobs enter at zero. Only after setup does P2 branch to APPEND.
+
+For a terminal RUN, [BUILD](src/build-program.ts) writes three triples at decimal 1420 in the parent. Each gives a source address, a child address and a byte count. The ranges contain the patched loader, the tables and the staged sections. While the terminal sleeps, SETUP reads the 36-byte plan and transfers each range in blocks of up to 4 KiB through the physical buffer at X7000.
+
+* SDV 292 reads from the parent at register 4. The current bytes may be in a frame, on the drum or on disc.
+* SDV 293 writes to the new child at register 5. Register 7 holds the transfer length. P2 advances both addresses.
+* On a failed transfer P2 returns 1 in ARG. A full table returns zero. Neither path publishes a record or changes the queue.
+
+These device numbers, the plan and the routines are reconstructions. TypeScript supplies the job number, initial runtime or compiler image, backing memory, console and device emulation. It also handles completion and releases the record. The [tests](test.mjs) fill all 28 slots, reuse a cancelled slot and interrupt a multi-page transfer before admission.
 
 ### Sharing core
 
@@ -197,7 +209,7 @@ Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.
 
 At startup the browser uses the self-built IMP 9/18 compiler to prepare five objects, the interpreter, its file routines, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
-[The host](src/terminal.ts) handles login, editing and display. It creates the requested child on the same machine and returns the compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
+[The host](src/terminal.ts) handles login, editing and display. It requests [P2 admission](#creating-a-process) on the same machine and returns compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
 ### File commands in IMP
 
@@ -236,22 +248,22 @@ The implementation supports routine linkage, MINPERM and IOCP. External data lin
 
 ### Building the loader tables
 
-[BUILD](src/build-program.ts) is a reconstructed IMP routine running in job 1. It handles both RUN and the first invocation of a named command. For a command, the host supplies a small IMP caller and the next available cache address. PACKOBJ and UNPACK put the caller into the same form as a saved program.
+[BUILD](src/build-program.ts) is a reconstructed IMP routine running in job 1. It handles both RUN and the first invocation of a named command. For a command, the host supplies a small IMP caller. BUILD reads the next free address from the resident cache. PACKOBJ and UNPACK put the caller into the same form as a saved program.
 
 1. BUILD scans the references of each queued module and asks Director service 242 which file exports the name. It queues each file once. LOADOBJ connects and decodes it when its turn comes. A static reference marks that file for immediate installation, even if an earlier dynamic reference put it on the queue. Missing static names and ambiguous names stop the build before a child starts.
 2. Once the queue is exhausted, BUILD assigns addresses to the eager modules and then to the deferred modules. It writes 24-byte loader records and 28-byte symbols, patches the Usercode loader template and gives each deferred module its own loaded flag. A missing dynamic reference fails only if called.
 
-Segment 37 holds the queue and loader template. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. The [host](src/director.ts) transfers three byte ranges to the guest-selected addresses for the loader, tables and staged sections. It still creates child processes and manages the command cache. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
+Segment 37 holds the queue and loader template. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. For a child, BUILD leaves the three transfer requests for [P2](#creating-a-process). For a resident command it copies the same three ranges directly into the terminal’s address space. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
 
 A [regression test](test.mjs) uses two libraries that import each other. The main program declares ALPHA dynamic and BETA static. BETA also declares ALPHA static. The test counts three file connections including the main program and checks that the loader copies no code after entering MAIN. It repeats the command from the cache without opening another file.
 
 ### Keeping commands in job 1
 
-Director checks for a unique export before searching a second table at X18000. Each 16-byte entry holds a counted command name and its loader address. The first call stages a private copy of the command and its dependencies between X40000 and MINPERM. The [loader](src/linkage.ts) uses absolute addresses for that region and leaves the patched descriptors and global data in place. On a hit, System 4 code branches straight to MAIN in the saved loader. This re-enters the IMP caller with a fresh argument. Pages can move between physical memory, drum and disc between calls.
+Director checks for a unique export before searching a second table at X18000. Each 16-byte entry holds a counted command name and its loader address. On the first call BUILD copies the command and its dependencies between X40000 and MINPERM. It publishes the name and loader address after all three copies finish, terminates the index with a zero byte and advances the allocation cursor. The [loader](src/linkage.ts) uses absolute addresses for that region and leaves the patched descriptors and global data in place. On a hit, System 4 code branches straight to MAIN in the saved loader. This re-enters the IMP caller with a fresh argument. Pages can move between physical memory, drum and disc between calls.
 
 The BCI and MINPERM both use the low page. While the terminal is asleep, the [host](src/director.ts) saves those 4 KB, installs the command’s runtime page and supplies the new argument at 2048. The console services take the place of the file services for the duration of the call. Both pages use SVC 253 at zero and resume at address 2. The process number, record, address space and scheduler counters survive the switch. The host restores the interpreter page and file services when the command returns.
 
-The cache is per command. Two commands from one file can have separate copies of its globals. The terminal drops cached addresses on file changes, logout, command failure or cancellation. If the next image does not fit, it clears the cache and retries once. A page reload restores saved files only. The [scheduler](src/timeshare.ts) limits writes during a command to runtime work areas, command storage, stack and console. On failure it restores the saved waiting state. These measures protect the demonstration from common programming mistakes. Use trusted source in the emulator.
+The cache is per command. Two commands from one file can have separate copies of its globals. Director resets the index and allocation cursor on file changes. Logout, command failure and cancellation request the same operation through local service 243. If the next image does not fit, BUILD drops the cache and retries the layout once from X40000. A page reload restores saved files only. The [scheduler](src/timeshare.ts) limits writes during a command to runtime work areas, command storage, stack and console. On failure it restores the saved waiting state. These measures protect the demonstration from common programming mistakes. Use trusted source in the emulator.
 
 The [regression tests](test.mjs) run GREET, FIRST and FILES before calling GREET again. They check the current process record at MAIN, BIND and INSTALL, confirm that the second GREET reaches only MAIN, and verify that Director handles the repeat without reopening the object. Other tests stop a loop, attempt a write to the file index and call an unavailable dynamic routine, then compare the saved volume and run another command.
 
@@ -311,7 +323,7 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 90 evictions and 125 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 91 evictions and 126 page faults. All five compiler sections and 87 link records matched.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

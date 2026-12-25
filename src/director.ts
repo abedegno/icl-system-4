@@ -6,13 +6,7 @@ import {
   type CompilerOutput,
 } from './program-file.js';
 import { installConsole } from './paged-imp.js';
-import {
-  commandStart,
-  loader,
-  residentImage,
-  commandCaller,
-  type GuestProgram,
-} from './linkage.js';
+import { commandStart, loader, residentImage, commandCaller } from './linkage.js';
 import { buildSource } from './build-program.js';
 import { bciSource } from './bci.js';
 import { fileCommands } from './file-commands.js';
@@ -36,7 +30,8 @@ const catalogue = 0x20000,
   windowAt = 32 * segment,
   objectAt = 33 * segment,
   namesAt = 34 * segment,
-  workspaceAt = 35 * segment;
+  workspaceAt = 35 * segment,
+  stubAt = 37 * segment + 49152;
 const words = [
   'HELP',
   'FILES',
@@ -57,7 +52,7 @@ const text = new TextDecoder();
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
 // OP 3 saves editor input, 4 commits a compiled object, 5 reads a library and 6 restores a binary file.
-// OP 7 builds a child image, 8 builds a resident command.
+// OP 7 builds a child image, 8 builds a resident command, 9 invalidates the cache.
 // IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
@@ -92,7 +87,11 @@ CALL MVC TRACE(3),TRACE+1
  MVI BRIDGE,2
  LM 0,15,SAVED
  BCR 15,15
-INTERPRET XC ERROR(30),ERROR
+INTERPRET CLI OP,9
+ BC 7,CONTINUE
+ MVI BLOCK+1,243
+ B CALL
+CONTINUE XC ERROR(30),ERROR
  XC RESPONSE(16),RESPONSE
  L 10,INIT
  CLI LOADED,1
@@ -164,7 +163,14 @@ PUBLIC DC F'${namesAt}'
 WORKSPACE DC F'${workspaceAt}'
 ACTUAL DS F
 BITMAP DC F'${37 * segment}'
-LINKCTL DS 10F
+LINKCTL DS F
+TEMPLATE DC F'${stubAt}'
+ DS 8F
+FREECMD DC F'${commandStart}'
+RANGES DS 9F
+NEXTCMD DC F'${cache}'
+CMDINDEX DC F'${cache}'
+CMDSTART DC F'${commandStart}'
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -185,7 +191,10 @@ REL EQU *
  BC 7,FILE
 SUBMIT ST 11,JOB
  B OK
-FILE LA 12,242
+FILE LA 12,243
+ CR 11,12
+ BC 8,INVALIDATE
+ LA 12,242
  CR 11,12
  BC 8,RESOLVE
  LA 12,173
@@ -281,15 +290,16 @@ CREATE L 4,PARAM+12
 CLEAR XC 0(256,13),0(13)
  LA 13,256(13)
  BCT 15,CLEAR
- B OK
+ B INVALIDATE
 DESTROY BAL 14,UNUSED
  XC 0(20,6),0(6)
- B OK
+ B INVALIDATE
 RENAME BAL 14,UNUSED
  L 4,SECOND
  LTR 4,4
  BC 7,FOUR
  MVC 0(9,6),PARAM+9
+INVALIDATE BAL 14,RESETCMD
  B OK
 UNUSED LTR 6,6
  BC 8,TWO
@@ -345,6 +355,7 @@ PUBLISH L 12,OBJECT
  MVC 768(256,8),768(7)
 COMMIT L 13,20(6)
  BAL 14,COPY
+ BAL 14,RESETCMD
 CLOSE XC OPEN(4),OPEN
  LA 4,32
  ST 4,PARAM+4
@@ -387,7 +398,13 @@ REPLY ST 4,PARAM
  LD 2,BLOCK+8
  LD 4,BLOCK+16
  LD 6,BLOCK+24
- SVC 4`;
+ SVC 4
+RESETCMD L 8,CACHE
+ MVI 0(8),0
+ ST 8,NEXTCMD
+ MVC FREECMD(4),CMDSTART
+ BCR 15,14
+`;
 // MINPERM uses the low page for its own vectors, work area and constants.
 // Both overlays park at address zero and resume at the same saved PC.
 const runtime = assemble(`ENTRY SVC 253
@@ -439,6 +456,7 @@ export class Director {
       128 * segment,
     ).cpu.memory;
     space.set(interpreter, origin);
+    space.set(loader.bytes, stubAt);
     // SUPERV is separately mapped at 0x10000. Its branches use R10,
     // while the caller's low addresses remain accessible via base zero.
     installConsole(space);
@@ -455,46 +473,28 @@ export class Director {
     for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
     this.process = system.attachTerminal({ space, services: code.bytes.slice(loc('SUPERV')) });
   }
-  private free = commandStart;
-  private installed = 0;
   forgetCommands() {
-    if (this.installed) this.put(cache, new Uint8Array((this.installed + 1) * 16));
-    this.free = commandStart;
-    this.installed = 0;
+    this.enter(9);
   }
   async invoke(name: string, input: string, run: (job: Process) => Promise<void>) {
     if (input.length > 255) throw Error('External argument exceeds 255 characters');
     let address = new DataView(this.get(loc('CACHED'), 4).buffer).getUint32(0);
     const hot = address !== 0;
-    if (!address) {
-      let image = this.buildProgram(name);
-      if (!image && this.installed) {
-        this.forgetCommands();
-        image = this.buildProgram(name);
-      }
-      if (!image) throw Error('Resident command space full');
-      address = this.free;
-      for (const part of image.segments) this.put(part.address, part.bytes);
-      this.free = (image.end + 7) & ~7;
-      const item = new Uint8Array(32);
-      item[0] = name.length;
-      item.set(ascii.encode(name), 1);
-      new DataView(item.buffer).setUint32(12, address);
-      this.put(cache + 16 * this.installed++, item);
-    }
+    if (!address) address = this.buildProgram(name);
     const saved = this.get(0, 4096);
     const page = this.commandPage.slice();
     const view = new DataView(page.buffer);
     view.setUint32(runtime.symbols.get(hot ? 'CACHED' : 'NEWCMD')!, address);
     page.set(Uint8Array.of(input.length, ...ascii.encode(input)), 2048);
     this.put(0, page);
+    let completed = false;
     try {
-      return await this.system.runCommand(this.process, address, run);
-    } catch (e) {
-      this.forgetCommands();
-      throw e;
+      const output = await this.system.runCommand(this.process, address, run);
+      completed = true;
+      return output;
     } finally {
       this.put(0, saved);
+      if (!completed) this.forgetCommands();
     }
   }
   private get(at: number, size: number) {
@@ -598,7 +598,6 @@ export class Director {
     const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
-    if (changed) this.forgetCommands();
     return {
       message,
       changed,
@@ -632,27 +631,21 @@ export class Director {
     this.enter(0);
     m.set(this.get(block, 32));
     this.note(service);
-    if (service >= 162 && service <= 164 && !v.getUint32(param)) this.forgetCommands();
     return v.getUint32(param);
   }
-  buildProgram(): GuestProgram;
-  buildProgram(name: string): GuestProgram | undefined;
-  buildProgram(name?: string): GuestProgram | undefined {
-    const entry = name ? this.free : origin;
-    if (name) this.put(workspaceAt, workspace(commandCaller(name)));
-    const stub = 37 * segment + 16384;
-    this.put(stub, loader.bytes);
-    const ctl = loc('LINKCTL');
-    const request = new Uint8Array(40);
-    const w = new DataView(request.buffer);
-    w.setUint32(0, entry);
-    w.setUint32(4, stub);
-    this.put(ctl, request);
+  buildProgram(): { imageParent: Process };
+  buildProgram(name: string): number;
+  buildProgram(name?: string) {
+    if (name) {
+      this.put(workspaceAt, workspace(commandCaller(name)));
+      this.put(loc('LINE'), Uint8Array.of(name.length, ...ascii.encode(name)));
+    }
     this.enter(name ? 8 : 7);
+    const ctl = loc('LINKCTL');
     const status = new DataView(this.get(loc('RESPONSE'), 4).buffer).getUint32(0);
     const reply = this.get(ctl, 40);
     const v = new DataView(reply.buffer);
-    if (status === 6 && name) return undefined;
+    if (status === 6 && name) throw Error('Resident command space full');
     if (status === 7 || status === 8)
       throw Error(
         (status === 7 ? 'Unresolved external ' : 'Ambiguous external ') +
@@ -660,14 +653,7 @@ export class Director {
       );
     this.response();
     if (status) throw Error('Invalid or oversized linked object');
-    return {
-      end: v.getUint32(20),
-      segments: [
-        { address: entry, bytes: this.get(stub, loader.bytes.length) },
-        { address: v.getUint32(36), bytes: this.get(windowAt, v.getUint32(8)) },
-        { address: v.getUint32(12), bytes: this.get(38 * segment, v.getUint32(16)) },
-      ],
-    };
+    return name ? v.getUint32(0) : { imageParent: this.process };
   }
   files() {
     this.call(173);
@@ -712,7 +698,6 @@ export class Director {
       new DataView(header.buffer).setUint32(0, data.length);
       this.put(windowAt, header);
       this.put(windowAt + 4, data);
-      this.forgetCommands();
     } finally {
       this.call(170, name);
     }

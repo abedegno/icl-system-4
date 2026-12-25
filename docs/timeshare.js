@@ -1,5 +1,5 @@
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=1f4d7a7ef64d';
-import { programMemory, supervisor } from './paged-imp.js?v=bccb3f170d24';
+import { programMemory, supervisor } from './paged-imp.js?v=7b7f4d7a621a';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=f85b4959758a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
@@ -7,7 +7,7 @@ import { processDisc } from './process.js?v=45a1c01c2878';
 import { commandStart, loader } from './linkage.js?v=d68f3adec82f';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=09c68958b821';
+import { queue, queueBase, records, stride, q } from './runq.js?v=9b408afcef1f';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export class Process {
@@ -55,8 +55,12 @@ export class Process {
             this.terminal.set(source.services);
             return;
         }
-        if (typeof source === 'object' && ('sections' in source || 'segments' in source)) {
-            if ('segments' in source || source.libraries)
+        if (typeof source === 'object' && 'imageParent' in source) {
+            this.missingEntry = origin + loader.symbols.get('MISSING');
+            this.memory = programMemory();
+        }
+        else if (typeof source === 'object' && 'sections' in source) {
+            if (source.libraries)
                 this.missingEntry = origin + loader.symbols.get('MISSING');
             this.memory = programMemory(source);
         }
@@ -92,7 +96,7 @@ export class TimeShare {
             };
         });
     }
-    template;
+    channel;
     storage;
     tick = 0;
     events = [];
@@ -127,13 +131,14 @@ export class TimeShare {
             view.setUint32(st + 4 * segment, pt + 64 * segment);
         for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
         }
-        this.template = cpu.scratch.slice(32, 36);
+        const template = cpu.scratch.slice(32, 36);
         if (drumPages) {
             this.storage = new ActiveStore(drumPages);
-            this.template[0] |= flags.channel2;
+            template[0] |= flags.channel2;
             view.setUint8(q('ASYNC'), 1);
             view.setUint32(k('QADDR'), q('HEAD'));
         }
+        template.forEach((word, i) => view.setInt32(q('INITIAL') + 4 * i, word));
         cpu.timer = q('TIMELEFT');
         this.restartMonitor();
         // Model the hardware reference and change indications, even on TLB hits.
@@ -148,6 +153,27 @@ export class TimeShare {
                 cpu.memory[slot + 28] = 1;
         };
         cpu.startDevice = (selector) => {
+            // Local image channel. P2 supplies virtual addresses and byte count.
+            if (cpu.state === 2 && (selector === 292 || selector === 293)) {
+                if (!this.channel)
+                    return 3;
+                const { parent, child } = this.channel;
+                const from = cpu.regs[4], to = cpu.regs[5], n = cpu.regs[7];
+                if (n <= 0 || n > pageSize)
+                    return 3;
+                const buffer = cpu.memory.subarray(staging, staging + n);
+                if (selector === 292) {
+                    if (from < 0 || from + n > parent.memory.length)
+                        return 3;
+                    this.transfer(parent, from, buffer);
+                }
+                else {
+                    if (to < 0 || to + n > child.memory.length)
+                        return 3;
+                    child.memory.set(buffer, to);
+                }
+                return 0;
+            }
             if (cpu.state === 2 && selector === 291 && this.storage) {
                 const record = view.getUint32(q('CURRENT'));
                 const job = this.jobs[view.getUint32(record + 4) - 1];
@@ -219,34 +245,38 @@ export class TimeShare {
         }
         return list;
     }
-    launch(job) {
-        if (!job.record) {
-            let slot = records;
-            while (slot < pt && this.view.getUint32(slot + 4))
-                slot += stride;
-            if (slot >= pt)
-                throw Error('All process records are in use');
-            job.record = slot;
-        }
-        const slot = job.record;
+    launch(job, parent) {
+        const { cpu, view } = this;
+        if (cpu.state !== 2 || cpu.pc !== q('WAIT'))
+            throw Error('Supervisor busy');
+        if (parent)
+            this.checkPort(parent);
         if (!job.resident)
-            job.memory.set(this.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
-        this.cpu.memory.fill(0, slot, slot + stride);
-        this.view.setUint32(slot + 4, job.id);
-        const stats = slot + statsOffset;
-        this.view.setUint32(stats, job.faults);
-        this.view.setUint32(stats + 4, job.evictions);
-        this.view.setUint32(stats + 8, job.writebacks);
-        this.view.setUint32(stats + 12, job.pruned);
-        this.view.setUint32(stats + 16, job.memory.length);
-        this.view.setUint8(stats + 20, Number(!job.compiler));
-        this.template.forEach((word, i) => this.view.setInt32(slot + 8 + i * 4, word));
-        if (job.resident) {
-            this.view.setUint32(slot + 16, 0);
-            this.cpu.memory[slot + 126] = 1;
+            job.memory.set(cpu.memory.subarray(0x3200, 0x3230), 0x3200);
+        view.setUint32(q('ARG'), job.record);
+        view.setUint32(q('NEWID'), job.id);
+        const at = q('NEWSTAT');
+        [job.faults, job.evictions, job.writebacks, job.pruned, job.memory.length].forEach((value, i) => view.setUint32(at + i * 4, value));
+        view.setUint8(at + 20, Number(!job.compiler));
+        view.setUint8(at + 21, Number(job.resident));
+        view.setUint8(at + 22, Number(!!parent));
+        if (parent)
+            this.channel = { parent, child: job };
+        try {
+            view.setUint8(q('OP'), 7);
+            cpu.step();
+            this.until(q('WAIT'));
         }
+        finally {
+            this.channel = undefined;
+        }
+        const slot = view.getUint32(q('ARG'));
+        if (!slot)
+            throw Error('All process records are in use');
+        if (slot === 1)
+            throw Error('Child image transfer failed');
+        job.record = slot;
         job.director = false;
-        this.command('append', slot);
     }
     // The P1 loop starts by issuing SVC 253. Only a new request puts it
     // back on the queue. Its record, page ownership and PC survive the wait.
@@ -343,7 +373,7 @@ export class TimeShare {
     }
     submit(name, source, input = '', pagedCompiler = false) {
         const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
-        this.launch(job);
+        this.launch(job, typeof source === 'object' && 'imageParent' in source ? source.imageParent : undefined);
         this.jobs.push(job);
         this.log('#' + job.id + ' admitted · ' + name);
         return job;

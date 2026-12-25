@@ -1,12 +1,18 @@
 import { coreSource } from './core.js?v=947fc213c08f';
 import { assemble } from './usercode.js?v=bb435afe2daf';
-import { supervisor } from './paged-imp.js?v=bccb3f170d24';
+import { supervisor } from './paged-imp.js?v=7b7f4d7a621a';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
 export const records = 0x4200, stride = 128, queueBase = 0x3800;
 const { kernel, gateAt } = supervisor;
 const saved = kernel.symbols.get('SAVED'), active = kernel.symbols.get('ACTIVE');
+// OP 7 asks CREATEP to allocate a slot, or reuse ARG for compiler handoff.
+// NEWID and INITIAL are adjacent for the 20-byte copy into record+4.
+// NEWSTAT bytes 20..22 select Director space, resident entry and image I/O.
+// No slot is published until all three ranges have transferred. ARG returns
+// zero on exhaustion or one on a failed device command.
+//
 // P3 enters CPUGIVE on weight 72. Save the outgoing process, then use
 // the same append path as admission. The console may stop at WAIT between
 // slices. With no operator command pending, RUN removes the head and returns via P3 to check pending interrupts.
@@ -43,6 +49,8 @@ BASE EQU *
  CLI OP,6
  BC 8,IDLEIO
  L 1,ARG
+ CLI OP,7
+ BC 8,CREATEP
  CLI OP,2
  BC 8,ADMIT
  CLI OP,4
@@ -162,6 +170,68 @@ MEMBASE DC A(COREBASE+14336)
 IOMASK DC F'16'
 ZERO DC F'0'
 RESUMEP DC F'${supervisor.k('BACK')}'
-${coreSource}`;
+NEWID DS F
+INITIAL DS 4F
+NEWSTAT DS 6F
+PLAN DS 9F
+SLOTS DC F'${records}'
+ENDREC DC F'${supervisor.pt}'
+${coreSource}
+ DROP 12
+ USING BASE,10
+CREATEP MVI OP,0
+ LTR 1,1
+ BC 7,SETUP
+ L 1,SLOTS
+SEEK L 2,4(1)
+ LTR 2,2
+ BC 8,SETUP
+ LA 1,${stride}(1)
+ C 1,ENDREC
+ BC 4,SEEK
+ SR 1,1
+ ST 1,ARG
+ BCR 15,11
+SETUP CLI NEWSTAT+22,1
+ BC 7,INITREC
+ LA 4,1420
+ LA 7,36
+ SDV 292,0
+ BC 7,XFAIL
+ L 8,BUFFER
+ MVC PLAN(36),0(8)
+ LA 13,PLAN
+ LA 2,3
+RANGE LM 4,6,0(13)
+PAGE LR 7,6
+ C 7,PAGESIZE
+ BC 12,SHORT
+ L 7,PAGESIZE
+SHORT SDV 292,0
+ BC 7,XFAIL
+ SDV 293,0
+ BC 7,XFAIL
+ AR 4,7
+ AR 5,7
+ SR 6,7
+ BC 2,PAGE
+ LA 13,12(13)
+ BCT 2,RANGE
+INITREC XC 0(${stride},1),0(1)
+ MVC 4(20,1),NEWID
+ LR 8,1
+ A 8,STATOFF
+ MVC 0(24,8),NEWSTAT
+ CLI NEWSTAT+21,1
+ BC 7,READY
+ XC 16(4,1),16(1)
+ MVI 126(1),1
+READY ST 1,ARG
+ B APPEND
+XFAIL LA 1,1
+ ST 1,ARG
+ BCR 15,11
+PAGESIZE DC F'4096'
+`;
 export const queue = assemble(runSource);
 export const q = (name) => queueBase + queue.symbols.get(name);

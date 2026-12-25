@@ -112,6 +112,26 @@ The two ERCS07 sources below survive in the archive’s EMAS 2900 directory. Bot
 | [Sum of squares](examples/squares.imp) | 104 | 925 | 2 | Sum of squares = 385 |
 | [Check letters](examples/checksum.imp) | 248 | 1,712 | 16 | GF for EXAMP002290QZ9 |
 
+## Time sharing
+
+The [operator console](https://abedegno.github.io/icl-system-4/console.html) runs the compiler itself as a paged P1 process. Each job starts with a private compiler image. When compilation succeeds, the host linker loads the object with MINPERM and the job rejoins the queue to run it. A self-build ends with a comparison against the packaged compiler.
+
+### Choosing the next process
+
+[SWITCH3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=60) handles clock expiry in the EMAP specification. [CPUGIVE, E7.1, pages 153–154](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=153) describes saving the P1 registers, usually returning the current process to the tail of the queue and loading the process at its head. The time slice varied with the queue and had a half-second upper bound.
+
+The [TypeScript scheduler](src/timeshare.ts) follows that queue order. It requests a clock interrupt after a fixed number of P1 instructions so that runs are repeatable. At interrupt weight 72 it saves the scratchpad, floating-point registers and Director state, switches page tables and returns through P3. Even a job partway through a Director call can lose the processor. A regression test sets the slice to one instruction, holds a job inside Director, lets another finish and checks both output streams.
+
+### Sharing core
+
+One 256 KiB machine provides up to 48 pageable frames of 4 KiB. The host tracks references and committed stores across jobs. With no free frame it chooses the least recently used page and saves any changes to that job’s backing store in host memory. The reconstructed P2 mover copies the incoming page from a staging area in 16 blocks. The interrupted instruction then retries. The clock policy, replacement algorithm and operator controls are reconstruction choices. The original EMAS scheduler, disc driver and operator interface remain missing.
+
+### Repeating the self-build
+
+Run `npm run verify:paged` for a 48-frame machine with a 5,000-instruction slice. The test checks that a second job compiles and prints `Hello!` while IMP 9/18 is still compiling its own 9,420 lines. The self-build took 48,039,482 instructions including supervisor work, with 9,594 clock interrupts, 793 page faults, 745 evictions and 465 writebacks including the final flush. These counts depend on the other job and the configuration.
+
+The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
+
 ## Release 5
 
 A [preservation note dated 20 December 2002](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt) headed “Some 4/75 goodies!” describes a copy of the first tape from Alex Wight’s 1972 archiving work and mentions a 1970 all-IMP compiler. [ALLIMPC1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) and the [ERCC07 copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) are byte-identical. The banner dates Release 5 to 1 May 1970. The tape provenance of this particular file remains uncertain.

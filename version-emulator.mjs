@@ -21,3 +21,4 @@ version('index.html');
 version('emulator.html');
 version('ipl.html');
 version('paged.html');
+version('console.html');

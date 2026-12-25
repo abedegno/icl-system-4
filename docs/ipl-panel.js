@@ -1,7 +1,7 @@
 import { Machine, hex } from './machine.js?v=2dbe9982abd0';
 import { initialLoad, loadProgram, sampleDisc } from './ipl.js?v=de42fccc54d5';
 import { coldBoot, instructions, stop, systemDisc, source } from './reloader.js?v=e5d0d52c5aeb';
-import { StateMachine, flags } from './states.js?v=79dd9e5cc28f';
+import { StateMachine, flags } from './states.js?v=3f0718040d2c';
 import { locations, processDisc, startProcess, processSourceText, processProgram, } from './process.js?v=8a66c4b8becc';
 const el = (id) => document.getElementById(id);
 const disc = el('disc');

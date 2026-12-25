@@ -185,6 +185,32 @@ const directorLines = listing(
   support.instructions.map((x) => x + dirVirtual - entry),
 );
 
+export function programMemory(object: Parameters<typeof start>[0]) {
+  const { cpu: linked } = start(object, 0x200000);
+  const bytes = linked.memory;
+  // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
+  // with calls through the paged Director. The P6 stop vector branches to 40.
+  bytes.set(assemble(' SVC 2').bytes, 40);
+  bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
+  bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
+  return bytes;
+}
+export const supervisor = {
+  boot,
+  bootProgram,
+  kernel,
+  support,
+  gateAt,
+  dirFrame,
+  dirVirtual,
+  st,
+  pt,
+  k,
+  d,
+  tableEntry,
+  present,
+};
+
 export class ImpJob {
   readonly cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, 0x40000);
   readonly view = new DataView(this.cpu.memory.buffer);
@@ -216,13 +242,7 @@ export class ImpJob {
     this.object = compile918(source);
     const codeSize = this.object.sizes[0] + this.object.sizes[3];
     if (codeSize > 16384) throw Error('Job exceeds 16 KiB code and shared data');
-    const { cpu: linked } = start(this.object, 0x200000);
-    const bytes = linked.memory;
-    // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
-    // with calls through the paged Director. The P6 stop vector branches to 40.
-    bytes.set(assemble(' SVC 2').bytes, 40);
-    bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
-    bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
+    const bytes = programMemory(this.object);
     // The backing store is staged in high physical memory for the P2 mover.
     const regions = [
       [0, 4096],

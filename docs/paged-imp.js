@@ -1,5 +1,5 @@
-import { StateMachine } from './states.js?v=79dd9e5cc28f';
-import { compile918, start } from './imp-self.js?v=b25f188e1b16';
+import { StateMachine } from './states.js?v=3f0718040d2c';
+import { compile918, start } from './imp-self.js?v=3daa421aa45a';
 import { base, origin, gla, frame } from './imp-object.js?v=e17274718245';
 import { processDisc, supervisorSource } from './process.js?v=8a66c4b8becc';
 import { entry, coldBoot, listing } from './reloader.js?v=e5d0d52c5aeb';
@@ -169,6 +169,31 @@ const tableEntry = (page) => pt + 4 * page;
 const present = (page, addr) => 0x80000000 | ((page & 15) << 12) | (addr >>> 12);
 const supervisorLines = listing(gate, kernel.instructions.map((x) => x + gateAt - entry));
 const directorLines = listing(director, support.instructions.map((x) => x + dirVirtual - entry));
+export function programMemory(object) {
+    const { cpu: linked } = start(object, 0x200000);
+    const bytes = linked.memory;
+    // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
+    // with calls through the paged Director. The P6 stop vector branches to 40.
+    bytes.set(assemble(' SVC 2').bytes, 40);
+    bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
+    bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
+    return bytes;
+}
+export const supervisor = {
+    boot,
+    bootProgram,
+    kernel,
+    support,
+    gateAt,
+    dirFrame,
+    dirVirtual,
+    st,
+    pt,
+    k,
+    d,
+    tableEntry,
+    present,
+};
 export class ImpJob {
     cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, 0x40000);
     view = new DataView(this.cpu.memory.buffer);
@@ -203,13 +228,7 @@ export class ImpJob {
         const codeSize = this.object.sizes[0] + this.object.sizes[3];
         if (codeSize > 16384)
             throw Error('Job exceeds 16 KiB code and shared data');
-        const { cpu: linked } = start(this.object, 0x200000);
-        const bytes = linked.memory;
-        // Keep the real MINPERM formatters. Replace the listing handoff and IOCP
-        // with calls through the paged Director. The P6 stop vector branches to 40.
-        bytes.set(assemble(' SVC 2').bytes, 40);
-        bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
-        bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
+        const bytes = programMemory(this.object);
         // The backing store is staged in high physical memory for the P2 mover.
         const regions = [
             [0, 4096],

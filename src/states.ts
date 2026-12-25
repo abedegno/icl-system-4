@@ -32,6 +32,16 @@ export class StateMachine extends Machine {
     this.testPending = this.restricted = false;
     this.scratch[0x23] = 0;
   }
+  // A host scheduler installs a saved scratchpad at the P3 return boundary.
+  dispatch(scratch: Int32Array, fp: BigUint64Array, returnPC: number) {
+    this.scratch.set(scratch);
+    this.fp.set(fp);
+    this.testPending = false;
+    this.pageFault = undefined;
+    this.interruptWeight = undefined;
+    this.paging.flush();
+    this.enter(3, 1, returnPC);
+  }
   request(bits: number) {
     this.scratch[0x23] |= bits;
   }

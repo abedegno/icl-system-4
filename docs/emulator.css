@@ -543,3 +543,20 @@ nav, .paged .controls { flex-wrap: wrap; }
 @media (max-width: 820px) {
   .paged .imp-grid .right section:nth-child(2) { order: 0; }
 }
+.operator .grid { grid-template-columns: 1.24fr 1fr; align-items: start; }
+.operator .controls { flex-wrap: wrap; }
+.operator #input { width: 100%; font-size: 15px; }
+.operator #source { height: 18em; }
+.operator select { max-width: 100%; }
+.operator article { border-top: 1px solid var(--border); padding: 13px 0 4px; }
+.operator article strong { display: block; overflow-wrap: anywhere; }
+.operator article small, .legend { font: 13px/1.6 system-ui; color: #49605a; }
+.operator .legend { margin: 10px 0 0; }
+.operator pre { font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: #092b27; color: var(--lime); padding: 10px; border-radius: 6px; max-height: 16em; overflow: auto; margin: 9px 0; }
+.operator article button { margin-right: 6px; padding: 6px 10px; }
+.operator #frames { display:grid; grid-template-columns: repeat(auto-fit,minmax(74px,1fr)); gap: 5px; }
+.operator #frames span { padding: 6px 0; text-align: center; background: #edf1ec; font: 12px var(--mono); border-radius: 4px; }
+.operator #frames [data-color="0"] { background: #b9e0dd; }
+.operator #frames [data-color="1"] { background: var(--lime); }
+.operator #frames [data-color="2"] { background: #f3d4ad; }
+@media(max-width:900px){.operator .grid {grid-template-columns:1fr} .operator .rack {align-items: flex-start; flex-direction:column} .operator .rack>div {max-width:100%} }

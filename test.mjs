@@ -1069,3 +1069,65 @@ test('archived ERCS07 programs preserve the newline and numeric field widths',()
     assert.equal(job.cpu.done,true);
   }
 });
+
+import {TimeShare} from './docs/timeshare.js';
+
+function drain(system) {
+  for(let i=0;i<20000;i++)if(!system.runSlice())return;
+  assert.fail('Queue did not settle');
+}
+
+test('a one-instruction quantum preserves interrupted Director calls across eviction',()=>{
+  const system=new TimeShare(1,4);
+  const a=system.submit('sum',examples.squares);
+  const b=system.submit('letters',examples.checksum,'EXAMP002290QZ9');
+  assert.equal(system.runSlice(),a);
+  assert.equal(system.runSlice(),b);
+  for(let i=0;i<10000&&!b.director;i++)system.runSlice();
+  assert.equal(b.director,true);
+  system.control(b,'hold');
+  const saved=b.instructions;
+  drain(system);
+  assert.equal(a.output,'Sum of squares = 385');
+  assert.equal(b.instructions,saved);
+  system.control(b,'resume');
+  drain(system);
+  assert.equal(b.output,'GF');
+  for(const j of [a,b]){
+    assert.equal(j.status,'finished',j.error);
+    assert.ok(j.evictions&&j.writebacks&&j.clock);
+  }
+  assert.ok(system.frames.every(f=>!f));
+});
+
+test('cancel and exhausted input leave neighbouring jobs intact',async()=>{
+  const system=new TimeShare(25,5);
+  await assert.rejects(system.rebuild(new Uint8Array(12)));
+  assert.equal(system.jobs.length,0);
+  const cancelled=system.submit('cancel',examples.squares,'',true);
+  const short=system.submit('short',examples.checksum,'X');
+  const hello=system.submit('hello',examples.hello);
+  system.runSlice();
+  assert.ok(system.frames.some(f=>f?.job===cancelled));
+  system.control(cancelled,'cancel');
+  assert.ok(!system.frames.some(f=>f?.job===cancelled));
+  drain(system);
+  assert.equal(cancelled.status,'cancelled');
+  assert.equal(short.status,'failed');
+  assert.match(short.error,/stream exhausted/);
+  assert.equal(hello.output,'Hello, Swansea!');
+});
+
+test('three paged compilers produce the same objects as flat IMP 9/18',()=>{
+  const system=new TimeShare(512,24);
+  const outputs={hello:'Hello, Swansea!',squares:'Sum of squares = 385',checksum:'GF'};
+  for(const name of Object.keys(outputs))system.submit(name,examples[name],'EXAMP002290QZ9',true);
+  drain(system);
+  for(const j of system.jobs){
+    assert.equal(j.status,'finished',j.error);
+    assert.equal(j.output,outputs[j.name]);
+    assert.ok(j.faults&&j.clock&&j.evictions);
+    const flat=compile918(examples[j.name]);
+    for(const key of ['sections','links','sizes','main'])assert.deepEqual(j.result[key],flat[key]);
+  }
+});

@@ -20,6 +20,7 @@ export class Paging {
   readonly cache = new Map<number, number>();
   private pending = new Map<number, number>();
   private field = new DataView(new ArrayBuffer(8));
+  touch?: (address: number, write: boolean) => void;
   hits = 0;
   misses = 0;
   // Numeric accesses, including the SS byte loops, share the table walker.
@@ -77,6 +78,7 @@ export class Paging {
       this.cache.delete(page);
     }
     this.cache.set(page, frame);
+    this.touch?.(frame, false);
     return frame + (at & 4095);
   }
   // Defer stores until the instruction completes. MVC can read its own writes.
@@ -88,7 +90,11 @@ export class Paging {
     this.pending.set(this.translate(at), b & 255);
   }
   finish(commit: boolean) {
-    if (commit) for (const [p, b] of this.pending) this.core[p] = b;
+    if (commit)
+      for (const [p, b] of this.pending) {
+        this.touch?.(p, true);
+        this.core[p] = b;
+      }
     this.pending.clear();
   }
   slice(start: number, end: number) {

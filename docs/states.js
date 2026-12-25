@@ -1,4 +1,4 @@
-import { Paging, PageTurn, AddressError } from './paging.js?v=c0f45cf4ea2d';
+import { Paging, PageTurn, AddressError } from './paging.js?v=02dbf68b7aec';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
@@ -27,6 +27,16 @@ export class StateMachine extends Machine {
         this.regs = this.bank(3);
         this.testPending = this.restricted = false;
         this.scratch[0x23] = 0;
+    }
+    // A host scheduler installs a saved scratchpad at the P3 return boundary.
+    dispatch(scratch, fp, returnPC) {
+        this.scratch.set(scratch);
+        this.fp.set(fp);
+        this.testPending = false;
+        this.pageFault = undefined;
+        this.interruptWeight = undefined;
+        this.paging.flush();
+        this.enter(3, 1, returnPC);
     }
     request(bits) {
         this.scratch[0x23] |= bits;

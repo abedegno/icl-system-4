@@ -49,16 +49,7 @@ export function compileArchive(bytes) {
     return result.value;
 }
 function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity, printMap = false) {
-    const { cpu, v } = start(compiler, 8388608);
-    v.setUint32(3404, listing + listingSize);
-    const map = gla + 3072;
-    for (let i = 0; i < 64; i++)
-        v.setUint32(base + 256 + 4 * i, i * 4096);
-    v.setUint32(map + 46 * 4, file);
-    v.setUint32(map + 27 * 4, interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e);
-    v.setUint32(file, bytes.length + 24);
-    v.setUint32(file + 4, 24);
-    cpu.memory.set(bytes, file + 24);
+    const { cpu, v } = prepareCompiler(bytes, compiler, listingSize, interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e);
     const lineAt = sourceLines(bytes);
     const debug = debugInfo(cpu, v, lineAt);
     let next = interval;
@@ -74,6 +65,84 @@ function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity
             next += interval;
         }
     }
+    return {
+        ...readObject(cpu, v, listingSize, budget),
+        arrays: debug.arrays,
+        slots: debug.slots,
+        addresses: debug.addresses,
+    };
+}
+function prepareCompiler(bytes, compiler, listingSize, options) {
+    const { cpu, v } = start(compiler, 8388608);
+    v.setUint32(3404, listing + listingSize);
+    const map = gla + 3072;
+    for (let i = 0; i < 64; i++)
+        v.setUint32(base + 256 + 4 * i, i * 4096);
+    v.setUint32(map + 46 * 4, file);
+    v.setUint32(map + 27 * 4, options);
+    v.setUint32(file, bytes.length + 24);
+    v.setUint32(file + 4, 24);
+    cpu.memory.set(bytes, file + 24);
+    return { cpu, v };
+}
+// Prepare and read the same virtual image used by the flat loader. The
+// scheduler runs the instructions and writes dirty frames back before readout.
+export function compilerTask(source) {
+    const rebuild = typeof source !== 'string';
+    const size = rebuild ? 2000000 : 131072;
+    const { cpu, v } = prepareCompiler(rebuild ? source : sourceBytes(source), compiler, size, rebuild ? 0x81007e : 0x81007c);
+    // IOCP(3/5) emits a symbol. IOCP(15) emits a length-prefixed string.
+    // Keep both loops in P1 so that either stream can fault and restart.
+    const print = assemble(` ORG 1850
+ROOT EQU 0
+ USING ROOT,12
+ ST 15,60(11)
+ L 3,3400
+ LA 2,15
+ CR 0,2
+ BC 8,STRING
+ LA 2,3
+ CR 0,2
+ BC 8,ONE
+ LA 2,5
+ CR 0,2
+ BC 7,1500(12)
+ONE C 3,3404
+ BC 10,1500(12)
+ STC 1,0(3)
+ LA 3,1(3)
+ B DONE
+STRING SR 2,2
+ IC 2,0(1)
+ LTR 2,2
+ BC 8,DONE
+LOOP C 3,3404
+ BC 10,1500(12)
+ IC 4,1(1)
+ STC 4,0(3)
+ LA 1,1(1)
+ LA 3,1(3)
+ BCT 2,LOOP
+DONE ST 3,3400
+ LM 7,15,28(11)
+ BCR 15,15`);
+    if (print.bytes.length > 2048)
+        throw Error('Listing service overlaps LPUT');
+    cpu.memory.set(assemble(' BC 15,1850(12)').bytes, base + 1512);
+    cpu.memory.set(print.bytes.subarray(1850), base + 1850);
+    return {
+        memory: cpu.memory,
+        rebuild,
+        finish(steps, exitPC) {
+            const result = readObject({ memory: cpu.memory, steps, done: exitPC === 40 }, v, size, rebuild ? 200000000 : 5000000);
+            if (rebuild)
+                verifyImage(result);
+            return result;
+        },
+    };
+}
+function readObject(cpu, v, listingSize, budget) {
+    const map = gla + 3072;
     const log = new TextDecoder()
         .decode(cpu.memory.subarray(listing, Math.min(listing + listingSize, v.getUint32(3400))))
         .trim();
@@ -108,9 +177,6 @@ function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity
     const main = String.fromCharCode(...cpu.memory.slice(base + 3096, base + 3101));
     const sizes = Array.from({ length: 6 }, (_, i) => v.getUint32(base + 3072 + i * 4));
     return {
-        arrays: debug.arrays,
-        slots: debug.slots,
-        addresses: debug.addresses,
         main,
         sizes,
         sections,
@@ -183,8 +249,7 @@ async function digest(bytes) {
 }
 // The archived file must bypass editor normalisation, including its trailing bytes.
 export async function rebuild918(bytes, progress, printMap = false) {
-    if ((await digest(bytes)) !== compiler.sourceSha256)
-        throw Error('IMP source digest mismatch');
+    await checkCompilerSource(bytes);
     const build = compileBytes(bytes, compiler, 80000000, 2000000, 1000000, printMap);
     let result = build.next();
     while (!result.done) {
@@ -192,6 +257,14 @@ export async function rebuild918(bytes, progress, printMap = false) {
         result = build.next();
     }
     const rebuilt = result.value;
+    verifyImage(rebuilt);
+    return { ...rebuilt, hash: await digest(rebuilt.bytes) };
+}
+export async function checkCompilerSource(bytes) {
+    if ((await digest(bytes)) !== compiler.sourceSha256)
+        throw Error('IMP source digest mismatch');
+}
+function verifyImage(rebuilt) {
     if (rebuilt.count !== 9024 ||
         rebuilt.main !== compiler.main ||
         !rebuilt.sizes.every((n, i) => n === compiler.sizes[i]))
@@ -207,5 +280,4 @@ export async function rebuild918(bytes, progress, printMap = false) {
         if (original.length !== section.length || section.some((b, j) => b !== original[j]))
             throw Error('Compiler section ' + (i + 1) + ' differs');
     }
-    return { ...rebuilt, hash: await digest(rebuilt.bytes) };
 }

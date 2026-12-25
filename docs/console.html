@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Operator console</title>
+  <link rel="stylesheet" href="emulator.css?v=30e3448d4157" />
+  <script type="module" src="console-panel.js?v=b252bb029525"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAS / TIME SHARING</span
+    ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
+  </header>
+  <main class="operator">
+    <div class="title">
+      <h1>System 4 <em>/</em> Console</h1>
+      <nav aria-label="Emulator mode">
+        <a href="emulator.html">Assembly</a><a href="index.html">IMP &amp; MINPERM</a
+        ><a href="ipl.html">IPL</a><a href="paged.html">Paged IMP</a
+        ><a href="console.html" aria-current="page">Console</a>
+      </nav>
+    </div>
+    <p>
+      Two jobs share one processor. Press <strong>Next slice</strong> to alternate between them, or
+      <strong>Run queue</strong> to compile and run both. Each job has its own copy of IMP 9/18.
+    </p>
+    <section class="deck">
+      <div class="rack">
+        <div>
+          <label for="config">Machine configuration</label
+          ><select id="config">
+            <option value="24">24 frames · 512 instructions</option>
+            <option value="5">5 frames · 100 instructions</option>
+            <option value="48">48 frames · 5,000 instructions</option>
+          </select>
+        </div>
+        <div class="controls">
+          <button id="play">Run queue</button><button id="slice">Next slice</button
+          ><button id="restart">Restart demo</button>
+        </div>
+      </div>
+      <div class="status" id="state" role="status"></div>
+      <div id="error" role="alert"></div>
+    </section>
+    <div class="grid">
+      <div class="right">
+        <section>
+          <h2>Jobs <span id="count"></span></h2>
+          <div id="jobs"></div>
+        </section>
+        <section>
+          <h2>Physical frames <span>4 KiB each</span></h2>
+          <div id="frames"></div>
+          <p class="legend">
+            Each cell shows a job number and a virtual page in hex. A dot marks a modified page.
+          </p>
+        </section>
+        <section>
+          <h2>Operator log <span>Newest first</span></h2>
+          <pre id="log"></pre>
+        </section>
+      </div>
+      <div class="right">
+        <section class="editor">
+          <h2>
+            <label for="example">Submit IMP</label
+            ><select id="example">
+              <option value="squares">Sum of squares</option>
+              <option value="hello">Hello, Swansea!</option>
+              <option value="checksum">Check letters</option>
+              <option value="prstring">PRSTRING</option>
+              <option value="writeint">WRITEINT</option>
+            </select>
+          </h2>
+          <textarea
+            id="source"
+            aria-label="IMP source"
+            maxlength="16000"
+            spellcheck="false"
+          ></textarea>
+          <h3><label for="input">Character input</label></h3>
+          <input id="input" maxlength="512" autocomplete="off" />
+          <div class="controls">
+            <button id="build">Queue job</button><button id="self">Queue self-build</button>
+          </div>
+          <p class="legend">
+            Self-build compiles all 9,420 lines of IMP 9/18 and compares the five sections and 87
+            link records. Allow several minutes. The 48-frame setting is fastest.
+          </p>
+        </section>
+        <details open>
+          <summary>Operator commands</summary>
+          <p>
+            Hold a job to give the others more time. Resume it to put it back in the queue. Cancel
+            stops that job. Pause stops the clock for every job.
+          </p>
+          <p>
+            Choose a configuration and press Restart demo to discard the queue and reload the two
+            examples. The editor keeps your changes.
+          </p>
+          <p>
+            This is a modern console for the reconstructed supervisor. The host schedules jobs and
+            manages backing storage.
+            <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#time-sharing"
+              >Implementation notes ↗</a
+            >
+          </p>
+        </details>
+      </div>
+    </div>
+  </main>
+</html>

@@ -1,6 +1,6 @@
 # ICL System 4
 
-[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Run paged IMP](https://abedegno.github.io/icl-system-4/paged.html) · [Verification notes](VERIFICATION.md)
+[Run IMP 9/18 in your browser](https://abedegno.github.io/icl-system-4/) · [Step through assembly](https://abedegno.github.io/icl-system-4/emulator.html) · [Run paged IMP](https://abedegno.github.io/icl-system-4/paged.html) · [Operator console](https://abedegno.github.io/icl-system-4/console.html) · [Verification notes](VERIFICATION.md)
 
 Can a compiler from the 1970s still compile itself? Edinburgh’s IMP 9/18 does, on a System 4 emulator written in TypeScript.
 
@@ -39,6 +39,14 @@ The [reconstruction](src/process.ts) follows [Edinburgh’s system specification
 Select **Check letters** to see the original investigation running through the reconstructed system. The example reads 14 characters and prints `GF` through 16 Director calls. The menu also includes two unmodified [Edinburgh archive programs](EMAS.md#paged-imp).
 
 The original IMP 9/18 compiler runs separately. The resulting object runs as a single paged process with MINPERM, bounded character streams and a reconstructed supervisor. The [implementation notes](EMAS.md#paged-imp) describe the page tables, interrupt handling and remaining host assistance.
+
+## Share the processor
+
+Open the [operator console](https://abedegno.github.io/icl-system-4/console.html) and press **Next slice** twice. Watch the two copies of IMP 9/18 compete for the same 24 page frames. Hold one job and press **Run queue**. When the other finishes, resume the first and run the queue again. The two programs print `Sum of squares = 385` and `GF`.
+
+To watch the compiler rebuild itself under time sharing, select **48 frames**, press **Restart demo**, then **Queue self-build** and **Run queue**. The two short jobs should finish while the compiler is still working. The final check covers all five object sections and 87 link records.
+
+The [time-sharing notes](EMAS.md#time-sharing) explain the scheduler and page replacement. Run `npm run verify:paged` to repeat the full rebuild locally alongside a small Hello program.
 
 ## Running the May 1970 compiler
 

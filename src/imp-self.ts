@@ -24,10 +24,10 @@ const compiler = { ...image.object, sections: image.object.sections.map(unpack) 
 const low = unpack(image.low),
   perm = unpack(image.perm);
 const listing = 6000000;
-function start(object: ImpObject, size: number) {
+export function start(object: ImpObject, size: number, services?: ReadonlyMap<string, number>) {
   const cpu = new Machine({ bytes: low, codeEnd: 40 }, size);
   cpu.memory.set(perm, base);
-  loadObject(cpu, image, object);
+  loadObject(cpu, image, object, services);
   // Browser MINPERM restores R4–R13 on return from its string writer.
   cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
   const v = new DataView(cpu.memory.buffer);
@@ -59,6 +59,14 @@ export function compile918(source: string, compilerImage: ImpObject = compiler) 
   const step = compileBytes(sourceBytes(source), compilerImage, 5000000, 131072).next();
   if (!step.done) throw Error('Unexpected compiler pause');
   return step.value;
+}
+
+// Local archival experiments with sources longer than the browser editor limit.
+export function compileArchive(bytes: Uint8Array) {
+  if (!bytes.length || bytes.length > file / 3) throw Error('Invalid archive size');
+  const result = compileBytes(bytes, compiler, 80000000, 2000000).next();
+  if (!result.done) throw Error('Unexpected compiler pause');
+  return result.value;
 }
 
 function* compileBytes(

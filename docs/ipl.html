@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Initial program load</title>
+  <link rel="stylesheet" href="emulator.css?v=d12b006772b6" />
+  <script type="module" src="ipl-panel.js?v=17e35c2b4ed1"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>OPERATOR PANEL</span
+    ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
+  </header>
+  <main>
+    <div class="title">
+      <h1>System 4 <em>/</em> Initial load</h1>
+      <nav aria-label="Emulator mode">
+        <a href="emulator.html">Assembly</a><a href="index.html">IMP &amp; MINPERM</a
+        ><a href="ipl.html" aria-current="page">IPL</a>
+      </nav>
+    </div>
+    <p>
+      Watch a disc channel load a five-instruction test program. The first 24 bytes replace the
+      command that read them. Two more reads bring the program into core.
+    </p>
+    <section class="deck">
+      <div class="rack">
+        <div>
+          <label for="disc">Synthetic disc · device 120</label>
+          <select id="disc">
+            <option value="normal">Complete records</option>
+            <option value="short">Short first record</option>
+            <option value="missing">Missing last record</option>
+          </select>
+        </div>
+        <div class="controls">
+          <button id="reset">System reset</button><button id="step">Load</button
+          ><button id="finish">Finish</button>
+        </div>
+      </div>
+      <div class="status" id="state" role="status"></div>
+      <div id="error" role="alert"></div>
+    </section>
+    <div class="grid imp-grid">
+      <section>
+        <h2>Load sequence</h2>
+        <ol id="events"></ol>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Core <span>Hexadecimal</span></h2>
+          <pre id="core"></pre>
+        </section>
+        <section>
+          <h2>Test program <span>002400</span></h2>
+          <pre id="code"></pre>
+          <div id="values"></div>
+        </section>
+      </div>
+    </div>
+    <details open>
+      <summary>How far does this boot?</summary>
+      <p>
+        This experiment models successful chained disc reads and execution of a new Usercode test.
+        It stops after storing 42 at hexadecimal address 002410. The failure examples stop before
+        executing incomplete code.
+      </p>
+      <p>
+        The historical EMAS design used this mechanism to load RELOADER, which in turn read the
+        supervisor. Neither historical program is on this test disc.
+        <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md"
+          >See the specifications and evidence ↗</a
+        >
+      </p>
+    </details>
+  </main>
+</html>

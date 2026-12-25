@@ -9,7 +9,7 @@ const [report, saved] = process.argv.slice(2);
 const { overlay } = JSON.parse(readFileSync(report)).bootstrapResult.stream.backend;
 const object = JSON.parse(readFileSync(saved));
 const hash = createHash('sha256').update(Buffer.from(object.sections[0], 'base64')).digest('hex');
-if (hash !== 'ee7be27f5bb2d98963dc2b7abc261b29f4c0b5774746e2c8936a6291a3f47915')
+if (hash !== '99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9')
   throw Error('Unexpected IMP 9/18 code digest');
 const cpu = new Machine({ bytes: [], codeEnd: 40 }, 8388608);
 const base = 1750000;

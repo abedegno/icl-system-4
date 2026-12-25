@@ -667,9 +667,9 @@ test('Browser rebuild verifies the archive and executes the next generation', as
     last = steps;
   });
   assert.ok(last>0 && last<next.steps);
-  assert.equal(next.steps,47970532);
+  assert.equal(next.steps,47970365);
   assert.equal(next.count,9024);
-  assert.equal(next.hash,'ee7be27f5bb2d98963dc2b7abc261b29f4c0b5774746e2c8936a6291a3f47915');
+  assert.equal(next.hash,'99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9');
   assert.deepEqual(next.sizes,[102080,1256,0,7184,1528,112048]);
   assert.equal(next.links.length,87);
   const checksum = compile918(examples.checksum,next);
@@ -705,4 +705,70 @@ test('Constant array inspection follows relocated descriptors and statement loca
   assert.equal(cpu.memory[arrays.get('EBCDIC(0:90)')+65],193);
   const at = arrays.get('LETTERS(0:22)');
   assert.equal(String.fromCharCode(...cpu.memory.slice(at,at+23)),'ABCDEFGHJKLMNPRSTUVWXYZ');
+});
+
+import { initialLoad, sampleDisc, decodeCommand } from './docs/ipl.js';
+
+function coldMachine() {
+  return new Machine({bytes:new Uint8Array(),codeEnd:0x2410},65536);
+}
+test('IPL fetches the second command from the newly read record and executes the loaded code',()=>{
+  const cpu=coldMachine(), v=new DataView(cpu.memory.buffer);
+  v.setUint32(72,0xffffffff);
+  const load=initialLoad(cpu,sampleDisc(),0x120);
+  load.next();
+  load.next();
+  assert.equal(v.getUint32(72),0);
+  assert.equal(v.getBigUint64(0),0x0500000040000018n);
+  load.next();
+  assert.equal(v.getUint32(0),0x2400);
+  assert.equal(v.getUint32(8),0xa5002400);
+  assert.equal([...load].length,4);
+  assert.equal(v.getBigUint64(88),0x2000001848010000n);
+  assert.equal(cpu.pc,0x2400);
+  for(let i=0;i<5;i++)cpu.step();
+  assert.ok(cpu.done);
+  assert.equal(v.getUint32(0x2410),42);
+});
+test('IPL refuses incomplete transfers and unsupported channel modes before entry',()=>{
+  const cpu=coldMachine();
+  assert.equal(decodeCommand(new DataView(cpu.memory.buffer),0).count,65536);
+  for(const [offset,word,error] of [[4,1,/interrupt/],[8,0xa500fffc,/exceeds/],
+    [12,0x80000008,/flag/],[16,0x77002408,/command/],[0,1,/entry/]]){
+    const records=sampleDisc();
+    new DataView(records[0].buffer).setUint32(offset,word);
+    assert.throws(()=>[...initialLoad(cpu,records,0x120)],error);
+  }
+  assert.throws(()=>[...initialLoad(cpu,sampleDisc().slice(0,2),0x120)],/Missing/);
+  assert.throws(()=>[...initialLoad(cpu,[new Uint8Array(23)],0x120)],/requires 24/);
+  assert.equal(cpu.steps,0);
+  assert.equal(cpu.pc,0);
+});
+test('long addition observes the exponent of zero and drops the alignment digit',()=>{
+  const cpu=new Machine(assemble(' LD 0,512\n AW 0,520\n LTDR 2,0\n LD 0,528\n SD 0,536'));
+  const v=new DataView(cpu.memory.buffer);
+  v.setBigUint64(512,0x41a0000000000000n);
+  v.setBigUint64(520,0x4e00000000000000n);
+  v.setBigUint64(528,0x4110000000000000n);
+  v.setBigUint64(536,0x40ffffffffffffffn);
+  cpu.step();cpu.step();cpu.cc=0;cpu.step();
+  assert.equal(cpu.fp[1],0x4e0000000000000an);
+  assert.equal(cpu.cc,2);
+  cpu.step();cpu.step();
+  assert.equal(cpu.fp[0],0x3410000000000000n);
+});
+test('SLDA uses six count bits and preserves the sign on overflow',()=>{
+  const cpu=new Machine(assemble(' SLDA 0,96\n SLDA 0,1\n SLDA 0,1'));
+  cpu.regs[1]=3;
+  cpu.step();
+  assert.deepEqual([...cpu.regs.slice(0,2)],[3,0]);
+  assert.equal(cpu.cc,2);
+  cpu.regs[0]=0x40000000;
+  cpu.step();
+  assert.equal(cpu.regs[0],0);
+  assert.equal(cpu.cc,3);
+  cpu.regs[0]=-1;
+  cpu.step();
+  assert.equal(cpu.regs[0],-2);
+  assert.equal(cpu.cc,1);
 });

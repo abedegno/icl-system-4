@@ -15,11 +15,19 @@ function check(ok: boolean, name = 'object layout') {
 }
 // Load the sections written by IMP itself. Each generation receives a new
 // address space. Only the EMAS entry conventions and runtime services are shared.
-export function loadObject(m: Machine, overlay: { relocatedPerm20: string }, object: ImpObject) {
+export function loadObject(
+  m: Machine,
+  overlay: { relocatedPerm20: string },
+  object: ImpObject,
+  services: ReadonlyMap<string, number> = new Map(),
+) {
   const v = new DataView(m.memory.buffer);
   const [code, globals, , shared, privateData] = object.sections;
   check(code.length + shared.length < file - origin);
-  check(globals.length + privateData.length <= 3072);
+  check(
+    globals.length + privateData.length <=
+      (object.links.some((l) => l.name === 'S#COMREG') ? 3072 : frame - gla),
+  );
   m.memory.set(code, origin);
   m.memory.set(shared, origin + code.length);
   m.memory.set(globals, gla);
@@ -36,6 +44,7 @@ export function loadObject(m: Machine, overlay: { relocatedPerm20: string }, obj
     ['S#IOCP', 1512],
     ['S#RECODE', 1500],
     ['I#PERM', 0],
+    ...services,
   ]);
   for (const { kind, offset, name } of object.links) {
     check(offset >= 0 && offset + 4 <= globals.length);

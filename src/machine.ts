@@ -104,26 +104,25 @@ export class Machine {
       this.cc = a === b ? 0 : a < b ? 1 : 2;
       return;
     }
-    // Align the fractions with one hexadecimal guard digit. Shift the
-    // magnitudes so truncation is toward zero for both signs.
-    let e = x === 0n ? ye : y === 0n ? xe : Math.max(xe, ye);
+    // Usercode §6.8.5, p. 6-133. Long addition retains no guard digit.
+    // An unnormalised zero can supply the exponent for integer conversion.
+    let e = Math.max(xe, ye);
     const align = (v: bigint, exp: number) => {
-      const n = ((v < 0n ? -v : v) << 4n) >> BigInt(4 * (e - exp));
+      const n = (v < 0n ? -v : v) >> BigInt(4 * (e - exp));
       return v < 0n ? -n : n;
     };
     const sum = align(x, xe) + (opcode === 11 ? -1n : 1n) * align(y, ye);
     let mag = sum < 0n ? -sum : sum;
-    if (mag >= 1n << 60n) {
+    if (mag >= 1n << 56n) {
       mag >>= 4n;
       e++;
     }
     if (opcode !== 14)
-      while (mag && mag < 1n << 56n) {
+      while (mag && mag < 1n << 52n) {
         mag <<= 4n;
         e--;
       }
     if (e > 127) throw Error('Floating-point overflow');
-    mag >>= 4n;
     if (e < 0 || mag === 0n) {
       this.fp[i] = 0n;
       this.cc = 0;
@@ -135,6 +134,18 @@ export class Machine {
   pc = 0;
   steps = 0;
   cc = 0;
+  // Operator reset leaves core and general register contents intact.
+  resetForLoad() {
+    this.pc = this.cc = this.mask = 0;
+    this.steps = 0;
+  }
+  loadProgramCounter(word: number) {
+    const address = word & 0xffffff;
+    if (address % 2 || address + 2 > this.memory.length) throw Error('Invalid program entry');
+    this.pc = address;
+    this.cc = (word >>> 28) & 3;
+    this.mask = (word >>> 24) & 15;
+  }
   get done() {
     return this.pc === this.stop;
   }
@@ -467,14 +478,18 @@ export class Machine {
           }
           break;
         }
-        case 0x8e: {
-          // SRDA
+        case 0x8e: // SRDA
+        case 0x8f: {
+          // SLDA, Usercode manual p. 6-37
           if (a % 2) throw Error('Invalid register pair');
           const pair = (BigInt(r[a]) << 32n) | BigInt(r[a + 1] >>> 0);
-          const shifted = pair >> BigInt(addr & 63);
+          const count = BigInt(addr & 63);
+          const full = code === 0x8e ? pair >> count : pair << count;
+          // Keep the sign and shift only the 63 integer bits.
+          const shifted = (pair < 0n ? -(1n << 63n) : 0n) | BigInt.asUintN(63, full);
           r[a] = Number(shifted >> 32n);
           r[a + 1] = Number(BigInt.asIntN(32, shifted));
-          this.cc = shifted === 0n ? 0 : shifted < 0n ? 1 : 2;
+          this.cc = shifted !== full ? 3 : shifted === 0n ? 0 : shifted < 0n ? 1 : 2;
           break;
         }
         case op.LA:
@@ -493,7 +508,11 @@ export class Machine {
           throw Error('Unsupported RX opcode');
       }
     } else if (code === 0x10) this.result(a, Math.abs(r[b]));
-    else if (code === 0x28) this.fp[this.fpIndex(a)] = this.fp[this.fpIndex(b)];
+    else if (code === 0x22) {
+      const n = this.fp[this.fpIndex(b)];
+      this.fp[this.fpIndex(a)] = n;
+      this.cc = !(n & 0x00ffffffffffffffn) ? 0 : n >> 63n ? 1 : 2;
+    } else if (code === 0x28) this.fp[this.fpIndex(a)] = this.fp[this.fpIndex(b)];
     else if (code >= 0x29 && code <= 0x2b) this.longOp(code & 15, a, this.fp[this.fpIndex(b)]);
     else if (code === 0x1e) {
       const sum = (r[a] >>> 0) + (r[b] >>> 0);

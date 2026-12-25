@@ -1,4 +1,4 @@
-import { assemble } from './usercode.js?v=44d23503ffbd';
+import { assemble } from './usercode.js?v=1f2c84a51909';
 export const origin = 2000000, gla = 24576, frame = 32768, base = 1750000, file = 3000000;
 export const unpack = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function check(ok, name = 'object layout') {
@@ -7,11 +7,12 @@ function check(ok, name = 'object layout') {
 }
 // Load the sections written by IMP itself. Each generation receives a new
 // address space. Only the EMAS entry conventions and runtime services are shared.
-export function loadObject(m, overlay, object) {
+export function loadObject(m, overlay, object, services = new Map()) {
     const v = new DataView(m.memory.buffer);
     const [code, globals, , shared, privateData] = object.sections;
     check(code.length + shared.length < file - origin);
-    check(globals.length + privateData.length <= 3072);
+    check(globals.length + privateData.length <=
+        (object.links.some((l) => l.name === 'S#COMREG') ? 3072 : frame - gla));
     m.memory.set(code, origin);
     m.memory.set(shared, origin + code.length);
     m.memory.set(globals, gla);
@@ -28,6 +29,7 @@ export function loadObject(m, overlay, object) {
         ['S#IOCP', 1512],
         ['S#RECODE', 1500],
         ['I#PERM', 0],
+        ...services,
     ]);
     for (const { kind, offset, name } of object.links) {
         check(offset >= 0 && offset + 4 <= globals.length);

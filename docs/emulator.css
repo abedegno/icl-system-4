@@ -515,3 +515,12 @@ nav [aria-current] {
   padding: 8px 4px;
   overflow-wrap: anywhere;
 }
+#events { padding-left: 24px; }
+#events li { padding: 4px 0 8px; font-size: 14px; }
+#events li:last-child strong { background: var(--lime); }
+#core, #values, #code { font: 14px/1.7 var(--mono); white-space: pre; overflow: auto; }
+#disc { max-width: 100%; }
+@media (max-width: 410px) {
+  nav a { padding: 9px 7px; }
+  #core, #values { font-size: 11px; }
+}

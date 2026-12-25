@@ -1,15 +1,15 @@
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=c2a0c420c576';
-import { Machine } from './machine.js?v=b0ab208799a2';
-import { image } from './imp-self-image.js?v=454d624612c0';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=68231beb1e59';
-import { assemble } from './usercode.js?v=44d23503ffbd';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=2819934a52a0';
+import { Machine } from './machine.js?v=4d595ef23e6a';
+import { image } from './imp-self-image.js?v=2759436380bd';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=b602d640bad7';
+import { assemble } from './usercode.js?v=1f2c84a51909';
 const compiler = { ...image.object, sections: image.object.sections.map(unpack) };
 const low = unpack(image.low), perm = unpack(image.perm);
 const listing = 6000000;
-function start(object, size) {
+export function start(object, size, services) {
     const cpu = new Machine({ bytes: low, codeEnd: 40 }, size);
     cpu.memory.set(perm, base);
-    loadObject(cpu, image, object);
+    loadObject(cpu, image, object, services);
     // Browser MINPERM restores R4–R13 on return from its string writer.
     cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
     const v = new DataView(cpu.memory.buffer);
@@ -38,6 +38,15 @@ export function compile918(source, compilerImage = compiler) {
     if (!step.done)
         throw Error('Unexpected compiler pause');
     return step.value;
+}
+// Local archival experiments with sources longer than the browser editor limit.
+export function compileArchive(bytes) {
+    if (!bytes.length || bytes.length > file / 3)
+        throw Error('Invalid archive size');
+    const result = compileBytes(bytes, compiler, 80000000, 2000000).next();
+    if (!result.done)
+        throw Error('Unexpected compiler pause');
+    return result.value;
 }
 function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity, printMap = false) {
     const { cpu, v } = start(compiler, 8388608);

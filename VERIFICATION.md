@@ -1,6 +1,16 @@
 # Checking the System 4 reconstruction
 
-I found the [English Electric System 4-50 and 4-70 Usercode Reference Manual, Volume 1, CH30371](https://www.computinghistory.org.uk/det/30371/English-Electric-Computers-System-Manuals-4-50-and-4-70/) and the [ICL Usercode System 4 Digest, CH7053](https://www.computinghistory.org.uk/det/7053/ICL-Usercode-System-4-Digest/) in the Centre for Computing History catalogue. The photographs show the covers. I have yet to find scans of the instruction pages.
+The [System 4-50 and 4-70 Usercode Reference Manual](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf) survives as a 358-page scan in Edinburgh’s archive. PDF pages 50, 54, 64, 106–108 and 130 cover AR, SR, DR, IC, STC, LA and BXLE. The [4-70 and 4-75 CPU manual](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=91) describes initial loading. See [the operator experiment](EMAS.md#initial-program-load) for the channel and disc references.
+
+### A correction found by compiling Release 5
+
+The older compiler source exposed a divide by zero while IMP 9/18 was reading a decimal constant. The conversion used AW to add a floating-point zero with characteristic `4E`. Dropping that operand before alignment lost the scale that put the integer in the low word. The regression test adds `41A0000000000000` and `4E00000000000000` and expects `4E0000000000000A`.
+
+[Usercode §§6.8.1, 6.8.5–6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=164) cover LTDR and both forms of addition. Printed page 6-133 specifies a guard digit for short addition only. The long subtraction test checks the effect of discarding the last hexadecimal digit during alignment. [SLDA on printed page 6-37](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=73) preserves the sign, shifts the other 63 bits and sets condition code 3 if a discarded bit differs from the sign. The emulator reports overflow through that code. It does not deliver a hardware interrupt.
+
+The corrected IMP 9/18 code differs from the previous build at byte offsets 96180, 96181, 96184 and 96185. Rebuilding twice produced identical sections and link records. A self-build can reproduce a processor error, which is why the instruction tests and the earlier compiler matter.
+
+### Earlier cross-checks
 
 The [Computer Conservation Society's account of MONITOR](https://www.computerconservationsociety.org/resurrection/res98.htm) explains the link between System 4, RCA Spectra 70 and IBM System/360. I checked the eight instructions in this reconstruction against the [RCA Spectra 70 processor reference manual, 70-35-601, revised March 1966](https://bitsavers.trailing-edge.com/pdf/rca/spectra70/model35_45_55/70-35-601_spectra70_35-55_Mar66.pdf). The page numbers below are printed pages. Add ten for PDF pages.
 
@@ -181,7 +191,7 @@ Yes. The System 4 emulator ran IMP 9/18 on its own source, then loaded the resul
 
 On the [IMP page](https://abedegno.github.io/icl-system-4/index.html), select **Compile IMP with itself**. The page fetches [imp918s.txt](docs/imp918s.txt), an unmodified copy from [Edinburgh’s computing archive](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/imp918s.txt), on demand. The 395,243 bytes include 116 bytes following the first standalone end marker. The browser checks the entire file against the SHA-256 digest below and passes it directly to the compiler without editor normalisation.
 
-The emulator yields every million instructions so the page can update progress and accept cancellation. The rebuild has an 80 million instruction limit and a two million byte listing buffer. The packaged compiler takes 47,970,532 instructions. The browser verifies the statement count, entry point, directory, link records and every byte in all five sections before selecting **IMP 9/18 · rebuilt here**. A failed or cancelled build leaves the current compiler available. Reloading clears the browser build.
+The emulator yields every million instructions so the page can update progress and accept cancellation. The rebuild has an 80 million instruction limit and a two million byte listing buffer. The packaged compiler takes 47,970,365 instructions. The browser verifies the statement count, entry point, directory, link records and every byte in all five sections before selecting **IMP 9/18 · rebuilt here**. A failed or cancelled build leaves the current compiler available. Reloading clears the browser build.
 
 The editor recompiles the current source with the new compiler. **Finish** runs that program. **Compile & run** repeats both steps. The automated rebuild test runs the checksum and sum of squares using this new compiler.
 
@@ -197,7 +207,7 @@ node imp-runner.mjs "$p/imp918-sections.json" "$p/imp918s.txt" --verify-fetch --
 node imp-runner.mjs "$p/imp918-sections.json" "$p/imp918s.txt" --replay-self="$p/imp918-self.json"
 ```
 
-The [bootstrap translator](imp-live.mjs) is specialised for this source. It builds the first executable in 4 KiB banks. The [loader](imp-self.mjs) gives each compiler a fresh 8 MiB machine and runs its System 4 instructions without host callbacks for parsing or code generation. The bootstrap executable took 103,041,124 instructions to compile the source. The compiler it produced took 47,970,532 instructions to repeat the job. Both closed the object with zero reported faults and 9,024 statements in COMREG(47).
+The [bootstrap translator](imp-live.mjs) is specialised for this source. It builds the first executable in 4 KiB banks. The [loader](imp-self.mjs) gives each compiler a fresh 8 MiB machine and runs its System 4 instructions without host callbacks for parsing or code generation. The bootstrap executable took 103,040,521 instructions to compile the source. The compiler it produced took 47,970,365 instructions to repeat the job. Both closed the object with zero reported faults and 9,024 statements in COMREG(47).
 
 The saved JSON contains the section bytes, sizes, entry point, links and source digest in the project's own format. The final command checks the source digest and runs the saved compiler directly. It also checks the regenerated object against the saved one.
 
@@ -211,7 +221,7 @@ The saved JSON contains the section bytes, sizes, entry point, links and source 
 | **Total** | **112,048** |
 
 * SHA-256 of the entire archived source, including bytes after the first standalone `%ENDOFPROGRAM`, is `4492a04ff9f372087fd9ed6ee7280bc7b078442cfff5adbd2eb44c08982237ce`.
-* SHA-256 of the code section is `ee7be27f5bb2d98963dc2b7abc261b29f4c0b5774746e2c8936a6291a3f47915`.
+* SHA-256 of the code section is `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`.
 
 As a separate test, both generations compiled [bootstrap.imp](examples/bootstrap.imp) to the same 136 bytes. Both copies ran for 163 instructions and finished with I = 10 and T = 12.
 

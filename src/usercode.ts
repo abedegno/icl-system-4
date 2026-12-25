@@ -3,6 +3,7 @@ type Operation = { code: number; format: number };
 const formats: Record<number, Record<string, number>> = {
   0: {
     LPR: 0x10,
+    LTDR: 0x22,
     LDR: 0x28,
     CDR: 0x29,
     ADR: 0x2a,
@@ -25,7 +26,7 @@ const formats: Record<number, Record<string, number>> = {
     DR: 0x1d,
   },
   1: { SPM: 4, BR: 0xf0 },
-  2: { SRA: 0x8a, SRL: 0x88, SLL: 0x89, SRDA: 0x8e },
+  2: { SRA: 0x8a, SRL: 0x88, SLL: 0x89, SRDA: 0x8e, SLDA: 0x8f },
   3: { BXLE: 0x87, STM: 0x90, LM: 0x98 },
   4: {
     O: 0x56,

@@ -4,7 +4,7 @@
 
 Can a compiler from the 1970s still compile itself? Edinburgh’s IMP 9/18 does, on a System 4 emulator written in TypeScript.
 
-Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 lines of its own source. After 47,970,532 instructions, the new compiler matches the one that built it. The browser compares all 112,048 bytes across five sections, checks the entry point and verifies 87 link and relocation records.
+Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 lines of its own source. After 47,970,365 instructions, the new compiler matches the one that built it. The browser compares all 112,048 bytes across five sections, checks the entry point and verifies 87 link and relocation records.
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
 
@@ -24,7 +24,19 @@ The [emulator](src/machine.ts) runs System 4 instructions. The [loader](src/imp-
 
 This project grew out of [an investigation into GB driving licence check letters](https://github.com/abedegno/gb-licence-check). The [checksum example](examples/checksum.imp) is a modern implementation in IMP. The language of the original Swansea program remains unknown.
 
-[Could this machine boot EMAS?](EMAS.md) I traced the surviving supervisor, Director and command interpreter sources and recorded which machines they target.
+## Loading from disc
+
+[Try the operator panel](https://abedegno.github.io/icl-system-4/ipl.html). Press **Load** and then **Step**. Watch the first disc record overwrite the command that read it. The next two commands load a five-instruction program that stores 42. The disc is synthetic. The [EMAS notes](EMAS.md) trace the original route from the Load button to the supervisor.
+
+## Running the May 1970 compiler
+
+IMP 9/18 can also compile [Edinburgh’s Release 5 source](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt). Download that file unchanged and run the following after building locally.
+
+```sh
+node release5.mjs /path/to/allimpc1.txt
+```
+
+The script builds Release 5, runs it to compile a sum of squares, then runs the resulting program on a fresh machine. It checks for 385 in memory and on the output device. See [the limits of the reconstructed runtime](EMAS.md#release-5).
 
 ## Run locally
 

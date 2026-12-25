@@ -20,7 +20,29 @@ The archive directories contain programs for several machines. I used the source
 
 [Harry Whitfield’s recollections](https://www.gtoal.com/history.dcs.ed.ac.uk/history/HarryWhitfield/index.html) identify a July 1970 System 4-75 EMAS reference manual, **EMAP/41.5/0028**, and reference copies of the source and system made in December 1970. The reference copies are a concrete target for an archive enquiry. I have no evidence of their present location or condition.
 
-## What a boot experiment would need
+## Initial program load
+
+The [EMAP System Program Specification](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=29) has a September 1969 cover and RELOADER sheets dated 10 October 1968. PDF pages 29–30 give an unusually precise search target. RELOADER was a separate Usercode component with rudimentary P3 and P4 interrupt routines. On an operator load it expected the supervisor immediately after itself on the selected medium. It set up a channel command chain to read the supervisor, then entered NEWSTART. On a dynamic reload the old supervisor supplied the location through Deposit.
+
+[Figure 1 on PDF page 24](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=24) puts RELOADER after reserved core and Deposit. The experiment uses hexadecimal 2400, the end of that tentative allocation. The drawing alone cannot establish the production entry address. D. J. Rees describes loading from a replaceable disc in [EMAS Report 2, paragraph 31](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.ocr.txt). A [September 1971 reference manual](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf) also survives.
+
+### What the browser does
+
+1. The [4-70 and 4-75 CPU manual, §7.2.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=91) specifies reset and a chained 24-byte read into address zero. The [operator panel](https://abedegno.github.io/icl-system-4/ipl.html) selects channel 1, device 20 hexadecimal. The first command overwrites itself. The channel fetches the next command at byte 8.
+2. The [4-75 hardware summary, PDF pages 40–49](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-75%20hardware%20summary%20%28checked%29.pdf#page=40) describes the replaceable disc control unit. Command 05 reads the initial record on cylinder and head zero. Two A5 commands in our record read eight bytes each to 2400 and 2408.
+3. The [channel formats, PDF pages 70–81](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=70) describe the command and status words. The test checks successful completion at hexadecimal 58, then loads the program counter from the first word. The five instructions add 40 and 2 and store the result at 2410.
+
+[The channel model](src/ipl.ts) accepts ordered data fields. It requires a zero interrupt status word and supports command chaining only. It stops on missing, short or oversized transfers. It omits physical tracks, timing, processor state transitions and fault interrupts. All three records are new. I have yet to locate RELOADER itself or a matching supervisor image.
+
+## Release 5
+
+A [preservation note dated 20 December 2002](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt) headed “Some 4/75 goodies!” describes a copy of the first tape from Alex Wight’s 1972 archiving work and mentions a 1970 all-IMP compiler. [ALLIMPC1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) and the [ERCC07 copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) are byte-identical. The banner dates Release 5 to 1 May 1970. The tape provenance of this particular file remains uncertain.
+
+[The Node experiment](release5.mjs) checks the source digest before compiling 4,285 lines with IMP 9/18. The result has 6,314 statements, 74,328 code bytes and 80,504 total object bytes. Release 5 then compiles eight statements into 112 bytes of code. That code runs in 186 instructions and prints 385.
+
+The experiment supplies COM, SETCOM, selected IOCP operations and exact non-negative integer cases of FRACPT and INT. It binds the example’s PERM vector directly and adapts the TVC1 cycle check from the later IBM PERM listing. There is no general Release 5 linker here. Only IMP 9/18 has compiled itself in this experiment.
+
+## What a full boot still needs
 
 1. Identify a System 4 initial loader and the matching supervisor, along with the layout of its system volume or tape. Retain the original record boundaries.
 2. Trace instructions from the initial load to the first I/O or privileged operation. Use the actual code and the 4/75 manuals to specify interrupt entry, address translation, protection, timers and channel operations.

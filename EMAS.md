@@ -195,7 +195,7 @@ A new request wakes the process through the ordinary P2 queue. The host transfer
 
 Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks eleven built-in commands first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
 
-At startup the browser uses the self-built IMP 9/18 compiler to prepare four objects, the interpreter, its file routines, PACKOBJ and UNPACK. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
+At startup the browser uses the self-built IMP 9/18 compiler to prepare five objects, the interpreter, its file routines, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
 [The host](src/terminal.ts) handles login, editing and display. It creates the requested child on the same machine and returns the compiler output to the resident interpreter. The browser persists changes after a successful edit, compilation, rename or deletion. JOBS displays scheduler counters.
 
@@ -230,9 +230,20 @@ For [the GREET example](README.md#make-your-own-terminal-command), UNPACK extrac
 
 * Type 12 references receive a three-word descriptor before execution. The generated IMP call loads registers 12–14 and branches through 14 with register 15 as the return link.
 * Type 13 references initially point to a loader record, the symbol table and a System 4 routine called DYNAMIC. On first use it searches by name, saves the caller’s registers and loads any deferred module. It patches the descriptor, restores the call environment and transfers control. Calls through that reference now bypass DYNAMIC. A flag shared by all entries in a module prevents a second copy.
-* On a cache miss LOADOBJ reads each requested file and UNPACK decodes it. The host prepares bounded section and symbol tables. The emulated CPU copies code and data, applies relocation records and binds names. A module with any static reference is loaded eagerly. Dynamic loading here defers installation in the execution area. The browser has already staged the file bytes.
+* On a cache miss LOADOBJ reads each requested file and UNPACK decodes it. BUILD assigns addresses and emits the copy, relocation and symbol tables. The emulated CPU copies code and data, applies relocation records and binds names. A module with any static reference is loaded eagerly. Dynamic loading here defers installation in the execution area. The browser has already staged the file bytes.
 
-The implementation supports routine linkage, MINPERM and IOCP. External data linkage, shared physical code across processes and the original file format remain outside this reconstruction. [Tests](test.mjs) trace the copy, entry and binding instructions under paging and check that a missing dynamic routine fails only if called.
+The implementation supports routine linkage, MINPERM and IOCP. External data linkage and shared physical code across processes remain outside this reconstruction. [Tests](test.mjs) trace the copy, entry and binding instructions under paging and check that a missing dynamic routine fails only if called.
+
+### Building the loader tables
+
+[BUILD](src/build-program.ts) is a reconstructed IMP routine running in job 1. It handles both RUN and the first invocation of a named command. For a command, the host supplies a small IMP caller and the next available cache address. PACKOBJ and UNPACK put the caller into the same form as a saved program.
+
+1. BUILD scans the references of each queued module and asks Director service 242 which file exports the name. It queues each file once. LOADOBJ connects and decodes it when its turn comes. A static reference marks that file for immediate installation, even if an earlier dynamic reference put it on the queue. Missing static names and ambiguous names stop the build before a child starts.
+2. Once the queue is exhausted, BUILD assigns addresses to the eager modules and then to the deferred modules. It writes 24-byte loader records and 28-byte symbols, patches the Usercode loader template and gives each deferred module its own loaded flag. A missing dynamic reference fails only if called.
+
+Segment 37 holds the queue and loader template. Staged sections grow upwards from segment 38 and decoded links grow downwards from the start of segment 48. They share 640 KiB. After the last file has been read, BUILD reuses segments 32–36 for the tables. A child also has a 512 KiB staging limit and a 256 KiB table limit. The [host](src/director.ts) transfers three byte ranges to the guest-selected addresses for the loader, tables and staged sections. It still creates child processes and manages the command cache. The TypeScript table builder remains in use for bootstrapping the interpreter and running standalone objects outside the terminal.
+
+A [regression test](test.mjs) uses two libraries that import each other. The main program declares ALPHA dynamic and BETA static. BETA also declares ALPHA static. The test counts three file connections including the main program and checks that the loader copies no code after entering MAIN. It repeats the command from the cache without opening another file.
 
 ### Keeping commands in job 1
 
@@ -263,7 +274,7 @@ Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. 
 
 On success the host transfers the compiler’s padded section buffers and 24-byte LPUT records to segment 35 onwards. SAVE checks the destination again and calls [PACKOBJ](src/program-file.ts), written in IMP. PACKOBJ builds the file in segment 33 and writes its length last. If it would exceed 65,536 bytes, SAVE stops before CREATE. Before CREATE, UNPACK checks the finished file and builds the export list in segment 34. On disconnect Director copies the file into its backing store and publishes the names.
 
-`RUN TESTOBJ` calls UNPACK on the file in segment 32. Only a successful decode allows RUN to request service 241. The host follows the resulting dependencies, asks Director for each supplying file and prepares the loader tables. LOADOBJ calls the same UNPACK routine for each library. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
+`RUN TESTOBJ` calls UNPACK on the file in segment 32. Only a successful decode allows RUN to request service 241. The host then re-enters the interpreter at [BUILD](#building-the-loader-tables) while the main program and its decoded records are still in memory. LOADOBJ calls the same UNPACK routine for each library. The new child executes the [Usercode loader](src/linkage.ts) even when it has no external dependencies. The loader copies the sections, applies relocation records, installs routine descriptors and enters the program.
 
 The [tests](test.mjs) disable the host file helpers during compilation and execution, trace the Director service numbers and count the bytes copied by the child loader. They also check that a failed compilation or oversized result leaves the previous object usable and that replacing a library removes its old exported names.
 
@@ -292,7 +303,7 @@ The following details are reconstructions. There is no surviving binary in the t
 
 [UNPACK](src/program-file.ts) runs in the terminal process. It checks the header, section sizes and record bounds before following offsets. A Usercode routine at decimal 448 clears the export buffer and an 8 KiB map in segment 37. Each map byte represents eight file bytes. Marking each occupied span catches cycles and overlapping records, including overlaps between different lists.
 
-The reader returns four address and length pairs for code, globals, shared symbols and private symbols. A byte count at workspace offset 32 gives the length of the flat 24-byte records starting at offset 40. The TypeScript adapter copies the four sections, supplies the empty third section and reads those records backwards to undo list insertion order within each chain. It never follows a file pointer. The dependency search across files and construction of the child loader tables still run in TypeScript.
+The reader returns four address and length pairs for code, globals, shared symbols and private symbols. A byte count at workspace offset 32 gives the length of the flat 24-byte records starting at offset 40. BUILD reads these records backwards to undo insertion order within each chain. A TypeScript inspection helper exposes the decoded sections and records to the round-trip tests.
 
 The tests trace the map clear during RUN and a named command. They also try truncated files, invalid names, bad offsets, cycles and overlapping lists. Failure leaves the previous file and its catalogue entry intact.
 
@@ -300,7 +311,7 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 ### Verifying the shared machine
 
-`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 88 evictions and 123 page faults. All five compiler sections and 87 link records matched.
+`npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 90 evictions and 125 page faults. All five compiler sections and 87 link records matched.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

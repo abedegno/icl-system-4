@@ -4,7 +4,7 @@ import { ActiveStore } from './storage.js';
 import { flags, StateMachine } from './states.js';
 import { coldBoot } from './reloader.js';
 import { processDisc } from './process.js';
-import { commandStart, loader, type LinkedObject } from './linkage.js';
+import { commandStart, loader, type GuestProgram, type LinkedObject } from './linkage.js';
 import { base, origin } from './imp-object.js';
 import { frameMap, statsOffset, staging } from './core.js';
 import { queue, queueBase, records, stride, q } from './runq.js';
@@ -53,7 +53,7 @@ export class Process {
   constructor(
     readonly id: number,
     readonly name: string,
-    source: string | Uint8Array | LinkedObject | ResidentImage,
+    source: string | Uint8Array | LinkedObject | GuestProgram | ResidentImage,
     input: string,
     pagedCompiler: boolean,
   ) {
@@ -67,8 +67,9 @@ export class Process {
       this.terminal.set(source.services);
       return;
     }
-    if (typeof source === 'object' && 'sections' in source) {
-      if (source.libraries) this.missingEntry = origin + loader.symbols.get('MISSING')!;
+    if (typeof source === 'object' && ('sections' in source || 'segments' in source)) {
+      if ('segments' in source || source.libraries)
+        this.missingEntry = origin + loader.symbols.get('MISSING')!;
       this.memory = programMemory(source);
     } else if (pagedCompiler || typeof source !== 'string') {
       this.compiler = compilerTask(source);
@@ -336,7 +337,12 @@ export class TimeShare {
     this.log('#' + job.id + ' rebuilding IMP 9/18');
     return job;
   }
-  submit(name: string, source: string | LinkedObject, input = '', pagedCompiler = false) {
+  submit(
+    name: string,
+    source: string | LinkedObject | GuestProgram,
+    input = '',
+    pagedCompiler = false,
+  ) {
     const job = new Process(this.jobs.length + 1, name, source, input, pagedCompiler);
     this.launch(job);
     this.jobs.push(job);

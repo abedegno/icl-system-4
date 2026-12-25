@@ -1,5 +1,5 @@
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=1f4d7a7ef64d';
-import { programMemory, supervisor } from './paged-imp.js?v=32b4f80504b1';
+import { programMemory, supervisor } from './paged-imp.js?v=bccb3f170d24';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=f85b4959758a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
@@ -7,7 +7,7 @@ import { processDisc } from './process.js?v=45a1c01c2878';
 import { commandStart, loader } from './linkage.js?v=d68f3adec82f';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=df0fd6a3c477';
+import { queue, queueBase, records, stride, q } from './runq.js?v=09c68958b821';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export class Process {
@@ -55,8 +55,8 @@ export class Process {
             this.terminal.set(source.services);
             return;
         }
-        if (typeof source === 'object' && 'sections' in source) {
-            if (source.libraries)
+        if (typeof source === 'object' && ('sections' in source || 'segments' in source)) {
+            if ('segments' in source || source.libraries)
                 this.missingEntry = origin + loader.symbols.get('MISSING');
             this.memory = programMemory(source);
         }

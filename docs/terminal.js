@@ -1,6 +1,5 @@
-import { commandCaller } from './linkage.js?v=d68f3adec82f';
-import { Director, simple } from './director.js?v=f56729fba589';
-import { TimeShare } from './timeshare.js?v=99eefb1f4632';
+import { Director, simple } from './director.js?v=20eb887b87a8';
+import { TimeShare } from './timeshare.js?v=4995c339bf17';
 import { unpack } from './imp-object.js?v=daa503ca3fa5';
 import { images } from './imp-images.js?v=c0b670b686fb';
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -24,9 +23,6 @@ function decodeLegacy(raw) {
         sections: sections.map((s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))),
         links,
     };
-}
-function entries(object) {
-    return object.links.filter((l) => l.kind === 11).map((l) => l.name);
 }
 export class Terminal {
     system = new TimeShare(512, 24, 64);
@@ -72,32 +68,6 @@ export class Terminal {
     }
     get editor() {
         return this.editing;
-    }
-    // Director resolves each user reference. Collect each file once even
-    // when two routines import each other. P1 does the actual relocation.
-    link(main, selected) {
-        const modules = new Map();
-        const pending = [main];
-        for (const object of pending) {
-            for (const { kind, name } of object.links) {
-                if ((kind !== 12 && kind !== 13) || name === 'I#PERM' || name === 'S#IOCP')
-                    continue;
-                if (name.includes('#'))
-                    throw Error('Unsupported IMP ' + name);
-                const key = selected ?? this.director.resolve(name, kind === 13);
-                if (!key)
-                    continue;
-                selected = undefined;
-                if (modules.has(key))
-                    continue;
-                const library = this.director.library(key);
-                if (!entries(library).includes(name))
-                    throw Error('Unresolved external ' + name);
-                modules.set(key, library);
-                pending.push(library);
-            }
-        }
-        return { ...main, libraries: [...modules.values()] };
     }
     async run(job) {
         this.active = this.last = job;
@@ -162,7 +132,7 @@ export class Terminal {
         }
         if (!cmd)
             return '';
-        const { action, name, target, input, job: request, flag, object: program, message, changed, edit, handled, } = d.interpret(line);
+        const { action, name, target, input, job: request, flag, message, changed, edit, handled, } = d.interpret(line);
         if (changed)
             this.revision++;
         if (edit) {
@@ -213,13 +183,12 @@ export class Terminal {
                     ' object bytes');
             }
             case 241: {
-                const object = program;
-                const job = this.system.submit(name, this.link(object), input);
+                const job = this.system.submit(name, d.buildProgram(), input);
                 await this.run(job);
                 return job.output;
             }
             case 242: {
-                return d.invoke(name, input, () => this.link(commandCaller(name), target), (job) => this.run(job));
+                return d.invoke(name, input, (job) => this.run(job));
             }
             default:
                 if (flag === 4)

@@ -151,6 +151,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
  integer(1320)=4
  b=integer(1344)
  b=integer(1356) %if byteinteger(1024)=4 %or byteinteger(1024)=6
+ b=integer(1356) %if byteinteger(1024)=8
  n=integer(b)
  %return %if byteinteger(1024)=6 %and n#integer(1368)
  %return %unless 64<=n<=65536

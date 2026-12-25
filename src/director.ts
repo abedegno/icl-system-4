@@ -6,7 +6,14 @@ import {
   type CompilerOutput,
 } from './program-file.js';
 import { installConsole } from './paged-imp.js';
-import { commandStart, loader, residentImage, type LinkedObject } from './linkage.js';
+import {
+  commandStart,
+  loader,
+  residentImage,
+  commandCaller,
+  type GuestProgram,
+} from './linkage.js';
+import { buildSource } from './build-program.js';
 import { bciSource } from './bci.js';
 import { fileCommands } from './file-commands.js';
 import { compile918, start } from './imp-self.js';
@@ -50,6 +57,7 @@ const text = new TextDecoder();
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
 // OP 3 saves editor input, 4 commits a compiled object, 5 reads a library and 6 restores a binary file.
+// OP 7 builds a child image, 8 builds a resident command.
 // IMP returns via MINPERM vector 24 to address 40. BRIDGE distinguishes
 // ordinary requests (0), a call from IMP (1) and a completed file command
 // (2). The last case must not issue the final Director service twice.
@@ -156,6 +164,7 @@ PUBLIC DC F'${namesAt}'
 WORKSPACE DC F'${workspaceAt}'
 ACTUAL DS F
 BITMAP DC F'${37 * segment}'
+LINKCTL DS 10F
  ORG 1536
 LINE DS 768C
  ORG 3072
@@ -414,7 +423,12 @@ export class Director {
     interpreter ??= residentImage(
       {
         ...compile918(bciSource),
-        libraries: [compile918(fileCommands), compile918(packSource), compile918(unpackSource)],
+        libraries: [
+          compile918(fileCommands),
+          compile918(packSource),
+          compile918(unpackSource),
+          compile918(buildSource),
+        ],
       },
       origin,
       windowAt,
@@ -448,26 +462,20 @@ export class Director {
     this.free = commandStart;
     this.installed = 0;
   }
-  async invoke(
-    name: string,
-    input: string,
-    prepare: () => LinkedObject,
-    run: (job: Process) => Promise<void>,
-  ) {
+  async invoke(name: string, input: string, run: (job: Process) => Promise<void>) {
     if (input.length > 255) throw Error('External argument exceeds 255 characters');
     let address = new DataView(this.get(loc('CACHED'), 4).buffer).getUint32(0);
     const hot = address !== 0;
     if (!address) {
-      const main = prepare();
-      let image = residentImage(main, this.free);
+      let image = this.buildProgram(name);
       if (!image && this.installed) {
         this.forgetCommands();
-        image = residentImage(main, this.free);
+        image = this.buildProgram(name);
       }
       if (!image) throw Error('Resident command space full');
       address = this.free;
-      this.put(address, image);
-      this.free = (address + image.length + 7) & ~7;
+      for (const part of image.segments) this.put(part.address, part.bytes);
+      this.free = (image.end + 7) & ~7;
       const item = new Uint8Array(32);
       item[0] = name.length;
       item.set(ascii.encode(name), 1);
@@ -528,7 +536,8 @@ export class Director {
     return this.exchange(6, name).changed;
   }
   library(name: string) {
-    return this.exchange(5, name).object!;
+    this.exchange(5, name);
+    return loaderObject((at, n) => this.get(at, n), workspaceAt);
   }
   private exchange(op: number, name: string, at = 0, data?: Uint8Array) {
     if (data) {
@@ -586,13 +595,11 @@ export class Director {
       size = response.getUint32(8);
     if (status === 4) throw Error('Invalid System 4 program file');
     if (status === 5) throw Error('Too many external entries');
-    const object = status === 3 ? loaderObject((at, n) => this.get(at, n), workspaceAt) : undefined;
-    const message = size && !object ? text.decode(this.get(response.getUint32(4), size)) : '';
+    const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
     if (changed) this.forgetCommands();
     return {
-      object,
       message,
       changed,
       edit: status === 2,
@@ -628,12 +635,39 @@ export class Director {
     if (service >= 162 && service <= 164 && !v.getUint32(param)) this.forgetCommands();
     return v.getUint32(param);
   }
-  resolve(name: string, optional = false) {
-    const flag = this.call(242, name);
-    if (flag === 2 && optional) return undefined;
-    if (flag) throw Error((flag === 4 ? 'Ambiguous external ' : 'Unresolved external ') + name);
-    const file = this.get(param + 4, 9);
-    return text.decode(file.slice(1, 1 + file[0]));
+  buildProgram(): GuestProgram;
+  buildProgram(name: string): GuestProgram | undefined;
+  buildProgram(name?: string): GuestProgram | undefined {
+    const entry = name ? this.free : origin;
+    if (name) this.put(workspaceAt, workspace(commandCaller(name)));
+    const stub = 37 * segment + 16384;
+    this.put(stub, loader.bytes);
+    const ctl = loc('LINKCTL');
+    const request = new Uint8Array(40);
+    const w = new DataView(request.buffer);
+    w.setUint32(0, entry);
+    w.setUint32(4, stub);
+    this.put(ctl, request);
+    this.enter(name ? 8 : 7);
+    const status = new DataView(this.get(loc('RESPONSE'), 4).buffer).getUint32(0);
+    const reply = this.get(ctl, 40);
+    const v = new DataView(reply.buffer);
+    if (status === 6 && name) return undefined;
+    if (status === 7 || status === 8)
+      throw Error(
+        (status === 7 ? 'Unresolved external ' : 'Ambiguous external ') +
+          text.decode(reply.subarray(25, 25 + reply[24])),
+      );
+    this.response();
+    if (status) throw Error('Invalid or oversized linked object');
+    return {
+      end: v.getUint32(20),
+      segments: [
+        { address: entry, bytes: this.get(stub, loader.bytes.length) },
+        { address: v.getUint32(36), bytes: this.get(windowAt, v.getUint32(8)) },
+        { address: v.getUint32(12), bytes: this.get(38 * segment, v.getUint32(16)) },
+      ],
+    };
   }
   files() {
     this.call(173);

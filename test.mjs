@@ -1554,7 +1554,7 @@ test('resident BCI enters IMP and issues compile and load requests through Direc
   assert.match(await t.line('iMp( sum , ABCDEFGH )'),/9 STATEMENTS/);
   assert.equal(await t.line('run(abcdefgh)'),'Sum of squares = 385');
   assert.deepEqual(requests,[240,241]);
-  assert.equal(entries,3); // IMP, SAVE on compiler return, then RUN
+  assert.equal(entries,4); // IMP, SAVE on compiler return, RUN and BUILD
   assert.equal(t.revision,1);
   assert.equal(d.interpret('run(ABCDEFGH,MiXeD (23))').input,'MiXeD (23)');
   assert.equal(d.interpret('RUN ABCDEFGH  x').input,' x');
@@ -1737,7 +1737,7 @@ import {bciSource} from './docs/bci.js';
 test('IMP file commands use real external entries and return through Director in job 1',async()=>{
   const expected=['DESTROY','EDIT','FILES','IMP','LIST','LOADOBJ','NEW','RENAME','RUN','SAVE'];
   assert.deepEqual(compile918(fileCommands).links.filter(l=>l.kind===11).map(l=>l.name).sort(),expected);
-  assert.deepEqual(compile918(bciSource).links.filter(l=>l.kind===12&&!l.name.includes('#')).map(l=>l.name).sort(),expected);
+  assert.deepEqual(compile918(bciSource).links.filter(l=>l.kind===12&&!l.name.includes('#')).map(l=>l.name).sort(),['BUILD',...expected]);
   const t=new Terminal('[]'),d=t.director,tty=d.process;
   await t.line('guest1');
   await t.line('DEMO');
@@ -1930,7 +1930,7 @@ test('RUN and LOADOBJ visit the guest map clear routine and expose only decoded 
   assert.equal(await t.line('RUN SUM'),'Sum of squares = 385');
   assert.equal(clears,1);
   assert.equal(await t.line('GREET(World)'),'Hello World');
-  assert.equal(clears,2);
+  assert.equal(clears,3); // command caller and its library
 });
 
 test('UNPACK accepts a full 64 KiB file including its last linkage doubleword',()=>{
@@ -1943,4 +1943,64 @@ test('UNPACK accepts a full 64 KiB file including its last linkage doubleword',(
   const restored=new Terminal(t.snapshot());
   assert.deepEqual(restored.director.library('FULL').sections,o.sections);
   assert.equal(restored.snapshot(),t.snapshot());
+});
+
+test('guest BUILD closes cycles once and promotes a dynamic library reached by a static path',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  d.saveObject('APP',compile918(`%begin
+%dynamicroutinespec alpha
+%externalroutinespec beta
+alpha
+beta
+%endofprogram`));
+  d.saveObject('ALIB',compile918(`%externalroutine alpha
+%externalroutinespec beta
+%printtext 'A'
+%end
+%endoffile`));
+  d.saveObject('BLIB',compile918(`%externalroutine beta
+%externalroutinespec alpha
+%printtext 'B'
+alpha
+%end
+%endoffile`));
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  for(const method of ['call','library','read','files'])d[method]=()=>assert.fail(method);
+  const cpu=d.cpu,step=cpu.step.bind(cpu);
+  let connections=0,started=false,lateCopies=0;
+  cpu.step=()=>{
+    const pc=cpu.pc,user=cpu.state===1;
+    const connect=user&&pc===0x10000&&Number(cpu.fp[0]>>48n)===169;
+    step();
+    if(!user||cpu.pageFault)return;
+    if(connect)connections++;
+    if(t.active?.name!=='APP')return;
+    if(pc===impOrigin+externalLoader.symbols.get('MAIN'))started=true;
+    if(started&&pc===impOrigin+externalLoader.symbols.get('COPY'))lateCopies++;
+  };
+  assert.equal(await t.line('RUN APP'),'ABA');
+  assert.equal(connections,3);
+  assert.ok(started);
+  assert.equal(lateCopies,0);
+  assert.equal(await t.line('BETA()'),'BA');
+  assert.equal(connections,5);
+  assert.equal(await t.line('BETA()'),'BA');
+  assert.equal(connections,5);
+});
+
+test('BUILD diagnoses unresolved and ambiguous indirect imports before launching a child',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  d.saveObject('APP',compile918('%begin\n%externalroutinespec middle\nmiddle\n%endofprogram'));
+  d.saveObject('MID',compile918('%externalroutine middle\n%externalroutinespec first\nfirst\n%end\n%endoffile'));
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  await assert.rejects(t.line('RUN APP'),/Unresolved external FIRST/);
+  const o=compile918(greetingLibrary);
+  d.saveObject('ONE',o);
+  d.saveObject('TWO',o);
+  await assert.rejects(t.line('RUN APP'),/Ambiguous external FIRST/);
+  assert.equal(t.system.jobs.length,1);
+  await t.line('DESTROY TWO');
+  assert.equal(await t.line('RUN APP'),'First');
 });

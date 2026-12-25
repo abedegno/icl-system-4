@@ -242,8 +242,12 @@ const supervisorLines = listing(gate, kernel.instructions.map((x) => x + gateAt 
 const directorLines = listing(director, support.instructions.map((x) => x + dirVirtual - entry));
 export function programMemory(object) {
     const empty = { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] };
-    const { cpu: linked } = start(object.libraries ? empty : object, 0x200000);
-    if (object.libraries)
+    const { cpu: linked } = start('segments' in object || object.libraries ? empty : object, 0x200000);
+    if ('segments' in object) {
+        for (const { address, bytes } of object.segments)
+            linked.memory.set(bytes, address);
+    }
+    else if (object.libraries)
         stageProgram(linked.memory, object);
     const bytes = linked.memory;
     // Keep the real MINPERM formatters. Replace the listing handoff and IOCP

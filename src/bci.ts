@@ -3,6 +3,7 @@ export const bciSource = `%begin
 %constinteger result=1028,arg=1032,dsn=1037,parm=1048,line=1536
 %conststring(8)%array verb(1:11)="HELP","FILES","NEW","EDIT","LIST",%c
  "RENAME","DESTROY","IMP","RUN","LOGOFF","JOBS"
+%externalroutinespec build
 %externalroutinespec imp
 %externalroutinespec run
 %externalroutinespec loadobj
@@ -32,6 +33,10 @@ export const bciSource = `%begin
 %end
 integer(result)=0
 %if byteinteger(1024)>=3 %then %start
+ %if byteinteger(1024)>=7 %then %start
+  build
+  ->done
+ %finish
  string(1292)=string(line)
  %if byteinteger(1024)=5 %then loadobj %else save
  ->done

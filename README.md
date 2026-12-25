@@ -71,6 +71,8 @@ greet("Two")
 
 Enter `IMP(MAIN,APP)` and `RUN(APP)`. The [System 4 loader](EMAS.md#external-routine-linkage) loads the routine on the first call. The second goes directly to the same entry. Change `%dynamicroutinespec` to `%externalroutinespec` to load it before the main program starts.
 
+The terminal runs [BUILD](EMAS.md#building-the-loader-tables) in IMP to find the libraries a program needs and prepare the loader tables. If two libraries import each other, BUILD reads each file once. A static reference from either library makes the referenced module load at startup.
+
 ## Debug an IMP program
 
 Select **Sum of squares** and click line 5 to set a breakpoint. Press **Continue** to stop before the addition. **Step statement** advances to the next mapped statement. **Step** advances one machine instruction. **Finish** runs past breakpoints.

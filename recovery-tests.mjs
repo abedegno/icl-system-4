@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildRecovery, newVolume, Recovery } from './docs/recovery.js';
+const source = (name) => readFileSync(new URL('./docs/' + name + '.txt', import.meta.url), 'utf8');
+const code = buildRecovery(source('mains'), source('directors'));
+function run(image, options = {}, stop = 4) {
+  const r = new Recovery(code, image, options);
+  let stage;
+  do stage = r.advance();
+  while (stage < stop);
+  assert.equal(stage, stop);
+  return r;
+}
+const file = 4096,
+  receiver = 8192,
+  index = 512;
+const values = [31, 58];
+function check(r) {
+  const d = r.disc;
+  assert.equal(d.getInt32(8), 0);
+  assert.equal(d.getInt32(12), 1);
+  assert.equal(d.getInt32(receiver + 16), 2);
+  assert.equal(d.getInt32(receiver + file), 89);
+  assert.deepEqual([d.getInt32(file), d.getInt32(file + 4)], [31, 89]);
+  for (const base of [0, receiver]) {
+    assert.equal(d.getInt32(base + index + 12), 0);
+    assert.equal(d.getInt32(base + index + 28), 0);
+  }
+  assert.deepEqual(
+    r.system.jobs.map((j) => j.status),
+    Array(3).fill('finished'),
+  );
+}
+test('EMAP MAIN wakes the receiver and separates CONFIRM 93 from both replies', () => {
+  const r = new Recovery(code, newVolume(), { values });
+  assert.equal(r.advance(), 1);
+  assert.equal(r.word(56), 2);
+  assert.equal(r.disc.getInt32(8), 2);
+  assert.equal(r.advance(), 2);
+  assert.equal(r.word(12288 + 12), 89);
+  assert.equal(r.disc.getInt32(receiver + file), 0);
+  assert.equal(r.advance(), 3);
+  assert.equal(r.disc.getInt32(receiver + file), 89);
+  assert.equal(r.word(24), 0);
+  assert.equal(r.advance(), 4);
+  assert.deepEqual(r.writes, [1, 2, 1]);
+  assert.deepEqual(
+    r.system.jobs.map((j) => j.calls),
+    [0, 2, 2],
+  );
+  assert.deepEqual([r.word(48), r.word(52), r.word(60)], [2, 2, 2]);
+  for (let i = 0; i < 2; i++) {
+    const receipt = 2048 + 32 * i,
+      reply = 2176 + 32 * i;
+    assert.equal(r.word(receipt + 4), 93);
+    assert.equal(r.word(reply + 4), 202);
+    assert.equal(r.ram.getUint8(receipt + 11), i + 1);
+    assert.equal(r.ram.getUint8(reply + 11), i + 1);
+  }
+  check(r);
+});
+for (const cut of [1, 2, 3])
+  test('EMAP DISCSTART restores just the disc after barrier ' + cut, () => {
+    const first = run(newVolume(), { values }, cut);
+    const image = first.image.slice();
+    first.system.cpu.memory.fill(0);
+    first.image.fill(0);
+    const r = run(image, { values: [3, 4], quantum: cut === 3 ? 1 : 47 });
+    assert.deepEqual([r.word(40), r.word(44)], [2, cut === 3 ? 2 : 0]);
+    check(r);
+    const clean = run(r.image.slice());
+    assert.deepEqual(clean.writes, []);
+    assert.equal(clean.word(40), 0);
+    check(clean);
+  });
+test('EMAP repeated failure preserves serials, then returns identical files', () => {
+  let image = newVolume();
+  for (const stop of [1, 2, 3, 3]) image = run(image.slice(), { values, quantum: 999 }, stop).image;
+  const replay = run(image.slice());
+  assert.equal(replay.word(44), 2);
+  assert.deepEqual(replay.image, run(newVolume(), { values }).image);
+});
+test('EMAP service mask survives a restart and rejects both file changes', () => {
+  const first = run(newVolume(), { permit: false }, 2);
+  const r = run(first.image.slice());
+  assert.equal(r.word(88), 2);
+  assert.equal(r.disc.getInt32(receiver + 16), 0);
+  assert.deepEqual([r.disc.getInt32(file), r.disc.getInt32(file + 4)], [-1, -1]);
+});
+test('EMAP INDEXDESTROY releases one index and clears only its file', () => {
+  const image = run(newVolume(), { values }).image;
+  for (const id of [1, 2]) {
+    const r = run(image.slice(), { removeUser: id });
+    const start = (id - 1) * receiver;
+    assert.equal(r.disc.getInt32(start + index), 0);
+    assert.equal(r.disc.getInt32(start + index + 4), 1);
+    assert.ok(r.image.slice(start + file, start + receiver).every((x) => x === 0));
+    const other = receiver - start;
+    assert.deepEqual(r.image.slice(other, other + receiver), image.slice(other, other + receiver));
+    assert.deepEqual(r.writes, [id]);
+  }
+});
+test('EMAP rejects a wrong volume, inconsistent checkpoint or altered replay', () => {
+  const first = run(newVolume(), { values }, 3);
+  for (const [offset, reason] of [
+    [0, 11],
+    [receiver + 4, 12],
+    [receiver + file, 54],
+    [76, 58],
+    [index + 20, 45],
+    [receiver + index + 4, 33],
+    [receiver + file + 20, 57],
+  ]) {
+    const image = first.image.slice();
+    new DataView(image.buffer).setInt32(offset, 0);
+    assert.throws(() => run(image), new RegExp('PROTECT ' + reason));
+  }
+});
+test('EMAP sender and receiver both leave the run queue until the guest signals them', () => {
+  const r = run(newVolume(), { quantum: 19 }, 1);
+  assert.deepEqual(r.system.runQueue, [1]);
+  for (const job of r.system.jobs.slice(1))
+    assert.equal(r.system.cpu.memory[job.record + 125], 5);
+  assert.equal(r.advance(), 2);
+  assert.equal(r.system.cpu.memory[r.system.jobs[1].record + 125], 5);
+  assert.equal(r.advance(), 3);
+  assert.equal(r.advance(), 4);
+  assert.deepEqual(r.system.runQueue, []);
+});

@@ -10,6 +10,12 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [guide to the 450-page system specification](EMAP-INDEX.md).
 
+## Cut the power during a message
+
+[Run the recovery experiment](https://abedegno.github.io/icl-system-4/recovery.html). Two processes communicate through reconstructed Supervisor and Director routines compiled by IMP 9/18. Press **Deliver**, then **Cut power**. Restart from the simulated disc and watch Director resend both requests. Try again after **Save receiver** to see how the receiver avoids counting the same work twice.
+
+The [recovery notes](RECOVERY.md) compare the new IMP code with the 1969 specification and explain which parts are experimental.
+
 ## Log in to EMAS
 
 Open the [terminal](https://abedegno.github.io/icl-system-4/terminal.html) and select **Run example session** to watch a login, file creation, compilation and execution. To try it yourself, enter `GUEST1` at the name prompt and `DEMO` at the password prompt. These are public demonstration values.

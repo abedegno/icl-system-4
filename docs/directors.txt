@@ -1,0 +1,238 @@
+! EMAP F1.1, F1.2, F2 and F3. Small two-user reconstruction.
+%begin
+%constinteger s=196608,a=200704,b=208896,tx=198144,inbox=198400
+%constinteger answer=198528,receipt=198656,reply=198784
+%constinteger work=98304
+%integer me,history,unitcheck,current,ix,file
+%routine protect(%integer reason)
+ integer(s+4)=reason
+ %stop
+%end
+%routine switch1(%integer unit)
+ protect(21) %if current#unitcheck
+ integer(history+4*(integer(history+32)&7))=unit
+ integer(history+32)=integer(history+32)+1
+ current=unit
+ unitcheck=0
+%end
+%routine pass(%integer source,dest)
+ ! The local SVC 254 gate deposits the four register pairs and returns.
+ *L_1,SOURCE
+ *LD_0,0(1)
+ *LD_2,8(1)
+ *LD_4,16(1)
+ *LD_6,24(1)
+ *L_1,DEST
+ *SVC_254
+%end
+%routine param1(%integer value)
+ %integer serial,p
+ switch1(1)
+ protect(22) %unless 0<value<=1000000
+ serial=integer(a+16)+1
+ protect(23) %if serial>2
+ p=a+64+32*(serial-1)
+ integer(p)=202
+ integer(p+4)=201
+ byteinteger(p+10)=serial
+ integer(p+12)=value
+ integer(a+16)=serial
+ integer(a+8)=integer(a+8)+1
+ integer(a+32+4*serial)=1
+ unitcheck=1
+%end
+%routine restart1
+ %integer i,p,n
+ switch1(2)
+ n=0
+ %cycle i=1,1,integer(a+16)
+  p=a+64+32*(i-1)
+  %if integer(a+32+4*i)=1 %start
+   protect(24) %unless byteinteger(p+10)=i
+   protect(58) %unless 0<integer(p+12)<=1000000
+   pass(p,tx+32*n)
+   n=n+1
+  %finish
+ %repeat
+ protect(25) %unless n=integer(a+8)
+ integer(s+12)=n
+ unitcheck=2
+%end
+! Per-user index at master+512. One restricted, one-page file.
+%routine pagecopy(%integer from,to)
+ %integer j
+ %cycle j=1,1,16
+  *L_1,FROM
+  *L_2,TO
+  *MVC_0(256,2),0(1)
+  from=from+256
+  to=to+256
+ %repeat
+%end
+%routine indexaccess(%integer owner,rep)
+ switch1(5)
+ protect(31) %if integer(ix+12)#0
+ integer(ix+12)=me
+ protect(32) %unless integer(ix)=me
+ protect(33) %unless owner=integer(ix+8) %and rep=integer(ix+4)
+ unitcheck=5
+%end
+%routine unlock
+ protect(34) %unless integer(ix+12)=me
+ integer(ix+12)=0
+%end
+%routine indexcreate
+ switch1(6)
+ protect(35) %unless integer(ix)=0
+ integer(ix)=me
+ integer(ix+4)=integer(ix+4)+1
+ integer(ix+8)=me
+ integer(ix+16)=1
+ integer(ix+20)=3
+ string(ix+32)="TOTAL"
+ string(ix+32)="REPLIES" %if me=1
+ integer(ix+24)=integer(s+76)
+ unitcheck=6
+%end
+%routine indexdestroy
+ %integer j
+ indexaccess(me,1)
+ switch1(7)
+ %cycle j=16,4,60
+  integer(ix+j)=0
+ %repeat
+ %cycle j=0,4,4092
+  integer(file+j)=0
+ %repeat
+ integer(ix+8)=0
+ unlock
+ integer(ix)=0
+ unitcheck=7
+%end
+%routine activate(%integer page)
+ switch1(8)
+ protect(36) %unless integer(ix+12)=me
+ protect(37) %unless 0<=page<integer(ix+16)
+ protect(45) %unless integer(ix+20)&3=3
+ protect(46) %if integer(ix+28)#0
+ integer(ix+28)=1
+ pagecopy(file,work)
+ unitcheck=8
+%end
+%routine deactivate
+ switch1(9)
+ protect(38) %unless integer(ix+28)=1
+ pagecopy(work,file)
+ integer(ix+28)=0
+ unitcheck=9
+%end
+%routine sender
+ %integer i,p,id,n
+ %if integer(a+8)=0 %start
+  indexcreate
+  param1(integer(s+68))
+  param1(integer(s+72))
+  ! Commit the outstanding list before publishing either request.
+  integer(s)=3
+  %while integer(s)#0 %cycle
+  %repeat
+ %finish %else integer(s+40)=integer(a+8)
+ restart1
+ n=integer(a+8)
+ *SVC_250
+ protect(43) %unless integer(s+24)=n
+ %cycle i=0,1,n-1
+  switch1(3)
+  p=receipt+32*i
+  id=byteinteger(p+11)
+  protect(26) %unless integer(p)=201 %and integer(p+4)=93
+  protect(27) %unless 1<=id<=2
+  protect(28) %unless integer(a+32+4*id)=1
+  integer(a+32+4*id)=2
+  integer(s+48)=integer(s+48)+1
+  unitcheck=3
+ %repeat
+ indexaccess(me,1)
+ activate(0)
+ %while integer(s+92)#n %cycle
+ %repeat
+ %cycle i=0,1,n-1
+  switch1(4)
+  p=reply+32*i
+  id=byteinteger(p+11)
+  protect(29) %unless 1<=id<=2
+  protect(30) %unless integer(a+32+4*id)=2
+  integer(a+32+4*id)=0
+  integer(a+8)=integer(a+8)-1
+  integer(work+4*(id-1))=integer(p+12)
+  integer(s+52)=integer(s+52)+1
+  unitcheck=4
+ %repeat
+ deactivate
+ unlock
+ integer(a+12)=1
+ integer(s+28)=1
+%end
+%routine receive
+ %integer i,p,k,id,result,r
+ *SVC_250
+ protect(44) %unless integer(s+16)>0
+ indexcreate %if integer(ix)=0
+ protect(56) %unless integer(ix+24)=integer(s+76)
+ %cycle i=0,1,integer(s+16)-1
+  p=inbox+32*i
+  id=byteinteger(p+10)
+  protect(39) %unless 1<=id<=2
+  switch1(10)
+  protect(40) %unless integer(p)=202 %and integer(p+4)=201
+  unitcheck=10
+  %if integer(ix+24)&1=0 %start
+   result=-1
+   integer(s+88)=integer(s+88)+1
+  %finish %else %start
+   indexaccess(me,1)
+   activate(0)
+   k=work+4*id
+   %if id>integer(b+8) %start
+    protect(41) %unless id=integer(b+8)+1
+    integer(work)=integer(work)+integer(p+12)
+    integer(b+12)=integer(work)
+    integer(b+16)=integer(b+16)+1
+    integer(b+8)=id
+    integer(k)=integer(b+12)
+    integer(k+16)=integer(p+12)
+   %finish %else %start
+    protect(57) %unless integer(k+16)=integer(p+12)
+    integer(s+44)=integer(s+44)+1
+   %finish
+   result=integer(k)
+   deactivate
+   unlock
+  %finish
+  r=b+128+32*i
+  integer(r)=201
+  integer(r+4)=202
+  byteinteger(r+11)=id
+  integer(r+12)=result
+  pass(r,answer+32*i)
+ %repeat
+ integer(s+20)=1
+%end
+me=integer(73728)
+ix=a+512+8192*(me-1)
+file=ix+3584
+history=s+256+64*me
+current=0
+unitcheck=0
+%while integer(s+8)=0 %cycle
+%repeat
+%if integer(a+12)=1 %start
+ %if integer(s+96)=me %start
+  indexdestroy
+  integer(s+100)=1
+ %finish
+ %stop
+%finish
+%if me=1 %then sender %else receive
+protect(42) %unless current=unitcheck
+%endofprogram

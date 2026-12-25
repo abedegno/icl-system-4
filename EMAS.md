@@ -215,6 +215,10 @@ Across both jobs in the queued run, 3,724 reads hit the drum and 264 required di
 
 The result matched the packaged compiler across all 112,048 bytes, the entry point and 87 link records. The SHA-256 of the 102,080-byte code section was `99e10f4f4ff08b5d22b4fd2c7b077a4ac6e5be86877c3a743ef6a572122729b9`. Both builds descend from the same bootstrap.
 
+## Messages and disc recovery
+
+[Message recovery](RECOVERY.md) runs a separate three-job experiment on this scheduler. Two cooperating processes exchange 32-byte blocks through MAIN. A simulated power cut clears the queues, leaving the sender’s master record to drive replay. The terminal below continues to use its own Director and volume.
+
 ## Terminal and file services
 
 The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows the [September 1971 login dialogue](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=24) and uses the [default colon prompt](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=82). The [naming rules](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=15) describe six-character user names and simple file names of up to eight characters. This demonstration has one public account, GUEST1, and accepts letters and digits in simple file names. Anyone using the same browser profile can see the files. Use only the demonstration password DEMO.

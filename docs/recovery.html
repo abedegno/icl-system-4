@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · EMAS message recovery</title>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <link rel="stylesheet" href="recovery.css?v=4423625fed1c" />
+  <script type="module" src="recovery-panel.js?v=276894347a32"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAS / DISCSTART</span
+    ><a href="https://github.com/abedegno/icl-system-4/blob/main/RECOVERY.md">Notes ↗</a>
+  </header>
+  <main class="paged">
+    <div class="title">
+      <h1>Message <em>recovery</em></h1>
+      <nav>
+        <a href="ipl.html">IPL</a><a href="paged.html">Paged IMP</a
+        ><a href="console.html">Console</a><a href="terminal.html">Terminal</a
+        ><a aria-current="page" href="recovery.html">Recovery</a>
+      </nav>
+    </div>
+    <p>
+      One process asks another to add 17, then 25. Cut power after delivery and see whether the
+      sender gets both replies and the receiver still has 42.
+    </p>
+    <section class="deck">
+      <div class="controls">
+        <button id="play" disabled>Compile and start</button>
+        <button id="cut" disabled>Cut power</button>
+        <button id="finish" disabled>Finish</button>
+        <button id="reset">New disc</button>
+      </div>
+      <div id="state" class="status" role="status">Loading IMP sources</div>
+      <div id="hint">Try a power cut before and after the receiver writes to disc.</div>
+      <div id="error" role="alert"></div>
+    </section>
+    <div class="grid">
+      <section>
+        <h2>Receiver <span>File TOTAL</span></h2>
+        <div class="meters">
+          <div>In core<strong id="coretotal">—</strong></div>
+          <div>On disc<strong id="disctotal">0</strong></div>
+        </div>
+        <dl>
+          <dt>Updates saved</dt>
+          <dd id="updates">0</dd>
+          <dt>Repeats recognised</dt>
+          <dd id="duplicates">—</dd>
+        </dl>
+      </section>
+      <section>
+        <h2>Sender <span>File REPLIES</span></h2>
+        <pre id="terminal">Waiting for replies</pre>
+        <dl>
+          <dt>Outstanding on disc</dt>
+          <dd id="outstanding">0</dd>
+          <dt>Resent this boot</dt>
+          <dd id="resent">—</dd>
+          <dt>Confirmations received</dt>
+          <dd id="confirmed">—</dd>
+        </dl>
+      </section>
+    </div>
+    <section>
+      <h2>Operator log <span>Newest first</span></h2>
+      <ol id="events"></ol>
+      <div id="stats"></div>
+    </section>
+    <p>
+      This is a reconstruction of the 1969 design. A power cut reloads the page, retaining only the
+      simulated disc in this tab. The receiver keeps a record of completed requests to prevent
+      double counting.
+    </p>
+    <p>
+      Read the IMP source for <a href="mains.txt">MAIN</a> and
+      <a href="directors.txt">Director</a> or inspect the
+      <a href="https://github.com/abedegno/icl-system-4/blob/main/src/recovery.ts"
+        >Usercode and device model</a
+      >.
+    </p>
+  </main>
+</html>

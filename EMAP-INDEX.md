@@ -32,7 +32,7 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 | D2 PAGEFLT | [61–62](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=61) | [paged-imp](src/paged-imp.ts) | Page fault to P2, with emulator backing devices. |
 | D3 PROTECT | [63–66](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=63) | [process](src/process.ts) | Selected restart case. No general failure matrix. |
 | D4 NEWSTART | [Contents 9](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=9) | [process](src/process.ts) | Reconstructed from RELOADER and INITIAL. No separate D4 sheet identified. |
-| D5 PARAM3 | [67](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=67) | — | MAIN request queues. Compare E2.2. |
+| D5 PARAM3 | [67](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=67) | [recovery](RECOVERY.md) | Delegates to PARAM2 in the recovery experiment. |
 | D6 P1ENTRY | [69](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=69) | [paged-imp](src/paged-imp.ts) | P1 return. The surviving sheet starts mid-procedure. |
 | D7 SETUP | [70](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=70) | [process](src/process.ts) | Startup layout for the test configuration. |
 
@@ -42,8 +42,8 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 |---|---|---|---|
 | E1.1 INITIAL | [85–86](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=85) | [process](src/process.ts) | Deposit and initial pointers. |
 | E2.1 PRIORITY | [88–89](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=88) | [process](src/process.ts) | Specific restart dispatch. |
-| E2.2 PARAM2 | [90–91](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=90) | — | Per-service FIFO and 32-byte records |
-| E2.3 CONFIRM | [92–93](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=92) | — | Confirmation queues |
+| E2.2 PARAM2 | [90–91](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=90) | [recovery](RECOVERY.md) | Two linked service queues in the recovery experiment. |
+| E2.3 CONFIRM | [92–93](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=92) | [recovery](RECOVERY.md) | Reuse delivered blocks after checkpoint in the recovery experiment. |
 | E2.4 PARAMOFF | [94–95](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=94) | — | Parameter retirement |
 | E2.5 ALARMCLOCK | [96–97](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=96) | — | Delayed service requests |
 | E2.6 OVERLOAD | [98](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=98) | — | Load control |
@@ -65,7 +65,7 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 | E5.3 OPCOMM | [134–135](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=134) | — | Operator message routing |
 | E6.1 CREATOR2 | [144–145](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=144) | [runq](src/runq.ts) | Process record allocation and admission. |
 | E6.2 DESTROYER2 | [146–147](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=146) | [runq](src/runq.ts) | Record release and parent notification. |
-| E6.3 WAKE | [149–151](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=149) | [runq](src/runq.ts) | Job return and interrupt wakeups. |
+| E6.3 WAKE | [149–151](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=149) | [runq](src/runq.ts), [recovery](RECOVERY.md) | Guest signalling for two jobs in the recovery experiment. |
 | E7.1 CPUGIVE | [153–154](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=153) | [runq](src/runq.ts) | Context switch, RunQ and instruction clock. |
 | E8.1 COREGIVE | [156–157](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=156) | [core](src/core.ts) | Frame selection. |
 | E8.2 TOCORE | [158–159](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=158) | [core](src/core.ts) | Page-in and retry. |
@@ -86,7 +86,7 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 | E10.5 LOCKACTIVE | [Contents 12](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=12) | — | Active pinning |
 | E10.6 UNLOCKACTIVE | [Contents 12](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=12) | — | Active release |
 | E11.1 ACORN | [192–194](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=192) | — | Recovery control |
-| E11.2 DISCSTART | [195–197](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=195) | [process](src/process.ts) | Test restart with synthetic tables. |
+| E11.2 DISCSTART | [195–197](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=195) | [process](src/process.ts), [recovery](RECOVERY.md) | Two master records on a synthetic volume in the recovery experiment. |
 | E11.3 INITIALISE | [198–199](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=198) | — | Full device and storage initialisation |
 | E11.4 DEVICEFAIL | [200–201](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=200) | — | Device recovery |
 | E11.5 ACTIVEFAIL | [202–204](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=202) | — | Active storage recovery |
@@ -103,14 +103,14 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 
 | Unit | PDF pages | Project | Scope or gap |
 |---|---|---|---|
-| F1.1 SWITCH1 | [238–239](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=238) | [terminal-boot](src/terminal-boot.ts) | FPR dispatch and return. No general service mask. |
-| F1.2 PARAM1 | [240](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=240) | — | Request serials and outstanding request list |
+| F1.1 SWITCH1 | [238–239](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=238) | [terminal-boot](src/terminal-boot.ts), [recovery](RECOVERY.md) | Unit history, one permission bit and reply handling in the recovery experiment. |
+| F1.2 PARAM1 | [240](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=240) | [recovery](RECOVERY.md) | Two serials and outstanding request records in the recovery experiment. |
 | F1.3 SETCON | [Contents 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=13) | — | Contingency state |
 | F1.4 LOGIN | [Contents 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=13) | [terminal](src/terminal.ts) | Host demonstration login only. |
 | F1.5 LOGOUT | [Contents 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=13) | [terminal](src/terminal.ts) | Host LOGOFF preserves the process. |
-| F2.1 INDEXACCESS | [244–245](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=244) | [terminal-boot](src/terminal-boot.ts) | Fixed directory lookup without index locks. |
-| F2.2 INDEXCREATE | [246–247](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=246) | — | No per-user index service |
-| F2.3 INDEXDESTROY | [248–249](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=248) | — | No per-user index removal |
+| F2.1 INDEXACCESS | [244–245](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=244) | [terminal-boot](src/terminal-boot.ts), [recovery](RECOVERY.md) | Single-owner lock and repetition check in the recovery experiment. |
+| F2.2 INDEXCREATE | [246–247](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=246) | [recovery](RECOVERY.md) | Fixed index per user in the recovery experiment. |
+| F2.3 INDEXDESTROY | [248–249](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=248) | [recovery](RECOVERY.md) | Release a fixed user slot in the recovery experiment. |
 | F2.4 INDEXENLARGE | [Contents 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=13) | — | Page 250 instead describes INDEXTIDY. |
 | F2.5 INDEXDECREASE | [254](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=254) | — | Index reduction |
 | F2.6 INDEXTIDY | [250–253](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=250) | — | Body uses a different number from the contents. |
@@ -119,8 +119,8 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 | F3.3 DISCONNECT | [Contents 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=13) | [terminal-boot](src/terminal-boot.ts) | DSN 170 from 1971 reference p. 68. |
 | F3.4 CLAIM | [262–264](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=262) | — | Persistent claim protocol |
 | F3.5 RELEASE | [265–266](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=265) | — | Release counts |
-| F3.6 ACTIVATE | [267–268](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=267) | — | Historical activation |
-| F3.7 DEACTIVATE | [269](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=269) | — | Historical deactivation |
+| F3.6 ACTIVATE | [267–268](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=267) | [recovery](RECOVERY.md) | One restricted page in the recovery experiment. |
+| F3.7 DEACTIVATE | [269](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=269) | [recovery](RECOVERY.md) | Return a restricted page in the recovery experiment. |
 | F3.8 ACCESSCHANGE | [270–271](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=270) | — | Shared access changes |
 | F4.1 TOLOCAL | [274–275](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=274) | — | Remote memory transport |
 | F4.2 FROMLOCAL | [276–277](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=276) | — | Remote memory transport |
@@ -159,7 +159,7 @@ Pages 1–24 cover control sheets, the index and introductory material. See also
 | F10.2 DATALOST1 | [Contents 15](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=15) | — | Data loss handling |
 | F11.1 CONERROR | [Contents 15](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=15) | — | Console fault |
 | F11.2 LIMITS | [Contents 15](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=15) | — | Limit enforcement |
-| F11.3 RESTART1 | [Contents 15](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=15) | — | Process recovery |
+| F11.3 RESTART1 | [Contents 15](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=15) | [recovery](RECOVERY.md) | Resend pending requests using E11.2 p. 196 in the recovery experiment. |
 
 ## Executive
 

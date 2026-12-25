@@ -1,0 +1,147 @@
+! Reconstruction from EMAP E2.2, E2.3, D5 and E11.2
+! One shared page, two master records and two service queues.
+%begin
+%constinteger s=196608,a=200704,b=208896,tx=198144,table=198272
+%constinteger inbox=198400,answer=198528,receipt=198656,reply=198784
+%integer n,i,p,q,taken,used
+%integerarray head,tail(201:202),link(1:4),pending(1:2)
+%routine protect(%integer reason)
+ integer(s+4)=reason
+ %stop
+%end
+%routine transfer(%integer command)
+ integer(s)=command
+ %while integer(s)#0 %cycle
+ %repeat
+%end
+%routine barrier(%integer stage)
+ integer(s+32)=stage
+ %while integer(s+36)<stage %cycle
+ %repeat
+%end
+%routine move(%integer from,to)
+ %integer j
+ %cycle j=0,4,28
+  integer(to+j)=integer(from+j)
+ %repeat
+%end
+%routine discstart
+ transfer(1)
+ transfer(2)
+ protect(11) %unless integer(a)=475 %and integer(b)=475
+ protect(12) %unless integer(a+4)=1 %and integer(b+4)=2
+ protect(13) %unless 0<=integer(a+8)<=2
+ protect(13) %unless 0<=integer(b+8)<=integer(a+16)
+ protect(19) %unless 0<=integer(a+16)<=2
+ protect(20) %unless 0<=integer(a+12)<=1
+ protect(47) %unless integer(a+8)=integer(a+16)*(1-integer(a+12))
+ protect(51) %unless integer(b+16)=integer(b+8)
+ protect(52) %unless integer(a+16)=0 %or integer(a+16)=2
+ %if integer(a+12)=0 %start
+  protect(53) %if integer(s+96)#0
+  protect(54) %unless integer(b+4096)=integer(b+12)
+  %if integer(a+8)>0 %start
+   integer(s+76)=integer(a+536)
+   protect(55) %unless integer(a+512)=1
+  %finish
+ %finish
+ integer(s+8)=1
+%end
+! Slot numbers are one-based. Removing a request keeps its slot live
+! until CONFIRM can put the same block on the source queue.
+%routine append(%integer slot)
+ %integer service
+ service=integer(table+32*(slot-1))
+ protect(14) %unless 201<=service<=202
+ link(slot)=0
+ %if head(service)=0 %start
+  head(service)=slot
+  integer(s+60)=integer(s+60)+1
+ %finish %else link(tail(service))=slot
+ tail(service)=slot
+%end
+%routine param2(%integer block)
+ protect(15) %if used>=4
+ move(block,table+32*used)
+ used=used+1
+ append(used)
+%end
+%routine param3(%integer block)
+ param2(block)
+%end
+%routine wake(%integer service,dest,count)
+ %integer j,slot
+ %cycle j=1,1,count
+  slot=head(service)
+  protect(50) %if slot=0
+  move(table+32*(slot-1),dest+32*(j-1))
+  head(service)=link(slot)
+  %if service=202 %start
+   taken=taken+1
+   pending(taken)=slot
+  %finish
+ %repeat
+%end
+%routine confirm
+ %integer k,t
+ %cycle k=1,1,taken
+  t=table+32*(pending(k)-1)
+  ! Source service becomes destination. Source is service 93.
+  integer(t)=integer(t+4)&65535
+  integer(t+4)=93
+  byteinteger(t+11)=byteinteger(t+10)
+  append(pending(k))
+ %repeat
+ taken=0
+%end
+
+discstart
+%if integer(a+12)=1 %start
+ %if integer(s+96)#0 %start
+  %while integer(s+100)=0 %cycle
+  %repeat
+  transfer(2+integer(s+96))
+ %finish
+ integer(s+64)=integer(b+12)
+ %stop
+%finish
+head(201)=0
+head(202)=0
+used=0
+taken=0
+%while integer(s+12)=0 %cycle
+%repeat
+n=integer(s+12)
+protect(16) %unless 1<=n<=2
+%cycle i=0,1,n-1
+ p=tx+32*i
+ protect(17) %unless integer(p)=202 %and integer(p+4)=201
+ param3(p)
+%repeat
+integer(s+56)=used
+barrier(1)
+wake(202,inbox,n)
+integer(s+16)=n
+*SVC_251
+%while integer(s+20)=0 %cycle
+%repeat
+barrier(2)
+transfer(4)
+barrier(3)
+confirm
+! A reply is distinct from confirmation of delivery.
+%cycle i=0,1,n-1
+ q=answer+32*i
+ protect(18) %unless integer(q)=201 %and integer(q+4)=202
+ param2(q)
+%repeat
+wake(201,receipt,n)
+integer(s+24)=n
+wake(201,reply,n)
+integer(s+92)=n
+*SVC_252
+%while integer(s+28)=0 %cycle
+%repeat
+transfer(3)
+integer(s+64)=integer(b+12)
+%endofprogram

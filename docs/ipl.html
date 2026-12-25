@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · Initial program load</title>
-  <link rel="stylesheet" href="emulator.css?v=d27d2295ae66" />
-  <script type="module" src="ipl-panel.js?v=ea046fbc0cf0"></script>
+  <link rel="stylesheet" href="emulator.css?v=1c1f67ee9e6e" />
+  <script type="module" src="ipl-panel.js?v=f2c36ea29c24"></script>
   <header>
     <a href="./">ICL System 4</a><span>OPERATOR PANEL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -23,15 +23,21 @@
       </nav>
     </div>
     <p>
-      Follow a reconstructed EMAS cold start. Press <strong>Load</strong> and step through the two
-      disc reads that bring RELOADER into core. Watch it issue its own channel commands and pass
-      control to a small test supervisor.
+      Restart one saved test process. Use <strong>Next switch</strong> to follow control between the
+      supervisor (P2 and P3) and the process (P1). <strong>Step</strong> shows each instruction.
+      <strong>Finish</strong> runs to the second supervisor call.
     </p>
     <section class="deck">
       <div class="rack">
         <div>
           <label for="disc">Synthetic disc</label>
           <select id="disc">
+            <optgroup label="Process restart">
+              <option value="process">Restart process 1</option>
+              <option value="clock">Clock and supervisor call</option>
+              <option value="volume">Wrong volume</option>
+              <option value="invalid">Invalid process record</option>
+            </optgroup>
             <optgroup label="Reconstructed cold start">
               <option value="system">Load supervisor</option>
               <option value="incomplete">Missing supervisor block</option>
@@ -46,10 +52,11 @@
         </div>
         <div class="controls">
           <button id="reset">System reset</button><button id="step">Load</button
-          ><button id="finish">Finish</button>
+          ><button id="next-state">Next switch</button><button id="finish">Finish</button>
         </div>
       </div>
       <div class="status" id="state" role="status"></div>
+      <div id="processor"></div>
       <div id="error" role="alert"></div>
     </section>
     <div class="grid imp-grid">
@@ -76,14 +83,15 @@
     <details open>
       <summary>How far does this boot?</summary>
       <p>
-        RELOADER at 002400 builds a command chain at 002440. Start Device (SDV) reads the supervisor
-        into 002800. Its NEWSTART routine calls INITIAL, which stores three addresses at 002000 in
-        Deposit. All addresses are hexadecimal.
+        RELOADER reads the supervisor and a saved process record. SETUP and PROTECT arrange a
+        restart. Process 1 asks for supervisor service with 40 in R1, resumes, adds 2 and stores 42
+        at hexadecimal address 003220. The clock example raises two requests together. Watch the
+        clock take priority and the pending call follow.
       </p>
       <p>
-        The 1968 specification describes these roles. The Usercode, disc layout and placeholder
-        tables are new. Execution stops before scheduling or terminal access. The separate addition
-        test loads five instructions and stores 42 at 002410.
+        This reconstruction uses new Usercode and a synthetic disc. It models one normal restart
+        with a small service queue. It has no Director, paging or terminal session. Choose
+        <strong>Load supervisor</strong> to stop at INITIAL in the shorter experiment.
         <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md"
           >See the specifications and evidence ↗</a
         >

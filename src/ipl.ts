@@ -30,7 +30,7 @@ export function decodeCommand(store: DataView, at: number) {
     count: control & 0xffff || 65536,
   };
 }
-export type LoadEvent = { title: string; detail: string };
+export type LoadEvent = { title: string; detail: string; transition?: boolean };
 export function* initialLoad(
   cpu: Machine,
   records: readonly Uint8Array[],

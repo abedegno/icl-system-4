@@ -526,3 +526,6 @@ nav [aria-current] {
 }
 #events { max-height: 64vh; overflow-y: auto; overflow-wrap: anywhere; }
 #source { overflow: auto; }
+#processor { font: 13px/1.7 var(--mono); margin-top: 10px; }
+#events .transition { color: #17594c; font-weight: 600; }
+#next-state[hidden] { display: none; }

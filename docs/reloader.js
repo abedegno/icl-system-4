@@ -1,33 +1,33 @@
 import { hex } from './machine.js?v=fc316383a1d6';
-import { assemble } from './usercode.js?v=67946da953fd';
-import { initialLoad, readChain, caw } from './ipl.js?v=257fe2c3a187';
+import { assemble } from './usercode.js?v=a9f8936839b1';
+import { initialLoad, readChain, caw } from './ipl.js?v=9cfe8424f862';
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
 // scratch space and the four-record disc format are experimental.
 export const entry = 0x2400, newstart = 0x2800, deposit = 0x2000;
-const loader = `RELOADER BALR 10,0
+export const loader = (commands) => `RELOADER BALR 11,0
 BASE EQU *
- USING BASE,10
- MVC 62(32,10),94(10)
- LA 1,CHAIN
- ST 1,72
+ USING BASE,11
+ MVC CHAIN(${commands * 8}),TEMPLATE
+ LA 12,CHAIN
+ ST 12,72
  SDV 288,0
  BC 7,FAIL
- CLC 88(8,0),54(10)
+ CLC 88(8,0),EXPECTED
  BC 7,FAIL
- LA 2,NEWSTART
- BCR 15,2
+ LA 13,NEWSTART
+ BCR 15,13
 FAIL IDL 0,0`;
 // The first chain ends after loading RELOADER. Start again from index,
 // discarding records 1 and 2 in scratch before reading the two MAIN blocks.
 const layout = ` ORG 56
- DC X'2000246048010000'
+EXPECTED DC X'2000246048010000'
  ORG 64
 CHAIN DS 4D
- DC X'0500260040000018'
+TEMPLATE DC X'0500260040000018'
  DC X'A500262040000080'
  DC X'A500280040000010'
  DC X'A500281000000030'
- DROP 10
+ DROP 11
  ORG 1024`;
 // E1.1 describes INITIAL publishing table addresses in Deposit. Only
 // three empty single-word stand-ins and that handoff are modelled here.
@@ -47,11 +47,16 @@ DEST DC F'8192'
 SERVICE DC F'0'
 DEVICES DC F'0'
 PARAM DC F'0'`;
-export const source = [loader, layout, supervisor].join('\n');
+export const source = [loader(4), layout, supervisor].join('\n');
 const image = assemble(source);
 export const stop = entry + image.symbols.get('FINISH');
-const lines = source.split('\n').filter((line) => !/^\w* (EQU|USING|ORG|DS|DC|DROP) /.test(line));
-export const instructions = new Map(image.instructions.map((pos, i) => [entry + pos, lines[i]]));
+export function listing(text, offsets) {
+    const lines = text.split('\n').filter((line) => !/^\w* (EQU|USING|ORG|DS|DC|DROP) /.test(line));
+    if (lines.length !== offsets.length)
+        throw Error('Instruction listing length mismatch');
+    return new Map(offsets.map((pos, i) => [entry + pos, lines[i]]));
+}
+export const instructions = listing(source, image.instructions);
 export function systemDisc() {
     const boot = new Uint8Array(24), v = new DataView(boot.buffer);
     v.setUint32(0, entry);
@@ -59,7 +64,7 @@ export function systemDisc() {
     v.setUint32(12, 128);
     return [boot, image.bytes.slice(0, 128), image.bytes.slice(1024, 1040), image.bytes.slice(1040)];
 }
-export function* coldBoot(cpu, records, selector = 0x120) {
+export function* coldBoot(cpu, records, selector = 0x120, program = { instructions, stop, fail: entry + image.symbols.get('FAIL'), limit: 64 }) {
     yield* initialLoad(cpu, records, selector);
     const v = new DataView(cpu.memory.buffer);
     let pending;
@@ -75,20 +80,20 @@ export function* coldBoot(cpu, records, selector = 0x120) {
         return 0;
     };
     try {
-        while (cpu.pc !== stop) {
-            if (cpu.steps >= 64)
+        while (cpu.pc !== program.stop) {
+            if (cpu.steps >= program.limit)
                 throw Error('Supervisor instruction limit');
-            const pc = cpu.pc, line = instructions.get(pc);
+            const pc = cpu.pc, line = program.instructions.get(pc);
             if (!line)
                 throw Error('Unexpected instruction address ' + hex(pc, 6));
-            if (pc === entry + image.symbols.get('FAIL'))
+            if (pc === program.fail)
                 throw Error('RELOADER returned to operator control (CC ' + cpu.cc + ')');
             cpu.step();
-            if (cpu.pc === stop)
+            if (cpu.pc === program.stop)
                 cpu.startDevice = undefined;
             yield {
                 title: hex(pc, 6) + ' · ' + line,
-                detail: cpu.pc === stop
+                detail: cpu.pc === program.stop
                     ? 'INITIAL stored the three table addresses in Deposit.'
                     : cpu.pc === newstart
                         ? 'RELOADER transferred control to NEWSTART.'

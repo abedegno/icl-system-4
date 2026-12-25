@@ -191,7 +191,7 @@ export class Machine {
     r[a] = Number(dividend % divisor);
     r[a + 1] = Number(q);
   }
-  private mask = 0;
+  protected mask = 0;
   private storage(at: number, modifier = 0) {
     const m = this.memory;
     if (

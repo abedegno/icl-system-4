@@ -829,3 +829,124 @@ test('a short chain, missing block or rejected SDV cannot enter the supervisor',
     assert.equal(cpu.memory.slice(deposit,deposit+12).some(Boolean),false);
   }
 });
+
+import { StateMachine, flags } from './docs/states.js';
+import { processDisc, processProgram, startProcess, locations } from './docs/process.js';
+
+function processMachine() {
+  return new StateMachine({bytes:[],codeEnd:processProgram.stop},65536);
+}
+
+test('PC saves the operand, SVC saves the next instruction and indirect PC restores P1',()=>{
+  const code=assemble(' PC 12,6\n ORG 12\n PC 12,1\n ORG 32\n SVC 203');
+  assert.deepEqual([...code.bytes.slice(0,4)],[0x82,6,0,12]);
+  assert.deepEqual([...code.bytes.slice(32)],[10,203]);
+  const cpu=new StateMachine(code);
+  cpu.regs[0]=flags.svc;
+  cpu.regs[2]=0x26000020;
+  cpu.cc=1;
+  cpu.step();
+  assert.equal(cpu.state,1);
+  assert.equal(cpu.cc,2);
+  assert.equal(cpu.scratch[0x2a]>>>0,0x9000000c);
+  cpu.step();
+  assert.equal(cpu.state,3);
+  assert.equal(cpu.pc,12);
+  assert.equal(cpu.cc,1);
+  assert.equal(cpu.regs[15],80);
+  assert.equal(cpu.regs[1]&255,203);
+  assert.equal(cpu.regs[2],0x66000022);
+  assert.equal(cpu.regs[9]>>>29,3);
+  cpu.step();
+  assert.equal(cpu.state,1);
+  assert.equal(cpu.pc,34);
+  assert.equal(cpu.cc,2);
+});
+
+test('masked clock waits, machine check enters P4 and the pending flag survives',()=>{
+  const cpu=new StateMachine(assemble(' LR 7,7\n LR 7,7\n ORG 32\n PC 32,1'));
+  cpu.regs[10]=16;
+  cpu.scratch[0x0e]=32;
+  cpu.request(flags.clock);
+  cpu.step();
+  assert.equal(cpu.state,3);
+  assert.equal(cpu.regs[3],flags.clock);
+  cpu.regs[8]=flags.machine|flags.clock;
+  cpu.request(flags.machine);
+  cpu.step();
+  assert.equal(cpu.state,4);
+  assert.equal(cpu.regs[15],4);
+  assert.equal(cpu.scratch[0x23],flags.clock);
+  cpu.step();
+  assert.equal(cpu.state,3);
+  assert.equal(cpu.regs[15],72);
+  assert.equal(cpu.pc,4);
+  assert.equal(cpu.regs[3],0);
+});
+
+test('P1 privilege check suppresses a device operation and delivers weight 84',()=>{
+  const cpu=new StateMachine(assemble(' PC 8,6\n SDV 288,0'));
+  cpu.regs[0]=flags.privileged;
+  cpu.regs[1]=0x400;
+  cpu.regs[2]=4;
+  cpu.startDevice=()=>assert.fail('privileged transfer');
+  cpu.step();
+  cpu.step();
+  assert.equal(cpu.state,3);
+  assert.equal(cpu.interruptWeight,84);
+  assert.equal(cpu.regs[2]&0xffffff,8);
+});
+
+for(const clock of [false,true])test('one saved process resumes after SVC'+(clock?' with a simultaneous clock interrupt':''),()=>{
+  const cpu=processMachine(),v=new DataView(cpu.memory.buffer);
+  const states=[],weights=[];
+  for(const event of startProcess(cpu)){
+    if(clock && cpu.pc===0x3206)cpu.request(flags.clock);
+    if(event.transition)states.push(cpu.state);
+    if(cpu.interruptWeight!==undefined)weights.push(cpu.interruptWeight);
+    if(cpu.pc===0x3208)assert.equal(cpu.regs[1],40);
+  }
+  assert.deepEqual(states,clock?[2,3,2,3,1,3,3,1,3]:[2,3,2,3,1,3,1,3]);
+  assert.deepEqual(weights,clock?[72,80,80]:[80,80]);
+  assert.equal(cpu.steps,clock?158:148);
+  assert.equal(cpu.done,true);
+  assert.equal(cpu.scratch[0x23],0);
+  assert.equal(cpu.scratch[0x22]&0xffffff,0x3214);
+  assert.equal(v.getUint32(locations.length),4);
+  assert.equal(v.getUint32(locations.current),0x3200);
+  assert.equal(v.getUint32(locations.queue),0);
+  assert.equal(v.getUint32(locations.pid),1);
+  assert.equal(v.getUint32(locations.result),42);
+  assert.equal(v.getUint32(locations.ticks),Number(clock));
+  assert.equal(cpu.bank(1)[1],42);
+});
+
+test('DISCSTART and CREATOR2 reject wrong volume, process or entry before P1',()=>{
+  for(const offset of [0,7,11]){
+    const records=processDisc(),cpu=processMachine();
+    records[4][offset]^=1;
+    assert.throws(()=>{
+      for(const event of startProcess(cpu,records))assert.notEqual(cpu.state,1,event.title);
+    },offset===0?/DISCSTART/:/CREATOR2/);
+    assert.equal(cpu.memory[0x3200],0);
+    assert.equal(cpu.startDevice,undefined);
+  }
+});
+
+test('PROTECT halts on an unsupported recovery cause before queuing DISCSTART',()=>{
+  const cpu=processMachine(),records=processDisc();
+  records[3][locations.cause-0x2810]=0xff;
+  assert.throws(()=>[...startProcess(cpu,records)],/CONTROL3/);
+  assert.equal(new DataView(cpu.memory.buffer).getUint32(locations.queue),0);
+  assert.equal(cpu.memory[0x3200],0);
+});
+
+test('the result comes from the restored disc bytes',()=>{
+  const cpu=processMachine(),records=processDisc();
+  assert.equal(records[4][21],40);
+  records[4][21]=41;
+  for(const event of startProcess(cpu,records)) {
+    if(cpu.pc===0x3208)assert.equal(cpu.regs[1],41,event.title);
+  }
+  assert.equal(new DataView(cpu.memory.buffer).getUint32(locations.result),43);
+});

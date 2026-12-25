@@ -23,7 +23,7 @@ const formats = {
         SR: 0x1b,
         DR: 0x1d,
     },
-    1: { SPM: 4, BR: 0xf0 },
+    1: { SVC: 0x0a, SPM: 4, BR: 0xf0 },
     2: { SRA: 0x8a, SRL: 0x88, SLL: 0x89, SRDA: 0x8e, SLDA: 0x8f },
     3: { BXLE: 0x87, STM: 0x90, LM: 0x98 },
     4: {
@@ -62,7 +62,17 @@ const formats = {
         N: 0x54,
     },
     5: { BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
-    6: { SDV: 0x9c, IDL: 0x80, NI: 0x94, TM: 0x91, MVI: 0x92, CLI: 0x95, OI: 0x96, XI: 0x97 },
+    6: {
+        PC: 0x82,
+        SDV: 0x9c,
+        IDL: 0x80,
+        NI: 0x94,
+        TM: 0x91,
+        MVI: 0x92,
+        CLI: 0x95,
+        OI: 0x96,
+        XI: 0x97,
+    },
     7: { PACK: 0xf2, UNPK: 0xf3 },
     8: {
         MVN: 0xd1,
@@ -311,6 +321,8 @@ export function assemble(source, operations = defaults) {
                 case 0:
                     return emit(code, (reg(a) << 4) | reg(b));
                 case 1:
+                    if (code === 0x0a)
+                        return emit(code, range(value(a, at), 255));
                     return code === 4 ? emit(code, reg(a) << 4) : emit(7, code | reg(a));
                 case 2:
                     return emit(code, reg(a) << 4, ...address(b, 'DB').db);

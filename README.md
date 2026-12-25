@@ -24,11 +24,13 @@ The [emulator](src/machine.ts) runs System 4 instructions. The [loader](src/imp-
 
 This project grew out of [an investigation into GB driving licence check letters](https://github.com/abedegno/gb-licence-check). The [checksum example](examples/checksum.imp) is a modern implementation in IMP. The language of the original Swansea program remains unknown.
 
-## Loading from disc
+## Restarting a process from disc
 
-[Try the operator panel](https://abedegno.github.io/icl-system-4/ipl.html). Leave **Load supervisor** selected and press **Load**, then **Step**. The initial disc read brings in RELOADER. Watch it build a second command chain and issue Start Device. **Finish** takes you to the point where the test supervisor puts three addresses in Deposit. Select **Missing supervisor block** to see where loading stops if the last read fails.
+[Open the operator panel](https://abedegno.github.io/icl-system-4/ipl.html) and leave **Restart process 1** selected. Press **Next switch** five times. The processor is now in P1, about to execute a small program restored from the disc. **Step** through its first three instructions. Register 1 holds 40 when the program calls the supervisor. One more **Next switch** returns to the program with 40 still in the register. **Finish** adds 2, stores 42 and returns to the supervisor.
 
-The [Usercode reconstruction](src/reloader.ts) follows the [1968 EMAS specification](EMAS.md#reconstructed-cold-start). The disc records and miniature supervisor are new. The separate **Add 40 and 2** example demonstrates the initial load alone.
+Try **Clock and supervisor call** to see the processor choose between simultaneous interrupts. **Wrong volume** and **Invalid process record** show where recovery stops. The shorter **Load supervisor** experiment ends at INITIAL.
+
+The [reconstruction](src/process.ts) follows [Edinburgh’s system specification](EMAS.md#restarting-one-process). The supervisor, process and disc records are new. The experiment covers one restart after a normal shutdown. A full EMAS session would also need paging, Director and terminal services.
 
 ## Running the May 1970 compiler
 

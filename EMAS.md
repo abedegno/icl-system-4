@@ -53,6 +53,34 @@ The emulator completes the accepted chain before executing the next CPU instruct
 
 [Section E1.1, PDF pages 85–86](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=85) says NEWSTART called INITIAL, which set up the Service Table, Central Device List and Parameter Table and put key table addresses in Deposit. In the test supervisor INITIAL stores 002834, 002838 and 00283C at 002000, 002004 and 002008. The three tables are empty one-word placeholders. Their addresses and order are experimental. The run stops after 17 instructions, before PROTECT or SETUP. It omits dynamic reload, interrupt routines and the rest of MAIN.
 
+## Restarting one process
+
+The default [operator panel](https://abedegno.github.io/icl-system-4/ipl.html) runs a longer experiment. It models an operator reload after a normal shutdown. The specification distinguishes this from creating a system from scratch. Process 1 is a new test program. Its number, service calls and disc format are local choices.
+
+| Step | What the specification says | What the emulator runs |
+| --- | --- | --- |
+| INITIAL and [SETUP, D7](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=70) | SETUP calculates the priority list length from Deposit, calls PROTECT and enters PRIORITY by Program Control. | P2 writes the list bounds. P3 subtracts them and divides by four to get four entries. |
+| [PROTECT, D3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=63) | The recovery procedure depends on the cause of the reload. Item 5 covers a normal shutdown. | The test assigns byte 5 to this case. PROTECT sets the restart parameter and queues DISCSTART. Other causes stop here. |
+| [PRIORITY, E2.1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=88) | MAIN dispatches services in priority order and returns via SWITCH3 when the lists are empty. | One four-slot list and a two-entry service table suffice. The supervisor scans the list again after each service. |
+| [DISCSTART, E11.2](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=195) | Check the volumes, reconstruct processes via CREATOR2 and send restart messages to their Directors. | Check one volume label, enqueue CREATOR2, validate one saved ID and entry address, copy its image and clear the restart flag. |
+| [SWITCH3, D1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=58) | Pseudo-weight 128 requests process entry. Interrupts from P1 return to CONTROL3. | PLENTRY sets up non-privileged P1. Service call 1 resumes the test process. Call 2 ends the experiment in P3. |
+
+### What executes
+
+The [new Usercode](src/process.ts) extends the loader to five commands. The synthetic records contain 24 bytes of IPL data, 160 bytes of RELOADER, two supervisor blocks of 16 and 496 bytes, and a 64-byte process record. For simplicity the loader stages that last record at 003000 during the same disc operation. CREATOR2 copies the 48 bytes following its header to 003200 only after validation. All addresses are hexadecimal.
+
+After 108 instructions P1 starts executing. At 003206 it issues SVC 1. P3 saves the return address 003208 in the P1 counter and handles the request. On return, P1 adds 2 to the 40 in its own R1 and stores the result at 003220. SVC 2 brings control back to P3. The experiment stops after 148 instructions. Changing the saved operand on disc from 40 to 41 changes the result to 43.
+
+### State changes and interrupts
+
+[The processor model](src/states.ts) uses the [scratchpad layout in PS 4.10.70, PDF pages 47–48](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=47). The four states have separate general registers. P3 registers overlap the control words for P1, P2 and P3. This is why the revised loader uses R11–R13 for temporary values.
+
+[Program Control](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=136) saves its operand as the outgoing instruction address. Direct PC selects a state. Indirect PC takes the interrupted state identifier from the current interrupt status register. [Supervisor Call](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-50%204-70%20Usercode%20Ref%20Manual.pdf#page=162) records its argument in the issuing state and requests an interrupt. The processor saves the address following SVC.
+
+The [interrupt controller, PDF pages 51–57](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=51) selects the highest priority enabled flag. In the clock example the harness requests a tick just as P1 issues SVC 1. The clock wins with weight 72. SVC stays pending until the attempted return to P1, when the processor re-enters P3 with weight 80. No P1 instruction runs between the two handlers. The clock run takes 158 instructions and produces the same result.
+
+The tests exercise masked requests, P4 machine-check entry, suppression of a privileged device instruction in P1 and rejection of invalid restart data. The interrupt model works at instruction boundaries. Device transfers still run synchronously, the clock is injected and the emulator does not reproduce hardware fault timing, store keys or paging. The test omits active storage reconciliation, Director, message replay, multi-process scheduling and console access.
+
 ## Release 5
 
 A [preservation note dated 20 December 2002](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt) headed “Some 4/75 goodies!” describes a copy of the first tape from Alex Wight’s 1972 archiving work and mentions a 1970 all-IMP compiler. [ALLIMPC1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) and the [ERCC07 copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) are byte-identical. The banner dates Release 5 to 1 May 1970. The tape provenance of this particular file remains uncertain.

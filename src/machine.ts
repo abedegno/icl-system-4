@@ -136,6 +136,7 @@ export class Machine {
   cc = 0;
   // Operator reset leaves core and general register contents intact.
   resetForLoad() {
+    this.startDevice = undefined;
     this.pc = this.cc = this.mask = 0;
     this.steps = 0;
   }
@@ -299,6 +300,8 @@ export class Machine {
     this.regs[a] = n;
     this.cc = this.regs[a] !== n ? 3 : n === 0 ? 0 : n < 0 ? 1 : 2;
   }
+  // Only an attached supervisor harness can initiate peripheral operations.
+  startDevice?: (selector: number) => 0 | 1 | 2 | 3;
   step() {
     if (this.done) return;
     const m = this.memory,
@@ -324,6 +327,10 @@ export class Machine {
         imm = m[p + 1];
       if (code >= 0x91 && code <= 0x97 && addr >= m.length) throw Error('Unmapped byte');
       switch (code) {
+        case 0x9c: // SDV
+          if (!this.startDevice) throw Error('Start Device requires supervisor I/O');
+          this.cc = this.startDevice(addr & 0xfff);
+          break;
         case 0x80:
           throw Error('IDL reached');
         case 0x40:

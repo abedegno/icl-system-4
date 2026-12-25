@@ -26,7 +26,9 @@ This project grew out of [an investigation into GB driving licence check letters
 
 ## Loading from disc
 
-[Try the operator panel](https://abedegno.github.io/icl-system-4/ipl.html). Press **Load** and then **Step**. Watch the first disc record overwrite the command that read it. The next two commands load a five-instruction program that stores 42. The disc is synthetic. The [EMAS notes](EMAS.md) trace the original route from the Load button to the supervisor.
+[Try the operator panel](https://abedegno.github.io/icl-system-4/ipl.html). Leave **Load supervisor** selected and press **Load**, then **Step**. The initial disc read brings in RELOADER. Watch it build a second command chain and issue Start Device. **Finish** takes you to the point where the test supervisor puts three addresses in Deposit. Select **Missing supervisor block** to see where loading stops if the last read fails.
+
+The [Usercode reconstruction](src/reloader.ts) follows the [1968 EMAS specification](EMAS.md#reconstructed-cold-start). The disc records and miniature supervisor are new. The separate **Add 40 and 2** example demonstrates the initial load alone.
 
 ## Running the May 1970 compiler
 

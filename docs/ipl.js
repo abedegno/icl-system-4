@@ -1,5 +1,5 @@
-import { hex } from './machine.js?v=4d595ef23e6a';
-import { assemble } from './usercode.js?v=1f2c84a51909';
+import { hex } from './machine.js?v=fc316383a1d6';
+import { assemble } from './usercode.js?v=67946da953fd';
 // PS 4.10.70 §§6.2, 6.4, 7.2. Input is the ordered data fields after
 // index on cylinder 0, head 0. No host file access or physical track parsing.
 export const caw = 72, csw = 88;
@@ -47,7 +47,22 @@ export function* initialLoad(cpu, records, selector) {
             hex(selector & 255) +
             '. The channel address word points to 000000.',
     };
-    let at = 0;
+    yield* readChain(cpu, records, selector, 0);
+    const pc = store.getUint32(0), isr = store.getUint32(4);
+    if (isr !== 0)
+        throw Error('This experiment requires a zero interrupt status word');
+    cpu.loadProgramCounter(pc);
+    yield {
+        title: 'Enter program',
+        detail: 'The first two words supply PC and interrupt status. The processor will fetch at ' +
+            hex(cpu.pc, 6) +
+            '.',
+    };
+    return cpu.pc;
+}
+// Each chain starts with Read IPL to position at index, followed by Read Data.
+export function* readChain(cpu, records, selector, at) {
+    const store = new DataView(cpu.memory.buffer);
     for (let i = 0;; i++) {
         const { command, target, count, chain } = decodeCommand(store, at);
         if (command !== (i === 0 ? 0x05 : 0xa5))
@@ -85,15 +100,4 @@ export function* initialLoad(cpu, records, selector) {
         title: 'Channel complete',
         detail: 'The channel status word at 000058 reports device end and channel termination.',
     };
-    const pc = store.getUint32(0), isr = store.getUint32(4);
-    if (isr !== 0)
-        throw Error('This experiment requires a zero interrupt status word');
-    cpu.loadProgramCounter(pc);
-    yield {
-        title: 'Enter program',
-        detail: 'The first two words supply PC and interrupt status. The processor will fetch at ' +
-            hex(cpu.pc, 6) +
-            '.',
-    };
-    return cpu.pc;
 }

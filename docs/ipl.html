@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · Initial program load</title>
-  <link rel="stylesheet" href="emulator.css?v=d12b006772b6" />
-  <script type="module" src="ipl-panel.js?v=17e35c2b4ed1"></script>
+  <link rel="stylesheet" href="emulator.css?v=d27d2295ae66" />
+  <script type="module" src="ipl-panel.js?v=ea046fbc0cf0"></script>
   <header>
     <a href="./">ICL System 4</a><span>OPERATOR PANEL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -23,17 +23,25 @@
       </nav>
     </div>
     <p>
-      Watch a disc channel load a five-instruction test program. The first 24 bytes replace the
-      command that read them. Two more reads bring the program into core.
+      Follow a reconstructed EMAS cold start. Press <strong>Load</strong> and step through the two
+      disc reads that bring RELOADER into core. Watch it issue its own channel commands and pass
+      control to a small test supervisor.
     </p>
     <section class="deck">
       <div class="rack">
         <div>
-          <label for="disc">Synthetic disc · device 120</label>
+          <label for="disc">Synthetic disc</label>
           <select id="disc">
-            <option value="normal">Complete records</option>
-            <option value="short">Short first record</option>
-            <option value="missing">Missing last record</option>
+            <optgroup label="Reconstructed cold start">
+              <option value="system">Load supervisor</option>
+              <option value="incomplete">Missing supervisor block</option>
+              <option value="other">Wrong device</option>
+            </optgroup>
+            <optgroup label="Five-instruction test">
+              <option value="normal">Add 40 and 2</option>
+              <option value="short">Short first record</option>
+              <option value="missing">Missing last record</option>
+            </optgroup>
           </select>
         </div>
         <div class="controls">
@@ -47,7 +55,7 @@
     <div class="grid imp-grid">
       <section>
         <h2>Load sequence</h2>
-        <ol id="events"></ol>
+        <ol id="events" tabindex="0" aria-label="Load sequence"></ol>
       </section>
       <div class="right">
         <section>
@@ -55,22 +63,27 @@
           <pre id="core"></pre>
         </section>
         <section>
-          <h2>Test program <span>002400</span></h2>
+          <h2 id="program">Usercode</h2>
           <pre id="code"></pre>
           <div id="values"></div>
         </section>
       </div>
     </div>
+    <details>
+      <summary>Assembled Usercode source</summary>
+      <pre id="source"></pre>
+    </details>
     <details open>
       <summary>How far does this boot?</summary>
       <p>
-        This experiment models successful chained disc reads and execution of a new Usercode test.
-        It stops after storing 42 at hexadecimal address 002410. The failure examples stop before
-        executing incomplete code.
+        RELOADER at 002400 builds a command chain at 002440. Start Device (SDV) reads the supervisor
+        into 002800. Its NEWSTART routine calls INITIAL, which stores three addresses at 002000 in
+        Deposit. All addresses are hexadecimal.
       </p>
       <p>
-        The historical EMAS design used this mechanism to load RELOADER, which in turn read the
-        supervisor. Neither historical program is on this test disc.
+        The 1968 specification describes these roles. The Usercode, disc layout and placeholder
+        tables are new. Execution stops before scheduling or terminal access. The separate addition
+        test loads five instructions and stores 42 at 002410.
         <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md"
           >See the specifications and evidence ↗</a
         >

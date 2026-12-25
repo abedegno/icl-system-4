@@ -1,4 +1,4 @@
-import { assemble } from './usercode.js?v=1f2c84a51909';
+import { assemble } from './usercode.js?v=67946da953fd';
 export const origin = 2000000, gla = 24576, frame = 32768, base = 1750000, file = 3000000;
 export const unpack = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function check(ok, name = 'object layout') {

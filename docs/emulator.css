@@ -524,3 +524,5 @@ nav [aria-current] {
   nav a { padding: 9px 7px; }
   #core, #values { font-size: 11px; }
 }
+#events { max-height: 64vh; overflow-y: auto; overflow-wrap: anywhere; }
+#source { overflow: auto; }

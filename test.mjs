@@ -772,3 +772,60 @@ test('SLDA uses six count bits and preserves the sign on overflow',()=>{
   assert.equal(cpu.regs[0],-2);
   assert.equal(cpu.cc,1);
 });
+
+import { coldBoot, systemDisc, stop, newstart, deposit } from './docs/reloader.js';
+
+function supervisorMachine() {
+  return new Machine({ bytes: [], codeEnd: stop }, 65536);
+}
+
+test('SDV requires an attached controller and uses the base and displacement', () => {
+  const cpu = new Machine(assemble(' SDV 32(3),0'));
+  assert.deepEqual([...cpu.memory.slice(0,4)], [0x9c,0,0x30,0x20]);
+  assert.throws(() => cpu.step(), /supervisor/);
+  cpu.regs[3] = 256;
+  cpu.startDevice = device => {
+    assert.equal(device,0x120);
+    return 2;
+  };
+  cpu.step();
+  assert.equal(cpu.cc,2);
+});
+
+test('cold load runs both disc chains, enters NEWSTART and publishes the table addresses', () => {
+  const cpu = supervisorMachine(), records = systemDisc();
+  const v = new DataView(cpu.memory.buffer);
+  cpu.memory.fill(0xff, deposit, deposit + 12);
+  const transfers = [];
+  for (const event of coldBoot(cpu,records)) {
+    if (event.title.includes('SDV')) {
+      assert.equal(v.getUint32(72),0x2440);
+      assert.equal(v.getUint32(newstart),0);
+      assert.deepEqual(cpu.memory.slice(0x2440,0x2460),records[1].slice(96));
+    }
+    if (event.title === 'Channel complete') transfers.push(v.getBigUint64(88));
+    if (cpu.pc === newstart) {
+      assert.deepEqual(cpu.memory.slice(newstart,newstart+64),Uint8Array.from([...records[2],...records[3]]));
+      assert.equal(v.getUint32(deposit),0xffffffff);
+    }
+  }
+  assert.deepEqual(transfers,[0x2000001048010000n,0x2000246048010000n]);
+  assert.equal(cpu.steps,17);
+  assert.equal(cpu.done,true);
+  assert.equal(cpu.startDevice,undefined);
+  assert.deepEqual([0,4,8].map(i=>v.getUint32(deposit+i)),[0x2834,0x2838,0x283c]);
+});
+
+test('a short chain, missing block or rejected SDV cannot enter the supervisor', () => {
+  for (const fault of ['early','missing','device']) {
+    const cpu=supervisorMachine(), records=systemDisc();
+    if(fault==='early') records[1][116]=0; // clear chain flag on the first supervisor read
+    if(fault==='missing') records.pop();
+    assert.throws(()=>{
+      for(const event of coldBoot(cpu,records,fault==='device'?0x121:0x120))
+        assert.ok(cpu.pc<newstart,event.title);
+    },fault==='missing'?/Missing data record 4/:/operator control/);
+    assert.equal(cpu.startDevice,undefined);
+    assert.equal(cpu.memory.slice(deposit,deposit+12).some(Boolean),false);
+  }
+});

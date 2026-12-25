@@ -26,13 +26,32 @@ The [EMAP System Program Specification](https://www.gtoal.com/history.dcs.ed.ac.
 
 [Figure 1 on PDF page 24](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=24) puts RELOADER after reserved core and Deposit. The experiment uses hexadecimal 2400, the end of that tentative allocation. The drawing alone cannot establish the production entry address. D. J. Rees describes loading from a replaceable disc in [EMAS Report 2, paragraph 31](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.ocr.txt). A [September 1971 reference manual](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf) also survives.
 
-### What the browser does
+### Five-instruction addition test
 
 1. The [4-70 and 4-75 CPU manual, §7.2.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=91) specifies reset and a chained 24-byte read into address zero. The [operator panel](https://abedegno.github.io/icl-system-4/ipl.html) selects channel 1, device 20 hexadecimal. The first command overwrites itself. The channel fetches the next command at byte 8.
 2. The [4-75 hardware summary, PDF pages 40–49](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-75%20hardware%20summary%20%28checked%29.pdf#page=40) describes the replaceable disc control unit. Command 05 reads the initial record on cylinder and head zero. Two A5 commands in our record read eight bytes each to 2400 and 2408.
 3. The [channel formats, PDF pages 70–81](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=70) describe the command and status words. The test checks successful completion at hexadecimal 58, then loads the program counter from the first word. The five instructions add 40 and 2 and store the result at 2410.
 
-[The channel model](src/ipl.ts) accepts ordered data fields. It requires a zero interrupt status word and supports command chaining only. It stops on missing, short or oversized transfers. It omits physical tracks, timing, processor state transitions and fault interrupts. All three records are new. I have yet to locate RELOADER itself or a matching supervisor image.
+[The channel model](src/ipl.ts) accepts ordered data fields. It requires a zero interrupt status word and supports command chaining only. It stops on missing, short or oversized transfers. It omits physical tracks, timing, processor state transitions and fault interrupts. Both demonstration discs contain new records. I have yet to locate RELOADER itself or a matching supervisor image.
+
+### Reconstructed cold start
+
+Choose **Load supervisor** in the [operator panel](https://abedegno.github.io/icl-system-4/ipl.html). The [Usercode](src/reloader.ts) implements one possible cold start. All addresses below are hexadecimal and lengths are decimal.
+
+| Disc record | Bytes | IPL destination | RELOADER destination |
+| --- | ---: | --- | --- |
+| Entry words and channel command | 24 | 000000 | 002600 (scratch) |
+| RELOADER and command template | 128 | 002400 | 002620 (scratch) |
+| NEWSTART | 16 | | 002800 |
+| INITIAL and data | 48 | | 002810 |
+
+RELOADER copies four channel commands to 002440 and stores that address at 000048. It executes `SDV 288,0` for device 120 hex. The [hardware summary, PDF pages 29 and 36](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-75%20hardware%20summary%20%28checked%29.pdf#page=29) describes Start Device and its condition codes. Edinburgh’s [assembler tables](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/asss.txt) give opcode 9C and format 6. Using those tables produced the same bytes as the emulator’s built-in assembler table.
+
+The second chain deliberately starts again at index. [PDF pages 48–49](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/4-75%20hardware%20summary%20%28checked%29.pdf#page=48) describe how the first command affects positioning. Reading the first two records into scratch space avoids assuming that a new channel operation resumes at the next record. This is a design choice for this experiment. The 1968 specification does not give the original command words.
+
+The emulator completes the accepted chain before executing the next CPU instruction. RELOADER checks the condition code and compares all eight bytes of channel status with `20 00 24 60 48 01 00 00`. Checking the next command address catches an early end to a chain even when the last read succeeded. The wrong-device example branches to FAIL, where the emulator returns control to the operator. A missing block stops the channel directly.
+
+[Section E1.1, PDF pages 85–86](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=85) says NEWSTART called INITIAL, which set up the Service Table, Central Device List and Parameter Table and put key table addresses in Deposit. In the test supervisor INITIAL stores 002834, 002838 and 00283C at 002000, 002004 and 002008. The three tables are empty one-word placeholders. Their addresses and order are experimental. The run stops after 17 instructions, before PROTECT or SETUP. It omits dynamic reload, interrupt routines and the rest of MAIN.
 
 ## Release 5
 
@@ -48,4 +67,4 @@ The experiment supplies COM, SETCOM, selected IOCP operations and exact non-nega
 2. Trace instructions from the initial load to the first I/O or privileged operation. Use the actual code and the 4/75 manuals to specify interrupt entry, address translation, protection, timers and channel operations.
 3. Establish how the supervisor loads Director, starts a process and connects the terminal. Then test the command interpreter with a recorded terminal session.
 
-A first measurable milestone would be an original loader reading a supervisor block from an emulated device. The compiler’s successful self-build verifies a user program and leaves those machine-level behaviours untested.
+An original loader and system volume would let us compare the observed commands, entry address and Deposit contents with the reconstruction.

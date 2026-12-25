@@ -5,11 +5,11 @@
   <meta name="referrer" content="no-referrer" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="terminal-panel.js?v=45ef93a2a788"></script>
+  <script type="module" src="terminal-panel.js?v=50e2c56325b6"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -61,6 +61,16 @@
             To write a program, enter <code>NEW TEST</code>. Save the source, then enter
             <code>IMP TEST,TESTOBJ</code> and <code>RUN TESTOBJ</code>.
           </p>
+          <details>
+            <summary>Rebuild IMP from source</summary>
+            <p>After login, load the archived source into a new file. This takes seven free segments.</p>
+            <button id="archive" disabled>Load IMP918S</button>
+            <p>Enter <code>IMP IMP918S,NEWIMP</code> to build a second compiler. Allow several minutes.
+              Choose a different output name if you need to keep an existing NEWIMP.</p>
+            <p>To try the new compiler, enter <code>RENAME IMP918,OLDIMP</code> if IMP918 exists,
+              then <code>RENAME NEWIMP,IMP918</code>. Try <code>IMP SUM,SUMOBJ</code>
+              and <code>RUN SUMOBJ</code>.</p>
+          </details>
           <details>
             <summary>Sample IMP source</summary>
             <pre>

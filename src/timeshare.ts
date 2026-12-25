@@ -14,7 +14,7 @@ const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt
   supervisor;
 const pageSize = 4096,
   firstFrame = 9;
-type GuestProgram = { imageParent: Process; compiler?: boolean; stored?: boolean };
+type GuestProgram = { imageParent: Process; compiler?: boolean; stored?: boolean; large?: boolean };
 type ResidentImage = { space: Uint8Array; services: Uint8Array };
 export const outcomes = ['finished', 'failed', 'cancelled'] as const;
 type Outcome = (typeof outcomes)[number];
@@ -75,7 +75,7 @@ export class Process {
       return;
     }
     if (this.guestCompiler) {
-      this.compiler = compilerTask(undefined, guest?.stored);
+      this.compiler = compilerTask(undefined, guest?.stored, guest?.large);
       this.memory = this.compiler.memory;
     } else if (typeof source === 'object' && 'imageParent' in source) {
       this.missingEntry = origin + loader.symbols.get('MISSING')!;
@@ -560,9 +560,10 @@ export class TimeShare {
       while (true) {
         if (
           cpu.steps - before > this.quantum * 1500 + 10000 ||
-          (!job.resident && job.userInstructions > (job.compiler?.rebuild ? 200000000 : 5000000)) ||
+          (!job.resident &&
+            job.userInstructions > (job.compiler?.extended ? 200000000 : 5000000)) ||
           job.instructions - job.requestStart + cpu.steps - before >
-            (job.compiler?.rebuild ? 300000000 : 30000000)
+            (job.compiler?.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000)
         )
           throw Error('Instruction limit');
         if (cpu.state === 2 && cpu.pc === q('BADEXIT')) throw Error('Unexpected command exit');

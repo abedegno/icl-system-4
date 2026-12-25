@@ -56,8 +56,12 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
    send(" ")
   %repeat
   %if byteinteger(p+15)=79 %then send("OBJECT") %else send("SOURCE")
-  %if integer(p+16)=32 %then send("    32 pages") %else %c
-   send("    16 pages")
+  k=integer(p+16)
+  send("   ")
+  %if k>=100 %then send("1") %else send(" ")
+  send(tostring(48+k//10-k//100*10))
+  send(tostring(48+k-k//10*10))
+  send(" pages")
  %repeat
 %end
 ! Director returns its flag and page count over the counted name.
@@ -90,8 +94,8 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   fail("Disconnect failed")
   %return
  %finish
- n=0 %if kind=83 %and n>65532
- %if n<1 %or n>131072 %or marker#kind %then %start
+ n=0 %if kind=79 %and n>131072
+ %if n<1 %or n>458748 %or marker#kind %then %start
   %if kind=83 %then fail("Source file required") %else %c
    fail("An object file is required")
   %return
@@ -138,7 +142,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  %externalroutinespec packobj
  %integer w,p,n,i,kind,limit
  kind=83
- limit=16000
+ limit=458747
  p=integer(1348)
  %if byteinteger(1024)=4 %or byteinteger(1024)=6 %then %start
   target(string(first))
@@ -159,8 +163,9 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   %return
  %finish
  restore
- integer(parm+12)=16
- integer(parm+12)=32 %if n>65536
+ i=n
+ i=i+5 %if kind=83
+ integer(parm+12)=((i+65535)>>16)<<4
  service(162)
  %if integer(parm)#0 %and integer(parm)#3 %then %start
   fail("File index full")
@@ -178,9 +183,11 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   w=integer(window)
   integer(w)=n+1
   byteinteger(w+4)=kind
-  %cycle i=1,1,n
-   byteinteger(w+4+i)=byteinteger(p+3+i)
-  %repeat
+  integer(1480)=p+4
+  integer(1484)=w+5
+  integer(1488)=n
+  integer(1492)=0
+  *BAL_15,848
  %finish
  restore
  service(170)

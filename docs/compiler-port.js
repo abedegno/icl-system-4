@@ -1,17 +1,17 @@
 import { assemble } from './usercode.js?v=bb435afe2daf';
 import { base, file, gla, origin } from './imp-object.js?v=daa503ca3fa5';
-// Terminal IMP prepares a source file and two COMREG words in segment 38.
+// Terminal IMP prepares a source file and two COMREG words in segments 39–45.
 // The three descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp
  %integer a,p,i,n,c,q,start,finish,found,j
  %string(16) token
- a=38<<16
+ a=39<<16
  p=integer(1324)
  n=integer(1328)
  integer(1328)=0
  integer(1324)=0
  integer(integer(1364)-16)=0
- %if n>16000 %then %start
+ %if n>458747 %then %start
   integer(1320)=10
   %return
  %finish
@@ -19,6 +19,30 @@ export const prepareSource = `%externalroutine prepimp
   %exit %if byteinteger(p+n-1)>32
   n=n-1
  %repeat
+ ! An upper case listing ending in a complete directive can be moved
+ ! in blocks. TRT requests the normal quote-aware loop on lower case.
+ %if n>16000 %then %start
+  start=n
+  start=start-1 %while start>0 %and byteinteger(p+start-1)#10
+  start=start+1 %while start<n %and byteinteger(p+start)<=32
+  %if 10<=n-start<=13 %then %start
+   token=""
+   %cycle j=start,1,n-1
+    token=token.tostring(byteinteger(p+j))
+   %repeat
+   %if token="%ENDOFPROGRAM" %or token="%ENDOFFILE" %then %start
+    integer(1480)=p
+    integer(1484)=a+24
+    integer(1488)=n
+    integer(1492)=1
+    *BAL_15,848
+    %if integer(1492)=0 %then %start
+     byteinteger(a+24+n)=10
+     ->header
+    %finish
+   %finish
+  %finish
+ %finish
  q=0
  found=0
  start=0
@@ -54,21 +78,22 @@ export const prepareSource = `%externalroutine prepimp
   integer(1320)=9
   %return
  %finish
- integer(a)=n+25
+header: integer(a)=n+25
  integer(a+4)=24
  integer(a+8)=0
  integer(a+12)=0
  integer(a+16)=0
  integer(a+20)=0
- integer(a+16032)=x'81007C'
- integer(a+16036)=${file}
+ integer(a+458784)=x'81007C'
+ integer(a+458784)=x'81007E' %if n>16000
+ integer(a+458788)=${file}
  integer(1420)=a
  integer(1424)=${file}
  integer(1428)=n+25
- integer(1432)=a+16032
+ integer(1432)=a+458784
  integer(1436)=${gla + 3072 + 108}
  integer(1440)=4
- integer(1444)=a+16036
+ integer(1444)=a+458788
  integer(1448)=${gla + 3072 + 184}
  integer(1452)=4
 %end
@@ -122,7 +147,7 @@ export const prepareSource = `%externalroutine prepimp
  %cycle p=g+s,4,g+3260
   integer(p)=0
  %repeat
- integer(g+3072+108)=x'81007C'
+ integer(g+3072+108)=integer(integer(1432))
  integer(g+3072+184)=${file}
  integer(1432)=integer(r)
  integer(1436)=${origin}

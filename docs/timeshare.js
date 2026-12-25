@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=289e71431e7f';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=dba2e864587e';
-import { programMemory, supervisor } from './paged-imp.js?v=3bd74b56c9fb';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=27246044a286';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=55010eac338e';
+import { programMemory, supervisor } from './paged-imp.js?v=538dae0e0afc';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=f85b4959758a';
 import { coldBoot } from './reloader.js?v=f255cb6fa0f2';
 import { processDisc } from './process.js?v=45a1c01c2878';
-import { commandStart, loader } from './linkage.js?v=213fb5ea77ce';
+import { commandStart, loader } from './linkage.js?v=b71ad1116584';
 import { base, origin } from './imp-object.js?v=daa503ca3fa5';
 import { frameMap, statsOffset, staging } from './core.js?v=947fc213c08f';
-import { queue, queueBase, records, stride, q } from './runq.js?v=4fbf934e6297';
+import { queue, queueBase, records, stride, q } from './runq.js?v=eec401c2337e';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -61,7 +61,7 @@ export class Process {
             return;
         }
         if (this.guestCompiler) {
-            this.compiler = compilerTask(undefined, guest?.stored);
+            this.compiler = compilerTask(undefined, guest?.stored, guest?.large);
             this.memory = this.compiler.memory;
         }
         else if (typeof source === 'object' && 'imageParent' in source) {
@@ -559,9 +559,10 @@ export class TimeShare {
             cpu.paging.flush();
             while (true) {
                 if (cpu.steps - before > this.quantum * 1500 + 10000 ||
-                    (!job.resident && job.userInstructions > (job.compiler?.rebuild ? 200000000 : 5000000)) ||
+                    (!job.resident &&
+                        job.userInstructions > (job.compiler?.extended ? 200000000 : 5000000)) ||
                     job.instructions - job.requestStart + cpu.steps - before >
-                        (job.compiler?.rebuild ? 300000000 : 30000000))
+                        (job.compiler?.extended || (job.resident && !job.commandFrame) ? 300000000 : 30000000))
                     throw Error('Instruction limit');
                 if (cpu.state === 2 && cpu.pc === q('BADEXIT'))
                     throw Error('Unexpected command exit');

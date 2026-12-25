@@ -1,3 +1,4 @@
+import { sourceLimit } from './director.js';
 import { Terminal, banner } from './terminal.js';
 import { images } from './imp-images.js';
 const el = (id: string) => document.getElementById(id)!;
@@ -66,6 +67,8 @@ function render() {
   button('demo').disabled = busy;
   for (const b of document.querySelectorAll<HTMLButtonElement>('#shortcuts button'))
     b.disabled = busy || term.phase !== 'command';
+  button('archive').disabled =
+    busy || term.phase !== 'command' || directory.some((row) => row.startsWith('IMP918S '));
   el('owner').textContent = connected ? 'GUEST1' : '';
   el('directory').textContent = connected
     ? directory.join('\n') || 'No files'
@@ -86,7 +89,7 @@ function render() {
     tty.faults.toLocaleString('en-GB') +
     ' faults';
   el('storage').textContent = canSave
-    ? 'Local storage · 16 or 32 pages per file'
+    ? 'Local storage · 80 segments'
     : 'Session only. Browser storage unavailable, full or changed in another tab.';
   if (connected && term.last) {
     const j = term.last;
@@ -108,11 +111,18 @@ function render() {
 }
 async function send(command: string) {
   const phase = term.phase;
-  print(term.prompt + ' ' + (phase === 'password' ? '' : command));
+  if (phase !== 'edit' || command === '.END' || command === '.CANCEL')
+    print(term.prompt + ' ' + (phase === 'password' ? '' : command));
   const revision = term.revision;
   const task = term.line(command);
   if (term.active) render();
-  const response = await task;
+  const timer = term.active ? setInterval(render, 500) : undefined;
+  let response: string;
+  try {
+    response = await task;
+  } finally {
+    clearInterval(timer);
+  }
   if (response) print(response);
   if (term.revision !== revision) store();
   if (phase === 'command' && term.phase === 'edit') editor.value = term.draft;
@@ -136,8 +146,8 @@ async function submit(commands: string[]) {
 function enter() {
   if (term.phase === 'edit') {
     const source = editor.value.trimEnd();
-    if (source.length >= 16000 || /[^\t\n -~]/.test(source)) {
-      print('Use up to 15,999 ASCII characters before the final newline.');
+    if (source.length >= sourceLimit || /[^\t\n -~]/.test(source)) {
+      print('Use up to 458,746 ASCII characters before the final newline.');
       return;
     }
     const rows = source.split('\n');
@@ -164,6 +174,23 @@ button('abort').onclick = () => {
 };
 for (const b of document.querySelectorAll<HTMLButtonElement>('#shortcuts button'))
   b.onclick = () => void submit([b.textContent!]);
+button('archive').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const response = await fetch('./imp918s.txt');
+    if (!response.ok) throw Error('Source request failed (HTTP ' + response.status + ')');
+    print(await term.importCompilerSource(new Uint8Array(await response.arrayBuffer())));
+    store();
+  } catch (e) {
+    print('? ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    busy = false;
+    render();
+    line.focus();
+  }
+};
 button('demo').onclick = () => {
   const names = directory.map((s) => s.slice(0, 8).trim());
   let i = 1;

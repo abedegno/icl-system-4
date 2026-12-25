@@ -1423,7 +1423,7 @@ test('Director enforces connected-file flags, lengths and unshared access',()=>{
   assert.equal(d.call(163,'NEXT'),0);
   assert.deepEqual(d.files(),['TWO']);
   assert.throws(()=>d.write('TOOLONG99','x'),/eight/);
-  assert.throws(()=>d.write('TWO','x'.repeat(65533)),/segment/);
+  assert.throws(()=>d.write('TWO','x'.repeat(458749)),/segment/);
   assert.equal(d.read('TWO'),'second');
 });
 
@@ -2290,5 +2290,64 @@ test('two-slot objects grow atomically, run across a segment and release slots o
   await t.line('DESTROY OBJ');
   d.write('ONE','S1');
   d.write('TWO','S2');
+  assert.equal(d.files().length,80);
+});
+
+test('seven-segment source imports are exact, persistent and refuse replacement',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const bytes=readFileSync(new URL('docs/imp918s.txt',import.meta.url));
+  await assert.rejects(t.importCompilerSource(bytes.subarray(1)),/digest/);
+  assert.equal(t.revision,0);
+  assert.equal(await t.importCompilerSource(bytes),'IMP918S saved');
+  await assert.rejects(t.importCompilerSource(bytes),/already exists/);
+  assert.equal(t.revision,1);
+  assert.match(await t.line('FILES'),/IMP918S +SOURCE +112 pages/);
+  const restored=new Terminal(t.snapshot());
+  assert.equal(restored.director.read('IMP918S'),'S'+bytes.toString());
+  await t.line('EDIT IMP918S');
+  assert.equal(t.draft,bytes.toString());
+  await t.line('.CANCEL');
+  assert.equal(await t.line('LIST IMP918S'),bytes.toString());
+});
+
+test('editor fills seven segments and can shrink and grow across every source boundary',async()=>{
+  const t=new Terminal('[]'),d=t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  await t.line('NEW FULL');
+  await assert.rejects(t.line('A'.repeat(458747)),/458,747/);
+  await t.line('A'.repeat(458746));
+  await t.line('.END');
+  assert.equal((await t.line('LIST FULL')).length,458747);
+  for(const count of [1,3,4,5,6,7,2,1]){
+    const size=count*65536-5;
+    const text='X'.repeat(size-1)+'Z';
+    d.saveSource('FULL',text);
+    assert.equal(await t.line('LIST FULL'),text);
+    assert.ok((await t.line('FILES')).endsWith(' '+count*16+' pages'));
+  }
+});
+
+test('large source folding preserves literals and accepts a directive after a segment boundary',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const text='%BEGIN\n'+'! PADDING\n'.repeat(6700)+"%printtext 'MiXeD'\n%ENDOFPROGRAM\n";
+  t.director.saveSource('BIG',text);
+  assert.match(await t.line('IMP BIG,OBJ'),/STATEMENTS COMPILED/);
+  assert.equal(await t.line('RUN OBJ'),'MiXeD');
+  t.director.saveSource('BIG',text.slice(0,-14));
+  await assert.rejects(t.line('IMP BIG,OBJ'),/Missing/);
+});
+
+test('partial allocation of a seven-slot source rolls back every reservation',()=>{
+  const d=new Director();
+  d.saveSource('OLD','Original');
+  for(let i=0;i<74;i++) d.write('S'+i,'S');
+  assert.throws(()=>d.saveSource('OLD','A'.repeat(395243)),/index full/);
+  assert.equal(d.read('OLD'),'SOriginal');
+  for(let i=74;i<79;i++) d.write('S'+i,'S');
   assert.equal(d.files().length,80);
 });

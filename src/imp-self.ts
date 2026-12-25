@@ -129,14 +129,15 @@ function prepareCompiler(
 
 // Prepare and read the same virtual image used by the flat loader. The
 // scheduler runs the instructions and writes dirty frames back before readout.
-export function compilerTask(source?: string | Uint8Array, stored = false) {
+export function compilerTask(source?: string | Uint8Array, stored = false, large = false) {
   const rebuild = source instanceof Uint8Array;
-  const size = rebuild ? 2000000 : 131072;
+  const extended = large || rebuild;
+  const size = extended ? 2000000 : 131072;
   const { cpu, v } = prepareCompiler(
     typeof source === 'string' ? sourceBytes(source) : source,
     stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler,
     size,
-    rebuild ? 0x81007e : 0x81007c,
+    extended ? 0x81007e : 0x81007c,
   );
   if (source === undefined) {
     cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
@@ -183,12 +184,13 @@ DONE ST 3,3400
   return {
     memory: cpu.memory,
     rebuild,
+    extended,
     finish(steps: number, exitPC: number) {
       const result = readObject(
         { memory: cpu.memory, steps, done: exitPC === 40 },
         v,
         size,
-        rebuild ? 200000000 : 5000000,
+        extended ? 200000000 : 5000000,
       );
       if (rebuild) verifyImage(result);
       return result;

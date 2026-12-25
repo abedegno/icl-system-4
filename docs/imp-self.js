@@ -1,4 +1,4 @@
-import { compilerExit } from './compiler-port.js?v=289e71431e7f';
+import { compilerExit } from './compiler-port.js?v=27246044a286';
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=3b386a03a23d';
 import { Machine } from './machine.js?v=2dbe9982abd0';
 import { image } from './imp-self-image.js?v=b28553dd7417';
@@ -91,10 +91,11 @@ function prepareCompiler(bytes, compiler, listingSize, options) {
 }
 // Prepare and read the same virtual image used by the flat loader. The
 // scheduler runs the instructions and writes dirty frames back before readout.
-export function compilerTask(source, stored = false) {
+export function compilerTask(source, stored = false, large = false) {
     const rebuild = source instanceof Uint8Array;
-    const size = rebuild ? 2000000 : 131072;
-    const { cpu, v } = prepareCompiler(typeof source === 'string' ? sourceBytes(source) : source, stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler, size, rebuild ? 0x81007e : 0x81007c);
+    const extended = large || rebuild;
+    const size = extended ? 2000000 : 131072;
+    const { cpu, v } = prepareCompiler(typeof source === 'string' ? sourceBytes(source) : source, stored ? { sections: Array.from({ length: 5 }, () => new Uint8Array()), links: [] } : compiler, size, extended ? 0x81007e : 0x81007c);
     if (source === undefined) {
         cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
         cpu.memory.set(compilerExit.bytes.subarray(3500), 3500);
@@ -141,8 +142,9 @@ DONE ST 3,3400
     return {
         memory: cpu.memory,
         rebuild,
+        extended,
         finish(steps, exitPC) {
-            const result = readObject({ memory: cpu.memory, steps, done: exitPC === 40 }, v, size, rebuild ? 200000000 : 5000000);
+            const result = readObject({ memory: cpu.memory, steps, done: exitPC === 40 }, v, size, extended ? 200000000 : 5000000);
             if (rebuild)
                 verifyImage(result);
             return result;

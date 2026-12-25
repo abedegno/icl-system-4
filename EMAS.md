@@ -245,7 +245,7 @@ The [interpreter](src/bci.ts) imports ten routines from a [separately compiled I
 | LOADOBJ | 169, 170 | Read an object supplying external routines for the linker. |
 | RENAME and DESTROY | 164 and 163 respectively | Check the service result and report the change or error. |
 
-SAVE handles the editor’s `.END` and the return from a successful compilation. The host stages the text at X12000. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
+SAVE handles the editor’s `.END` and the return from a successful compilation. The host stages the text in segments 39–45. The IMP routine calls MOVETEXT at decimal 848 to copy it into the connection window in blocks of up to 256 bytes. The editor, cancellation and browser persistence remain in TypeScript. The browser only records a change after the IMP routine signals success.
 
 The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/director.ts) saves the general registers and enters the usual floating-point register service path. On return it restores the registers and branches through R15. A flag tells the interpreter’s exit code that the final request has already run. The command reply contains a status, a text address, a byte length and a change flag.
 
@@ -293,15 +293,23 @@ The [service call diagram, Z3.1](https://www.gtoal.com/history.dcs.ed.ac.uk/arch
 | Documented service | Reconstructed operation |
 | --- | --- |
 | [162 CREATE, 163 DESTROY, 164 RENAME](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=64) | Allocate or clear a directory entry. Check for duplicate names and reject removal or renaming of a connected file. |
-| [169 CONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) | Copy one file into segments 32–33 in unshared mode 2 for reading or 3 for reading and writing. |
+| [169 CONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) | Copy one file into the window starting at segment 32 in unshared mode 2 for reading or 3 for reading and writing. |
 | [170 DISCONNECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=68) | Copy changes back for mode 3 and release the connection. |
 | [173 GET FILE NAMES](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70) | Return a count and a list of 20-byte records containing names and page counts. |
 
-Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. Segments 48–127 hold the backing copies. A source file or program of up to 65,536 bytes occupies one slot. A larger program occupies two slots, up to 131,072 bytes including linkage. CREATE reserves the second slot before changing a file. Byte 9 marks the reserved slot and the halfword at offset 10 of the named entry points to it. The slots can be anywhere in the volume. CONNECT copies them into consecutive segments. DISCONNECT writes both back on an update. Replacing the file with a smaller one or destroying it releases the extra slot. This model omits shared access, ownership transfer, arbitrary page allocation and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
+Each of 80 slots holds 16 pages of 4 KiB. The index starts at hexadecimal 2000. Segments 48–127 hold the backing copies. Source files can use up to seven slots. The length word and type byte leave 458,747 bytes for the text, including the final newline. Program files can use two slots, up to 131,072 bytes including linkage.
+
+CREATE walks the existing chain and reserves any extra slots before attaching them. Byte 9 marks a reserved slot and the halfword at offset 10 points to the next entry. The halfword at offset 12 holds the requested page count until the write completes. If space runs out, RELEASE returns the provisional slots to the free pool. CONNECT copies the chain into consecutive segments starting at 32. A writing DISCONNECT commits the requested number of segments and releases any surplus. DESTROY releases the whole chain.
+
+This model omits shared access, ownership transfer, arbitrary page allocation and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
 
 ### Compiling a saved file
 
-The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into segment 32. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input in segment 38. The first transfer carries the source file with its 24-byte header. The other two depend on the volume.
+The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into the window at segments 32–38. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input starting in segment 39. The input can extend into the beginning of segment 46, which PACKOBJ reuses after the compiler returns. The source connection can also overwrite the loader workspace. The command finishes staging the input before reading the compiler object or decoding its links.
+
+For listings longer than 16,000 bytes ending in a complete upper-case end directive, MOVETEXT uses the System 4 TRT instruction to check for lower-case characters while copying blocks. A match sends the listing through the ordinary quote-aware loop. Large inputs use the longer listing buffer and instruction allowance. The terminal runs with 48 pageable frames and a 2,048-instruction quantum.
+
+The first transfer carries the source file with its 24-byte header. The other two depend on the volume.
 
 New volumes start with a copy of the self-compiled IMP 9/18 image saved through PACKOBJ. The IMP command looks up `IMP918` in the directory returned by service 173. If present, the command connects and disconnects this file, then calls UNPACK and [PREPCODE](src/compiler-port.ts). PREPCODE relocates the copy in the connection window, resolves the five runtime names and sets COMREG(27) and COMREG(46). P2 transfers 109,264 bytes of code and shared symbols to address 2,000,000 and 3,264 bytes of globals, private symbols, padding and COMREG to address 24,576. The child starts with MINPERM and an empty compiler area. The file on the volume retains its original relocations.
 
@@ -356,7 +364,11 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 `npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 92 evictions and 128 page faults. All five compiler sections and 87 link records matched.
 
-The verification then saves that build as `IMP918`, reads back its sections and checks that IMP selected the stored compiler. The new compiler compiles a three-statement program. RUN loads the resulting file and the test checks its output against `Rebuilt IMP`. The host still reads the 9,420-line compiler source and installs the build on the volume.
+The verification then saves that build as `IMP918`, reads back its sections and checks that IMP selected the stored compiler. The new compiler compiles a three-statement program. RUN loads the resulting file and the test checks its output against `Rebuilt IMP`. That test supplies the source and installs the compiler from the host.
+
+[`npm run verify:terminal-build`](verify-terminal-build.mjs) exercises the terminal path. The browser or test harness checks the source digest and imports the archive once. The 112-page IMP918S file retains the trailing fragments after the first end-of-program directive on line 9,420. After a volume reload, the command `IMP IMP918S,NEWIMP` reads both the source and the compiler from the volume. P2 transfers the input and relocated image, the child compiles 9,024 statements and the waiting IMP command saves NEWIMP. The test compares the full 113,648-byte files. It renames the compilers, reloads again and checks that the new IMP918 can compile SUM and produce an executable that prints `Sum of squares = 385`.
+
+The host still boots the interpreter and MINPERM, emulates the hardware and persists the volume. The allocation policy, source import and compiler launch conventions are reconstructions.
 
 A shorter regression uses five frames and a four-page drum. It checks that the terminal executes no instructions while parked, observes the P1 Director entry and return, and verifies that the compiler makes progress during file operations. A second regression gives the terminal one instruction per slice.
 

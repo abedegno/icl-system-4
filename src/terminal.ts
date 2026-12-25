@@ -1,7 +1,7 @@
-import { Director, simple } from './director.js';
+import { Director, simple, sourceLimit } from './director.js';
 import { TimeShare, outcomes, type Process } from './timeshare.js';
 import { unpack, type ImpObject } from './imp-object.js';
-import { compilerSeed } from './imp-self.js';
+import { compilerSeed, checkCompilerSource } from './imp-self.js';
 import { images } from './imp-images.js';
 
 export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
@@ -28,11 +28,12 @@ function decodeLegacy(raw: string): ImpObject {
   };
 }
 export class Terminal {
-  readonly system = new TimeShare(512, 24, 64);
+  readonly system = new TimeShare(2048, 48, 64);
   readonly director = new Director(this.system);
   phase: 'name' | 'password' | 'command' | 'edit' = 'name';
   private editing = '';
   private lines: string[] = [];
+  private entered = 0;
   private login = '';
   active?: Process;
   last?: Process;
@@ -63,6 +64,16 @@ export class Terminal {
       else this.director.restoreObject(name, unpack(value.slice(1)));
     }
     if (volume === undefined) this.director.saveObject('IMP918', compilerSeed());
+  }
+  async importCompilerSource(bytes: Uint8Array) {
+    const source = new Uint8Array(bytes);
+    await checkCompilerSource(source);
+    if (this.phase !== 'command' || this.active)
+      throw Error('Log in and wait for the command prompt');
+    if (this.director.files().includes('IMP918S')) throw Error('IMP918S already exists');
+    const result = this.director.saveSource('IMP918S', new TextDecoder().decode(source));
+    this.revision++;
+    return result;
   }
   snapshot() {
     return JSON.stringify(
@@ -121,9 +132,10 @@ export class Terminal {
     }
     if (this.phase === 'edit') {
       if (cmd !== '.END' && cmd !== '.CANCEL') {
-        if (this.lines.join('\n').length + line.length + 2 > 16000 || /[^\t -~]/.test(line))
-          throw Error('Use up to 16,000 ASCII characters');
+        if (this.entered + line.length + 1 > sourceLimit || /[^\t -~]/.test(line))
+          throw Error('Use up to 458,747 ASCII characters');
         this.lines.push(line);
+        this.entered += line.length + 1;
         return '';
       }
       const result =
@@ -132,6 +144,7 @@ export class Terminal {
           : 'Edit cancelled';
       if (cmd === '.END') this.revision++;
       this.lines = [];
+      this.entered = 0;
       this.draft = this.editing = '';
       this.phase = 'command';
       return result;

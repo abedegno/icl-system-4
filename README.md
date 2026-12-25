@@ -43,7 +43,27 @@ The [file commands](src/file-commands.ts) are external IMP routines linked to th
 
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
-Run `npm run verify:terminal` locally to exercise file services while IMP 9/18 rebuilds itself. The test saves the newly built compiler as `IMP918` and uses it to compile a second program. Running that program prints `Rebuilt IMP`. The self-build reads the full compiler source from the repository. The terminal editor still accepts up to 16,000 characters.
+### Rebuild the compiler at the terminal
+
+Log in, expand **Rebuild IMP from source** and select **Load IMP918S**. This checks and saves the 395,243-byte [archived source](docs/imp918s.txt). The source needs seven free segments and the new compiler needs two. On a fresh volume, enter
+
+```text
+FILES
+IMP IMP918S,NEWIMP
+```
+
+Allow a few minutes. IMP reports 9,024 statements and 112,048 object bytes. The saved program file includes the linkage records and occupies 113,648 bytes. To try it, keep the original compiler under a different name and put the new one in its place.
+
+```text
+RENAME IMP918,OLDIMP
+RENAME NEWIMP,IMP918
+IMP SUM,SUMOBJ
+RUN SUMOBJ
+```
+
+The last command prints `Sum of squares = 385`. Check `FILES` first on an existing volume. Use fresh output names to keep previous work. Skip the first rename if there is no `IMP918`.
+
+Run `npm run verify:terminal-build` to repeat the experiment locally. It reloads the saved source before compiling, compares every byte of both program files, then reloads the volume again to test the new compiler. [Implementation and verification notes](EMAS.md#verifying-the-shared-machine).
 
 ## Make your own terminal command
 

@@ -1,4 +1,4 @@
-import { Store } from './store.js?v=36a061b5a4d9';
+import { Store } from './store.js?v=eae08d4bb914';
 // Small System/360-compatible instruction interpreter.
 // 4 KiB by default. No privileged operations, interrupts or I/O.
 const op = { LR: 0x18, AR: 0x1a, SR: 0x1b, DR: 0x1d, LA: 0x41, STC: 0x42, IC: 0x43, BCT: 0x46 };
@@ -126,6 +126,7 @@ export class Machine {
     // Operator reset leaves core and general register contents intact.
     resetForLoad() {
         this.startDevice = undefined;
+        this.testDevice = undefined;
         this.store.resetChannels();
         this.pc = this.cc = this.mask = 0;
         this.steps = 0;
@@ -321,6 +322,7 @@ export class Machine {
         this.cc = this.regs[a] !== n ? 3 : n === 0 ? 0 : n < 0 ? 1 : 2;
     }
     // Only an attached supervisor harness can initiate peripheral operations.
+    testDevice;
     startDevice;
     step() {
         if (this.done)
@@ -348,6 +350,11 @@ export class Machine {
             if (code >= 0x91 && code <= 0x97 && addr >= m.length)
                 throw Error('Unmapped byte');
             switch (code) {
+                case 0x9d: // TDV
+                    if (!this.testDevice)
+                        throw Error('Test Device requires supervisor I/O');
+                    this.cc = this.testDevice(addr & 0xfff);
+                    break;
                 case 0x9c: // SDV
                     if (!this.startDevice)
                         throw Error('Start Device requires supervisor I/O');

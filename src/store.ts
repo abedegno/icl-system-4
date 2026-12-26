@@ -174,7 +174,7 @@ export class Store {
         break;
       }
       if (op.direction === 'in') {
-        if (!(op.ipl && at < 24) && !this.allow(at, op.key ?? 0, true)) {
+        if (!(op.ipl && at < this.reservedEnd) && !this.allow(at, op.key ?? 0, true)) {
           op.error |= at < this.reservedEnd ? check.program : check.protection;
           break;
         }

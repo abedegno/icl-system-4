@@ -63,10 +63,11 @@ const formats = {
         BC: 0x47,
         N: 0x54,
     },
-    5: { BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
+    5: { BNE: 7, BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
     6: {
         PC: 0x82,
         SDV: 0x9c,
+        TDV: 0x9d,
         IDL: 0x80,
         NI: 0x94,
         TM: 0x91,
@@ -128,7 +129,10 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
     const symbols = new Map(), literals = new Map();
     const bases = new Map();
     const data = [];
-    let ended = false;
+    let ended = false, origin = 0;
+    const absolute = new Set();
+    const commands = [];
+    const noOps = [];
     function align(n) {
         pc = Math.ceil(pc / n) * n;
     }
@@ -138,7 +142,7 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
         for (const [key, pos] of literals) {
             if (pos !== -1)
                 continue;
-            const size = key[1] === 'F' ? 4 : 2;
+            const size = key[1] === 'X' ? (key.length - 4) / 2 : key[1] === 'F' ? 4 : 2;
             align(size);
             literals.set(key, pc);
             data.push({ at: pc, line: 0, size, count: 1, type: key[1], body: key.slice(3, -1) });
@@ -147,18 +151,37 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
     }
     const rows = [];
     let pc = 0;
-    function value(expr, at) {
-        const diff = /^([A-Z][A-Z0-9]*)-([A-Z][A-Z0-9]*)$/.exec(expr);
-        if (diff)
-            return value(diff[1], at) - value(diff[2], at);
-        const match = /^(\*|[A-Z][A-Z0-9]*|\d+)([+-]\d+)?$/.exec(expr);
-        if (!match)
+    // Offsets are relative to START. Only emitted addresses include the origin.
+    function expression(expr, at) {
+        if (!/^(?:[A-Z][A-Z0-9]*|\*|\d+|X'[A-F0-9]+')(?:[+-](?:[A-Z][A-Z0-9]*|\*|\d+))*$/.test(expr))
             throw Error('Invalid expression ' + expr);
-        const [, term, delta] = match;
-        const n = term === '*' ? at : /^\d+$/.test(term) ? Number(term) : symbols.get(term);
-        if (n === undefined)
-            throw Error('Unknown symbol ' + term);
-        return n + Number(delta ?? 0);
+        let n = 0, relative = 0, sign = 1;
+        for (const t of expr.split(/([+-])/)) {
+            if (t === '+' || t === '-') {
+                sign = t === '+' ? 1 : -1;
+                continue;
+            }
+            const v = t === '*'
+                ? at
+                : /^\d+$/.test(t)
+                    ? Number(t)
+                    : t.startsWith("X'")
+                        ? parseInt(t.slice(2, -1), 16)
+                        : symbols.get(t);
+            if (v === undefined)
+                throw Error('Unknown symbol ' + t);
+            if (t === '*' || (symbols.has(t) && !absolute.has(t)))
+                relative += sign;
+            n += sign * v;
+        }
+        return { n, relative };
+    }
+    function value(expr, at) {
+        return expression(expr, at).n;
+    }
+    function relocated(expr, at) {
+        const { n, relative } = expression(expr, at);
+        return n + relative * origin;
     }
     function onLine(line, fn) {
         try {
@@ -178,12 +201,37 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
             throw Error('Duplicate symbol ' + label);
         if (name === 'TITLE' || name === 'EJECT')
             return;
-        if (name === 'START' && !pc && !operand) {
+        if (name === 'START' && !pc) {
+            if (operand)
+                origin = range(value(operand, pc), 0xffffff);
             if (label)
                 symbols.set(label, pc);
             return;
         }
+        if (name === 'CCW') {
+            align(8);
+            if (label)
+                symbols.set(label, pc);
+            const args = operand.split(',');
+            if (args.length !== 4)
+                throw Error('Expected four CCW fields');
+            commands.push({ at: pc, line: i + 1, args });
+            pc += 8;
+            return;
+        }
+        if (name === 'CNOP') {
+            if (operand !== '0,8')
+                throw Error('Expected CNOP 0,8');
+            align(2);
+            while (pc % 8) {
+                noOps.push(pc);
+                pc += 2;
+            }
+            return;
+        }
         if (name === 'END') {
+            if (label)
+                symbols.set(label, pc);
             ended = true;
             return;
         }
@@ -237,11 +285,15 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
         if (op.format === 17) {
             if (!label)
                 throw Error('EQU requires a name');
+            if (!expression(operand, pc).relative)
+                absolute.add(label);
             return;
         }
         const args = operand.split(/,(?![^()]*\))/);
+        if (op.format === 6 && args.length === 1)
+            args.push('0');
         for (const arg of args)
-            if (/^=[FH]'-?\d+'$/.test(arg) && !literals.has(arg))
+            if (/^=(?:[FH]'-?\d+'|X'[0-9A-F]{8}')$/.test(arg) && !literals.has(arg))
                 literals.set(arg, -1);
         rows.push({ bases: new Map(bases), pc, line: i + 1, op, args });
         pc += op.format <= 1 ? 2 : op.format === 7 || op.format === 8 ? 6 : 4;
@@ -250,12 +302,19 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
     pool();
     const bytes = new Uint8Array(range(pc, imageLimit));
     const view = new DataView(bytes.buffer);
+    for (const at of noOps)
+        bytes[at] = 7;
+    for (const { at, line, args: [op, to, flags, len], } of commands)
+        onLine(line, () => {
+            view.setUint32(at, (range(value(op, at), 255) << 24) | range(relocated(to, at), 0xffffff));
+            view.setUint32(at + 4, (range(value(flags, at), 255) << 24) | range(value(len, at), 65535));
+        });
     for (const { at, line, size, count, type, body } of data)
         onLine(line, () => {
             for (let j = 0; j < count; j++) {
                 const pos = at + j * size;
                 if (type === 'A')
-                    view.setInt32(pos, value(body, pos));
+                    view.setInt32(pos, relocated(body, pos));
                 else if (type === 'X') {
                     if (!/^([0-9A-F]{2})+$/.test(body))
                         throw Error('Invalid hex');
@@ -302,7 +361,7 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
                     throw Error('Invalid address ' + s);
                 const explicit = y ?? (kind === 'DB' ? x : undefined);
                 let base = explicit ? reg(explicit) : 0, d = target;
-                if (!explicit && active.size && !/^\d+$/.test(term)) {
+                if (!explicit && active.size && (literals.has(term) || expression(term, at).relative)) {
                     d = 4096;
                     for (const [r, symbol] of active) {
                         const delta = target - value(symbol, at);
@@ -354,7 +413,7 @@ export function assemble(source, operations = defaults, imageLimit = 4096) {
                     throw Error('Unsupported format');
             }
         });
-    return { bytes, codeEnd, symbols, literals, instructions: rows.map((r) => r.pc) };
+    return { bytes, origin, codeEnd, symbols, literals, instructions: rows.map((r) => r.pc) };
 }
 // Reverse the assembler's machine formats for the instruction trace.
 export function mnemonic(code) {

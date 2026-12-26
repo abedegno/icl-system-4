@@ -1,6 +1,6 @@
-import { ParityError } from './store.js?v=36a061b5a4d9';
-import { Paging, PageTurn, AddressError } from './paging.js?v=7f004a57dbed';
-import { Machine } from './machine.js?v=8ce014816720';
+import { ParityError } from './store.js?v=eae08d4bb914';
+import { Paging, PageTurn, AddressError } from './paging.js?v=551191824a37';
+import { Machine } from './machine.js?v=72ccbd984772';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = {
@@ -305,7 +305,7 @@ export class StateMachine extends Machine {
             throw Error('Invalid instruction address');
         const test = this.testPending;
         this.testPending = false;
-        if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0xd0, 0xd8].includes(op)) {
+        if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
             this.pc += length;
             this.steps++;
             this.request(flags.privileged);

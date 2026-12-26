@@ -1,6 +1,6 @@
-import { check } from './store.js?v=36a061b5a4d9';
-import { hex } from './machine.js?v=8ce014816720';
-import { assemble } from './usercode.js?v=3aef9db61412';
+import { check } from './store.js?v=eae08d4bb914';
+import { hex } from './machine.js?v=72ccbd984772';
+import { assemble } from './usercode.js?v=f4890f68e759';
 // PS 4.10.70 §§6.2, 6.4, 7.2. Input is the ordered data fields after
 // index on cylinder 0, head 0. No host file access or physical track parsing.
 export const caw = 72, csw = 88;

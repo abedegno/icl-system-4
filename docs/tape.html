@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Magnetic tape</title>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <script type="module" src="tape-panel.js?v=bf5930e7d765"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>Edinburgh · ERCC07</span>
+    <a href="https://github.com/abedegno/icl-system-4/blob/main/TAPE.md">Evidence ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>Magnetic <em>/</em> tape</h1>
+      <nav><a href="729.html">EMAS 729</a><a href="ipl.html">Disc IPL</a></nav>
+    </div>
+    <p>
+      Run two surviving System 4 programs. Each experiment starts with a fresh processor and a
+      separate tape. Neither listing has a confirmed EMAS release number.
+    </p>
+    <div class="grid">
+      <section class="deck">
+        <div class="rack">
+          <span>4/75 · Tape unit 210</span><span id="state" role="status">Assembling</span>
+        </div>
+        <pre id="paper" role="log"></pre>
+        <div class="controls">
+          <button data-run="old" disabled>Load 4,120</button>
+          <button data-run="new" disabled>Load 4,096</button>
+          <button data-run="dump768" disabled>Dump 768 KiB</button>
+          <button data-run="dump1024" disabled>Dump 1 MiB</button>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div class="right">
+        <section>
+          <h2>Load a Supervisor</h2>
+          <p>
+            <a href="magipls.txt">MAGIPLS</a> recognises two tape formats. The original Supervisor
+            is missing. A two-page test program takes its place and writes 75 to memory after entry
+            into P2.
+          </p>
+          <h2>Dump core</h2>
+          <p>
+            <a href="dumpsrce.txt">DUMPSRCE</a> preserves low core before loading itself backwards.
+            Compare the address interrupts at each memory size. The dump contains a test pattern.
+          </p>
+          <p><a href="dump-ipl.tap" download>Download the three IPL records</a></p>
+          <p><a id="download" hidden></a></p>
+          <details>
+            <summary>Channel commands</summary>
+            <p>
+              Address, operation, flags and buffer are hexadecimal. The count and tape gap are
+              decimal.
+            </p>
+            <pre id="trace">Run an experiment to see the channel commands.</pre>
+          </details>
+        </section>
+      </div>
+    </div>
+  </main>
+</html>

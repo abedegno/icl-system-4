@@ -299,7 +299,7 @@ export class StateMachine extends Machine {
       throw Error('Invalid instruction address');
     const test = this.testPending;
     this.testPending = false;
-    if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0xd0, 0xd8].includes(op)) {
+    if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
       this.pc += length;
       this.steps++;
       this.request(flags.privileged);

@@ -27,3 +27,4 @@ version('recovery.html');
 version('multi.html');
 version('control.html');
 version('729.html');
+version('tape.html');

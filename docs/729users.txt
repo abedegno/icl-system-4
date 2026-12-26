@@ -1,6 +1,7 @@
 ! Local terminal subsystem
 %begin
 %constinteger b=65536,in=65664,out=65792
+%integer i,x,fromfile
 %routine service(%integer s,a)
  integer(b)=(s<<16)!a
  integer(b+4)=(131<<16)!11
@@ -30,9 +31,45 @@ integer(b+64)=0
   say("PROCESS STARTED 24/08/72 12.00")
  %finish %else say("PROCESS RUNNING 24/08/72 12.00")
  %cycle
-  say(":")
+prompt:say(":")
   service(106,1)
   %exit %if string(in)="LOGOUT" %or string(in)="STOP"
+  %if string(in)="WORK" %start
+   x=0
+   %cycle i=1,1,60000
+    x=x+i
+   %repeat
+   say("WORK COMPLETE") %if x=1800030000
+   ->prompt
+  %finish
+  fromfile=0
+  fromfile=1 %if string(in)="IMP(NOTE,OBJECT)"
+  %if string(in)="IMP" %or fromfile=1 %start
+   integer(b+40)=7
+   *BAL_15,2400(12)
+   %if integer(b+44)#0 %then say("NO COMPILER") %else %start
+    %if fromfile=0 %start
+     say("IMP SOURCE:")
+     service(106,1)
+    %finish %else %start
+     integer(b+40)=1
+     *BAL_15,2400(12)
+     %if integer(b+44)#0 %start
+      say("ACCESS REFUSED")
+      ->prompt
+     %finish
+     string(in)=string(out)
+    %finish
+    %unless 0<byteinteger(in)<=80 %start
+     say("SOURCE LENGTH")
+     ->prompt
+    %finish
+    *SVC_253
+    %if integer(b+120)>0 %then say("OBJECT STORED") %else %c
+     say("COMPILATION FAILED")
+   %finish
+   ->prompt
+  %finish
   %if string(in)="READ" %then director(1) %else %start
    %if string(in)="WRITE" %start
     say("TEXT:")
@@ -42,7 +79,7 @@ integer(b+64)=0
     %if string(in)="SHARED" %then director(3) %else %start
      %if string(in)="DENIED" %then director(4) %else %start
       %if string(in)="JOB" %then integer(b+92)=1 %else %start
-       say("READ WRITE SHARED DENIED JOB LOGOUT STOP")
+       say("READ WRITE SHARED DENIED IMP JOB WORK LOGOUT STOP")
       %finish
      %finish
     %finish
@@ -51,6 +88,7 @@ integer(b+64)=0
  %repeat
  integer(b+56)=0
  integer(b+56)=1 %if string(in)="LOGOUT"
+ integer(b+104)=1 %if integer(b+56)=0
  service(50,2)
 %repeat
 %endofprogram

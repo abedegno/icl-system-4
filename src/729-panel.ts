@@ -3,6 +3,20 @@ const get = (id: string) => document.getElementById(id)!;
 const line = get('line') as HTMLInputElement;
 const enter = get('enter') as HTMLButtonElement;
 const paper = get('paper');
+const port = get('port') as HTMLSelectElement;
+const selected = () => (port.value === '2' ? 2 : 1);
+const logs = ['', '', ''];
+const passwords = [false, false, false];
+function display() {
+  paper.textContent = logs[selected()];
+  line.type = passwords[selected()] ? 'password' : 'text';
+  paper.scrollTop = paper.scrollHeight;
+}
+port.onchange = () => {
+  line.value = '';
+  display();
+  line.focus();
+};
 let machine: System729, disc: Uint8Array;
 function error(e: unknown) {
   get('state').textContent = 'Stopped';
@@ -11,21 +25,39 @@ function error(e: unknown) {
 }
 function send(...input: string[]) {
   try {
-    const lines = machine.run(...input);
-    paper.textContent += lines.map((l) => l + '\n').join('');
-    paper.scrollTop = paper.scrollHeight;
-    line.type = lines.at(-1) === 'PASSWORD:' ? 'password' : 'text';
+    const lines = machine.console(selected(), ...input);
+    collect(selected(), lines);
+    display();
     get('state').textContent = 'Waiting for input';
     get('metrics').textContent =
       machine.cpu.steps.toLocaleString('en-GB') +
       ' instructions · ' +
       machine.transfers.length +
-      ' page transfers';
+      ' disc · ' +
+      machine.drumTraffic.length +
+      ' drum transfers';
     get('printer').textContent = machine.printer.join('\n') || 'Idle';
     const v = new DataView(machine.cpu.memory.buffer);
+    get('resident').textContent = [1, 2]
+      .map(
+        (n) =>
+          'User ' +
+          n +
+          ' · category ' +
+          (v.getUint32(122880 + 64 * n) || '—') +
+          ' · ' +
+          v.getUint32(122916 + 64 * n) +
+          ' dispatches',
+      )
+      .join('  /  ');
     get('services').textContent = [
       '26 Slow device',
+      '29 Drum',
       '33 Replaceable disc',
+      '55 Core give',
+      '63 Core take',
+      '73 Active give',
+      '77 Active take',
       '38 Disc file',
       '50 CPU dispatch',
       '57 Supervisor call',
@@ -42,10 +74,26 @@ function send(...input: string[]) {
     error(e);
   }
 }
-function load() {
+function collect(n: number, lines: string[]) {
+  if (!lines.length) return;
+  logs[n] += lines.join('\n') + '\n';
+  passwords[n] = lines.at(-1) === 'PASSWORD:';
+}
+function load(crash = false) {
   try {
-    machine = new System729(disc);
-    paper.textContent = 'LOAD 120 · Press Enter to connect\n';
+    if (crash) {
+      const old = machine;
+      machine = old.crash();
+      get('dump').textContent =
+        'Tape closed · ' + old.tape.length + ' records · 768 KiB · fresh IPL';
+    } else {
+      machine = new System729(disc);
+      get('dump').textContent = '';
+    }
+    port.value = '1';
+    passwords.fill(false);
+    get('crash').removeAttribute('disabled');
+    logs.fill('LOAD 120 · Press Enter to connect\n');
     enter.disabled = line.disabled = false;
     line.value = '';
     send();
@@ -61,10 +109,27 @@ document.querySelector('form')!.onsubmit = (e) => {
     paper.textContent += 'Use printable ASCII\n';
     return;
   }
-  if (line.type !== 'password') paper.textContent += value + '\n';
+  if (line.type !== 'password') logs[selected()] += value + '\n';
   send(value);
 };
-get('load').onclick = load;
+get('load').onclick = () => load();
+get('crash').onclick = () => load(true);
+get('pair').onclick = () => {
+  load();
+  if (line.disabled) return;
+  try {
+    for (const n of [1, 2] as const) {
+      collect(n, machine.console(n, '', 'GUEST' + n, 'EMAS'));
+      logs[n] += 'WORK\n';
+    }
+    const second = machine.second.length;
+    collect(1, machine.exchange(1, { port: 1, line: 'WORK' }, { port: 2, line: 'WORK' }));
+    collect(2, machine.second.slice(second));
+    send();
+  } catch (e) {
+    error(e);
+  }
+};
 get('demo').onclick = () => {
   load();
   for (const value of [
@@ -80,7 +145,7 @@ get('demo').onclick = () => {
     'STOP',
   ]) {
     if (line.disabled) break;
-    if (line.type !== 'password') paper.textContent += value + '\n';
+    if (line.type !== 'password') logs[selected()] += value + '\n';
     send(value);
   }
 };
@@ -88,7 +153,7 @@ fetch('emas729.rdu', { cache: 'no-cache' })
   .then(async (response) => {
     if (!response.ok) throw Error('Disc unavailable');
     disc = new Uint8Array(await response.arrayBuffer());
-    for (const id of ['load', 'demo']) get(id).removeAttribute('disabled');
+    for (const id of ['load', 'demo', 'pair']) get(id).removeAttribute('disabled');
     get('state').textContent = 'Ready';
     paper.textContent = 'Select LOAD or Run example.';
   })

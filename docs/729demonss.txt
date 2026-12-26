@@ -1,6 +1,7 @@
 ! Single line DEMONS reconstruction. Terminal strings in segment 1.
 %begin
 %constinteger b=65536,in=65664,out=65792
+%integer u
 %routine service(%integer s,a)
  integer(b)=(s<<16)!a
  integer(b+4)=(130<<16)!10
@@ -15,23 +16,38 @@
 %end
 %cycle
  read
- say("EDINBURGH MULTI-ACCESS SYSTEM")
- %cycle
+ ->again %if integer(b+108)=1
+ u=integer(b+96)
+ %if integer(b+100)=0 %start
+  say("EDINBURGH MULTI-ACCESS SYSTEM")
   say("NAME:")
-  read
+  integer(b+100)=1
+  ->again
+ %finish
+ %if integer(b+100)=1 %start
   string(b+400)=string(in)
   say("PASSWORD:")
-  read
-  %exit %if string(b+400)=string(300592) %and string(in)="EMAS"
+  integer(b+100)=2
+  ->again
+ %finish
+ %unless string(b+400)=string(300576+16*u) %and string(in)="EMAS" %c
+  %start
   string(in)=""
   say("INVALID NAME/PASSWORD")
- %repeat
+  say("NAME:")
+  integer(b+100)=1
+  ->again
+ %finish
+ integer(b+100)=0
  string(in)=""
- integer(274496)=integer(274496)+1
- integer(b+60)=integer(274496)
+ u=270336+4096*u+64
+ integer(u)=integer(u)+1
+ integer(b+60)=integer(u)
  integer(b+40)=0
  service(97,1)
- %if integer(b+56)=0 %and integer(b+92)=1 %start
+again:integer(b+108)=0
+ %if integer(b+104)=1 %and integer(b+92)=1 %start
+  integer(b+104)=0
   integer(b+92)=0
   integer(b+40)=0
   service(97,3)
@@ -42,6 +58,7 @@
    say("SPOOLED")
   %finish %else say("SPOOL ERROR")
  %finish
- service(38,1)
+ service(38,1) %if integer(b+104)=1
+ integer(b+104)=0
 %repeat
 %endofprogram

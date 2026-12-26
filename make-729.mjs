@@ -1,9 +1,9 @@
+import { writeCategories } from './729-categories.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assemble } from './docs/usercode.js';
-import { compile918, compilerSeed } from './docs/imp-self.js';
+import { compile918, compilerTask } from './docs/imp-self.js';
 import { placeIMP } from './docs/resident.js';
-import { image } from './docs/imp-self-image.js';
-import { unpack } from './docs/imp-object.js';
+
 // Table 2 (hex bytes). Enforce the published budgets independently of
 // the local link addresses. Missing modules contribute no executable code.
 const sizes = {
@@ -51,6 +51,7 @@ CHAIN DC X'0500260040000018'
   24,
 );
 put(0x4000, source('control.uc'));
+put(0x4600, source('dump.uc'));
 function compile(name) {
   const obj = compile918(source(name + 's.txt'));
   const [code, gla, , shared, data] = obj.sections;
@@ -65,7 +66,20 @@ const gate = (address, name) => {
   memory.set(code.subarray(2300), address + 2300);
 };
 gate(0x9000, 'main');
-for (let seg = 1; seg <= 34; seg++) words.setUint32(0x1c000 + 4 * seg, 0x19000 + 64 * seg);
+writeCategories(words);
+for (const [name, code] of [
+  ['schedule', 0x20000],
+  ['storage', 0x10000],
+]) {
+  const obj = compile(name);
+  // Build the resident overlays separately from the P1 virtual image.
+  const temp = new Uint8Array(0x24000);
+  placeIMP(temp, obj, code);
+  const tail = assemble(source('dispatch.uc')).bytes;
+  temp.set(tail.subarray(2300), code + 12288 + 2300);
+  disk.set(temp.subarray(code, code + 16384), 280 + code - 0x4000);
+}
+for (let seg = 1; seg <= 191; seg++) words.setUint32(0x1c000 + 4 * seg, 0x19000 + 64 * seg);
 words.setUint32(0x19040, 0x80000038);
 const data = (site) => disk.subarray(offset + site * page, offset + (site + 1) * page);
 let slots = 0;
@@ -82,13 +96,13 @@ function map(addr, site, proc = -1, writable = false) {
   if (proc < 1) words.setUint32(98304 + index, slot);
   if (addr === 0x20000) words.setUint32(98304 + 128 + proc * 4, slot);
   if (addr < 0x200000)
-    for (const n of [0, 1]) {
+    for (const n of [0, 1, 2]) {
       if (proc < 0 || proc === n) boot.setUint32(offset + (100 + n * 10) * page + index, site);
     }
   data(site).set(memory.subarray(addr, addr + page));
 }
 const registers = [
-  0x100000,
+  0x140000,
   0x600,
   0x319c4,
   ...Array(10).fill(0),
@@ -97,23 +111,24 @@ const registers = [
   0x31000,
   0x210000,
 ];
-registers.forEach((x, i) => words.setUint32(57600 + i * 4, x));
+registers.forEach((x, i) => words.setUint32(57728 + i * 4, x));
 placeIMP(memory, compile('director'), 0x30000, 0x24000, 0x25000, 0x31000);
-for (let proc = 0; proc <= 1; proc++) {
+for (let proc = 0; proc <= 2; proc++) {
   placeIMP(memory, compile(proc ? 'user' : 'demons'), 0x200000, 0x210000, 0x211000, 0x31000);
   for (const i of [0, 4, 5, 6]) map(0x20000 + i * page, 100 + proc * 10 + i, proc);
-  map(0x200000, 720 + proc * 3, proc);
-  map(0x210000, 721 + proc * 3, proc);
-  map(0x211000, 722 + proc * 3, proc);
+  if (proc < 2) map(0x200000, 720 + proc * 3, proc);
+  map(0x210000, proc === 2 ? 734 : 721 + proc * 3, proc);
+  map(0x211000, proc === 2 ? 735 : 722 + proc * 3, proc);
 }
 gate(0x31000, 'perm');
 map(0x30000, 726);
 map(0x31000, 727);
 map(0x42000, 2, -1, true);
 map(0x43000, 3, -1, true);
-map(0x48000, 120);
-map(0x49000, 121);
-for (const n of [0, 1]) boot.setUint32(offset + (100 + n * 10) * page + 3004, 2 + n);
+map(0x44000, 4, -1, true);
+map(0x48000, 130);
+map(0x49000, 131);
+for (const n of [0, 1, 2]) boot.setUint32(offset + (100 + n * 10) * page + 3004, 2 + n);
 const string = (addr, value) => {
   const bytes = Buffer.from(value);
   disk[addr] = bytes.length;
@@ -123,7 +138,7 @@ function index(uid, name, files) {
   const at = offset + uid * page;
   string(at, name);
   // Second bitmap page, after the cyclic allocation cursors.
-  string(offset + 121 * page + 1536 + uid * 16, name);
+  string(offset + 131 * page + 1536 + uid * 16, name);
   boot.setUint16(at + 10, 224);
   boot.setUint16(at + 12, 3200);
   for (let i = 3200; i < 4092; i += 4) boot.setUint16(at + i + 2, i + 4);
@@ -163,32 +178,55 @@ function index(uid, name, files) {
   string(at + 24, uid === 2 ? 'DEMONS' : 'COMMAND');
   string(at + 36, uid === 2 ? 'DEMDATA' : 'USERDATA');
 }
-const compiler = compilerSeed();
-const object = Buffer.concat([
-  Buffer.from(
-    JSON.stringify({ lengths: compiler.sections.map((x) => x.length), links: compiler.links }) +
-      '\n',
-  ),
-  ...compiler.sections,
-]);
-disk.set(object, offset + 740 * page);
-disk.set(unpack(image.perm), offset + 732 * page);
+// Prelink the surviving IMP 9/18 and terminal I/O gates offline.
+const linked = compilerTask().memory;
+const cv = new DataView(linked.buffer);
+cv.setUint32(27648 + 46 * 4, 3000000);
+cv.setUint32(27648 + 27 * 4, 0x81007c);
+linked.set(assemble(' LA 0,2\n SVC 2').bytes, 1750000 + 1500);
+for (const [n, p] of [0, 6, ...Array.from({ length: 27 }, (_, i) => 488 + i)].entries())
+  data(740 + n).set(linked.subarray(p * page, (p + 1) * page));
+for (const p of [427, 428]) data(732 + p - 427).set(linked.subarray(p * page, (p + 1) * page));
+const compilerRegs = [
+  0x140000,
+  0x400600,
+  2000000,
+  ...Array(10).fill(0),
+  2000000,
+  32768,
+  1750000,
+  24576,
+];
+compilerRegs.forEach((x, i) => words.setUint32(58000 + i * 4, x));
 index(2, 'SYSTEM', [
   ['DEMONS', 720],
   ['DEMDATA', 721, 2],
   ['COMMAND', 723, 1, 8],
   ['DIRECTOR', 726, 2],
   ['NOTICE', 728],
-  ['MINPERM', 732],
-  ['IMP918', 740, Math.ceil(object.length / page)],
+  ['MINPERM', 732, 2, 8],
+  ['IMP918', 740, 29, 8],
 ]);
 index(3, 'GUEST1', [
   ['USERDATA', 724, 2],
   ['NOTE', 729],
+  ['OBJECT', 737],
+  ['SS#LIST', 770],
 ]);
-for (const site of [728, 729, 730, 731]) backing(site, site !== 728);
+index(4, 'GUEST2', [
+  ['USERDATA', 734, 2],
+  ['NOTE', 736],
+  ['OBJECT', 738],
+  ['SS#LIST', 771],
+]);
+string(offset + 736 * page, 'EMPTY');
+for (const site of [728, 729, 730, 731, 736]) backing(site, site !== 728);
 string(offset + 728 * page, 'EDINBURGH');
 string(offset + 729 * page, 'EMPTY');
 disk.set(Buffer.from(JSON.stringify(sizes)), 0x20400);
-disk.set(memory.subarray(0x4000, 0x24000), 280);
+for (const [start, end] of [
+  [0x4000, 0x10000],
+  [0x14000, 0x20000],
+])
+  disk.set(memory.subarray(start, end), 280 + start - 0x4000);
 writeFileSync('docs/emas729.rdu', disk);

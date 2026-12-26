@@ -14,6 +14,8 @@ See the [search for the original Supervisor and Director](PRESERVATION.md) and t
 
 [Run the 1972 console](https://abedegno.github.io/icl-system-4/729.html). Select **LOAD**, press **Enter** and log in with `GUEST1` and `EMAS`. Try `LOGOUT` and log back in to rejoin the process. Select **Run example** to watch DEMONS start a background job and spool its output.
 
+Choose **Run two users** to see both consoles share the CPU. To compile from disc, use `WRITE` to save `%BEGIN;%INTEGER I;I=2+2;%ENDOFPROGRAM`, then enter `IMP(NOTE,OBJECT)`. **Dump and reload** writes a simulated core tape and starts again from the same disc.
+
 The [reconstruction notes](EMAS729.md) distinguish the August 1972 metering evidence from later descriptions and our own conventions. The earlier EMAP experiment runs separately.
 
 ## Fail and restart a System 4/75

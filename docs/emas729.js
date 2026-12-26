@@ -1,10 +1,46 @@
-import { StateMachine } from './states.js?v=4cb6e44dfc8b';
+import { flags, StateMachine } from './states.js?v=4cb6e44dfc8b';
 import { initialLoad, startChain, readChain } from './ipl.js?v=52b40eba7e08';
+// Rees describes two disc files, each with two 40,960-page quadrants.
+// Preserve packed sites for the test volume. Allocate other cylinders lazily.
+export class FileStore729 {
+    packed;
+    devices = [new Map(), new Map()];
+    constructor(packed) {
+        this.packed = packed;
+    }
+    page(device, quadrant, site) {
+        if (![0, 1].includes(device) ||
+            ![0, 1].includes(quadrant) ||
+            !Number.isInteger(site) ||
+            site < 0 ||
+            site >= 40960)
+            throw Error('Disc-file address');
+        const cylinder = 2 * Math.floor(site / 80) + quadrant;
+        const key = 80 * cylinder + (site % 80);
+        if (!device && !quadrant && site < 800) {
+            const offset = 0x21000 + site * 4096;
+            if (offset + 4096 > this.packed.length)
+                throw Error('Missing disc page ' + site);
+            return this.packed.subarray(offset, offset + 4096);
+        }
+        const pages = this.devices[device];
+        if (!pages.has(key))
+            pages.set(key, new Uint8Array(4096));
+        return pages.get(key);
+    }
+}
 // Local record container. No knowledge of the guest's service numbers,
 // commands, code addresses, page maps or process state is needed to run.
 export class System729 {
     disc;
     cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: -1 }, 0xc0000);
+    files;
+    tape = [];
+    tapeClosed = false;
+    drums = [new Uint8Array(2097152), new Uint8Array(2097152)];
+    drumTraffic = [];
+    second = [];
+    ports = [];
     output = [];
     printer = [];
     input = [];
@@ -13,6 +49,7 @@ export class System729 {
     view = new DataView(this.cpu.memory.buffer);
     constructor(disc) {
         this.disc = disc;
+        this.files = new FileStore729(disc);
         const cpu = this.cpu;
         const records = [
             disc.subarray(0, 24),
@@ -22,6 +59,8 @@ export class System729 {
         ];
         for (const event of initialLoad(cpu, records, 288))
             void event;
+        cpu.timer = 2272;
+        let dma;
         cpu.startDevice = (selector) => {
             if (selector === 288) {
                 const c = startChain(cpu);
@@ -31,20 +70,62 @@ export class System729 {
                     void event;
                 return 0;
             }
-            if (selector === 289 || selector === 290) {
+            if (selector === 297) {
+                const data = new Uint8Array(65536);
+                if (cpu.store.transfer({
+                    selector,
+                    address: this.view.getUint32(2352),
+                    data,
+                    direction: 'out',
+                }).error)
+                    return 3;
+                this.tape.push(data);
+                return 0;
+            }
+            if (selector === 299) {
+                this.tapeClosed = true;
+                return 0;
+            }
+            if (selector === 298) {
+                this.view.setUint32(2308, this.ports[0] ?? 0);
+                return 0;
+            }
+            if (selector === 296) {
+                if (!dma)
+                    return 3;
+                if (!dma.done)
+                    return 2;
+                const error = dma.error;
+                dma = undefined;
+                return error ? 3 : 0;
+            }
+            if ([289, 290, 294, 295, 300, 301].includes(selector)) {
+                if (dma)
+                    return 2;
                 const page = this.view.getUint32(2048);
-                const at = 0x21000 + page * 4096;
-                if (at + 4096 > disc.length)
+                const drum = selector === 294 || selector === 295;
+                const read = selector === 289 || selector === 294 || selector === 300;
+                const medium = drum
+                    ? this.drums[page % 2]
+                    : selector >= 300
+                        ? this.files.page(page >>> 17, (page >>> 16) & 1, page & 65535)
+                        : disc;
+                const at = drum ? (page >>> 1) * 4096 : selector >= 300 ? 0 : 0x21000 + page * 4096;
+                if (drum && page >= 1016)
+                    throw Error('Drum address');
+                if (at + 4096 > medium.length)
                     throw Error('Missing disc page ' + page);
-                this.transfers.push(selector === 289 ? page : -page);
-                return cpu.store.transfer({
+                if (drum)
+                    this.drumTraffic.push((read ? 1 : -1) * (page + 1));
+                else
+                    this.transfers.push(read ? page : -page);
+                dma = cpu.store.issue({
                     selector,
                     address: this.view.getUint32(2052),
-                    direction: selector === 289 ? 'in' : 'out',
-                    data: disc.subarray(at, at + 4096),
-                }).error
-                    ? 3
-                    : 0;
+                    direction: read ? 'in' : 'out',
+                    data: medium.subarray(at, at + 4096),
+                }, false);
+                return 0;
             }
             if (selector === 291) {
                 const line = this.input.shift();
@@ -52,13 +133,14 @@ export class System729 {
                     this.waiting = true;
                     return 2;
                 }
+                this.view.setUint32(2300, this.ports.shift() ?? 1);
                 const data = new Uint8Array(128);
                 const bytes = new TextEncoder().encode(line);
                 if (bytes.length > 80)
                     throw Error('Line too long');
                 data[0] = bytes.length;
                 data.set(bytes, 1);
-                return cpu.store.transfer({ selector, address: 0x38080, data, direction: 'in' }).error
+                return cpu.store.transfer({ selector, address: 0x37000, data, direction: 'in' }).error
                     ? 3
                     : 0;
             }
@@ -66,22 +148,47 @@ export class System729 {
                 const data = new Uint8Array(128);
                 if (cpu.store.transfer({ selector, address: 0x38100, data, direction: 'out' }).error)
                     return 3;
-                (selector === 292 ? this.output : this.printer).push(new TextDecoder().decode(data.slice(1, 1 + data[0])));
+                (selector === 292
+                    ? this.view.getUint32(2304) === 2
+                        ? this.second
+                        : this.output
+                    : this.printer).push(new TextDecoder().decode(data.slice(1, 1 + data[0])));
                 return 0;
             }
             return 3;
         };
     }
+    crash() {
+        if (!this.waiting || this.cpu.state !== 2 || this.tapeClosed)
+            throw Error('Expected an idle console');
+        this.cpu.request(flags.power);
+        for (let i = 0; i < 256 && !this.tapeClosed; i++)
+            this.cpu.step();
+        if (!this.tapeClosed || this.tape.length !== 12)
+            throw Error('Incomplete dump');
+        return new System729(this.disc);
+    }
     run(...lines) {
+        return this.console(1, ...lines);
+    }
+    console(port, ...lines) {
+        return this.exchange(port, ...lines.map((line) => ({ port, line })));
+    }
+    exchange(port, ...events) {
+        if (this.tapeClosed)
+            throw Error('Processor stopped after dump');
+        this.ports.push(...events.map((e) => e.port));
+        const lines = events.map((e) => e.line);
+        const output = port === 1 ? this.output : this.second;
         this.input.push(...lines);
         this.waiting = false;
-        const start = this.output.length;
-        for (let budget = 2000000; !this.waiting; budget--) {
+        const start = output.length;
+        for (let budget = 8000000; !this.waiting; budget--) {
             const pc = this.cpu.pc, state = this.cpu.state;
             this.cpu.step();
             if (!budget || (this.cpu.pc === pc && this.cpu.state === state))
                 throw Error('Stopped in P' + state + ' at ' + pc.toString(16));
         }
-        return this.output.slice(start);
+        return output.slice(start);
     }
 }

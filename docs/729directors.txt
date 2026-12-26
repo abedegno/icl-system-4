@@ -93,6 +93,7 @@ integer(b+44)=1
 %if op=0 %start
  ->done %unless string(system)=string(300576)
  ->done %unless string(user)=string(300592)
+ ->done %unless string(278528)=string(300608)
  %if integer(master+3004)=2 %start
   %cycle i=bitmap,4,bitmap+5184
    integer(i)=0
@@ -103,6 +104,7 @@ integer(b+44)=1
   integer(b+44)=0
   check(system)
   check(user)
+  check(278528)
   ->done %if integer(b+44)#0
  %finish
  integer(b+44)=1
@@ -119,7 +121,37 @@ integer(b+44)=1
  integer(b+44)=0
  ->done
 %finish
-base=user
+%if op=7 %start
+ string(b+500)="IMP918"
+ d=lookup(system,b+500,0)
+ ->done %if d=0
+ ->done %unless half(d+18)=29 %and byteinteger(d+10)&8#0
+ link=half(d+22)
+ ->done %unless 3200<=link<=4092
+ integer(b+112)=half(system+link)
+ link=half(system+link+2)
+ ->done %unless 3200<=link<=4092
+ ->done %unless half(system+link)=integer(b+112)+16
+ string(b+500)="MINPERM"
+ d=lookup(system,b+500,0)
+ ->done %if d=0
+ ->done %unless half(d+18)=2 %and byteinteger(d+10)&8#0
+ integer(b+116)=half(d+22)
+ base=262144+4096*integer(master+3004)
+ string(b+500)="OBJECT"
+ d=lookup(base,b+500,0)
+ ->done %if d=0
+ ->done %unless byteinteger(d+9)&1#0 %and half(d+18)=1
+ integer(b+124)=half(d+22)
+ string(b+500)="SS#LIST"
+ d=lookup(base,b+500,0)
+ ->done %if d=0
+ ->done %unless byteinteger(d+9)&1#0 %and half(d+18)=1
+ integer(b+600)=half(d+22)
+ integer(b+44)=0
+ ->done
+%finish
+base=user+4096*(integer(b+96)-1)
 mode=8
 mode=1 %if op=2 %or op=5
 string(b+500)="NOTE"
@@ -162,7 +194,7 @@ byteinteger(d+11)=mode
 byteinteger(d+12)=byteinteger(d+12)+1
 integer(master+2176)=half(d+22)
 %if op=2 %then string(file)=string(65664)
-%if op=5 %then string(file)="GUEST1 JOB COMPLETE"
+%if op=5 %then string(file)=string(base)." JOB COMPLETE"
 string(out)=string(file)
 byteinteger(d+12)=byteinteger(d+12)-1
 byteinteger(d+11)=0 %if byteinteger(d+12)=0

@@ -1,0 +1,129 @@
+! P2 core admission and CPU dispatch. Whitfield & Wight pp337,343-344.
+! Table at 126976, records at 122880. One local tick per P1 instruction.
+%begin
+%constinteger table=126976,records=122880,heads=124000
+%constinteger op=2260,pid=2264,next=2268,clock=2272
+%constinteger ratio=124040,available=124044,chosen=124048
+%integer p,r,h,t,i,j,n,reason,c,remain,defer
+%integerfn entry(%integer id)
+ %result=records+64*id
+%end
+%integerfn cat(%integer a)
+ %result=table+32*integer(a)
+%end
+%routine append(%integer queue,a)
+ %integer ptr
+ ptr=queue
+ ptr=integer(ptr)+4 %while integer(ptr)#0
+ integer(ptr)=a
+ integer(a+4)=0
+%end
+%integerfn pop(%integer queue)
+ %integer a
+ a=integer(queue)
+ integer(queue)=integer(a+4)
+ integer(a+4)=0
+ %result=a
+%end
+%routine admit(%integer a)
+ integer(a+8)=1
+ append(heads+4*integer(cat(a)),a)
+%end
+%routine unload(%integer a,why)
+ %integer d,x
+ d=cat(a)
+ integer(available)=integer(available)+integer(d+4)
+ x=integer(d+12+4*why)
+ ! Drop a size class only if the lower allocation actually fits.
+ %if why=2 %and integer(d+24)#0 %start
+  %if integer(a+24)<integer(table+32*integer(d+24)+4) %start
+   x=integer(d+24)
+  %finish
+ %finish
+ integer(a)=x
+ integer(a+8)=0
+ integer(a+28)=integer(a+28)+1
+%end
+defer=0
+p=integer(pid)
+r=entry(p)
+reason=integer(op)
+%if reason=1 %start
+ integer(available)=135 %if p=0
+ integer(r)=1
+ integer(r)=2 %if p=0
+ admit(r)
+%finish
+%if reason=2 %then unload(r,4)
+%if reason=3 %then admit(r)
+%if reason=4 %start
+ %if p>0 %and integer(2316)=0 %and integer(heads)=0 %start
+  *BAL_15,2500(12)
+  i=integer(2308)
+  %if i#0 %and i#p %and integer(2320+4*i)=1 %start
+   admit(entry(i))
+   integer(2348)=i
+  %finish
+ %finish
+ %if integer(r+24)>integer(cat(r)+4) %start
+  unload(r,1)
+  admit(r)
+ %finish %else %start
+  %if integer(r+12)<=0 %start
+   unload(r,2)
+   admit(r)
+  %finish %else %start
+   defer=1
+  %finish
+ %finish
+%finish
+%if reason=5 %start
+ n=integer(r+16)-integer(clock)
+ integer(r+16)=integer(clock)
+ integer(r+12)=integer(r+12)-n
+ integer(r+20)=integer(r+20)+n
+ integer(r+32)=integer(r+32)+n
+ ->done
+%finish
+%if reason=6 %start
+ integer(available)=integer(available)+integer(cat(r)+4)
+ integer(r+8)=0
+%finish
+! Hold the selected head if it cannot yet fit.
+%cycle
+ h=integer(chosen)
+ %if h=0 %start
+  %exit %if integer(heads+4)=0 %and integer(heads+8)=0 %and %c
+   integer(heads+12)=0 %and integer(heads+16)=0
+  %cycle
+   i=integer(ratio)
+   integer(ratio)=(i+1)&31
+   h=heads+4*byteinteger(table+512+i)
+   %exit %if integer(h)#0
+  %repeat
+  integer(chosen)=h
+ %finish
+ t=integer(h)
+ c=cat(t)
+ %exit %if integer(available)<=integer(c+4)
+ integer(chosen)=0
+ t=pop(h)
+ integer(available)=integer(available)-integer(c+4)
+ integer(t+8)=2
+ integer(t+12)=integer(c+8)
+ integer(t+32)=0
+ append(heads,t)
+%repeat
+append(heads,r) %if defer=1
+integer(next)=-1
+%if integer(heads)#0 %start
+ t=pop(heads)
+ integer(next)=(t-records)>>6
+ remain=integer(t+12)
+ remain=30000 %if remain>30000
+ integer(t+16)=remain
+ integer(clock)=remain
+ integer(t+36)=integer(t+36)+1
+%finish
+done:*BAL_15,2700(12)
+%endofprogram

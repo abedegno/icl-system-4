@@ -2,7 +2,7 @@
 %begin
 %constinteger heads=45056,pool=49152,request=2080
 %constinteger sites=98304,pt=102400,frames=229376
-%integer active
+%integer active,port,who,rec
 %integer first,tail,free,q,s,a,i,j,k,process,page,site,slot,master
 %routine copy(%integer x,y,n)
  %integer t
@@ -63,8 +63,10 @@
   k=64*i
   n=64
   n=192 %if i=32
-  copy(pt+k,69632+process*8192+k,n)
-  copy(69632+target*8192+k,pt+k,n)
+  j=0
+  j=64 %if i=32
+  copy(pt+k,118784+process*1024+j,n)
+  copy(118784+target*1024+j,pt+k,n)
  %repeat
  process=target
  integer(2140)=process
@@ -79,6 +81,45 @@
  %repeat
  fail(5)
 %end
+%routine sched(%integer op,id)
+ integer(2260)=op
+ integer(2264)=id
+ *BAL_15,2700(12)
+%end
+%routine store(%integer op,all)
+ integer(2264)=process
+ integer(2280)=op
+ integer(2284)=all
+ %if op<100 %then integer(40960+4*op)=integer(40960+4*op)+1
+ *BAL_15,2750(12)
+ *BAL_15,2580(12)
+%end
+%routine select(%integer id)
+    %if id#port %start
+     copy(frames,frames+1024*port,1024)
+     port=id
+     copy(frames+1024*port,frames,1024)
+    %finish
+    integer(2304)=port
+    integer(frames+96)=port
+%end
+%routine switch(%integer target,fresh,stop)
+ store(63,1)
+ %if stop=1 %start
+  store(77,1)
+  sched(6,process)
+ %finish %else sched(2,process)
+ %if integer(2268)>0 %start
+  change(integer(2268))
+  select(process)
+  %return
+ %finish
+ %if fresh=1 %then sched(1,target) %else sched(3,target)
+ fail(7) %unless integer(2268)=target
+ change(integer(2268))
+ store(73,0) %if fresh=1
+ store(55,0)
+%end
 free=pool
 %cycle i=pool,32,pool+6080
  integer(i)=i+32
@@ -86,12 +127,18 @@ free=pool
 first=0
 tail=0
 process=0
-active=0
+port=1
+integer(frames+96)=1
+integer(2304)=1
+sched(1,0)
+store(73,0)
+store(55,0)
 kick(50,0)
 %cycle
  %if first=0 %start
   *BAL_15,2300(12)
-  %if integer(2060)=59 %then kick(59,0) %else kick(57,0)
+  sched(5,process)
+  %if integer(2060)=50 %then kick(50,4) %else kick(integer(2060),0)
  %finish
  q=integer(first)
  s=integer(q)>>16
@@ -108,11 +155,43 @@ kick(50,0)
  free=q
  integer(40960+4*s)=integer(40960+4*s)+1
  integer(2136)=s
+ %if s=50 %and a=4 %start
+  rec=122880+64*process
+  i=126976+32*integer(rec)
+  %if integer(rec+32)>=integer(i+12) %then store(63,0)
+  sched(4,process)
+  %if integer(2268)#process %start
+   change(integer(2268))
+   select(process)
+   %if integer(2348)#0 %start
+    *BAL_15,2460(12)
+    copy(225280,frames+128,128)
+    store(55,0)
+    integer(2348)=0
+   %finish
+  %finish
+ %finish
  %if s=57 %start
-  kick(integer(request)>>16,integer(request)&65535)
+  %if integer(2312)&255=253 %start
+   store(100,0)
+   integer(2064)=58128
+   integer(2068)=58000
+   *BAL_15,2500(12)
+   ->again
+  %finish
+  %if integer(2312)&255=2 %and integer(2316)=1 %start
+   integer(2064)=58256
+   integer(2068)=58128
+   *BAL_15,2850(12)
+   store(102,0)
+  %finish %else kick(integer(request)>>16,integer(request)&65535)
  %finish
  %if s=59 %start
   page=integer(2056)>>12
+  %if page>=1024 %and integer(2316)=1 %start
+   store(101,0)
+   ->again
+  %finish
   fail(2) %unless 16<=page<560
   master=frames+4096*integer(sites+128+4*process)
   slot=integer(sites+4*page)
@@ -125,20 +204,38 @@ kick(50,0)
   %finish
   fail(3) %unless 0<slot<92
   site=integer(86016+4*slot)
-  %if site<=3 %or site>=728 %then kick(38,3) %else kick(33,1)
+  %if site<=4 %or site>=728 %then kick(38,3) %else kick(33,1)
  %finish
  %if s=33 %or (s=38 %and a=3) %start
   integer(2048)=integer(86016+4*slot)
   integer(2052)=frames+4096*slot
+  %if integer(87040+4*slot)=2 %start
+   store(55,0)
+  %finish
   %if integer(87040+4*slot)=0 %start
-   *BAL_15,2400(12)
+   %if s=33 %start
+    *BAL_15,2400(12)
+   %finish %else %start
+    *BAL_15,2900(12)
+   %finish
    integer(87040+4*slot)=1
   %finish
   integer(pt+4*page)=X'80000000'!((page&15)<<12)!(56+slot)
  %finish
  %if s=106 %start
+  s=0 %if a=1 %and process>0
   %if a=1 %start
-   *BAL_15,2460(12)
+   %if process>0 %start
+    integer(frames+108)=1
+    integer(2320+4*process)=1
+    switch(0,0,0)
+   %finish %else %start
+    *BAL_15,2460(12)
+    who=integer(2300)
+    select(who)
+    copy(225280,frames+128,128)
+    switch(port,0,0) %if integer(2320+4*port)=1
+   %finish
   %finish %else %start
    *BAL_15,2480(12)
   %finish
@@ -148,12 +245,13 @@ kick(50,0)
  %finish
  %if s=97 %or (s=50 %and a=2) %start
   %if process=0 %start
+   active=integer(2336+4*port)
    integer(frames+88)=active
    %if active=0 %start
-    copy(57600,57472,128)
+    copy(57728,57344+128*port,128)
     %if a=3 %then report(1,1) %else report(1,0)
    %finish
-   report(6,1) %unless a=3
+   report(6,port) %unless a=3
    %if active=0 %start
     take(131,2240)
     integer(frames+64)=integer(2240)&65535
@@ -164,22 +262,21 @@ kick(50,0)
     integer(frames+80)=integer(2240)&65535
     integer(frames+84)=integer(2252)
    %finish
+   switch(port,1-active,0)
+  %finish %else %start
+   integer(frames+108)=1
+   active=integer(frames+56)
+   integer(2336+4*port)=active
+   integer(2320+4*port)=0
+   switch(0,0,1-active)
   %finish
-  active=integer(frames+56) %if process=1
-  change(1-process)
   kick(50,0)
  %finish
  %if s=128 %then fail(4)
  %if s=38 %and a=1 %start
   integer(pt+2176)=0
   *BAL_15,2580(12)
-  %cycle slot=1,1,91
-   %if integer(87040+4*slot)#0 %and integer(88064+4*slot)#0 %start
-    integer(2048)=integer(86016+4*slot)
-    integer(2052)=frames+4096*slot
-    *BAL_15,2430(12)
-   %finish
-  %repeat
+  store(77,2)
  %finish
  %if s=106 %or s=26 %or (s=38 %and a=1) %start
   j=integer(request+4)
@@ -187,5 +284,5 @@ kick(50,0)
   kick(j>>16,j&65535)
   take(j>>16,request)
  %finish
-%repeat
+again:%repeat
 %endofprogram

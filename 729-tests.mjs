@@ -77,6 +77,9 @@ test('729 DEMONS starts a background job and spools a new file', () => {
   assert.equal(new DataView(m.disc.buffer).getUint16(d + 22), 730);
   assert.ok(m.transfers.includes(-730));
   assert.ok(new System729(m.disc).run(...login).includes(':'));
+  m.console(2, '', 'GUEST2', 'EMAS', 'JOB', 'STOP');
+  assert.deepEqual(m.printer, ['GUEST1 JOB COMPLETE', 'GUEST2 JOB COMPLETE']);
+  assert.equal(new DataView(m.disc.buffer).getUint16(descriptor(m.disc, 4, 'SPOOL') + 22), 731);
 });
 test('729 restart clears stale connections and recounts user pages', () => {
   const m = fresh();
@@ -86,7 +89,7 @@ test('729 restart clears stale connections and recounts user pages', () => {
   m.disc[site(3) + 19] = 99;
   m.run(...login, 'READ');
   assert.equal(m.disc[d + 11] + m.disc[d + 12], 0);
-  assert.equal(m.disc[site(3) + 19], 3);
+  assert.equal(m.disc[site(3) + 19], 5);
 });
 for (const damage of ['owner', 'overlap', 'extent', 'reserved']) {
   test('729 refuses damaged ' + damage + ' before login', () => {
@@ -109,7 +112,7 @@ test('729 name table, subsystem selection and permission cells come from disc', 
   const m = fresh();
   const bytes = Buffer.from(m.disc.buffer);
   bytes.write('GUEST2', site(3) + 1);
-  bytes.write('GUEST2', site(121) + 1536 + 3 * 16 + 1);
+  bytes.write('GUEST2', site(131) + 1536 + 3 * 16 + 1);
   const notice = descriptor(bytes, 2, 'NOTICE');
   bytes.writeUInt16BE(0x8004, site(2) + bytes.readUInt16BE(notice + 20));
   assert.deepEqual(m.run('', 'GUEST2', 'EMAS', 'SHARED').slice(-2), ['ACCESS REFUSED', ':']);
@@ -131,4 +134,110 @@ test('729 the archived compiler file has a linked multi-section extent', () => {
     cell = image.readUInt16BE(site(2) + cell + 2);
   }
   assert.equal(cell, 0);
+});
+
+test('729 published admission table, clock and private working sets', () => {
+  const m = fresh();
+  m.run();
+  assert.equal(word(m, 122880), 2);
+  const wheel = m.cpu.memory.slice(127488, 127520);
+  assert.deepEqual(
+    [1, 2, 3, 4].map((p) => wheel.filter((x) => x === p).length),
+    [21, 8, 2, 1],
+  );
+  assert.deepEqual(
+    Array.from({ length: 8 }, (_, i) => word(m, 127008 + 4 * i)),
+    [1, 44, 1000000, 125000, 14, 13, 9, 11],
+  );
+  m.run(...login);
+  assert.equal(word(m, 122944), 11);
+  assert.ok(m.drumTraffic.includes(-1) && m.drumTraffic.includes(1));
+  assert.ok(m.drums.every((d) => d.length === 2097152 && d.some((b) => b)));
+  const transfers = m.transfers.length;
+  m.run('WORK');
+  assert.equal(m.transfers.length, transfers);
+  assert.ok(word(m, 122944 + 20) >= 30000);
+  for (const n of [29, 55, 63, 73]) assert.ok(count(m, n) > 0);
+  m.run('STOP');
+  assert.ok(count(m, 77) > 0);
+});
+
+test('729 two console lines are interleaved by P2 clock dispatch', () => {
+  const m = fresh();
+  m.run(...login, 'WRITE', 'ALPHA');
+  m.console(2, '', 'GUEST2', 'EMAS', 'WRITE', 'BETA');
+  const participants = [];
+  const step = m.cpu.step.bind(m.cpu);
+  m.cpu.step = () => {
+    if (m.cpu.state === 1) {
+      const id = word(m, 2140);
+      if (participants.at(-1) !== id) participants.push(id);
+    }
+    step();
+  };
+  const output = m.exchange(1, { port: 1, line: 'WORK' }, { port: 2, line: 'WORK' });
+  assert.deepEqual(output, ['WORK COMPLETE', ':']);
+  assert.deepEqual(m.second.slice(-2), output);
+  assert.deepEqual(participants.filter(Boolean).slice(0, 4), [1, 2, 1, 2]);
+  assert.deepEqual(m.run('READ'), ['ALPHA', ':']);
+  assert.deepEqual(m.console(2, 'READ'), ['BETA', ':']);
+  assert.equal(m.transfers.filter((x) => x === 723).length, 1);
+  assert.equal(m.transfers.filter((x) => x === 726).length, 1);
+  assert.ok(m.transfers.includes(110) && m.transfers.includes(120));
+});
+
+test('729 sparse disc-file addresses keep both devices and spindle halves distinct', () => {
+  const m = fresh();
+  for (const unit of [0, 1])
+    for (const quadrant of [0, 1]) m.files.page(unit, quadrant, 40959)[0] = 2 * unit + quadrant;
+  for (const unit of [0, 1])
+    for (const quadrant of [0, 1])
+      assert.equal(m.files.page(unit, quadrant, 40959)[0], 2 * unit + quadrant);
+  assert.throws(() => m.files.page(0, 1, 40960), /address/);
+});
+
+test('729 compiler reads system files and produces the same object and links as flat IMP', async () => {
+  const { compileArchive } = await import('./docs/imp-self.js');
+  const m = fresh();
+  const source = '%BEGIN;%INTEGER I;I=2+2;%ENDOFPROGRAM';
+  assert.deepEqual(m.run(...login, 'WRITE', source, 'IMP(NOTE,OBJECT)').slice(-2), [
+    'OBJECT STORED',
+    ':',
+  ]);
+  for (const p of [740, 741, 742, 732, 733, -737, -770])
+    assert.ok(m.transfers.includes(p), String(p));
+  const obj = compileArchive(Buffer.from(source + '\n'));
+  const expected = Buffer.concat([...obj.sections, obj.linkRecords]);
+  const saved = m.disc.slice(site(737), site(738));
+  assert.deepEqual(Buffer.from(saved.slice(48, 48 + expected.length)), expected);
+  assert.match(Buffer.from(m.disc.slice(site(770), site(771))).toString(), /4 STATEMENTS COMPILED/);
+  assert.ok(m.run('IMP', '%BEGIN;WRONG;%ENDOFPROGRAM').includes('COMPILATION FAILED'));
+  assert.deepEqual(m.disc.slice(site(737), site(738)), saved);
+  assert.deepEqual(m.run('READ'), [source, ':']);
+});
+
+test('729 missing compiler permission prevents launching the compiler', () => {
+  const m = fresh();
+  m.disc[descriptor(m.disc, 2, 'IMP918') + 10] = 0;
+  assert.ok(m.run(...login, 'IMP').includes('NO COMPILER'));
+  assert.ok(!m.transfers.includes(740));
+});
+
+test('729 P4 dumps core, seals tape and resets users at fresh IPL', () => {
+  const m = fresh();
+  m.run(...login, 'WRITE', 'SAVED');
+  const next = m.crash();
+  assert.equal(m.cpu.state, 4);
+  assert.equal(m.tape.length, 12);
+  assert.ok(m.tapeClosed);
+  assert.deepEqual(m.tape[2], m.cpu.memory.slice(131072, 196608));
+  assert.throws(() => m.run('READ'), /stopped/);
+  assert.equal(next.cpu.pc, 0x2400);
+  assert.equal(word(next, 122944), 0);
+  assert.deepEqual(next.run(...login, 'READ').slice(-4), [
+    'PROCESS STARTED 24/08/72 12.00',
+    ':',
+    'SAVED',
+    ':',
+  ]);
 });

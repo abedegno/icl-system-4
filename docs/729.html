@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS 729 reconstruction</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="729-panel.js?v=edf1bc6007c5"></script>
+  <script type="module" src="729-panel.js?v=54ad14254db4"></script>
   <header>
     <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
@@ -23,12 +23,18 @@
       </nav>
     </div>
     <p>
-      A working reconstruction based on the metering printout of 24 August 1972 and later
-      Edinburgh reports. The original system image is still missing.
+      A working reconstruction based on the metering printout of 24 August 1972 and later Edinburgh
+      reports. The original system image is still missing.
     </p>
     <div class="grid">
       <section class="deck">
-        <div class="rack"><b>CONSOLE 01</b><span id="state" role="status">Reading disc</span></div>
+        <div class="rack">
+          <label for="port">Console</label>
+          <select id="port">
+            <option value="1">01 · GUEST1</option>
+            <option value="2">02 · GUEST2</option></select
+          ><span id="state" role="status">Reading disc</span>
+        </div>
         <pre id="paper" role="log" aria-label="Terminal output"></pre>
         <form class="entry">
           <label for="line">Line</label>
@@ -38,29 +44,38 @@
         <div class="controls">
           <button id="load" disabled>LOAD</button>
           <button id="demo" disabled>Run example</button>
+          <button id="pair" disabled>Run two users</button>
+          <button id="crash" disabled>Dump and reload</button>
         </div>
         <div id="metrics"></div>
+        <div id="resident"></div>
+        <p id="dump" role="status"></p>
       </section>
       <div class="right">
         <section>
           <h2>At the console</h2>
           <p>
-            Press <b>LOAD</b>, then <b>Enter</b> to start the login. Use only the demonstration name
-            <b>GUEST1</b> and password <b>EMAS</b>.
+            Press <b>LOAD</b> and then <b>Enter</b>. Use the name shown on the console selector and
+            the demonstration password <b>EMAS</b>. Switch consoles to log in a second user.
+          </p>
+          <p>Try <code>WRITE</code> and enter this one-line program in capitals.</p>
+          <pre>%BEGIN;%INTEGER I;I=2+2;%ENDOFPROGRAM</pre>
+          <p>
+            Type <code>IMP(NOTE,OBJECT)</code> to compile the note. Use <code>READ</code> to check
+            it after a dump and reload. Refreshing the page resets the disc.
           </p>
           <p>
-            Try <code>WRITE</code> followed by a line of text. Use <code>READ</code> after a reload.
-            The disc lasts until you refresh this page.
+            <b>Run two users</b> reloads the machine and queues two CPU jobs together.
+            <b>Run example</b> reloads, writes a sample note and spools a background job. These are
+            local demonstrations.
           </p>
-          <p>
-            <code>SHARED</code> reads a notice. <code>DENIED</code> requests write access.
-            <code>LOGOUT</code> detaches the console. Try <code>JOB</code> followed by
-            <code>STOP</code> for a background run.
-          </p>
-          <p>
-            These commands and the fixed clock are local to this experiment. Run example reloads the
-            machine and writes a sample note.
-          </p>
+          <details>
+            <summary>Other commands</summary>
+            <p>
+              <code>SHARED</code> reads a notice. <code>DENIED</code> requests write access.
+              <code>LOGOUT</code> detaches the console. <code>STOP</code> ends the process.
+            </p>
+          </details>
         </section>
         <section>
           <h2>Line printer</h2>

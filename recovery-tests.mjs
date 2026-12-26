@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRecovery, newVolume, Recovery } from './docs/recovery.js';
 const source = (name) => readFileSync(new URL('./docs/' + name + '.txt', import.meta.url), 'utf8');
-const code = buildRecovery(source('mains'), source('directors'));
+const code = buildRecovery(source('mains'), source('directors'), source('prioritys'));
 function run(image, options = {}, stop = 4) {
   const r = new Recovery(code, image, options);
   let stage;
@@ -37,23 +37,30 @@ test('EMAP MAIN wakes the receiver and separates CONFIRM 93 from both replies', 
   assert.equal(r.advance(), 1);
   assert.equal(r.word(56), 2);
   // INHIBIT removes the priority entry, retaining the queued WAKE.
-  assert.deepEqual(
-    [124, 128, 2304, 2316].map((p) => r.word(p)),
-    [0, 0, 92, 202],
-  );
+  const v = new DataView(r.system.cpu.memory.buffer, 0x40000);
+  const wake = 32768 + 16 * 92;
+  assert.equal(v.getUint8(wake + 13), 0);
+  assert.equal(v.getUint8(wake + 14), 0);
+  const slot = v.getInt32(wake);
+  assert.ok(slot > 0);
+  assert.equal(v.getInt32(40960 + 32 * (slot - 1) + 12), 202);
+  assert.equal(v.getInt32(38308), 3);
   assert.equal(r.disc.getInt32(8), 2);
   assert.equal(r.advance(), 2);
-  assert.deepEqual(
-    [124, 128, 2304, 2336, 2348].map((p) => r.word(p)),
-    [0, 1, 0, 92, 202],
-  );
+  assert.equal(v.getUint8(wake + 13), 1);
+  assert.equal(v.getInt32(wake), 0);
+  assert.equal(v.getInt32(38308), 2);
+  assert.ok(v.getInt32(48400));
+  assert.equal(v.getInt32(38240 + 12), 202);
   assert.equal(r.word(12288 + 12), 89);
   assert.equal(r.disc.getInt32(receiver + file), 0);
   assert.equal(r.advance(), 3);
   assert.equal(r.disc.getInt32(receiver + file), 89);
   assert.equal(r.word(24), 0);
   assert.equal(r.advance(), 4);
-  assert.equal(r.word(2348), 201);
+  assert.equal(v.getInt32(38240 + 12), 201);
+  assert.equal(v.getInt32(38308), 0);
+  assert.equal(v.getInt32(48400), 0);
   assert.deepEqual(r.writes, [1, 2, 1]);
   assert.deepEqual(
     r.system.jobs.map((j) => j.calls),

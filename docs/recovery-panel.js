@@ -1,4 +1,4 @@
-import { Recovery, buildRecovery, newVolume } from './recovery.js?v=e0dac9bcfae8';
+import { Recovery, buildRecovery, newVolume } from './recovery.js?v=fe2a0a8ce398';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const play = button('play'), cut = button('cut'), finish = button('finish');
@@ -51,7 +51,7 @@ function failed(e) {
 }
 function step() {
     if (!machine) {
-        const code = buildRecovery(sources[0], sources[1]);
+        const code = buildRecovery(sources[0], sources[1], sources[2]);
         machine = new Recovery(code, image);
         event('IMP 9/18', 'Compiled MAIN and Director. Started resident P2 MAIN and two paged processes.');
     }
@@ -124,7 +124,7 @@ async function init() {
         event('Power cut', 'All core and CPU state lost. Loaded the 16 KiB disc image.');
         text('hint', 'Restart on a new processor. Director will inspect the saved request list.');
     }
-    sources = await Promise.all(['mains', 'directors'].map(async (name) => {
+    sources = await Promise.all(['mains', 'directors', 'prioritys'].map(async (name) => {
         const response = await fetch(name + '.txt', { cache: 'no-store' });
         if (!response.ok)
             throw Error('Cannot read ' + name);

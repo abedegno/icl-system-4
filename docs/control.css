@@ -1,0 +1,85 @@
+main {
+  max-width: 1030px;
+  margin: auto;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+#reset {
+  margin-left: auto;
+}
+.results {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.results h2 {
+  font: normal 29px Georgia;
+  margin: 0 0 16px;
+}
+.results h3 {
+  margin-top: 24px;
+}
+pre,
+dl,
+ol {
+  font: 14px/1.65 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#paper {
+  padding: 16px;
+  background: #f4f4ec;
+  min-height: 115px;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+dt,
+dd {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+dd {
+  text-align: right;
+  margin: 0;
+}
+ol {
+  margin: 0;
+  padding-left: 36px;
+  max-height: 360px;
+  overflow: auto;
+}
+li::marker {
+  color: #64857b;
+}
+.note {
+  font-size: 14px;
+  line-height: 1.6;
+}
+summary {
+  cursor: pointer;
+}
+@media (max-width: 740px) {
+  .results {
+    grid-template-columns: 1fr;
+  }
+  .title,
+  .status {
+    flex-wrap: wrap;
+  }
+  .controls > * {
+    width: 100%;
+  }
+  .results h2 {
+    font-size: 24px;
+  }
+  header span {
+    display: none;
+  }
+}

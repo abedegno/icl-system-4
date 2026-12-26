@@ -97,8 +97,8 @@ export class Process {
 
 type Frame = { job: Process; page: number; last: number; history: number; dirty: boolean };
 export class TimeShare {
-  readonly cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, 0x40000);
-  private readonly view = new DataView(this.cpu.memory.buffer);
+  readonly cpu: StateMachine;
+  private readonly view: DataView;
   readonly jobs: Process[] = [];
   readonly capacity: number;
   get frames() {
@@ -126,7 +126,7 @@ export class TimeShare {
     readonly quantum = 32,
     capacity = 8,
     drumPages = 0,
-    { strobe = quantum, mask = 255 } = {},
+    { strobe = quantum, mask = 255, extraBank = false } = {},
   ) {
     if (
       !Number.isInteger(quantum) ||
@@ -146,6 +146,11 @@ export class TimeShare {
       mask > 0xffffffff
     )
       throw Error('Invalid strobe or mask');
+    this.cpu = new StateMachine(
+      { bytes: new Uint8Array(), codeEnd: k('EXIT') },
+      extraBank ? 0x50000 : 0x40000,
+    );
+    this.view = new DataView(this.cpu.memory.buffer);
     this.capacity = capacity;
     const { cpu, view } = this;
     // P3 TERMSVC occupies the gap between the two P2 code regions.

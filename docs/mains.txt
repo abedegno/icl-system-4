@@ -1,10 +1,10 @@
 ! Reconstruction from EMAP E2.2, E2.3, D5 and E11.2
 ! One shared page, two master records and two service queues.
 %begin
-%constinteger s=196608,a=200704,b=208896,tx=198144,table=198272
+%constinteger s=196608,a=200704,b=208896,tx=198144
 %constinteger inbox=198400,answer=198528,receipt=198656,reply=198784
-%integer n,i,p,q,taken,used
-%integerarray head,tail(201:202),link(1:4),pending(1:2)
+%constinteger cmd=300288,in=300352,out=300384
+%integer n,i,p,q
 %routine protect(%integer reason)
  integer(s+4)=reason
  %stop
@@ -49,91 +49,38 @@
  %finish
  integer(s+8)=1
 %end
-! Slot numbers are one-based. Removing a request keeps its slot live
-! until CONFIRM can put the same block on the source queue.
-! E2.2, E2.4, E2.7 and E2.8. Only one MAIN unit (WAKE)
-! and one outstanding kick in this two-process experiment.
-! s+124 is the priority list, s+128 the service wake flag.
-%routine inhibit
- integer(s+128)=0
- integer(s+124)=0
+! The linked P2 dispatcher owns all lists. The request and result
+! buffers are shared only by the two non-paged P2 routines.
+%routine dispatch(%integer action,id)
+ integer(cmd)=action
+ integer(cmd+4)=id
+ *BAL_15,2980(12)
+ protect(70+integer(cmd+12)) %if integer(cmd+12)#0
 %end
-%routine uninhibit
- integer(s+128)=1
- integer(s+124)=92 %if integer(s+2304)#0
+%routine send(%integer from)
+ move(from,in)
+ dispatch(1,0)
 %end
-%routine kick(%integer service)
- protect(64) %unless integer(s+2304)=0
- integer(s+2304)=92
- integer(s+2316)=service
- integer(s+124)=92 %if integer(s+128)=1
-%end
-%integerfn paramoff(%integer dest)
- %result=0 %if integer(s+2304)=0
- move(s+2304,dest)
- integer(s+2304)=0
- integer(s+124)=0
- %result=1
+%routine deliver(%integer service,dest,count,action)
+ %integer j
+ %cycle j=0,1,count-1
+  dispatch(action,service)
+  protect(50) %unless integer(cmd+8)=service
+  move(out,dest+32*j)
+ %repeat
 %end
 %routine priority
  %integer target
- protect(65) %unless integer(s+124)=92
- protect(66) %unless paramoff(s+2336)=1
- target=integer(s+2348)
+ dispatch(2,0)
+ protect(65) %unless integer(cmd+8)=92
+ target=integer(out+12)
  protect(67) %unless 201<=target<=202
+ integer(s+60)=integer(s+60)+1
  %if target=202 %start
   *BAL_15,2340(12)
  %finish %else %start
   *BAL_15,2372(12)
  %finish
-%end
-%routine append(%integer slot)
- %integer service
- service=integer(table+32*(slot-1))
- protect(14) %unless 201<=service<=202
- link(slot)=0
- %if head(service)=0 %start
-  kick(service)
-  head(service)=slot
-  integer(s+60)=integer(s+60)+1
- %finish %else link(tail(service))=slot
- tail(service)=slot
-%end
-%routine param2(%integer block)
- protect(15) %if used>=4
- move(block,table+32*used)
- used=used+1
- append(used)
-%end
-%routine param3(%integer block)
- param2(block)
-%end
-%routine deliver(%integer service,dest,count)
- %integer j,slot
- %cycle j=1,1,count
-  slot=head(service)
-  protect(50) %if slot=0
-  move(table+32*(slot-1),dest+32*(j-1))
-  head(service)=link(slot)
-  %if service=202 %start
-   taken=taken+1
-   pending(taken)=slot
-  %finish
- %repeat
-%end
-%routine confirm
- %integer k,t
- %cycle k=1,1,taken
-  t=table+32*(pending(k)-1)
-  ! Source service becomes destination. Source is service 93.
-  integer(t)=integer(t+4)&65535
-  integer(t+4)=((integer(t+8)>>16)<<16)!93
-  byteinteger(t+8)=0
-  byteinteger(t+9)=0
-  byteinteger(t+11)=byteinteger(t+10)
-  append(pending(k))
- %repeat
- taken=0
 %end
 
 ! D1 p.59 exempts calls to the process's own Director.
@@ -170,11 +117,10 @@ discstart
  integer(s+64)=integer(b+12)
  %stop
 %finish
-uninhibit
-head(201)=0
-head(202)=0
-used=0
-taken=0
+dispatch(0,0)
+integer(cmd+32)=3
+dispatch(7,201)
+dispatch(7,202)
 %while integer(s+12)=0 %cycle
   *BAL_15,2300(12)
 %repeat
@@ -183,13 +129,13 @@ protect(16) %unless 1<=n<=2
 %cycle i=0,1,n-1
  p=tx+32*i
  protect(17) %unless integer(p)=202 %and integer(p+4)=201
- param3(p)
+ send(p)
 %repeat
-inhibit
-integer(s+56)=used
+dispatch(4,92)
+integer(s+56)=integer(cmd+164)-1
 barrier(1)
-uninhibit
-deliver(202,inbox,n)
+dispatch(5,92)
+deliver(202,inbox,n,8)
 integer(s+16)=n
 priority
 %while integer(s+20)=0 %cycle
@@ -198,16 +144,16 @@ priority
 barrier(2)
 transfer(4)
 barrier(3)
-confirm
+dispatch(9,202)
 ! A reply is distinct from confirmation of delivery.
 %cycle i=0,1,n-1
  q=answer+32*i
  protect(18) %unless integer(q)=201 %and integer(q+4)=202
- param2(q)
+ send(q)
 %repeat
-deliver(201,receipt,n)
+deliver(201,receipt,n,3)
 integer(s+24)=n
-deliver(201,reply,n)
+deliver(201,reply,n,3)
 integer(s+92)=n
 priority
 %while integer(s+28)=0 %cycle

@@ -63,7 +63,7 @@ function failed(e: unknown) {
 }
 function step() {
   if (!machine) {
-    const code = buildRecovery(sources[0], sources[1]);
+    const code = buildRecovery(sources[0], sources[1], sources[2]);
     machine = new Recovery(code, image);
     event(
       'IMP 9/18',
@@ -135,7 +135,7 @@ async function init() {
     text('hint', 'Restart on a new processor. Director will inspect the saved request list.');
   }
   sources = await Promise.all(
-    ['mains', 'directors'].map(async (name) => {
+    ['mains', 'directors', 'prioritys'].map(async (name) => {
       const response = await fetch(name + '.txt', { cache: 'no-store' });
       if (!response.ok) throw Error('Cannot read ' + name);
       return response.text();

@@ -257,7 +257,10 @@ export class StateMachine extends Machine {
       this.pc = pc;
       this.testPending = test;
       if (error instanceof ParityError) {
-        this.parityCauses |= error.source === 'main' ? 0x80000000 : 0x10000000;
+        const cause = error.source === 'main' ? 0x80000000 : 0x10000000;
+        // EMAP C3 p.42 tests P4 ISR after each probe with checks masked.
+        if (this.state === 4) this.scratch[13] |= cause;
+        this.parityCauses |= cause;
         this.request(flags.machine);
         this.pc += this.instructionLength;
         this.steps++;

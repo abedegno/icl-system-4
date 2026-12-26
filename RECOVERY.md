@@ -32,7 +32,7 @@ The 1969 *EMAP System Program Specification* describes a distinction that matter
 
 The [1971 reference manual][svc] describes passing parameters through four floating-point registers with SVC 254. The demonstration uses this mechanism to move internal blocks across a short Usercode gate. The 1969 internal block and the later user call have different headers. We use the internal block here, with the two service numbers in bytes 2–3 and 6–7. The serial and identification byte order at offsets 10 and 11 is a reconstruction.
 
-[PARAMOFF, INHIBIT and UNINHIBIT][p94] apply to MAIN services. At the first barrier MAIN inhibits WAKE. The priority entry disappears while its parameter block stays queued. On release, MAIN restores the entry, takes the block with PARAMOFF and dispatches [WAKE][p149]. Only WAKE competes for dispatch in this example. The full priority hierarchy and queues for processes outside core are missing.
+[PARAMOFF, INHIBIT and UNINHIBIT][p94] apply to MAIN services. At the first barrier MAIN inhibits WAKE. The priority entry disappears while its parameter block stays queued. On release, MAIN restores the entry, takes the block with PARAMOFF and dispatches [WAKE][p149]. Only WAKE competes for dispatch in this example. The [shared P2 dispatcher](docs/prioritys.txt) supports competing service lists. The [operator trial](CONTROL4.md) also demonstrates a receiver leaving core.
 
 [CONFIRM][p92] changes the destination to the entire old four-byte source, sets the new source to 93 and copies the serial into the identification byte. The tests use a nonzero second half of the source to catch truncation. Replies remain independent.
 
@@ -42,7 +42,7 @@ The existing System 4 scheduler runs two paged jobs, each with its own copy of D
 
 The IMP programs manage the service lists, request serials, confirmations, replay decisions, file updates and permission checks. The receiver keeps the serial, value and running result together. If a serial is repeated, it verifies the value and returns the earlier result. This is our application’s solution to repeated delivery. The specification does not establish that every EMAS service provided this guarantee.
 
-TypeScript loads the three programs, installs five common pages starting at virtual address 196608 and services disc commands between time slices. One page contains the control words and message buffers. Each user has an 8 KiB record comprising a master page with a small index and a single file page. The emulator transfers these records through its channel model. On restart a fresh machine reads both records through the same device path. The tests change the startup values and destroy the old RAM to check that the saved requests supply the inputs.
+TypeScript loads the programs, installs five common pages starting at virtual address 196608 and services disc commands between time slices. One page contains the control words and message buffers. Each user has an 8 KiB record comprising a master page with a small index and a single file page. The emulator transfers these records through its channel model. On restart a fresh machine reads both records through the same device path. The tests change the startup values and destroy the old RAM to check that the saved requests supply the inputs.
 
 ### Reading a memory dump
 
@@ -51,29 +51,28 @@ All addresses below are decimal virtual addresses in the demonstration. The 32-b
 | Address | Contents |
 | ---: | --- |
 | 98304 | Private working copy of the active file in each process |
-| 196732 and 196736 | Single priority entry and service wake flag |
 | 198144 | Sender’s two outgoing blocks |
-| 198272 | MAIN’s four parameter slots |
 | 198400 | Receiver’s incoming requests |
 | 198528 | Receiver’s outgoing answers |
 | 198656 | Confirmations delivered to sender |
 | 198784 | Replies delivered to sender |
-| 198912 and 198944 | Queued WAKE and PARAMOFF output |
 | 200704 | Sender’s master, followed by REPLIES at 204800 |
 | 208896 | Receiver’s master, followed by TOTAL at 212992 |
+
+The queue routines run in an extra physical bank at hexadecimal 40000. Their local Deposit starts at bank offset 8192, their service table at 32768 and their 192 parameter slots at 40960. [The loader](src/recovery.ts) relocates address constants and links these routines with a register-saving Usercode gate. The paged processes cannot use the old shared page to edit these lists.
 
 Each master begins with the volume number and user number. The sender keeps the outstanding count at offset 8, completion indicator at 12, last issued serial at 16 and request blocks at 64 and 96. The receiver keeps its last applied serial at 8, mirrored total at 12 and update count at 16. Each index starts at offset 512. The on-disc image starts with the sender’s record, followed by the receiver’s record at offset 8192.
 
 ## Limits
 
 * These are new IMP programs. The original System 4 Supervisor and Director listings remain missing. The physical addresses, the shared pages, services 201 and 202, SVC 250 and the disc format are experimental choices.
-* The example supports one batch of two requests, four queue slots and a single sender and receiver. It uses cooperative shared memory. The short register gate trusts the supplied destination address. The service mask is a single permission bit.
+* The example supports one batch of two requests, a shared pool of 192 slots and a single sender and receiver. It uses cooperative shared memory. The short register gate trusts the supplied destination address. The service mask is a single permission bit.
 * The two fixed user slots have one named file each. Allocation, restricted access and removal are exercised in isolation from the terminal’s file system. There is no general allocation table, lock contention handler or management process. The Director routines record their own entry and return checks.
 * The failure points are between complete record transfers. Each record is assumed atomic. DISCSTART checks selected fields and relies on the host to create new jobs. The experiment omits interrupted writes, active drum reconciliation, console reidentification and restoration of arbitrary instruction counters. It reloads the applications from their entry points.
 
 ## Reproduce locally
 
-Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The compiler produces 3,032 bytes of MAIN code and 3,384 bytes of Director code.
+Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The build compiles MAIN, the separate P2 queue routines and Director.
 
 Run `node --test recovery-tests.mjs` for the focused tests. The [tests](recovery-tests.mjs) also run under `npm test`. They include repeated failures, a one-instruction quantum, denied requests, index removal, wrong volumes, inconsistent records and changed request data. One test compares the complete recovered 16 KiB image against an uninterrupted run.
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { buildRecovery, newVolume, Recovery } from './docs/recovery.js';
 
 const source = (name) => readFileSync(new URL('./docs/' + name + '.txt', import.meta.url), 'utf8');
-const code = buildRecovery(source('mains'), source('directors'));
+const code = buildRecovery(source('mains'), source('directors'), source('prioritys'));
 const names = ['Start', 'Queued', 'Delivered', 'Saved', 'Confirmed'];
 console.log(
   'IMP 9/18 code bytes',

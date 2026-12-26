@@ -1,0 +1,281 @@
+! JOBS. Reconstruction from EMAP G1, 23 July 1969.
+! The addresses, layouts, request codes and tie breaking are local.
+%begin
+%constinteger req=73728,users=77824,problems=81920,tab=86016
+%constinteger consoles=86528,work=262144,desc=87040
+%constinteger limit=86912,batchlimit=86916,serial=86920
+%integer cmd,arg,owner,prob,i
+%routine event(%integer code,r)
+ %integer q
+ q=req+128+16*integer(req+28)
+ integer(q)=code
+ integer(q+4)=integer(r)
+ integer(q+8)=integer(r+8)
+ integer(q+12)=integer(r+20)
+ integer(req+28)=integer(req+28)+1
+%end
+%routine copy(%integer from,to,n)
+ %integer j
+ %cycle j=0,4,n-4
+  integer(to+j)=integer(from+j)
+ %repeat
+%end
+%integerfn same(%integer a,b)
+ %integer j
+ %cycle j=0,4,12
+  %result=0 %unless integer(a+j)=integer(b+j)
+ %repeat
+ %result=1
+%end
+! G1.5 and G1.6. Tables come from Users and the Problem List.
+%integerfn namechk
+ %integer r
+ %cycle r=users,32,users+480
+  %if byteinteger(r)>0 %and same(req+32,r)=1 %start
+   %result=0 %unless same(req+48,r+16)=1
+   %result=(r-users)//32+1
+  %finish
+ %repeat
+ %result=0
+%end
+%integerfn probchk(%integer u)
+ %integer r
+ %cycle r=problems,256,problems+3840
+  %if byteinteger(r)>0 %and same(req+64,r)=1 %start
+   %result=0 %if integer(r+16)&(1<<(u-1))=0
+   %result=r
+  %finish
+ %repeat
+ %result=0
+%end
+%routine clearwork(%integer at)
+ %integer j
+ %cycle j=1,1,64
+  *L_1,AT
+  *XC_0(256,1),0(1)
+  at=at+256
+ %repeat
+%end
+%routine chain(%integer at,n,stride)
+ %integer j
+ %cycle j=1,1,n-1
+  integer(at)=at+stride
+  at=at+stride
+ %repeat
+ integer(at)=0
+%end
+! G1.7. Local Master layout. Control holds 17 pointer and size pairs
+! including itself. The descriptor supplies their offsets and sizes.
+%routine master(%integer m)
+ %integer j,at
+ clearwork(m)
+ %cycle j=0,8,128
+  integer(m+j)=m+integer(desc+120+j)
+  integer(m+j+4)=integer(desc+124+j)
+ %repeat
+ ! F3.0 adds the moved section list, service record and mask.
+ ! These start empty. Record the free range in the Control Table.
+ at=integer(m+128)+integer(m+132)
+ integer(m+136)=at
+ integer(m+140)=m+4096-at
+ ! Local and Remote Problem Memory tables from the two maps
+ copy(desc+88,integer(m+80),16)
+ copy(desc+104,integer(m+88),16)
+ ! Unused secondary page, claimed block, clean page and remote entries
+ chain(integer(m+48)+64,3,64)
+ chain(integer(m+56)+64,12,16)
+ chain(integer(m+72),32,4)
+ chain(integer(m+104),16,4)
+ ! Reserve master, Director code, workspace and GLA in local format.
+ ! Codes 1..4 identify sections. Code comes from a shared section.
+ %cycle j=0,1,3
+  integer(integer(m+40)+4*j)=integer(m+48)+16*j
+  integer(integer(m+48)+16*j)=integer(m+56)+16*j
+  at=integer(m+56)+16*j
+  integer(at)=j+1
+  integer(at+4)=m+4096*(j-1)
+  integer(at+4)=m %if j=0
+  integer(at+4)=65536 %if j=1
+ %repeat
+ integer(integer(m+64))=m+12288
+ ! Workspace and GLA were zeroed. Install the user registers last.
+ copy(desc+24,integer(m+8),64)
+%end
+%integerfn creator1(%integer console)
+ %integer r,m
+ %cycle r=tab,32,tab+480
+  %if integer(r)=0 %start
+   copy(prob,desc,256)
+   integer(serial)=integer(serial)+1
+   integer(desc+20)=integer(serial)
+   m=work+(r-tab)*512
+   integer(r+24)=1
+   master(m)
+   integer(r+24)=0
+   integer(r)=integer(desc+20)
+   integer(r+4)=1
+   integer(r+8)=(prob-problems)//256
+   integer(r+12)=owner
+   integer(r+16)=console
+   integer(r+20)=m
+   integer(req+12)=integer(r)
+   event(1,r)
+   %result=r
+  %finish
+ %repeat
+ integer(req+8)=5
+ %result=0
+%end
+! G1.8. DESTROYER2 has already made this process off-line.
+%routine destroyer1(%integer r)
+ %integer j
+ event(4,r)
+ clearwork(integer(r+20))
+ %cycle j=0,4,28
+  integer(r+j)=0
+ %repeat
+%end
+%integerfn count(%integer batch)
+ %integer r,n
+ n=0
+ %cycle r=tab,32,tab+480
+  %if integer(r+4)=2 %start
+   n=n+1 %if batch=0 %or integer(r+16)=0
+  %finish
+ %repeat
+ %result=n
+%end
+%routine admit(%integer r)
+ event(2,r)
+ integer(r+4)=2
+%end
+! G1.9. The first design specifies a maximum batch count.
+! Order among waiting batch jobs is a local choice, oldest first.
+%routine startprocess
+ %integer r,first
+ %while count(0)<integer(limit) %and count(1)<integer(batchlimit) %cycle
+  first=0
+  %cycle r=tab,32,tab+480
+   %if integer(r+4)=1 %and integer(r+16)=0 %start
+    %if first=0 %then first=r %else %start
+     first=r %if integer(r)<integer(first)
+    %finish
+   %finish
+  %repeat
+  %return %if first=0
+  admit(first)
+ %repeat
+%end
+%routine check(%integer console)
+ owner=namechk
+ %if owner=0 %start
+  integer(req+8)=1
+  %return
+ %finish
+ ! BJO may request accreditation without starting a Problem.
+ %return %if console=0 %and byteinteger(req+64)=0
+ prob=probchk(owner)
+ integer(req+8)=2 %if prob=0
+%end
+! G1.1. CEDRIC supplies a console number and accreditation fields.
+%routine concheck
+ %integer r
+ check(arg)
+ %return %if integer(req+8)#0
+ %if integer(consoles+4*arg)#0 %start
+  integer(req+8)=3
+  %return
+ %finish
+ %if count(0)>=integer(limit) %start
+  integer(req+8)=4
+  %return
+ %finish
+ r=creator1(arg)
+ %return %if r=0
+ integer(consoles+4*arg)=integer(r)
+ admit(r)
+%end
+! G1.2
+%routine batcheck
+ %integer r
+ check(0)
+ %return %if integer(req+8)#0 %or byteinteger(req+64)=0
+ r=creator1(0)
+ startprocess %unless r=0
+%end
+! G1.3. Remove the process and leave the Problem intact.
+%routine progterm
+ %integer r,c,state
+ state=2
+ state=1 %if cmd=6
+ ! A Director exit may cross an overload removal in transit. The
+ ! transport then reports a late exit (6). DESTROYER2 ran already.
+ %cycle r=tab,32,tab+480
+  %if integer(r)=arg %and integer(r+4)=state %start
+   event(3,r) %if cmd=3
+   integer(r+4)=1
+   c=integer(r+16)
+   destroyer1(r)
+   integer(consoles+4*c)=0 %unless c=0
+   startprocess
+   %return
+  %finish
+ %repeat
+ integer(req+8)=6
+%end
+! G1.4. Lower the schedule maximum. Locally, suspend newest batch
+! processes first. A console must receive a Director logout request.
+%routine overload
+ %integer r,last,excess
+ integer(limit)=arg
+ excess=count(0)-arg
+ %while excess>0 %cycle
+  last=0
+  %cycle r=tab,32,tab+480
+   %if integer(r+4)=2 %and integer(r+16)=0 %start
+    %if last=0 %then last=r %else %start
+     last=r %if integer(r)>integer(last)
+    %finish
+   %finish
+  %repeat
+  %if last=0 %start
+   %cycle r=tab+480,-32,tab
+    %if integer(r+4)=2 %start
+     event(5,r) %if integer(r+28)=0
+     integer(r+28)=1
+     excess=excess-1
+     %return %if excess=0
+    %finish
+   %repeat
+   %return
+  %finish
+  event(3,last)
+  integer(last+4)=1
+  excess=excess-1
+ %repeat
+%end
+%cycle
+ *SVC_253
+ cmd=integer(req)
+ arg=integer(req+4)
+ integer(req+8)=0
+ integer(req+12)=0
+ integer(req+28)=0
+ concheck %if cmd=1
+ batcheck %if cmd=2
+ progterm %if cmd=3 %or cmd=6
+ overload %if cmd=4
+ %if cmd=5 %start
+  integer(limit)=arg
+  startprocess
+ %finish
+ ! G0.2 serial copy of Process, Console and Schedule tables only.
+ integer(serial+4)=integer(serial+4)+1
+ copy(tab,90112,928)
+ copy(90112,94208,928)
+ %cycle i=0,4,12
+  integer(req+48+i)=0
+ %repeat
+ integer(req)=0
+%repeat
+%endofprogram

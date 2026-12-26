@@ -1,6 +1,6 @@
 import { systemCode } from './system-code.js?v=b074cfe7bf3d';
 import { stageProgram } from './linkage.js?v=ebcfe127f6b9';
-import { StateMachine } from './states.js?v=6862b2f07378';
+import { StateMachine } from './states.js?v=4cb6e44dfc8b';
 import { compile918, start } from './imp-self.js?v=118fa4bf9b84';
 import { base, origin, gla, frame } from './imp-object.js?v=28ed70b6e809';
 import { processDisc, supervisorSource } from './process.js?v=f434127f9fac';

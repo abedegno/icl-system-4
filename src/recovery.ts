@@ -15,8 +15,17 @@ const gate = assemble(` STD 0,0(1)
 // Frames 9 through 40 are managed by the pager. Physical frame 48 holds
 // control words and mailboxes. The next two pairs are master/file records.
 const shared = 0x30000;
-export function buildRecovery(main: string, director: string) {
-  return { main: compile918(main), director: compile918(director) };
+export function buildRecovery(main: string, director: string, priority: string) {
+  return {
+    main: compile918(main),
+    director: compile918(director),
+    // Relocate just the address declarations. IMP 9/18 requires literal const initialisers.
+    priority: compile918(
+      priority.replace(/^%constinteger .*$/gm, (line) =>
+        line.replace(/=(\d+)/g, (_, n) => '=' + String(Number(n) + 0x40000)),
+      ),
+    ),
+  };
 }
 export function newVolume() {
   const image = new Uint8Array(16384);
@@ -45,7 +54,7 @@ export class Recovery {
   ) {
     if (image.length !== 16384) throw Error('Expected two master records');
     this.disc = new DataView(image.buffer, image.byteOffset, image.length);
-    this.system = new TimeShare(options.quantum ?? 160, 32);
+    this.system = new TimeShare(options.quantum ?? 160, 32, 0, { extraBank: true });
     const sys = this.system;
     // An unmanaged common segment outside the clock replacement frames.
     const core = sys.cpu.memory;
@@ -66,6 +75,37 @@ export class Recovery {
     this.ram.setInt32(96, options.removeUser ?? 0);
     placeIMP(core, code.main, mainCode);
     protectMain(sys);
+    const unit = placeIMP(core, code.priority, 0x44000);
+    const base = 0x40000,
+      perm = mainCode + 12288;
+    const deposit = new DataView(core.buffer, base + 8192);
+    [32768, 36864, 40960, 37888, 37900].forEach((at, i) => deposit.setUint32(i * 4, base + at));
+    deposit.setUint32(48, 3);
+    // Link MAIN to the same E2 guest dispatcher as the operator panel.
+    // BAL saves the P2 return address. Restore its stack and PERM on exit.
+    put(
+      core,
+      perm + 2980,
+      ` STM 0,15,3100(12)
+ LM 10,13,3000(12)
+ BCR 15,10
+ ORG 20
+ DC F'${unit.code}'
+ DC F'${unit.stack}'
+ DC F'${unit.perm}'
+ DC F'${unit.global}'`,
+    );
+    put(core, unit.perm + 24, ' BC 15,2300(12)');
+    put(
+      core,
+      unit.perm + 2300,
+      ` L 1,2312(12)
+ LM 0,15,0(1)
+ BCR 15,15
+ ORG 12
+ DC F'${perm + 3100}'`,
+    );
+    for (let at = base; at < base + 65536; at += 512) sys.cpu.store.storageKey(at, false, 0x20);
     for (const id of [1, 2]) {
       const job = sys.submit(id === 1 ? 'Sender' : 'Receiver', code.director);
       new DataView(job.memory.buffer).setUint32(73728, id);
@@ -155,7 +195,8 @@ FAIL DC F'${k('FAIL')}'`);
   const mem = sys.cpu.memory,
     perm = mainCode + 12288;
   // Replace RUN's L/LTR pair. Service MAIN before inspecting HEAD.
-  const ptr = 0x3fe0;
+  const ptr = q('ENDREC') + 4;
+  if (ptr + 4 > q('PAGETURN2')) throw Error('No space for MAIN entry');
   new DataView(mem.buffer).setUint32(ptr, perm + 2600);
   put(
     mem,

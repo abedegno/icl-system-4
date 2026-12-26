@@ -1,0 +1,294 @@
+! Reconstruction from EMAP E8 and E9. One active block per process.
+! Physical addresses, callback and table formats belong to this experiment.
+%begin
+%constinteger s=24576,start=32768,step=2048,drum=25088,core=29184
+%constinteger cats=30000,wheel=30720
+%constinteger asleep=1,activeq=2,coreq=3,held=4,runq=5
+%integer cmd,p,arg
+
+%routine protect(%integer reason)
+ integer(s+12)=reason
+ %stop
+%end
+%integerfn last(%integer proc)
+ %result=proc+32+32*integer(proc+12)
+%end
+%routine queue(%integer proc,list)
+ integer(s+20)=integer(s+20)+1
+ integer(proc)=list
+ integer(proc+8)=integer(s+20)
+%end
+
+! Local device rendezvous. On return the whole page has been transferred.
+%routine transfer(%integer op,proc,page)
+ integer(s+52)=op
+ integer(s+56)=proc
+ integer(s+60)=page
+ *BAL_15,2300(12)
+ protect(1) %unless integer(s+52)=0
+%end
+! Level 0 is active storage, level 4 is core.
+%integerfn free(%integer level)
+ %result=s+28-level
+%end
+%integerfn use(%integer level)
+ %result=drum %if level=0
+ %result=core
+%end
+%routine assign(%integer page,level)
+ %integer site,map,at
+ at=free(level)
+ protect(2) %unless integer(at)>0 %and integer(page+level)=0
+ map=use(level)
+ site=1
+ site=site+1 %while integer(map+4*site)#0
+ integer(map+4*site)=page
+ integer(page+level)=site
+ integer(at)=integer(at)-1
+%end
+%routine drop(%integer page,level)
+ %integer entry,at
+ entry=use(level)+4*integer(page+level)
+ protect(3) %unless integer(entry)=page
+ integer(entry)=0
+ integer(page+level)=0
+ at=free(level)
+ integer(at)=integer(at)+1
+%end
+%integerfn need(%integer proc,level)
+ %integer t,n
+ n=0
+ %cycle t=proc+64,32,last(proc)
+  n=n+1 %if integer(t+16+level)#0 %and integer(t+level)=0
+ %repeat
+ %result=n
+%end
+! Optional later evidence. Whitfield and Wight, Table 4.
+! Zero in the next smaller column means there is no such category.
+%routine change(%integer proc,col)
+ %integer at,next,t
+ at=integer(proc+36)
+ %return %if at=0
+ next=integer(cats+32*at+12+4*col)
+ %return %if next=0
+ integer(proc+36)=next
+ integer(proc+4)=integer(cats+32*next)
+ %if col=1 %start
+  ! Core exhausted. Preload the master alone on the next admission.
+  %cycle t=proc+64,32,last(proc)
+   integer(t+20)=0
+  %repeat
+  integer(proc+84)=1
+ %finish
+%end
+! E9.2 and E8.2. Post to the next queue after the final completion.
+%routine fetch(%integer proc,level)
+ %integer t
+ %cycle t=proc+64,32,last(proc)
+  %if integer(t+16+level)#0 %and integer(t+level)=0 %start
+   assign(t,level)
+   %if level=0 %start
+    ! Report 1 moves only the master to drum. Reserve other sites.
+    %if integer(proc+36)=0 %or t=proc+64 %start
+     transfer(1,proc,t)
+    %finish %else integer(t+12)=-1
+   %finish %else %start
+    %if integer(t+12)<0 %start
+     transfer(6,proc,t)
+    %finish %else transfer(2,proc,t)
+   %finish
+  %finish
+ %repeat
+ %if level=0 %then queue(proc,coreq) %else queue(proc,runq)
+%end
+! E8.1 and E9.1. Held Up precedes Core Priority, irrespective of class.
+%integerfn choose(%integer level)
+ %integer i,best,rank,score,target
+ target=byteinteger(wheel+integer(s+68))
+ best=0
+ rank=32767
+ %cycle i=start,step,integer(s+16)
+  score=32767
+  score=0 %if integer(i)=held %and level=4
+  score=integer(i+4) %if integer(i)=activeq %and level=0
+  score=integer(i+4) %if integer(i)=coreq %and level=4
+  %if level=4 %and target#0 %and integer(i)=coreq %start
+   score=32767 %if score#target
+  %finish
+  %if score<rank %start
+   best=i
+   rank=score
+  %finish %else %start
+   %if score=rank %and best#0 %start
+    best=i %if integer(i+8)<integer(best+8)
+   %finish
+  %finish
+ %repeat
+ %result=best
+%end
+%routine give(%integer level)
+ %integer proc,n,req,available,tries,cat
+ req=s+36-level
+ %cycle
+  tries=0
+  %cycle
+   proc=choose(level)
+   %exit %if level=0 %or integer(s+64)=0
+   %exit %if proc#0
+   integer(s+68)=(integer(s+68)+1)&31
+   tries=tries+1
+   %exit %if tries=32
+  %repeat
+  integer(req+8)=proc
+  integer(req)=32767
+  %return %if proc=0
+  n=need(proc,level)
+  available=integer(free(level))
+  cat=integer(proc+36)
+  %if level=4 %and cat#0 %and integer(proc)=coreq %start
+   %if n>integer(cats+32*cat+4) %start
+    change(proc,1)
+    cat=integer(proc+36)
+   %finish
+   n=integer(cats+32*cat+4)
+   available=integer(s+72)
+  %finish
+  integer(req)=n
+  %return %if available<n
+  %return %if level=4 %and available=n %and cat=0
+  %if level=4 %and cat#0 %and integer(proc)=coreq %start
+   integer(s+72)=available-n
+   integer(proc+40)=n
+   integer(s+68)=(integer(s+68)+1)&31
+  %finish
+  fetch(proc,level)
+ %repeat
+%end
+
+! E8.5. Never release a dirty core site before DRUM completes.
+%routine fromcore(%integer proc,t)
+ %if integer(t+8)#0 %or integer(t+12)<0 %start
+  transfer(3,proc,t)
+  integer(t+12)=integer(t+8)
+  integer(t+8)=0
+ %finish
+ drop(t,4)
+%end
+! E9.4 COPY preserves wanted sites. MOVE relinquishes all of them.
+%routine fromactive(%integer proc,move)
+ %integer t
+ %cycle t=proc+64,32,last(proc)
+  %if integer(t)#0 %start
+   %if integer(t+12)>0 %start
+    transfer(4,proc,t)
+    integer(t+12)=0
+   %finish
+   drop(t,0) %if move#0 %or integer(t+16)=0
+  %finish
+ %repeat
+ transfer(5,proc,0)
+%end
+! E9.3. Sleep, short sleep, checkpoint, and withdrawal of allocation.
+%routine activetake(%integer proc,why)
+ %integer t,unused
+ unused=0
+ %cycle t=proc+64,32,last(proc)
+  unused=1 %if integer(t)#0 %and integer(t+16)=0
+ %repeat
+ %if why=2 %or why=7 %start
+  fromactive(proc,1)
+ %finish %else %start
+  fromactive(proc,0) %if why=6 %or unused#0
+ %finish
+ %if why=2 %or why=3 %start
+  queue(proc,asleep)
+ %finish %else %start
+  %if need(proc,0)>0 %then queue(proc,activeq) %else queue(proc,coreq)
+ %finish
+%end
+%routine coretake(%integer proc,why)
+ %integer t
+ integer(s+72)=integer(s+72)+integer(proc+40)
+ integer(proc+40)=0
+ change(proc,4) %if why=2 %or why=3
+ change(proc,2) %if why=8
+ change(proc,3) %if why=9
+ %cycle t=proc+64,32,last(proc)
+  fromcore(proc,t) %if integer(t+4)#0
+ %repeat
+ activetake(proc,why)
+%end
+! E8.6 and E9.5. Shift the sample into both memory maps.
+%routine coremem(%integer proc)
+ %integer t,bits
+ %cycle t=proc+64,32,last(proc)
+  %if integer(t)#0 %start
+   bits=(integer(t+24)<<1)!integer(t+28)
+   integer(t+24)=bits
+   integer(t+28)=0
+   bits=1 %if t=proc+64 %and integer(proc+36)#0
+   %if bits&integer(proc+28)=0 %start
+    integer(t+20)=0
+    fromcore(proc,t) %if integer(t+4)#0
+   %finish
+   %if integer(proc+36)=0 %and integer(t+20)=0 %start
+    integer(t+16)=0 %if bits&integer(proc+32)=0
+   %finish
+  %finish
+ %repeat
+ queue(proc,runq)
+%end
+! E8.3. Pages in this experiment have preassigned Immediate sites.
+%routine pageturn2(%integer proc,page)
+ %integer t,cat,u,n
+ %if page<0 %or page>=integer(proc+12) %start
+  integer(s+12)=4
+  %return
+ %finish
+ t=proc+64+32*page
+ integer(t+20)=1
+ integer(t+16)=1
+ %return %if integer(t+4)#0
+ cat=integer(proc+36)
+ %if cat#0 %start
+  n=0
+  %cycle u=proc+64,32,last(proc)
+   n=n+integer(u+20)
+  %repeat
+  %if n>integer(cats+32*cat+4) %start
+   integer(t+16)=0 %if integer(t)=0
+   change(proc,1)
+   coretake(proc,4)
+   %return
+  %finish
+ %finish
+ %if integer(t)=0 %start
+  %if integer(s+28)=0 %start
+   coretake(proc,7)
+   %return
+  %finish
+  fetch(proc,0)
+ %finish
+ %if integer(s+24)>0 %start
+  fetch(proc,4)
+ %finish %else %start
+  %if integer(proc+16)#0 %then coretake(proc,4) %else queue(proc,held)
+ %finish
+%end
+cmd=integer(s)
+p=integer(s+4)
+arg=integer(s+8)
+integer(s+12)=0
+%if cmd=1 %start
+ %if integer(p)=asleep %start
+  %if need(p,0)>0 %then queue(p,activeq) %else queue(p,coreq)
+ %finish
+%finish %else %start
+ protect(5) %unless integer(p)=runq
+ %if cmd=4 %then pageturn2(p,arg)
+ %if cmd=5 %then coremem(p)
+ coretake(p,cmd) %if cmd=2 %or cmd=3 %or cmd>=6
+%finish
+give(0)
+give(4)
+%endofprogram

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · CONTROL4 and restart</title>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <link rel="stylesheet" href="control.css?v=8082ea236861" />
+  <script type="module" src="control-panel.js?v=cef420d8cd16"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EMAP / 1969</span
+    ><a href="https://github.com/abedegno/icl-system-4/blob/main/CONTROL4.md">Evidence ↗</a>
+  </header>
+  <main>
+    <div class="title">
+      <h1>Failure &amp; <em>restart</em></h1>
+      <a href="recovery.html">Message recovery →</a>
+    </div>
+    <p>
+      Run an IMP job as GUEST1. Choose a fault and follow the Supervisor into P4. After the operator
+      reloads the system, compare the saved result with the original.
+    </p>
+    <section class="deck">
+      <div class="controls">
+        <button id="play" disabled>1 · Run job</button>
+        <select id="kind" aria-label="Failure">
+          <option value="control">CONTROL error</option>
+          <option value="power">Power failure</option>
+          <option value="scratch">Scratchpad parity</option>
+          <option value="first">First core module</option>
+          <option value="core">Other core module</option>
+          <option value="dynamic">PRIORITY failure</option>
+        </select>
+        <button id="fault" disabled>2 · Inject fault</button>
+        <button id="reload" disabled>3 · Reload</button>
+        <button id="reset" disabled>Reset</button>
+      </div>
+      <div class="status">
+        <span id="state" role="status">Compiling guest IMP</span><span id="meter"></span>
+      </div>
+      <div id="error" role="alert"></div>
+    </section>
+    <div class="results">
+      <section>
+        <h2>Operator console</h2>
+        <pre id="paper">Waiting for the operator</pre>
+        <h3>Deposit</h3>
+        <dl id="registers"></dl>
+      </section>
+      <section>
+        <h2>Executed sequence</h2>
+        <ol id="sequence"></ol>
+      </section>
+    </div>
+    <p class="note">
+      This reconstruction joins separate guest configurations for CONTROL and MAIN, storage, and
+      JOBS. The host moves data between them and supplies operator actions. The trace shows recorded
+      events. Printed restart numbers use the case numbers in D3.
+    </p>
+    <details>
+      <summary>IMP source and historical limits</summary>
+      <pre id="source"></pre>
+      <p>
+        Only the compiled code and result pages are exercised through the storage model. A fresh
+        storage instance reads the saved output. The experiment does not resume a running program.
+        In the second core parity case the bad word also prevents the dump. Reload assumes a repair.
+      </p>
+      <a href="prioritys.txt">MAIN</a> · <a href="residencys.txt">Storage</a> ·
+      <a href="jobs.txt">JOBS</a> · <a href="ipl.html">IPL panel</a>
+    </details>
+  </main>
+</html>

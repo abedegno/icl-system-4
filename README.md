@@ -10,6 +10,12 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
+## Fail and restart a System 4/75
+
+[Run the operator trial](https://abedegno.github.io/icl-system-4/control.html). GUEST1 runs an IMP job through the reconstructed JOBS Executive. Its result reaches disc through core and drum. Inject a fault, inspect Deposit and reload. A failure in PRIORITY requests a dynamic reload. A CONTROL error produces a dump for the operator.
+
+[What actually runs](CONTROL4.md) explains the guest code and the TypeScript handoffs between the three experimental configurations. [The archive evidence](PRESERVATION.md) documents changes between the 1969 design and the Edinburgh systems in service during the 1970s.
+
 ## Share one 4/75 between two terminals
 
 [Open both terminals](https://abedegno.github.io/icl-system-4/multi.html) and choose **Run example**. GUEST1 compiles TEST. GUEST2 lists the source and runs the saved object. Run the program on both terminals at once or cut power during a rename and see which work the machine repeats.

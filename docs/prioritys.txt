@@ -1,0 +1,258 @@
+! EMAP E2.1 to E2.8.  Physical P2, one stack, one entry per event.
+! Paged service queues do not occupy a priority list.
+%begin
+%constinteger deposit=8192
+%constinteger s=38144,request=38208,answer=38240,work=38272
+%constinteger free=38304,used=38308,last=38312,format=38316
+%constinteger links=47104,alarms=48128
+%constinteger held=48400,back=48404
+%integer services,table,first,levels,op,id,cell,k,now
+%routine fail(%integer code)
+ integer(s+12)=code
+ %stop
+%end
+%integerfn service(%integer number)
+ fail(1) %unless 1<=number<=255
+ %result=services+16*number
+%end
+%routine move(%integer from,to)
+ %integer x
+ %cycle x=0,4,28
+  integer(to+x)=integer(from+x)
+ %repeat
+%end
+%routine ready(%integer number)
+ %integer c,ptr
+ c=service(number)
+ %return %if byteinteger(c+13)=0 %or byteinteger(c+14)=1
+ %return %if byteinteger(c+12)=3 %or integer(c)=0
+ ptr=first+4*byteinteger(c+12)
+ %while integer(ptr)#0 %cycle
+  ptr=service(integer(ptr))+8
+ %repeat
+ integer(ptr)=number
+ byteinteger(c+14)=1
+%end
+%routine remove(%integer number)
+ %integer ptr,c
+ c=service(number)
+ %return %if byteinteger(c+14)=0
+ ptr=first+4*byteinteger(c+12)
+ %while integer(ptr)#number %cycle
+  ptr=service(integer(ptr))+8
+ %repeat
+ integer(ptr)=integer(c+8)
+ integer(c+8)=0
+ byteinteger(c+14)=0
+%end
+%routine enqueue(%integer block,number)
+ %integer c,index,t
+ c=service(number)
+ index=integer(free)
+ fail(2) %if index=0
+ integer(free)=integer(links+4*index)
+ integer(links+4*index)=0
+ t=table+32*(index-1)
+ move(block,t)
+ %if integer(format)=1 %then integer(t+8)=0
+ integer(used)=integer(used)+1
+ %if integer(c)=0 %start
+  integer(c)=index
+  ready(number)
+ %finish %else %start
+  integer(links+4*integer(c+4))=index
+  %if integer(format)=1 %start
+   t=table+32*(integer(c+4)-1)
+   byteinteger(t+10)=0
+   byteinteger(t+11)=index
+  %finish
+ %finish
+ integer(c+4)=index
+%end
+%routine kick(%integer number,source,value)
+ %integer x
+ %cycle x=0,4,28
+  integer(work+x)=0
+ %repeat
+ integer(work)=number
+ integer(work+4)=source
+ %if integer(format)=1 %start
+  integer(work)=number<<16
+  integer(work+4)=source<<16
+ %finish
+ integer(work+12)=value
+ enqueue(work,number)
+%end
+%routine param2
+ %integer dest,c,empty
+ dest=integer(request)
+ dest=dest>>16 %if integer(format)=1
+ c=service(dest)
+ empty=integer(c)
+ %if empty=0 %and byteinteger(c+12)=3 %start
+  fail(2) %if integer(used)>190 %and integer(format)=0
+ %finish
+ enqueue(request,dest)
+ %return %if integer(format)=1
+ kick(92,0,dest) %if empty=0 %and byteinteger(c+12)=3
+%end
+%routine paramoff(%integer number)
+ %integer c,index
+ c=service(number)
+ index=integer(c)
+ %return %if index=0
+ move(table+32*(index-1),answer)
+ integer(c)=integer(links+4*index)
+ %if integer(c)=0 %start
+  integer(c+4)=0
+  remove(number)
+ %finish
+ %if op=8 %start
+  integer(links+4*index)=0
+  %if integer(held)=0 %start
+   integer(held)=index
+  %finish %else integer(links+4*integer(back))=index
+  integer(back)=index
+ %finish %else %start
+  integer(links+4*index)=integer(free)
+  integer(free)=index
+  integer(used)=integer(used)-1
+ %finish
+ integer(s+8)=number
+%end
+! E2.3. Only the confirmed process releases its retained slots.
+%routine confirm(%integer number)
+ %integer ptr,index,t
+ ptr=held
+ integer(back)=0
+ %while integer(ptr)#0 %cycle
+  index=integer(ptr)
+  t=table+32*(index-1)
+  %if integer(t)=number %start
+   integer(ptr)=integer(links+4*index)
+   integer(links+4*index)=integer(free)
+   integer(free)=index
+   integer(used)=integer(used)-1
+   move(t,request)
+   integer(request)=integer(t+4)&65535
+   integer(request+4)=((integer(t+8)>>16)<<16)!93
+   byteinteger(request+8)=0
+   byteinteger(request+9)=0
+   byteinteger(request+11)=byteinteger(t+10)
+   param2
+  %finish %else %start
+   integer(back)=index
+   ptr=links+4*index
+  %finish
+ %repeat
+%end
+%routine alarmclock
+ %integer t,z
+ %if now-integer(last)>60 %start
+  integer(s+16)=6
+  %return
+ %finish
+ integer(last)=now
+ kick(27,82,0)
+ kick(85,82,0)
+ kick(133,82,0)
+ %cycle t=alarms,8,alarms+120
+  %if integer(t)#0 %and integer(t+4)<=now %start
+   integer(request)=integer(t)
+   integer(request+4)=82
+   integer(request+8)=0
+   integer(request+12)=now
+   %cycle z=16,4,28
+    integer(request+z)=0
+   %repeat
+   param2
+   integer(t)=0
+  %finish
+ %repeat
+%end
+%routine priority
+ %integer t,n,t2
+ %cycle t=first,4,first+4*(levels-1)
+  n=integer(t)
+  %if n#0 %start
+   paramoff(n)
+   %return %if integer(format)=1
+   alarmclock %if n=84
+   kick(integer(s+28),85,integer(s+24)) %if n=85 %and integer(s+24)#0
+   %if n=83 %start
+    %cycle t2=alarms,8,alarms+120
+     %if integer(t2)=0 %start
+      integer(t2)=integer(answer+12)
+      integer(t2+4)=integer(answer+16)
+      %return
+     %finish
+    %repeat
+    fail(4)
+   %finish
+   %return
+  %finish
+ %repeat
+%end
+services=integer(deposit+0)
+table=integer(deposit+8)
+first=integer(deposit+12)
+levels=integer(deposit+48)
+fail(3) %unless levels=3
+op=integer(s)
+id=integer(s+4)
+integer(s+8)=0
+integer(s+12)=0
+integer(s+16)=0
+now=integer(s+20)
+%if op=0 %start
+ integer(format)=id
+ integer(last)=now
+ integer(held)=0
+ integer(back)=0
+ integer(free)=1
+ integer(used)=0
+ %cycle k=1,1,192
+  integer(links+4*k)=k+1
+ %repeat
+ integer(links+768)=0
+ %cycle k=1,1,255
+  cell=service(k)
+  integer(cell)=0
+  integer(cell+4)=0
+  integer(cell+8)=0
+  integer(cell+12)=0
+  byteinteger(cell+12)=1
+  byteinteger(cell+13)=1
+ %repeat
+ %cycle k=0,4,8
+  integer(first+k)=0
+ %repeat
+ %cycle k=alarms,4,alarms+124
+  integer(k)=0
+ %repeat
+%finish
+%if op=1 %and integer(format)=0 %and integer(request)=83 %start
+ cell=service(integer(request+12))
+ fail(6) %unless byteinteger(cell+12)=3
+%finish
+param2 %if op=1
+priority %if op=2
+paramoff(id) %if op=3 %or op=8
+confirm(id) %if op=9
+%if op=4 %start
+ cell=service(id)
+ byteinteger(cell+13)=0
+ remove(id)
+%finish
+%if op=5 %start
+ cell=service(id)
+ byteinteger(cell+13)=1
+ ready(id)
+%finish
+%if op=6 %and now-integer(last)>=10 %then kick(84,0,now)
+%if op=7 %start
+ cell=service(id)
+ fail(5) %unless integer(cell)=0 %and 0<=integer(s+32)<=3
+ byteinteger(cell+12)=integer(s+32)
+%finish
+%endofprogram

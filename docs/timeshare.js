@@ -1,14 +1,14 @@
 import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=44c0da9a532a';
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=118fa4bf9b84';
-import { programMemory, supervisor } from './paged-imp.js?v=77e2696964f5';
+import { programMemory, supervisor } from './paged-imp.js?v=dcf4cfdcf1ba';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
-import { flags, StateMachine } from './states.js?v=6862b2f07378';
+import { flags, StateMachine } from './states.js?v=4cb6e44dfc8b';
 import { coldBoot } from './reloader.js?v=65567bcf2040';
 import { processDisc } from './process.js?v=f434127f9fac';
 import { commandStart, loader } from './linkage.js?v=ebcfe127f6b9';
 import { base, origin } from './imp-object.js?v=28ed70b6e809';
 import { frameMap, statsOffset, staging, userBase } from './core.js?v=b1c106de99cd';
-import { queue, queueBase, records, stride, q } from './runq.js?v=e23ae53f42f8';
+import { queue, queueBase, records, stride, q } from './runq.js?v=39c7f60a7604';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -88,8 +88,8 @@ export class Process {
 }
 export class TimeShare {
     quantum;
-    cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, 0x40000);
-    view = new DataView(this.cpu.memory.buffer);
+    cpu;
+    view;
     jobs = [];
     capacity;
     get frames() {
@@ -112,7 +112,7 @@ export class TimeShare {
     tick = 0;
     events = [];
     slices = 0;
-    constructor(quantum = 32, capacity = 8, drumPages = 0, { strobe = quantum, mask = 255 } = {}) {
+    constructor(quantum = 32, capacity = 8, drumPages = 0, { strobe = quantum, mask = 255, extraBank = false } = {}) {
         this.quantum = quantum;
         if (!Number.isInteger(quantum) ||
             quantum < 1 ||
@@ -128,6 +128,8 @@ export class TimeShare {
             mask < 1 ||
             mask > 0xffffffff)
             throw Error('Invalid strobe or mask');
+        this.cpu = new StateMachine({ bytes: new Uint8Array(), codeEnd: k('EXIT') }, extraBank ? 0x50000 : 0x40000);
+        this.view = new DataView(this.cpu.memory.buffer);
         this.capacity = capacity;
         const { cpu, view } = this;
         // P3 TERMSVC occupies the gap between the two P2 code regions.

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc && node make-system-code.mjs && node make-terminal-volume.mjs && node version-emulator.mjs",
-    "test": "npm run build && node --test test.mjs recovery-tests.mjs multi-tests.mjs emap-tests.mjs",
+    "test": "npm run build && node --test test.mjs recovery-tests.mjs multi-tests.mjs emap-tests.mjs control-tests.mjs jobs-tests.mjs residency-tests.mjs",
     "verify:paged": "npm run build && node verify-paged.mjs",
     "verify:async": "npm run build && node verify-paged.mjs --async",
     "verify:bci": "npm run build && node verify-bci.mjs",

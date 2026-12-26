@@ -55,6 +55,10 @@ The emulator completes the accepted chain before executing the next CPU instruct
 
 [Section E1.1, PDF pages 85–86](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=85) says NEWSTART called INITIAL, which set up the Service Table, Central Device List and Parameter Table and put key table addresses in Deposit. In the test supervisor INITIAL stores 002834, 002838 and 00283C at 002000, 002004 and 002008. The three tables are empty one-word placeholders. Their addresses and order are experimental. The run stops after 17 instructions, before PROTECT or SETUP. It omits dynamic reload, interrupt routines and the rest of MAIN.
 
+## Operator failure and recovery
+
+The [CONTROL4 trial](CONTROL4.md) uses a larger Supervisor image with an operator dump, dynamic reload and the [P2 queue dispatcher](docs/prioritys.txt). The original IPL panel below retains the smaller single-process trace so that the instructions can be stepped individually.
+
 ## Restarting one process
 
 The default [operator panel](https://abedegno.github.io/icl-system-4/ipl.html) runs a longer experiment. It models an operator reload after a normal shutdown. The specification distinguishes this from creating a system from scratch. Process 1 is a new test program. Its number, service calls and disc format are local choices.

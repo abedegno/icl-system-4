@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · EMAS 729 reconstruction</title>
+  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
+  <script type="module" src="729-panel.js?v=edf1bc6007c5"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
+    <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>EMAS <em>/</em> 729</h1>
+      <nav>
+        <a href="control.html">EMAP 1969</a
+        ><a href="729.html" aria-current="page">1972 reconstruction</a>
+      </nav>
+    </div>
+    <p>
+      A working reconstruction based on the metering printout of 24 August 1972 and later
+      Edinburgh reports. The original system image is still missing.
+    </p>
+    <div class="grid">
+      <section class="deck">
+        <div class="rack"><b>CONSOLE 01</b><span id="state" role="status">Reading disc</span></div>
+        <pre id="paper" role="log" aria-label="Terminal output"></pre>
+        <form class="entry">
+          <label for="line">Line</label>
+          <input id="line" autocomplete="off" spellcheck="false" maxlength="80" disabled />
+          <button id="enter" disabled>Enter</button>
+        </form>
+        <div class="controls">
+          <button id="load" disabled>LOAD</button>
+          <button id="demo" disabled>Run example</button>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div class="right">
+        <section>
+          <h2>At the console</h2>
+          <p>
+            Press <b>LOAD</b>, then <b>Enter</b> to start the login. Use only the demonstration name
+            <b>GUEST1</b> and password <b>EMAS</b>.
+          </p>
+          <p>
+            Try <code>WRITE</code> followed by a line of text. Use <code>READ</code> after a reload.
+            The disc lasts until you refresh this page.
+          </p>
+          <p>
+            <code>SHARED</code> reads a notice. <code>DENIED</code> requests write access.
+            <code>LOGOUT</code> detaches the console. Try <code>JOB</code> followed by
+            <code>STOP</code> for a background run.
+          </p>
+          <p>
+            These commands and the fixed clock are local to this experiment. Run example reloads the
+            machine and writes a sample note.
+          </p>
+        </section>
+        <section>
+          <h2>Line printer</h2>
+          <pre id="printer">Idle</pre>
+          <h2>Supervisor calls</h2>
+          <pre id="services">Waiting for LOAD</pre>
+        </section>
+      </div>
+    </div>
+  </main>
+</html>

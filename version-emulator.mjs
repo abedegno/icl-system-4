@@ -26,3 +26,4 @@ version('terminal.html');
 version('recovery.html');
 version('multi.html');
 version('control.html');
+version('729.html');

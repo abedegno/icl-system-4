@@ -5,8 +5,7 @@ import { assemble } from './usercode.js?v=3aef9db61412';
 // Small, statically linked IMP units. The normal application loader uses
 // addresses beyond physical core. Give each unit a private stack and PERM.
 export const mainCode = 0x2a000, mainPerm = mainCode + 0x3000;
-export function placeIMP(mem, object, code) {
-    const global = code + 4096, stack = code + 8192, perm = code + 12288;
+export function placeIMP(mem, object, code, global = code + 4096, stack = code + 8192, perm = code + 12288) {
     const [body, globals, , shared, data] = object.sections;
     if (code < 0 ||
         perm + 4096 > mem.length ||

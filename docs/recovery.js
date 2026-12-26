@@ -1,4 +1,4 @@
-import { placeIMP, mainCode, put, protectMain } from './resident.js?v=21dc192e8524';
+import { placeIMP, mainCode, put, protectMain } from './resident.js?v=b509fbfe2f45';
 import { q } from './runq.js?v=39c7f60a7604';
 import { TimeShare } from './timeshare.js?v=480b085b1726';
 import { compile918 } from './imp-self.js?v=118fa4bf9b84';

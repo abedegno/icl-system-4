@@ -8,10 +8,14 @@ import type { TimeShare } from './timeshare.js';
 // addresses beyond physical core. Give each unit a private stack and PERM.
 export const mainCode = 0x2a000,
   mainPerm = mainCode + 0x3000;
-export function placeIMP(mem: Uint8Array, object: ImpObject, code: number) {
-  const global = code + 4096,
-    stack = code + 8192,
-    perm = code + 12288;
+export function placeIMP(
+  mem: Uint8Array,
+  object: ImpObject,
+  code: number,
+  global = code + 4096,
+  stack = code + 8192,
+  perm = code + 12288,
+) {
   const [body, globals, , shared, data] = object.sections;
   if (
     code < 0 ||

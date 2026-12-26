@@ -1,0 +1,47 @@
+! Single line DEMONS reconstruction. Terminal strings in segment 1.
+%begin
+%constinteger b=65536,in=65664,out=65792
+%routine service(%integer s,a)
+ integer(b)=(s<<16)!a
+ integer(b+4)=(130<<16)!10
+ *BAL_15,2300(12)
+%end
+%routine say(%string(80) text)
+ string(out)=text
+ service(106,2)
+%end
+%routine read
+ service(106,1)
+%end
+%cycle
+ read
+ say("EDINBURGH MULTI-ACCESS SYSTEM")
+ %cycle
+  say("NAME:")
+  read
+  string(b+400)=string(in)
+  say("PASSWORD:")
+  read
+  %exit %if string(b+400)=string(300592) %and string(in)="EMAS"
+  string(in)=""
+  say("INVALID NAME/PASSWORD")
+ %repeat
+ string(in)=""
+ integer(274496)=integer(274496)+1
+ integer(b+60)=integer(274496)
+ integer(b+40)=0
+ service(97,1)
+ %if integer(b+56)=0 %and integer(b+92)=1 %start
+  integer(b+92)=0
+  integer(b+40)=0
+  service(97,3)
+  integer(b+40)=6
+  *BAL_15,2400(12)
+  %if integer(b+44)=0 %start
+   service(26,1)
+   say("SPOOLED")
+  %finish %else say("SPOOL ERROR")
+ %finish
+ service(38,1)
+%repeat
+%endofprogram

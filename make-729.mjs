@@ -1,0 +1,194 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { assemble } from './docs/usercode.js';
+import { compile918, compilerSeed } from './docs/imp-self.js';
+import { placeIMP } from './docs/resident.js';
+import { image } from './docs/imp-self-image.js';
+import { unpack } from './docs/imp-object.js';
+// Table 2 (hex bytes). Enforce the published budgets independently of
+// the local link addresses. Missing modules contribute no executable code.
+const sizes = {
+  SPAM: [0xa370, 0x19c0],
+  CEDRIC: [0x23c8, 0x1c18],
+  PART: [0x3f88, 0x3510],
+  FAST: [0x26e0, 0x1c68],
+  TAPE: [0x32a8, 0xa98],
+  SLOW: [0x1520, 0x8d0],
+  PERM: [0x618, 0x140],
+  DIRECTOR: [0x9600, 0x1c98],
+  DEMONS: [0xc978, 0x1089],
+};
+const resident = Object.values(sizes).slice(0, 7);
+const budget = resident.reduce((n, [code, data]) => n + code + data, 0);
+if (budget > 224 * 1024) throw Error('Resident budget');
+const page = 4096,
+  offset = 0x21000,
+  disk = new Uint8Array(offset + 800 * page);
+const memory = new Uint8Array(0x220000),
+  words = new DataView(memory.buffer);
+const source = (name) => readFileSync('docs/729' + name, 'utf8');
+const put = (addr, code) => memory.set(assemble(code).bytes, addr);
+const boot = new DataView(disk.buffer);
+boot.setUint32(0, 0x2400);
+boot.setUint32(8, 0xa5002400);
+boot.setUint32(12, 256);
+disk.set(
+  assemble(` BALR 11,0
+BASE EQU *
+ USING BASE,11
+ LA 12,CHAIN
+ ST 12,72
+ SDV 288,0
+ BC 7,FAIL
+ L 12,ENTRY
+ BCR 15,12
+FAIL IDL 0,0
+ENTRY DC F'16384'
+ ORG 80
+CHAIN DC X'0500260040000018'
+ DC X'A500262040000100'
+ DC X'A500400040000000'
+ DC X'A501400000000000'`).bytes,
+  24,
+);
+put(0x4000, source('control.uc'));
+function compile(name) {
+  const obj = compile918(source(name + 's.txt'));
+  const [code, gla, , shared, data] = obj.sections;
+  const limit = sizes[name.toUpperCase()];
+  if (limit && (code.length + shared.length > limit[0] || gla.length + data.length > limit[1]))
+    throw Error(name + ' extent');
+  return obj;
+}
+placeIMP(memory, compile('main'), 0x6000);
+const gate = (address, name) => {
+  const code = assemble(source(name + '.uc')).bytes;
+  memory.set(code.subarray(2300), address + 2300);
+};
+gate(0x9000, 'main');
+for (let seg = 1; seg <= 34; seg++) words.setUint32(0x1c000 + 4 * seg, 0x19000 + 64 * seg);
+words.setUint32(0x19040, 0x80000038);
+const data = (site) => disk.subarray(offset + site * page, offset + (site + 1) * page);
+let slots = 0;
+function backing(site, writable = false) {
+  const slot = ++slots;
+  if (slot >= 92) throw Error('Core capacity');
+  words.setUint32(86016 + 4 * slot, site);
+  words.setUint32(88064 + 4 * slot, +writable);
+  return slot;
+}
+function map(addr, site, proc = -1, writable = false) {
+  const slot = backing(site, writable);
+  const index = addr >>> 10;
+  if (proc < 1) words.setUint32(98304 + index, slot);
+  if (addr === 0x20000) words.setUint32(98304 + 128 + proc * 4, slot);
+  if (addr < 0x200000)
+    for (const n of [0, 1]) {
+      if (proc < 0 || proc === n) boot.setUint32(offset + (100 + n * 10) * page + index, site);
+    }
+  data(site).set(memory.subarray(addr, addr + page));
+}
+const registers = [
+  0x100000,
+  0x600,
+  0x319c4,
+  ...Array(10).fill(0),
+  0x200000,
+  0x211000,
+  0x31000,
+  0x210000,
+];
+registers.forEach((x, i) => words.setUint32(57600 + i * 4, x));
+placeIMP(memory, compile('director'), 0x30000, 0x24000, 0x25000, 0x31000);
+for (let proc = 0; proc <= 1; proc++) {
+  placeIMP(memory, compile(proc ? 'user' : 'demons'), 0x200000, 0x210000, 0x211000, 0x31000);
+  for (const i of [0, 4, 5, 6]) map(0x20000 + i * page, 100 + proc * 10 + i, proc);
+  map(0x200000, 720 + proc * 3, proc);
+  map(0x210000, 721 + proc * 3, proc);
+  map(0x211000, 722 + proc * 3, proc);
+}
+gate(0x31000, 'perm');
+map(0x30000, 726);
+map(0x31000, 727);
+map(0x42000, 2, -1, true);
+map(0x43000, 3, -1, true);
+map(0x48000, 120);
+map(0x49000, 121);
+for (const n of [0, 1]) boot.setUint32(offset + (100 + n * 10) * page + 3004, 2 + n);
+const string = (addr, value) => {
+  const bytes = Buffer.from(value);
+  disk[addr] = bytes.length;
+  disk.set(bytes, addr + 1);
+};
+function index(uid, name, files) {
+  const at = offset + uid * page;
+  string(at, name);
+  // Second bitmap page, after the cyclic allocation cursors.
+  string(offset + 121 * page + 1536 + uid * 16, name);
+  boot.setUint16(at + 10, 224);
+  boot.setUint16(at + 12, 3200);
+  for (let i = 3200; i < 4092; i += 4) boot.setUint16(at + i + 2, i + 4);
+  let cell = 3200,
+    total = 0;
+  const link = (value) => {
+    const here = cell;
+    cell += 4;
+    boot.setUint16(at + here, value);
+    boot.setUint16(at + here + 2, 0);
+    return here;
+  };
+  for (const [file, site, length = 1, access = 0] of files) {
+    let hash = 0;
+    for (const c of file) hash = (hash * 31 + c.charCodeAt(0)) % 128;
+    while (disk[at + 128 + hash * 24]) hash = (hash + 1) % 128;
+    const d = at + 128 + hash * 24;
+    string(d, file);
+    disk[d + 9] = 15;
+    disk[d + 10] = access;
+    if (file === 'NOTICE') boot.setUint16(d + 20, link(0x8003));
+    boot.setUint16(d + 18, length);
+    total += length;
+    if (length <= 16) boot.setUint16(d + 22, site);
+    else {
+      let prev = d + 22;
+      for (let i = 0; i < length; i += 16) {
+        const p = link(site + i);
+        boot.setUint16(prev, p);
+        prev = at + p + 2;
+      }
+    }
+  }
+  boot.setUint16(at + 10, (4096 - cell) / 4);
+  boot.setUint16(at + 12, cell);
+  boot.setUint32(at + 16, total);
+  string(at + 24, uid === 2 ? 'DEMONS' : 'COMMAND');
+  string(at + 36, uid === 2 ? 'DEMDATA' : 'USERDATA');
+}
+const compiler = compilerSeed();
+const object = Buffer.concat([
+  Buffer.from(
+    JSON.stringify({ lengths: compiler.sections.map((x) => x.length), links: compiler.links }) +
+      '\n',
+  ),
+  ...compiler.sections,
+]);
+disk.set(object, offset + 740 * page);
+disk.set(unpack(image.perm), offset + 732 * page);
+index(2, 'SYSTEM', [
+  ['DEMONS', 720],
+  ['DEMDATA', 721, 2],
+  ['COMMAND', 723, 1, 8],
+  ['DIRECTOR', 726, 2],
+  ['NOTICE', 728],
+  ['MINPERM', 732],
+  ['IMP918', 740, Math.ceil(object.length / page)],
+]);
+index(3, 'GUEST1', [
+  ['USERDATA', 724, 2],
+  ['NOTE', 729],
+]);
+for (const site of [728, 729, 730, 731]) backing(site, site !== 728);
+string(offset + 728 * page, 'EDINBURGH');
+string(offset + 729 * page, 'EMPTY');
+disk.set(Buffer.from(JSON.stringify(sizes)), 0x20400);
+disk.set(memory.subarray(0x4000, 0x24000), 280);
+writeFileSync('docs/emas729.rdu', disk);

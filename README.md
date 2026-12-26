@@ -10,6 +10,12 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
+## Boot the EMAS 729 reconstruction
+
+[Run the 1972 console](https://abedegno.github.io/icl-system-4/729.html). Select **LOAD**, press **Enter** and log in with `GUEST1` and `EMAS`. Try `LOGOUT` and log back in to rejoin the process. Select **Run example** to watch DEMONS start a background job and spool its output.
+
+The [reconstruction notes](EMAS729.md) distinguish the August 1972 metering evidence from later descriptions and our own conventions. The earlier EMAP experiment runs separately.
+
 ## Fail and restart a System 4/75
 
 [Run the operator trial](https://abedegno.github.io/icl-system-4/control.html). GUEST1 runs an IMP job through the reconstructed JOBS Executive. Its result reaches disc through core and drum. Inject a fault, inspect Deposit and reload. A failure in PRIORITY requests a dynamic reload. A CONTROL error produces a dump for the operator.

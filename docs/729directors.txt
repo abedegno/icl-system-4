@@ -1,0 +1,175 @@
+! Director subset. Rees, figures 2-4. Local header and mapping calls.
+%begin
+%constinteger b=65536,system=270336,user=274432
+%constinteger bitmap=294912,out=65792,file=2228224
+%constinteger master=131072
+%integer op,x,i,d,mode,rights,link,base
+%integerfn half(%integer addr)
+ %result=byteinteger(addr)<<8!byteinteger(addr+1)
+%end
+%routine check(%integer index)
+ %integer count,ptr,left,length,extent,cell,bit,at,m,u
+ count=0
+ %cycle ptr=index+128,24,index+3176
+  %if byteinteger(ptr)#0 %start
+   ->bad %if byteinteger(ptr)>8
+   byteinteger(ptr+11)=0
+   byteinteger(ptr+12)=0
+   left=half(ptr+18)
+   ->bad %if left=0
+   count=count+left
+   cell=half(ptr+22)
+   length=left
+   %while left>0 %cycle
+    extent=cell
+    %if length>16 %start
+     ->bad %unless 3200<=cell<=4092 %and cell&3=0
+     extent=half(index+cell)
+     cell=half(index+cell+2)
+    %finish
+    m=left
+    m=16 %if m>16
+    ->bad %unless 720<=extent<=40960-m
+    %cycle u=extent,1,extent+m-1
+     at=bitmap+(u>>3)
+     bit=1<<(u&7)
+     ->bad %if byteinteger(at)&bit#0
+     byteinteger(at)=byteinteger(at)!bit
+    %repeat
+    left=left-m
+   %repeat
+   ->bad %if length>16 %and cell#0
+  %finish
+ %repeat
+ integer(index+16)=count
+ %return
+bad:integer(b+44)=1
+%end
+! Local name hash. Return an empty slot when creating a file.
+%integerfn lookup(%integer index,key,create)
+ %integer addr,h,r
+ h=0
+ %cycle r=1,1,byteinteger(key)
+  h=(31*h+byteinteger(key+r))&127
+ %repeat
+ %cycle r=1,1,128
+  addr=index+128+24*h
+  %result=addr %if string(addr)=string(key)
+  %result=addr %if create=1 %and byteinteger(addr)=0
+  h=(h+1)&127
+ %repeat
+ %result=0
+%end
+! Bounded test quadrant. Rees, cyclic search by extent length.
+%integerfn allocate(%integer pages)
+ %integer pos,start,stride,cursor,r,at,bit
+ stride=1
+ stride=stride*2 %while stride*2<pages
+ cursor=bitmap+5120+4*pages
+ pos=integer(cursor)
+ pos=720 %if pos=0
+ start=pos
+ %cycle
+  %if pos+pages<=732 %start
+   %cycle r=pos,1,pos+pages-1
+    ->next %if byteinteger(bitmap+(r>>3))&(1<<(r&7))#0
+   %repeat
+   %cycle r=pos,1,pos+pages-1
+    at=bitmap+(r>>3)
+    bit=1<<(r&7)
+    byteinteger(at)=byteinteger(at)!bit
+   %repeat
+   integer(cursor)=pos+stride
+   integer(cursor)=720 %if pos+stride>=732
+   %result=pos
+  %finish
+next:pos=pos+stride
+  pos=720 %if pos>=732
+  %result=0 %if pos=start
+ %repeat
+%end
+op=integer(b+40)
+integer(b+44)=1
+%if op=0 %start
+ ->done %unless string(system)=string(300576)
+ ->done %unless string(user)=string(300592)
+ %if integer(master+3004)=2 %start
+  %cycle i=bitmap,4,bitmap+5184
+   integer(i)=0
+  %repeat
+  %cycle i=bitmap,1,bitmap+89
+   byteinteger(i)=255
+  %repeat
+  integer(b+44)=0
+  check(system)
+  check(user)
+  ->done %if integer(b+44)#0
+ %finish
+ integer(b+44)=1
+ base=262144+4096*integer(master+3004)
+ d=lookup(system,base+24,0)
+ ->done %if d=0
+ ->done %if base#system %and byteinteger(d+10)&8=0
+ integer(master+2048)=half(d+22)
+ d=lookup(base,base+36,0)
+ ->done %if d=0
+ ->done %unless half(d+18)=2
+ integer(master+2112)=half(d+22)
+ integer(master+2116)=half(d+22)+1
+ integer(b+44)=0
+ ->done
+%finish
+base=user
+mode=8
+mode=1 %if op=2 %or op=5
+string(b+500)="NOTE"
+%if op=3 %or op=4 %start
+ base=system
+ string(b+500)="NOTICE"
+ mode=1 %if op=4
+%finish
+string(b+500)="SPOOL" %if op>=5
+d=lookup(base,b+500,0)
+%if d=0 %and op=5 %start
+ d=lookup(base,b+500,1)
+ ->done %if d=0
+ x=allocate(1)
+ ->done %if x=0
+ string(d)="SPOOL"
+ byteinteger(d+9)=15
+ byteinteger(d+10)=8
+ byteinteger(d+19)=1
+ byteinteger(d+22)=x>>8
+ byteinteger(d+23)=x&255
+ integer(base+16)=integer(base+16)+1
+%finish
+->done %if d=0
+rights=byteinteger(d+10)
+rights=rights!byteinteger(d+9) %if base=262144+4096*integer(master+3004)
+link=half(d+20)
+%cycle i=1,1,224
+ %exit %if link=0
+ ->done %unless 3200<=link<=4092 %and link&3=0
+ x=half(base+link)
+ rights=rights!(x>>12) %if x&4095=integer(master+3004)
+ link=half(base+link+2)
+%repeat
+->done %if link#0 %or rights&mode=0
+%if byteinteger(d+12)#0 %start
+ ->done %if mode<4 %or byteinteger(d+11)#mode
+%finish
+byteinteger(d+11)=mode
+byteinteger(d+12)=byteinteger(d+12)+1
+integer(master+2176)=half(d+22)
+%if op=2 %then string(file)=string(65664)
+%if op=5 %then string(file)="GUEST1 JOB COMPLETE"
+string(out)=string(file)
+byteinteger(d+12)=byteinteger(d+12)-1
+byteinteger(d+11)=0 %if byteinteger(d+12)=0
+integer(master+2176)=0
+integer(b)=(38<<16)!1
+integer(b+4)=(132<<16)!12
+*BAL_15,2300(12)
+integer(b+44)=0
+done:*BAL_15,2460(12)
+%endofprogram

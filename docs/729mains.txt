@@ -1,0 +1,191 @@
+! Resident P2. Table 6 numbers, local action codes and addresses.
+%begin
+%constinteger heads=45056,pool=49152,request=2080
+%constinteger sites=98304,pt=102400,frames=229376
+%integer active
+%integer first,tail,free,q,s,a,i,j,k,process,page,site,slot,master
+%routine copy(%integer x,y,n)
+ %integer t
+ %cycle t=0,4,n-4
+  integer(y+t)=integer(x+t)
+ %repeat
+%end
+%routine fail(%integer reason)
+ integer(2144)=reason
+ *BAL_15,2600(12)
+%end
+%routine kick(%integer number,action)
+ %integer h,b,c
+ fail(1) %unless 1<=number<=132 %and free#0
+ h=heads+12*number
+ b=free
+ free=integer(b)
+ copy(request,b,32)
+ integer(b)=number<<16!action
+ integer(b+8)=0
+ c=integer(h+4)
+ %if c#0 %then integer(c+8)=b %else %start
+  integer(h)=b
+  %if number<=128 %start
+   %if tail=0 %then first=h %else integer(tail+8)=h
+   tail=h
+  %finish
+ %finish
+ integer(h+4)=b
+%end
+! Paged heads share the pool but never join MAIN-Q.
+%routine take(%integer number,at)
+ %integer h,b
+ h=heads+12*number
+ b=integer(h)
+ fail(6) %if b=0
+ integer(h)=integer(b+8)
+ integer(h+4)=0 %if integer(h)=0
+ copy(b,at,32)
+ integer(b)=free
+ free=b
+%end
+%routine report(%integer action,reason)
+ integer(request+4)=97<<16
+ integer(request+12)=reason
+ integer(request+16)=2162688
+ integer(request+20)=34
+ kick(131,action)
+%end
+%routine change(%integer target)
+ %integer old,new,n
+ old=57344+process*128
+ new=57344+target*128
+ integer(2064)=old
+ integer(2068)=new
+ *BAL_15,2500(12)
+ %cycle i=2,30,32
+  k=64*i
+  n=64
+  n=192 %if i=32
+  copy(pt+k,69632+process*8192+k,n)
+  copy(69632+target*8192+k,pt+k,n)
+ %repeat
+ process=target
+ integer(2140)=process
+%end
+%routine find(%integer disc)
+ %integer r
+ %cycle r=1,1,91
+  %if integer(86016+4*r)=disc %start
+   slot=r
+   %return
+  %finish
+ %repeat
+ fail(5)
+%end
+free=pool
+%cycle i=pool,32,pool+6080
+ integer(i)=i+32
+%repeat
+first=0
+tail=0
+process=0
+active=0
+kick(50,0)
+%cycle
+ %if first=0 %start
+  *BAL_15,2300(12)
+  %if integer(2060)=59 %then kick(59,0) %else kick(57,0)
+ %finish
+ q=integer(first)
+ s=integer(q)>>16
+ a=integer(q)&65535
+ integer(first)=integer(q+8)
+ %if integer(first)=0 %start
+  integer(first+4)=0
+  j=integer(first+8)
+  integer(first+8)=0
+  first=j
+  tail=0 %if first=0
+ %finish
+ integer(q)=free
+ free=q
+ integer(40960+4*s)=integer(40960+4*s)+1
+ integer(2136)=s
+ %if s=57 %start
+  kick(integer(request)>>16,integer(request)&65535)
+ %finish
+ %if s=59 %start
+  page=integer(2056)>>12
+  fail(2) %unless 16<=page<560
+  master=frames+4096*integer(sites+128+4*process)
+  slot=integer(sites+4*page)
+  %if page=32 %then slot=integer(sites+128+4*process)
+  %if page#32 %and page#48 %and page#49 %start
+   site=integer(master+4*page)
+   fail(3) %if site=0
+   find(site)
+   integer(master+3000)=integer(master+3000)+1
+  %finish
+  fail(3) %unless 0<slot<92
+  site=integer(86016+4*slot)
+  %if site<=3 %or site>=728 %then kick(38,3) %else kick(33,1)
+ %finish
+ %if s=33 %or (s=38 %and a=3) %start
+  integer(2048)=integer(86016+4*slot)
+  integer(2052)=frames+4096*slot
+  %if integer(87040+4*slot)=0 %start
+   *BAL_15,2400(12)
+   integer(87040+4*slot)=1
+  %finish
+  integer(pt+4*page)=X'80000000'!((page&15)<<12)!(56+slot)
+ %finish
+ %if s=106 %start
+  %if a=1 %start
+   *BAL_15,2460(12)
+  %finish %else %start
+   *BAL_15,2480(12)
+  %finish
+ %finish
+ %if s=26 %start
+  *BAL_15,2548(12)
+ %finish
+ %if s=97 %or (s=50 %and a=2) %start
+  %if process=0 %start
+   integer(frames+88)=active
+   %if active=0 %start
+    copy(57600,57472,128)
+    %if a=3 %then report(1,1) %else report(1,0)
+   %finish
+   report(6,1) %unless a=3
+   %if active=0 %start
+    take(131,2240)
+    integer(frames+64)=integer(2240)&65535
+    copy(2252,frames+68,12)
+   %finish
+   %unless a=3 %start
+    take(131,2240)
+    integer(frames+80)=integer(2240)&65535
+    integer(frames+84)=integer(2252)
+   %finish
+  %finish
+  active=integer(frames+56) %if process=1
+  change(1-process)
+  kick(50,0)
+ %finish
+ %if s=128 %then fail(4)
+ %if s=38 %and a=1 %start
+  integer(pt+2176)=0
+  *BAL_15,2580(12)
+  %cycle slot=1,1,91
+   %if integer(87040+4*slot)#0 %and integer(88064+4*slot)#0 %start
+    integer(2048)=integer(86016+4*slot)
+    integer(2052)=frames+4096*slot
+    *BAL_15,2430(12)
+   %finish
+  %repeat
+ %finish
+ %if s=106 %or s=26 %or (s=38 %and a=1) %start
+  j=integer(request+4)
+  integer(request+4)=integer(request)
+  kick(j>>16,j&65535)
+  take(j>>16,request)
+ %finish
+%repeat
+%endofprogram

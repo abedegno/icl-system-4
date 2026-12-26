@@ -1,0 +1,56 @@
+! Local terminal subsystem
+%begin
+%constinteger b=65536,in=65664,out=65792
+%routine service(%integer s,a)
+ integer(b)=(s<<16)!a
+ integer(b+4)=(131<<16)!11
+ *BAL_15,2300(12)
+%end
+%routine say(%string(80) text)
+ string(out)=text
+ service(106,2)
+%end
+%routine director(%integer op)
+ integer(b+40)=op
+ *BAL_15,2400(12)
+ %if integer(b+44)#0 %then say("ACCESS REFUSED") %else %start
+  say(string(out)) %unless op=5
+ %finish
+%end
+%if integer(b+64)#1 %then service(128,1)
+integer(b+64)=0
+%if integer(b+68)=1 %start
+ director(5)
+ service(50,2)
+%finish
+%cycle
+ %if integer(b+80)#6 %then service(128,1)
+ integer(b+80)=0
+ %if integer(b+88)=0 %start
+  say("PROCESS STARTED 24/08/72 12.00")
+ %finish %else say("PROCESS RUNNING 24/08/72 12.00")
+ %cycle
+  say(":")
+  service(106,1)
+  %exit %if string(in)="LOGOUT" %or string(in)="STOP"
+  %if string(in)="READ" %then director(1) %else %start
+   %if string(in)="WRITE" %start
+    say("TEXT:")
+    service(106,1)
+    director(2)
+   %finish %else %start
+    %if string(in)="SHARED" %then director(3) %else %start
+     %if string(in)="DENIED" %then director(4) %else %start
+      %if string(in)="JOB" %then integer(b+92)=1 %else %start
+       say("READ WRITE SHARED DENIED JOB LOGOUT STOP")
+      %finish
+     %finish
+    %finish
+   %finish
+  %finish
+ %repeat
+ integer(b+56)=0
+ integer(b+56)=1 %if string(in)="LOGOUT"
+ service(50,2)
+%repeat
+%endofprogram

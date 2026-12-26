@@ -23,7 +23,7 @@ The 1969 *EMAP System Program Specification* describes a distinction that matter
 
 | Specification | Behaviour reproduced here |
 | --- | --- |
-| [D5 PARAM3][p67] and [E2.2 PARAM2][p90] | A 32-byte parameter block joins the tail of a linked queue for its destination service. The first arrival makes work available. |
+| [D5 PARAM3][p67] and [E2.2 PARAM2][p90] | A 32-byte parameter block joins the tail of a linked queue for its destination service. First arrival on an empty process queue requests WAKE (92). PARAM3 shares the P2 implementation in this experiment. |
 | [E2.3 CONFIRM][p92] and [block rewriting][p93] | MAIN retains the slots taken by the receiver until its checkpoint completes. It reuses them for confirmations, copies the source into the destination, sets source service 93 and puts the request serial in the identification field. |
 | [E11.2 DISCSTART][p195] and [RESTART1 handoff][p196] | Verify the volume and recover process records. Each Director can resubmit unconfirmed work. The following sheet explicitly anticipates requests being repeated. |
 | [F1.1 SWITCH1][p238] and [F1.2 PARAM1][p240] | Check service permission, maintain an eight-entry unit history and check return markers. Allocate serials and track pending, confirmed and replied requests separately. |
@@ -31,6 +31,10 @@ The 1969 *EMAP System Program Specification* describes a distinction that matter
 | [F3.6 ACTIVATE][p267] and [DEACTIVATE][p269] | Check the page claim and access mode, copy a restricted page into a private working area and return its changes before unlocking. |
 
 The [1971 reference manual][svc] describes passing parameters through four floating-point registers with SVC 254. The demonstration uses this mechanism to move internal blocks across a short Usercode gate. The 1969 internal block and the later user call have different headers. We use the internal block here, with the two service numbers in bytes 2–3 and 6–7. The serial and identification byte order at offsets 10 and 11 is a reconstruction.
+
+[PARAMOFF, INHIBIT and UNINHIBIT][p94] apply to MAIN services. At the first barrier MAIN inhibits WAKE. The priority entry disappears while its parameter block stays queued. On release, MAIN restores the entry, takes the block with PARAMOFF and dispatches [WAKE][p149]. Only WAKE competes for dispatch in this example. The full priority hierarchy and queues for processes outside core are missing.
+
+[CONFIRM][p92] changes the destination to the entire old four-byte source, sets the new source to 93 and copies the serial into the identification byte. The tests use a nonzero second half of the source to catch truncation. Replies remain independent.
 
 ## What runs where
 
@@ -47,12 +51,14 @@ All addresses below are decimal virtual addresses in the demonstration. The 32-b
 | Address | Contents |
 | ---: | --- |
 | 98304 | Private working copy of the active file in each process |
+| 196732 and 196736 | Single priority entry and service wake flag |
 | 198144 | Sender’s two outgoing blocks |
 | 198272 | MAIN’s four parameter slots |
 | 198400 | Receiver’s incoming requests |
 | 198528 | Receiver’s outgoing answers |
 | 198656 | Confirmations delivered to sender |
 | 198784 | Replies delivered to sender |
+| 198912 and 198944 | Queued WAKE and PARAMOFF output |
 | 200704 | Sender’s master, followed by REPLIES at 204800 |
 | 208896 | Receiver’s master, followed by TOTAL at 212992 |
 
@@ -67,7 +73,7 @@ Each master begins with the volume number and user number. The sender keeps the 
 
 ## Reproduce locally
 
-Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The compiler produces 2,944 bytes of MAIN code and 3,376 bytes of Director code.
+Run `npm run build` followed by `node verify-recovery.mjs` to see all three power cuts and the comparison with an uninterrupted run. The compiler produces 3,032 bytes of MAIN code and 3,384 bytes of Director code.
 
 Run `node --test recovery-tests.mjs` for the focused tests. The [tests](recovery-tests.mjs) also run under `npm test`. They include repeated failures, a one-instruction quantum, denied requests, index removal, wrong volumes, inconsistent records and changed request data. One test compares the complete recovered 16 KiB image against an uninterrupted run.
 
@@ -85,3 +91,5 @@ Run `node --test recovery-tests.mjs` for the focused tests. The [tests](recovery
 [p267]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=267
 [p269]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=269
 [svc]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=61
+[p94]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=94
+[p149]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=149

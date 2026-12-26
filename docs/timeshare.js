@@ -1,14 +1,14 @@
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=1182ec1e6576';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=b2fc061b95dd';
-import { programMemory, supervisor } from './paged-imp.js?v=855cda2aa064';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=44c0da9a532a';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=118fa4bf9b84';
+import { programMemory, supervisor } from './paged-imp.js?v=77e2696964f5';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
-import { flags, StateMachine } from './states.js?v=ed8c75392e80';
-import { coldBoot } from './reloader.js?v=035bfa149590';
-import { processDisc } from './process.js?v=6003fcfb5f20';
-import { commandStart, loader } from './linkage.js?v=73ab1558e4a8';
+import { flags, StateMachine } from './states.js?v=6862b2f07378';
+import { coldBoot } from './reloader.js?v=65567bcf2040';
+import { processDisc } from './process.js?v=f434127f9fac';
+import { commandStart, loader } from './linkage.js?v=ebcfe127f6b9';
 import { base, origin } from './imp-object.js?v=28ed70b6e809';
-import { frameMap, statsOffset, staging, userBase } from './core.js?v=78a0ab083d37';
-import { queue, queueBase, records, stride, q } from './runq.js?v=db9c3c3fdb38';
+import { frameMap, statsOffset, staging, userBase } from './core.js?v=b1c106de99cd';
+import { queue, queueBase, records, stride, q } from './runq.js?v=e23ae53f42f8';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -112,7 +112,7 @@ export class TimeShare {
     tick = 0;
     events = [];
     slices = 0;
-    constructor(quantum = 32, capacity = 8, drumPages = 0) {
+    constructor(quantum = 32, capacity = 8, drumPages = 0, { strobe = quantum, mask = 255 } = {}) {
         this.quantum = quantum;
         if (!Number.isInteger(quantum) ||
             quantum < 1 ||
@@ -121,6 +121,13 @@ export class TimeShare {
             capacity < 4 ||
             capacity > 48)
             throw Error('Invalid quantum or frame count');
+        if (!Number.isInteger(strobe) ||
+            strobe < 1 ||
+            strobe > 0x7fffffff ||
+            !Number.isInteger(mask) ||
+            mask < 1 ||
+            mask > 0xffffffff)
+            throw Error('Invalid strobe or mask');
         this.capacity = capacity;
         const { cpu, view } = this;
         // P3 TERMSVC occupies the gap between the two P2 code regions.
@@ -140,6 +147,8 @@ export class TimeShare {
         view.setUint32(k('TIMER'), q('TIMELEFT'));
         view.setUint32(k('CURPTR'), q('CURRENT'));
         view.setUint32(q('QUANTUM'), quantum);
+        view.setUint32(q('STROBE'), strobe);
+        view.setUint32(q('USEMASK'), mask);
         cpu.scratch[0] = (128 << 24) | segmentBase;
         cpu.scratch[4] = k('PAGEIN');
         view.setUint32(k('TURNPC'), q('PAGETURN2'));
@@ -419,8 +428,7 @@ export class TimeShare {
                     this.cpu.memory[frameMap + 32 * i + 28] = 1;
             }
             else
-                page =
-                    this.storage?.portPage(job, base, write) ?? this.discPage(job, base);
+                page = this.storage?.portPage(job, base, write) ?? this.discPage(job, base);
             if (write)
                 page.set(bytes.subarray(offset, offset + n), within);
             else
@@ -500,6 +508,7 @@ export class TimeShare {
             parent.requestStart = parent.instructions;
         }
     }
+    mapResident;
     saveTerminal(job) {
         const { cpu } = this;
         job.director = !!cpu.memory[k('ACTIVE')];
@@ -561,6 +570,7 @@ export class TimeShare {
         job.slices++;
         this.slices++;
         const prior = job.instructions;
+        const restore = job.resident ? this.mapResident?.() : undefined;
         try {
             // Resident commands can change their stack, loader scratch and
             // command storage. File pages and interpreter state remain read-only.
@@ -678,6 +688,7 @@ export class TimeShare {
             return job;
         }
         finally {
+            restore?.();
             cpu.paging.writable = undefined;
         }
     }

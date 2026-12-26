@@ -51,12 +51,49 @@
 %end
 ! Slot numbers are one-based. Removing a request keeps its slot live
 ! until CONFIRM can put the same block on the source queue.
+! E2.2, E2.4, E2.7 and E2.8. Only one MAIN unit (WAKE)
+! and one outstanding kick in this two-process experiment.
+! s+124 is the priority list, s+128 the service wake flag.
+%routine inhibit
+ integer(s+128)=0
+ integer(s+124)=0
+%end
+%routine uninhibit
+ integer(s+128)=1
+ integer(s+124)=92 %if integer(s+2304)#0
+%end
+%routine kick(%integer service)
+ protect(64) %unless integer(s+2304)=0
+ integer(s+2304)=92
+ integer(s+2316)=service
+ integer(s+124)=92 %if integer(s+128)=1
+%end
+%integerfn paramoff(%integer dest)
+ %result=0 %if integer(s+2304)=0
+ move(s+2304,dest)
+ integer(s+2304)=0
+ integer(s+124)=0
+ %result=1
+%end
+%routine priority
+ %integer target
+ protect(65) %unless integer(s+124)=92
+ protect(66) %unless paramoff(s+2336)=1
+ target=integer(s+2348)
+ protect(67) %unless 201<=target<=202
+ %if target=202 %start
+  *BAL_15,2340(12)
+ %finish %else %start
+  *BAL_15,2372(12)
+ %finish
+%end
 %routine append(%integer slot)
  %integer service
  service=integer(table+32*(slot-1))
  protect(14) %unless 201<=service<=202
  link(slot)=0
  %if head(service)=0 %start
+  kick(service)
   head(service)=slot
   integer(s+60)=integer(s+60)+1
  %finish %else link(tail(service))=slot
@@ -71,7 +108,7 @@
 %routine param3(%integer block)
  param2(block)
 %end
-%routine wake(%integer service,dest,count)
+%routine deliver(%integer service,dest,count)
  %integer j,slot
  %cycle j=1,1,count
   slot=head(service)
@@ -90,19 +127,19 @@
   t=table+32*(pending(k)-1)
   ! Source service becomes destination. Source is service 93.
   integer(t)=integer(t+4)&65535
-  integer(t+4)=93
+  integer(t+4)=((integer(t+8)>>16)<<16)!93
+  byteinteger(t+8)=0
+  byteinteger(t+9)=0
   byteinteger(t+11)=byteinteger(t+10)
   append(pending(k))
  %repeat
  taken=0
 %end
 
-! Terminal profile. The two priority lists separate pending service
-! completions from new Director requests. A process can have one of each.
-%routine priority
- %constinteger blk=196736,out=196768
- %integer who,dsn,j,where,unit,rank,request
- %integerarray high,low(1:2)
+! D1 p.59 exempts calls to the process's own Director.
+! Only local console wait and checkpoint work reaches MAIN here.
+%routine checkpoint
+ %integer who,where
  who=integer(s+116)
  protect(61) %unless 1<=who<=2
  where=s+256+64*who
@@ -112,48 +149,14 @@
   integer(where+56)=2 %if integer(where+52)=integer(where+12)
   integer(where+52)=0
  %finish
- %if integer(s+120)=253 %and integer(where+8)>0 %start
+ %if integer(where+8)>0 %start
   protect(63) %unless integer(where+8)=integer(where+12)+1
   integer(where+12)=integer(where+8)
   integer(where+8)=0
  %finish
- high(1)=0
- low(1)=0
- %if integer(where)#0 %then high(1)=1
- %if integer(s+120)=254 %start
-  low(1)=2
-  move(blk,where+16)
- %finish
- %cycle rank=1,1,2
-  unit=high(1)
-  unit=low(1) %if rank=2
-  %if unit=1 %start
-   integer(where+4)=integer(where+4)+1
-   integer(where)=0
-  %finish
-  %if unit=2 %start
-   request=where+16
-   dsn=integer(request)>>16
-   integer(where)=dsn
-   integer(s+124)=integer(s+124)+1
-   j=s+2560+4*dsn
-   protect(62) %unless 0<dsn<=255
-   integer(j)=integer(j)+1
-   ! Reuse the per-service FIFO with a private route for each Director.
-   used=0
-   taken=0
-   head(200+who)=0
-   integer(request)=200+who
-   param3(request)
-   wake(200+who,out,1)
-   integer(out)=integer(blk)
-   integer(out+8)=who
-   integer(out+8)=-1 %unless 160<=dsn<=173 %or 240<=dsn<=243
-  %finish
- %repeat
 %end
 %if integer(s+112)=1 %start
- priority
+ checkpoint
  %stop
 %finish
 discstart
@@ -167,6 +170,7 @@ discstart
  integer(s+64)=integer(b+12)
  %stop
 %finish
+uninhibit
 head(201)=0
 head(202)=0
 used=0
@@ -181,11 +185,13 @@ protect(16) %unless 1<=n<=2
  protect(17) %unless integer(p)=202 %and integer(p+4)=201
  param3(p)
 %repeat
+inhibit
 integer(s+56)=used
 barrier(1)
-wake(202,inbox,n)
+uninhibit
+deliver(202,inbox,n)
 integer(s+16)=n
-*BAL_15,2340(12)
+priority
 %while integer(s+20)=0 %cycle
   *BAL_15,2300(12)
 %repeat
@@ -199,11 +205,11 @@ confirm
  protect(18) %unless integer(q)=201 %and integer(q+4)=202
  param2(q)
 %repeat
-wake(201,receipt,n)
+deliver(201,receipt,n)
 integer(s+24)=n
-wake(201,reply,n)
+deliver(201,reply,n)
 integer(s+92)=n
-*BAL_15,2372(12)
+priority
 %while integer(s+28)=0 %cycle
   *BAL_15,2300(12)
 %repeat

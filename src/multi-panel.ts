@@ -47,11 +47,10 @@ function directory() {
 }
 function meters() {
   const sys = exchange.system;
-  const word = (p: number) => sys.mainArea.getUint32(p);
   el('meter').textContent = [
-    word(124) + ' service calls',
-    word(2560 + 169 * 4) + ' CONNECT',
-    word(2560 + 170 * 4) + ' DISCONNECT',
+    sys.calls() + ' service calls',
+    sys.calls(169) + ' CONNECT',
+    sys.calls(170) + ' DISCONNECT',
     sys.jobs.reduce((n, j) => n + j.faults, 0) + ' page faults',
     'Run queue ' + (sys.runQueue.join(' → ') || 'empty'),
   ].join('  ·  ');

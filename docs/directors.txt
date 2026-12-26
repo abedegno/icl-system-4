@@ -145,7 +145,7 @@
   switch1(3)
   p=receipt+32*i
   id=byteinteger(p+11)
-  protect(26) %unless integer(p)=201 %and integer(p+4)=93
+  protect(26) %unless integer(p)=201 %and integer(p+4)&65535=93
   protect(27) %unless 1<=id<=2
   protect(28) %unless integer(a+32+4*id)=1
   integer(a+32+4*id)=2

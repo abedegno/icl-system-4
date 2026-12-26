@@ -126,6 +126,7 @@ export class TimeShare {
     readonly quantum = 32,
     capacity = 8,
     drumPages = 0,
+    { strobe = quantum, mask = 255 } = {},
   ) {
     if (
       !Number.isInteger(quantum) ||
@@ -136,6 +137,15 @@ export class TimeShare {
       capacity > 48
     )
       throw Error('Invalid quantum or frame count');
+    if (
+      !Number.isInteger(strobe) ||
+      strobe < 1 ||
+      strobe > 0x7fffffff ||
+      !Number.isInteger(mask) ||
+      mask < 1 ||
+      mask > 0xffffffff
+    )
+      throw Error('Invalid strobe or mask');
     this.capacity = capacity;
     const { cpu, view } = this;
     // P3 TERMSVC occupies the gap between the two P2 code regions.
@@ -157,6 +167,8 @@ export class TimeShare {
     view.setUint32(k('TIMER'), q('TIMELEFT'));
     view.setUint32(k('CURPTR'), q('CURRENT'));
     view.setUint32(q('QUANTUM'), quantum);
+    view.setUint32(q('STROBE'), strobe);
+    view.setUint32(q('USEMASK'), mask);
     cpu.scratch[0] = (128 << 24) | segmentBase;
     cpu.scratch[4] = k('PAGEIN');
     view.setUint32(k('TURNPC'), q('PAGETURN2'));
@@ -255,7 +267,8 @@ export class TimeShare {
       if (selector === 289) {
         const data = this.storage ? this.storage.take(job) : this.discPage(job, at);
         if (!data) return 3;
-        if (cpu.store.transfer({ selector, address: staging, data, direction: 'in' }).error) return 1;
+        if (cpu.store.transfer({ selector, address: staging, data, direction: 'in' }).error)
+          return 1;
       } else {
         const data = new Uint8Array(pageSize);
         const result = cpu.store.transfer({ selector, address: staging, data, direction: 'out' });
@@ -414,9 +427,7 @@ export class TimeShare {
         const addr = (firstFrame + i) * pageSize;
         page = this.cpu.memory.subarray(addr, addr + pageSize);
         if (write) this.cpu.memory[frameMap + 32 * i + 28] = 1;
-      } else
-        page =
-          this.storage?.portPage(job, base, write) ?? this.discPage(job, base);
+      } else page = this.storage?.portPage(job, base, write) ?? this.discPage(job, base);
       if (write) page.set(bytes.subarray(offset, offset + n), within);
       else bytes.set(page.subarray(within, within + n), offset);
       offset += n;
@@ -497,6 +508,7 @@ export class TimeShare {
       parent.requestStart = parent.instructions;
     }
   }
+  protected mapResident?: () => () => void;
   private saveTerminal(job: Process) {
     const { cpu } = this;
     job.director = !!cpu.memory[k('ACTIVE')];
@@ -556,6 +568,7 @@ export class TimeShare {
     job.slices++;
     this.slices++;
     const prior = job.instructions;
+    const restore = job.resident ? this.mapResident?.() : undefined;
 
     try {
       // Resident commands can change their stack, loader scratch and
@@ -671,6 +684,7 @@ export class TimeShare {
       this.log('#' + job.id + ' stopped · ' + job.error);
       return job;
     } finally {
+      restore?.();
       cpu.paging.writable = undefined;
     }
   }

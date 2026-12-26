@@ -1,4 +1,4 @@
-import { systemCode } from './system-code.js?v=152966fcffe6';
+import { systemCode } from './system-code.js?v=b074cfe7bf3d';
 import { base, file, gla, origin } from './imp-object.js?v=28ed70b6e809';
 // Terminal IMP prepares source in segments 39–46 and sets COMREG in the compiler copy.
 // The five descriptors use the same P2 image channel as RUN.

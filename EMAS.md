@@ -18,7 +18,7 @@ The archive directories contain programs for several machines. I used the source
 
 ## Original system sources
 
-David Rees reported keeping a printed copy of **Director 714, 30 June 1972**. See the [archive evidence and open questions](PRESERVATION.md) and [routine index](EMAP-INDEX.md).
+David Rees reported keeping a printed copy of **Director 714, 30 June 1972**. See the [archive evidence and open questions](PRESERVATION.md) and [173-unit fidelity audit](EMAP-INDEX.md).
 
 [Harry Whitfield’s recollections](https://www.gtoal.com/history.dcs.ed.ac.uk/history/HarryWhitfield/index.html) identify a July 1970 System 4-75 EMAS reference manual, **EMAP/41.5/0028**, and reference copies of the source and system made in December 1970. The reference copies are a concrete target for an archive enquiry. I have no evidence of their present location or condition.
 
@@ -128,7 +128,7 @@ The [P3 interrupt handler](src/paged-imp.ts) checks the interrupt weight. A supe
 
 CPUGIVE saves P1’s mask, status, counter, pending flags, sixteen general registers, four floating-point registers and Director return state. It appends the outgoing record to the tail. P2 unlinks the next record, restores the registers, arms the clock and returns via P3. A pending supervisor call can interrupt that return before P1 executes another instruction.
 
-The emulator uses an instruction clock. P2 counts the runnable jobs including the one selected. It divides twice the configured limit by that count, rounds down and clamps the result between one instruction and the limit. With a ceiling of 5,000 instructions, three jobs get 3,333 each. When one finishes the other two get 5,000 each. This is an approximation to the policy in E7.1. It omits the historical timing, metering and job categories.
+The emulator uses an instruction clock. P2 counts the runnable jobs including the one selected. It divides twice the configured limit by that count, rounds down and clamps the result between one instruction and the limit. P2 then caps that slice at the remaining strobe time for the selected process. For example, with a 5,000-instruction slice limit and strobe, three fresh jobs each receive 3,333 instructions. Each has 1,667 left before its first sample, even if another job finishes. The remaining budget lives at offset 44 in each statistics record. This is an approximation to the policy in E7.1. It omits the historical timing, metering and job categories.
 
 ### Inspecting the queue
 
@@ -181,7 +181,7 @@ The [regressions](test.mjs) trace SVC 2 through P3 and P2, reuse the freed slot 
 The [P2 memory routines](src/core.ts) share a 256 KiB machine with up to 48 pageable frames of 4 KiB. The EMAP specification separates a process’s core residence from the transfer of individual pages. The reconstruction uses those responsibilities as follows.
 
 - [PAGETURN2, E8.3](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=160) reads the fault address from scratchpad word 5. It checks the process extent and selects a free frame. Under pressure it reuses the least recently referenced frame across all jobs. TOCORE fetches the page and installs its page table entry before P3 retries the interrupted instruction.
-- [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at each clock expiry for that job. It shifts the bit into an eight-bit history and prunes pages whose history becomes zero. The display counts these separately from evictions caused by a full machine.
+- [COREMEM, E8.6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=167) samples the use bit of each resident page at the end of a process strobe period. It shifts the bit into the history and prunes a page if none of the masked bits are set. The default mask selects the last eight periods. A shorter slice unmaps the process without ageing its pages. The display counts these separately from evictions caused by a full machine.
 - [CORETAKE, E8.4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=163) saves the remaining frames on hold or before reading compiler output. [FROMCORE, E8.5](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%20sys%20prog%20spec%20%28checked%29.pdf#page=165) writes back modified pages. DISCARD releases private pages on exit, failure or cancellation.
 - MAPCORE reinstalls the selected job’s mappings. Virtual page 16 belongs to Director during an application service call. The compiler uses the same address for ordinary data. The tests check that restoring a compiler job keeps a single copy of that page.
 

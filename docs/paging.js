@@ -49,6 +49,7 @@ export class Paging {
     });
     pending = new Map();
     field = new DataView(new ArrayBuffer(8));
+    guard;
     writable;
     touch;
     hits = 0;
@@ -90,7 +91,7 @@ export class Paging {
         const page = at >>> 12;
         const tag = 4096 | page;
         let i = 0;
-        while (i < 8 && (this.cells[i] >>> 12) !== tag)
+        while (i < 8 && this.cells[i] >>> 12 !== tag)
             i++;
         let frame;
         if (i === 8) {
@@ -122,10 +123,12 @@ export class Paging {
         return frame + (at & 4095);
     }
     // Defer stores until the instruction completes. MVC can read its own writes.
-    physical(at, instruction) {
+    physical(at, instruction, write = false) {
         const address = (at + this.relocation) & 0xffffff;
-        if (this.translating && (instruction || address > 71))
+        if (this.translating && (instruction || address > 71)) {
+            this.guard?.(at, write);
             return this.translate(address);
+        }
         if (address >= this.core.length)
             throw new AddressError('Address outside core');
         return address;
@@ -144,7 +147,7 @@ export class Paging {
     prepareWrite(at) {
         if (this.translating && this.writable && !this.writable(at))
             throw Error('Command attempted to overwrite terminal memory');
-        const p = this.physical(at, false);
+        const p = this.physical(at, false, true);
         this.physicalStore.prepare(p, this.key);
         return p;
     }

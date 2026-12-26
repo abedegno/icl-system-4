@@ -1,6 +1,6 @@
 import { arrayLocations, ListingError } from './imp-debug.js?v=4c34e09569d1';
 import { imp, examples } from './imp-browser.js?v=b16fb5225eb3';
-import { compile918, run918, rebuild918 } from './imp-self.js?v=b2fc061b95dd';
+import { compile918, run918, rebuild918 } from './imp-self.js?v=118fa4bf9b84';
 import { origin, frame as mainFrame, base } from './imp-object.js?v=28ed70b6e809';
 import { programStart } from './imp.js?v=e4fb1bbf38c0';
 import { hex } from './machine.js?v=a44940bd140a';

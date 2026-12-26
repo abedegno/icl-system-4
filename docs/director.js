@@ -1,8 +1,8 @@
-import { reportTo } from './compiler-port.js?v=1182ec1e6576';
+import { reportTo } from './compiler-port.js?v=44c0da9a532a';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { base, origin, unpack } from './imp-object.js?v=28ed70b6e809';
-import { TimeShare } from './timeshare.js?v=26410854af7b';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=38bfed900b41';
+import { TimeShare } from './timeshare.js?v=c081fda7b0ef';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=22e32eee0ec5';
 import { volume } from './terminal-volume.js?v=bf7c43613df2';
 export const sourceLimit = 7 * segment - 5;
 const words = [

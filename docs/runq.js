@@ -1,7 +1,7 @@
-import { systemCode } from './system-code.js?v=152966fcffe6';
-import { reportAt, reportTo } from './compiler-port.js?v=1182ec1e6576';
-import { coreSource } from './core.js?v=78a0ab083d37';
-import { supervisor } from './paged-imp.js?v=855cda2aa064';
+import { systemCode } from './system-code.js?v=b074cfe7bf3d';
+import { reportAt, reportTo } from './compiler-port.js?v=44c0da9a532a';
+import { coreSource } from './core.js?v=b1c106de99cd';
+import { supervisor } from './paged-imp.js?v=77e2696964f5';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -37,9 +37,18 @@ SAVEBASE EQU *
  MVC 120(4,1),${saved}(9)
  MVC 124(1,1),${active}(9)
  L 12,MEMBASE
+ L 8,STATOFF
+ L 7,44(8,1)
+ S 7,GRANT
+ A 7,TIMELEFT
+ ST 7,44(8,1)
  CLI 125(1),0
  BC 7,SLEEP
- BAL 14,COREMEM
+ LTR 7,7
+ BC 8,SAMPLE
+ BAL 14,UNMAP
+ B APPEND
+SAMPLE BAL 14,COREMEM
  B APPEND
 SLEEP BAL 14,UNMAP
  SR 4,4
@@ -149,7 +158,8 @@ SLICE SR 4,4
 CAP C 5,QUANTUM
  BC 12,ARM
  L 5,QUANTUM
-ARM ST 5,GRANT
+ B ARM
+TIMED ST 5,GRANT
  ST 5,TIMELEFT
 SELECTED L 12,MEMBASE
  BAL 14,MAPCORE
@@ -162,6 +172,7 @@ HEAD DS F
 TAIL DS F
 CURRENT DS F
 QUANTUM DS F
+STROBE DS F
 GRANT DS F
 TIMELEFT DS F
 ARG DS F
@@ -229,7 +240,8 @@ READY ST 1,ARG
  B REGISTER
 PAGESIZE DC F'4096'
  ORG 1600
-REGISTER MVC 32(4,8),PARENT
+REGISTER MVC 44(4,8),STROBE
+ MVC 32(4,8),PARENT
  L 2,PARENT
  LTR 2,2
  BC 8,APPEND
@@ -238,6 +250,16 @@ REGISTER MVC 32(4,8),PARENT
  A 2,STATOFF
  MVC 40(4,2),NEWID
  B APPEND
+ARM L 8,STATOFF
+ L 7,44(8,1)
+ LTR 7,7
+ BC 7,BOUND
+ L 7,STROBE
+ ST 7,44(8,1)
+BOUND CR 5,7
+ BC 12,TIMED
+ LR 5,7
+ B TIMED
 SAVEALL MVI OP,0
  L 12,MEMBASE
  BAL 14,CORETAKE

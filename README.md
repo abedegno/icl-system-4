@@ -8,13 +8,13 @@ Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 li
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
 
-See the [search for the original Supervisor and Director](PRESERVATION.md) and the [guide to the 450-page system specification](EMAP-INDEX.md).
+See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
 ## Share one 4/75 between two terminals
 
 [Open both terminals](https://abedegno.github.io/icl-system-4/multi.html) and choose **Run example**. GUEST1 compiles TEST. GUEST2 lists the source and runs the saved object. Run the program on both terminals at once or cut power during a rename and see which work the machine repeats.
 
-[How it runs](MULTI.md) follows a file request from SVC 254 through resident P2 MAIN and back into the paged IMP Director.
+[How it runs](MULTI.md) follows a file request from SVC 254 through SWITCH3 to the process’s own IMP Director. Resident P2 MAIN handles the separate console checkpoint.
 
 ## Cut the power during a message
 

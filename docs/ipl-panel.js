@@ -1,9 +1,9 @@
-import { diagnosticLines, diagnosticMachine, diagnostics, diagnosticSource } from './store-demo.js?v=eafbf0ff1545';
+import { diagnosticLines, diagnosticMachine, diagnostics, diagnosticSource } from './store-demo.js?v=8d1bf128d34a';
 import { Machine, hex } from './machine.js?v=a44940bd140a';
 import { initialLoad, loadProgram, sampleDisc } from './ipl.js?v=52b40eba7e08';
-import { coldBoot, instructions, stop, systemDisc, source } from './reloader.js?v=035bfa149590';
-import { StateMachine, flags } from './states.js?v=ed8c75392e80';
-import { locations, processDisc, startProcess, processSourceText, processProgram, } from './process.js?v=6003fcfb5f20';
+import { coldBoot, instructions, stop, systemDisc, source } from './reloader.js?v=65567bcf2040';
+import { StateMachine, flags } from './states.js?v=6862b2f07378';
+import { locations, processDisc, startProcess, processSourceText, processProgram, } from './process.js?v=f434127f9fac';
 const el = (id) => document.getElementById(id);
 const disc = el('disc');
 const step = el('step'), finish = el('finish');

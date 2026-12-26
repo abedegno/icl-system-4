@@ -46,6 +46,29 @@ export class MultiSystem extends TimeShare {
       if (saved?.pending?.id === id) this.mainArea.setInt32(master(id) + 52, saved.pending.serial);
     }
     const mem = this.cpu.memory;
+    // EMAP p.233. Only the resident profile reserves these virtual pages.
+    // Keep the volatile claim table out of both the disc and child mappings.
+    this.mapResident = () => {
+      const pt = new DataView(mem.buffer),
+        entry = supervisor.tableEntry(0x39);
+      const previous = pt.getUint32(entry);
+      pt.setUint32(entry, supervisor.present(0x39, 0x31000));
+      this.cpu.paging.guard = (address, write) => {
+        if ((address >= dir && address < 0x3a000) || (address >= 65536 && address < 69632)) {
+          if (!mem[k('ACTIVE')])
+            throw Error(
+              'User access to Director ' + address.toString(16) + ' PC ' + this.cpu.pc.toString(16),
+            );
+          if (write && address >= dir && address < dir + 4096)
+            throw Error('Write to Director code');
+        }
+      };
+      return () => {
+        this.cpu.paging.guard = undefined;
+        pt.setUint32(entry, previous);
+        this.cpu.paging.flush();
+      };
+    };
     placeIMP(mem, code.main, mainCode);
     protectMain(this);
     this.mainArea.setUint32(112, 1);
@@ -72,20 +95,16 @@ HERE EQU *
  BC 7,ERROR
  LA 15,254
  CR 13,15
- BC 8,REQUEST
+ BC 8,DIRECT
  LA 15,253
  CR 13,15
  BC 7,ERROR
-REQUEST L 6,MAIN
+ L 6,MAIN
  PC RETURN,4
 RETURN L 14,AREA
  L 15,4(14)
  LTR 15,15
  BC 7,ERROR
- L 15,120(14)
- LA 13,254
- CR 13,15
- BC 8,DIRECT
  L 14,CURRENT
  L 14,0(14)
  MVI 125(14),3
@@ -117,11 +136,6 @@ HERE EQU *
  L 2,CURRENT
  L 2,0(2)
  MVC 116(4,1),4(2)
- SSP 45(1),120(1)
- STD 0,128(1)
- STD 2,136(1)
- STD 4,144(1)
- STD 6,152(1)
  LM 10,13,REGS
  BCR 15,10
 AREA DC F'${area}'
@@ -131,13 +145,17 @@ REGS DC F'${mainCode}'
  DC F'${mainPerm}'
  DC F'${mainCode + 4096}'
  ORG 100
- L 1,2424(12)
- LD 0,160(1)
- LD 2,168(1)
- LD 4,176(1)
- LD 6,184(1)
- PC 0,2
-AREA2 DC F'${area}'`,
+ PC 0,2`,
+    );
+  }
+  calls(service = 0) {
+    return this.jobs.reduce(
+      (sum, job) =>
+        sum +
+        (job.resident
+          ? new DataView(job.terminal.buffer).getUint32(service ? 2052 + service * 4 : 2048)
+          : 0),
+      0,
     );
   }
   override attachTerminal(image: Parameters<TimeShare['attachTerminal']>[0]) {
@@ -191,8 +209,12 @@ AREA2 DC F'${area}'`,
  BC 15,${sy.REPLY - sy.REL}(10)
  ORG 32
  DC F'${entry + 2}'
- DC F'${dir + 4088}'`,
+ DC F'${dir + 8184}'`,
     );
+    // F1.1 service mask. Positions and permission policy are local.
+    for (const service of [160, 161, 162, 163, 164, 169, 170, 172, 173, 240, 241, 242, 243])
+      services[3200 + service] = 1;
+    services[2044] = 1 + this.jobs.length;
     services[sy.SYSNAMES - sy.SUPERV + 6] = 49 + this.jobs.length;
     return super.attachTerminal(image);
   }
@@ -284,7 +306,22 @@ export class Exchange {
     this.active.add(id);
     this.readers = read;
     try {
-      return await t.line(line);
+      const signedIn = t.phase === 'command';
+      const response = await t.line(line);
+      if (signedIn && t.phase === 'name') {
+        // F5.8. This Director has just one connection window. The host
+        // recognises logout and asks guest DISCONNECT to release it.
+        const pointer = new Uint8Array(4);
+        this.system.transfer(t.director.process, 1084, pointer);
+        const slot = new DataView(pointer.buffer).getUint32(0);
+        if (slot) {
+          const name = new Uint8Array(9);
+          this.system.transfer(t.director.process, slot, name);
+          if (t.director.call(170, new TextDecoder().decode(name.slice(1, 1 + name[0]))))
+            throw Error('Failed to release file at logout');
+        }
+      }
+      return response;
     } finally {
       this.active.delete(id);
       this.system.sync(t.director.process);

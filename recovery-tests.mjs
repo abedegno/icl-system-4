@@ -36,14 +36,24 @@ test('EMAP MAIN wakes the receiver and separates CONFIRM 93 from both replies', 
   const r = new Recovery(code, newVolume(), { values });
   assert.equal(r.advance(), 1);
   assert.equal(r.word(56), 2);
+  // INHIBIT removes the priority entry, retaining the queued WAKE.
+  assert.deepEqual(
+    [124, 128, 2304, 2316].map((p) => r.word(p)),
+    [0, 0, 92, 202],
+  );
   assert.equal(r.disc.getInt32(8), 2);
   assert.equal(r.advance(), 2);
+  assert.deepEqual(
+    [124, 128, 2304, 2336, 2348].map((p) => r.word(p)),
+    [0, 1, 0, 92, 202],
+  );
   assert.equal(r.word(12288 + 12), 89);
   assert.equal(r.disc.getInt32(receiver + file), 0);
   assert.equal(r.advance(), 3);
   assert.equal(r.disc.getInt32(receiver + file), 89);
   assert.equal(r.word(24), 0);
   assert.equal(r.advance(), 4);
+  assert.equal(r.word(2348), 201);
   assert.deepEqual(r.writes, [1, 2, 1]);
   assert.deepEqual(
     r.system.jobs.map((j) => j.calls),
@@ -147,4 +157,13 @@ test('recovery MAIN is non-paged P2 code with no third process record', () => {
   );
   while (r.advance() < 4) {}
   assert.ok(instructions > 500);
+});
+
+test('E2.3 CONFIRM preserves both halves of the old source service on replay', () => {
+  const image = run(newVolume(), { values }, 1).image.slice();
+  image.set([0xab, 0xcd], 64 + 8);
+  const r = run(image);
+  assert.equal(r.ram.getUint32(2048 + 2), 201 * 65536 + 0xabcd);
+  assert.equal(r.ram.getUint32(2048 + 6), 93 * 65536);
+  assert.equal(r.ram.getUint16(2048 + 10), 0x101);
 });

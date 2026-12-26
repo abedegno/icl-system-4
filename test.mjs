@@ -2958,3 +2958,22 @@ test('4/75 four accesses need two modules and opposite words on each side',()=>{
   assert.equal(s.window(0,8),1);
   assert.equal(s.overlaps,2);
 });
+
+test('EMAP E7.1 bounds a dispatch by the remaining process strobe', () => {
+  const sys = new TimeShare(30, 8, 0, { strobe: 45, mask: 3 });
+  const job = sys.submit('strobe', examples.squares);
+  for (const expected of [30, 15, 30]) {
+    assert.equal(sys.runSlice(), job);
+    assert.equal(sys.grant, expected);
+    assert.equal(job.error, '');
+  }
+});
+
+test('E8.6 samples at strobe boundaries and prunes with the supplied mask', () => {
+  const sys = new TimeShare(12, 24, 0, { strobe: 24, mask: 3 });
+  sys.submit('sum', examples.squares, '', true);
+  for (const expected of [0, 1, 1, 2, 2, undefined]) {
+    sys.runSlice();
+    assert.equal(sys.frames.find(f => f?.page === 3)?.history, expected);
+  }
+});

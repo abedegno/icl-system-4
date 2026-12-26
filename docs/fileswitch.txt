@@ -1,7 +1,7 @@
 ! P1 Director for the resident MAIN profile. The low-page request
 ! comes from the four FPRs. Return -1 to continue in Usercode.
 %begin
-%constinteger block=1036,p=1048,dir=8192,answer=221176
+%constinteger block=1036,p=1048,dir=8192,answer=225272
 %constinteger names=66906
 %integer dsn,who,i,j,k,slot,spare,n,owner,target
 %routine result(%integer flag)
@@ -78,7 +78,7 @@
  %repeat
  %if left#0 %start
   release(extra)
-  result(4)
+  result(2)
  %finish
  link(last,extra) %unless extra=0
  byteinteger(spare+13)=pages
@@ -98,12 +98,25 @@
  invalidate
  result(0)
 %end
+! F3.4 and F3.5. Each slot has a count and the first claimant's mode.
+! Two read-only connections may share. No coherent write sharing yet.
+%integerfn claim
+ %result=233472+slot-dir
+%end
 %routine connect
- %integer mode,at,v,z,count
+ %integer mode,at,v,z,count,c
  result(3) %if slot=0
  mode=integer(p+16)-2097152
- result(1) %unless mode=2 %or mode=3
- result(5) %unless integer(1084)=0
+ result(1) %unless mode=2 %or mode=3 %or mode=6
+ result(5) %if integer(1084)=slot
+ result(6) %unless integer(1084)=0
+ c=claim
+ %if integer(c)=0 %start
+  integer(c+4)=mode
+ %finish %else %start
+  result(4) %unless mode=6 %and integer(c+4)=6
+ %finish
+ integer(c)=integer(c)+1
  integer(1084)=slot
  integer(1088)=mode
  at=slot
@@ -145,16 +158,26 @@
   link(at,0)
   invalidate
  %finish
+ at=claim
+ integer(at)=integer(at)-1
+ integer(at+4)=0 %if integer(at)=0
  integer(1084)=0
+ integer(1088)=0
  integer(p+4)=32
  integer(p+8)=integer(slot+16)>>4
  result(0)
 %end
 dsn=integer(block)>>16
-who=integer(block+8)
-integer(block+8)=0
+! Local identity and meters in private Director storage
+who=byteinteger(67580)
 result(1) %unless 1<=who<=2
-integer(answer-4)=integer(answer-4)+1
+result(1) %unless 1<=dsn<=255
+! F1.1: check the process mask before entering the service.
+! This dispatcher's history identifies each unit by its DSN.
+result(1) %unless byteinteger(68736+dsn)=1
+byteinteger(68616+(integer(67584)&7))=dsn
+integer(67584)=integer(67584)+1
+integer(67588+4*dsn)=integer(67588+4*dsn)+1
 %if dsn=160 %or dsn=161 %start
  i=integer(p)
  result(1) %unless 0<=i<=7
@@ -204,10 +227,15 @@ target=0
  %finish
 %repeat
 %if slot#0 %start
+ ! Local editor and object writer reserve replacement extents.
+ %if dsn=162 %start
+  result(3) %if byteinteger(1024)=0 %or integer(claim)>0
+  result(3) %if owner#0 %and owner#who
+ %finish
  owner=byteinteger(slot+14)
  %if owner#who %and owner#0 %start
-  result(5) %if 162<=dsn<=164
-  result(5) %if dsn=169 %and byteinteger(p+19)=3
+  result(2) %if 163<=dsn<=164
+  result(3) %if dsn=169 %and byteinteger(p+19)=3
  %finish
 %finish
 k=131072+((slot-8192)//24)*1024
@@ -216,7 +244,7 @@ connect %if dsn=169
 disconnect %if dsn=170
 %if dsn=163 %start
  result(2) %if slot=0
- result(3) %if integer(1084)=slot
+ result(3) %if integer(claim)>0
  release(next(slot))
  %cycle i=0,4,16
   integer(slot+i)=0
@@ -239,7 +267,7 @@ disconnect %if dsn=170
 %finish
 %if dsn=164 %start
  result(2) %if slot=0
- result(3) %if integer(1084)=slot
+ result(3) %if integer(claim)>0
  result(4) %if target#0
  copy(p+9,slot,9)
  invalidate

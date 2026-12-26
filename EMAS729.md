@@ -16,7 +16,7 @@ WORK, the demonstration credentials, fixed time of noon and sample files are loc
 
 ## What the processor executes
 
-1. [System generation](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over six sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads two 64 KiB records into core starting at hexadecimal 4000. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
+1. [System generation](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over ten sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
 2. [P3](docs/729control.uc) loads processor state and the segment table pointer. [P2 MAIN](docs/729mains.txt) runs with physical addresses. [The P2 gates](docs/729main.uc) switch to paged P1, save and restore process registers, invalidate translation cells and drive I/O. P3 takes page turns and supervisor calls. A page turn returns to the interrupted instruction.
 3. [The segment 3 entry](docs/729perm.uc) touches the private master page, calls [Director](docs/729directors.txt) and enters the subsystem mapped by Director. [DEMONS](docs/729demonss.txt) runs first. Its successful login requests a process from P2. P2 checks for a detached session and switches to [the user subsystem](docs/729users.txt).
 4. [The TypeScript machine adapter](src/emas729.ts) supplies IPL records, page transfers, console lines and printer output. It steps one CPU until the input device has no line ready. It has no entry-point breakpoints or guest command dispatch. The two line buffers are selected by a local port number. The input adapter supplies complete lines. Character timing and multiplexer interrupts remain unmodelled.
@@ -29,14 +29,14 @@ Whitfield and Wight give [the configuration](https://www.gtoal.com/history.dcs.e
 
 | Virtual segment | Use in the experiment |
 | --- | --- |
-| 1 | Common page with 128-byte input and output buffers |
+| 1 | Common page with 128-byte input and output buffers and two separate editor pages |
 | 2 | Private master page with disc mappings and a fault counter. Director globals, stack and save area occupy pages 4–6 |
 | 3 | Shared Director code and runtime with a small entry gate |
 | 4–31 | Shared file system range. Only the three indexes and two bitmap/name pages are populated |
 | 32–33 | Subsystem code and private data selected by name in the index header |
 | 34 | Temporary single-page file connection |
 
-The segment roles follow [Rees, Figure 1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=11) and [his subsystem startup description](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=23). The archive copies of both reports carry April 1974 covers. Whitfield and Wight appeared in November 1973. Rees may describe changes since August 1972. Our master page offsets and frame assignments are experimental. Each supported system page has a fixed frame for use while resident. Compiler workspace has a separate bounded frame pool.
+The segment roles follow [Rees, Figure 1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=11) and [his subsystem startup description](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=23). The archive copies of both reports carry April 1974 covers. Whitfield and Wight appeared in November 1973. Rees may describe changes since August 1972. Our master page offsets and frame assignments are experimental. P2 assigns frames on demand. Compiler and application jobs share a separate bounded frame pool.
 
 [MAIN-Q and the parameter diagram](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.pdf#page=9) describe 192 common 32-byte blocks. The guest puts the first request for a resident service on MAIN-Q in arrival order. Further requests queue on that service. Paged heads use the same pool separately. The six halfwords are DSNO, DACT, SSNO, SACT, unused and LINK. P1 passes the block through four floating-point registers. Replies use SACT as DACT.
 
@@ -64,7 +64,11 @@ The panel reads guest counts for services 26, 29, 33, 38, 50, 55, 57, 59, 63, 73
 
 Two 2 MiB drums provide 1,024 physical pages. The paper reports 1,016 available. The local mapping stripes slots across both drums. Two sparse disc-file devices each expose two 40,960-page quadrants, matching Rees’s usable geometry for the nominal 350M devices. The small demonstration volume populates only the first quadrant. The replaceable disc and file pages are packaged together for download. Only that packaged area survives a fresh LOAD.
 
-The channel transfers words while P2 executes. The guest polls completion, with a single outstanding page transfer. The original used interrupts, sector queues, disc arm ordering and a limbo queue. Their timing, shared page wait chains and dynamic frame allocation under full machine pressure remain open. The history shift and threshold for eviction are local. The compiler and permanently resident shared pages are outside this policy.
+The reconstruction uses frames 57–95 for the subsystem. P2 maintains a map from backing slots to frames, a reverse map and a process mask for shared mappings. A new user inherits the Director translation even if another process brought the page into core. The tests check that two users share one Director frame and require a single disc read. Private pages can surrender their frames on transfer to drum. The small set of backed pages fits in the pool.
+
+The [child pager](docs/729pagers.txt) uses 44 frames for 2,048 virtual pages. It samples storage keys, gives referenced frames a second chance and records victims in a block table backed by drum slots 128–1015. A page turn restores the last copy and retries the interrupted instruction. The complete compiler rebuild exercises replacement. The frame split, replacement rule and table layouts are local choices.
+
+P2 polls one transfer at a time. The channel moves words while instructions execute. The original used interrupts, sector queues, disc arm ordering and a limbo queue. Their timing, shared page wait chains and contention among competing compiler jobs remain open.
 
 ## Files, restart and login
 
@@ -78,18 +82,71 @@ The [1971 login instructions](https://www.gtoal.com/history.dcs.ed.ac.uk/archive
 
 Run `npm ci`, then `npm test`. For just this path run `npm run build && node --test 729-tests.mjs`. [The tests](729-tests.mjs) change the name table, a permission cell and the subsystem name independently. They also remove a required page and corrupt file indexes before IPL.
 
-## Compiling from a guest file
+## Rebuild the compiler on the guest disc
 
-Enter `WRITE`, then the following single line in upper case.
+Select **Run IMP example**. The browser types these lines into the first console after login.
 
-```imp
-%BEGIN;%INTEGER I;I=2+2;%ENDOFPROGRAM
+```text
+EDIT(TEST)
+%BEGIN
+PRINTSTRING("HELLO EDINBURGH")
+NEWLINE
+%ENDOFPROGRAM
+.END
+IMP(TEST,TESTOBJ)
+RUN(TESTOBJ)
 ```
 
-Enter `IMP(NOTE,OBJECT)`. Director checks the system file permissions and the two compiler extents. The processor faults in the prelinked SYSTEM.IMP918 and SYSTEM.MINPERM pages from disc. The compiler reads a copy of NOTE and writes through LPUT. The guest saves the output in OBJECT and the listing in SS#LIST. A failed compile leaves the old object intact. The shorter `IMP` prompt is a local convenience.
+When you see `HELLO EDINBURGH`, enter the following commands one at a time. Allow a few minutes for the first command. The browser updates the instruction and transfer counts as the machine runs.
 
-[Millard, Rees and Whitfield, p. 217](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=5) describe the parameter order and default listing name in a later account. The command recogniser accepts the fixed example filenames only. Source is limited to one 80-byte line. Object output fits one page and listing text is capped at 4,092 bytes. The compiler version used for 729 is unknown. The prelink format, workspace, SVC 253, compiler return gate and small command interpreter are local. There is no general dynamic loader or RUN command on this path.
+```text
+IMP(IMP918S,NEWIMP)
+NEWIMP(TEST,REBUILT)
+RUN(REBUILT)
+```
+
+The first command starts the prelinked copy of IMP 9/18 and reads [the archived source](docs/imp918s.txt) from 97 disc pages. P1 produces five sections and 87 linkage records. [P2](docs/729results.txt) retrieves the result through the page tables, faulting pages back from drum when necessary. It writes a 114,184-byte object to your reserved 32-page file, starting with the last page and finishing with the header. This ordering offers no guarantee of recovery if a write is interrupted.
+
+The second command invokes the [guest loader](docs/729loaders.txt) on that file. The third should print the same greeting. The [regression test](729-tests.mjs) checks the main-program flag, compares 112,048 bytes across all five sections with the bootstrap image and compares every decoded link. It then erases the bootstrap code and globals from a test disc, boots again and compiles and runs a fresh program. The low-page service gates, adapted MINPERM and system files remain in place. The result establishes reproducibility for this compiler and runtime. We have no evidence identifying the compiler revision installed on 24 August 1972.
+
+### Files and diagnostics
+
+The [command interpreter](docs/729bcis.txt) accepts uppercase commands. `EDIT` replaces a file when you enter `.END`. Use `.CANCEL` to abandon the change. `LIST(TEST)` displays the saved text. The editor accepts up to 80 characters per line and 2,300 source bytes including newlines. Ordinary objects occupy one page. The two users share a pool of 20 new file sites. The archived source and the two NEWIMP files have separate extents.
+
+`LIST(SS#LIST)` displays up to 4,092 bytes of the last compiler listing. Try putting an undeclared name in the program. The compiler reports the fault and leaves any previous object intact. The original one-line demonstration still accepts `WRITE` followed by a line of IMP and then `IMP(NOTE,OBJECT)`.
+
+For a runtime test, put `WRITE(20//X,2)` inside a routine taking an integer X and call it with zero. The [processor specification, interrupt table](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=52) assigns divide error weight 104. P3 passes the interrupt to P2. The console shows the next PC and R11 in hexadecimal. P2 also inspects R4–R9 for frame addresses and reports saved links at offset 60 that point into the two program ranges. These are candidate return addresses. Recursion, missing frames and the absence of a source line map limit the trace.
+
+### Linking two programs
+
+Compile these lines with `IMP(LIB,LIBOBJ)` after entering them using `EDIT(LIB)` and saving with `.END`.
+
+```imp
+%EXTERNALROUTINE TALK
+PRINTSTRING("FROM LIB")
+NEWLINE
+%END
+%ENDOFFILE
+```
+
+Use the following as TEST and compile it with `IMP(TEST,TESTOBJ)`.
+
+```imp
+%BEGIN
+%DYNAMICROUTINESPEC TALK
+TALK
+TALK
+%ENDOFPROGRAM
+```
+
+On a fresh account `RUN(TESTOBJ)` reports `UNRESOLVED TALK`. Type `INSERTFILE(LIBOBJ)` and repeat the run. You should see two lines saying `FROM LIB`. The [first call](docs/729loader.uc) loads the library and replaces three words in the caller’s general linkage area with the code, globals and entry addresses. The second call goes straight to TALK. The tests also check that an untaken dynamic call causes no library read and that an external reference binds at load time.
+
+[Millard, Rees and Whitfield](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=2) distinguish the basic command interpreter, File Directory Package (FDP) and Environment Definition and Control Package (EDCP). Their [calling sequence](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=4), [compiler arguments](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=5) and [command list](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=7) guide these experiments. That account postdates 729.
+
+The reconstruction recognises a fixed command set, remembers one library filename per account and uses IMP’s LPUT records directly. Types 11–13 cover routine entries and references, 16 supplies a local workspace binding and 18–21 relocate addresses. Linked library indexes, general external data binding, shared read-only application code and EDCP logical device selection remain open. The editor, filenames for rebuilding, object envelope, SVC 253 and return gates are local. Only one child workspace runs at a time.
 
 ## Crash experiment
 
-[Whitfield and Wight, p. 334](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.pdf#page=7) describe dumping to magnetic tape and reloading after a crash. The experiment raises a power interrupt at a console wait. [P4 Usercode](docs/729dump.uc) saves scratch registers, writes twelve 64 KiB records and signals tape end. A fresh machine starts IPL from the same disc and Director checks the indexes before login. The tape is diagnostic. The documents do not establish a means to resume an interrupted program from it. The trigger, dump layout and record sizes are experimental.
+[Whitfield and Wight, p. 334](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.pdf#page=7) describe dumping to magnetic tape and reloading after a crash. The experiment raises a power interrupt at a console wait. [P4 Usercode](docs/729dump.uc) writes 192 consecutive 4 KiB core records and a 2,080-byte trailer. That trailer holds 136 scratchpad words including translation cells, followed by 1,536 storage keys. P4 saves the first two pages before reusing low core as a buffer. Director checks the disc indexes on the subsequent fresh IPL. The dump does not resume an interrupted job.
+
+The record structure follows [DUMPSRCE](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/dumpsrce.txt), adjusted from its 1 MiB ceiling to 768 KiB. Our resident P4 routine uses a local channel gate. It omits tape labels, the backwards IPL, P3 register repair and transport controls. The separate [MAGIPLS experiment](PRESERVATION.md#system-4-programs-filed-under-emas-2900) checks entry into P2. Neither listing has been dated to release 729.

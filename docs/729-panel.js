@@ -1,4 +1,4 @@
-import { System729 } from './emas729.js?v=11685c972bb8';
+import { System729 } from './emas729.js?v=8d4f77a5dcd7';
 const get = (id) => document.getElementById(id);
 const line = get('line');
 const enter = get('enter');
@@ -25,7 +25,46 @@ function error(e) {
 }
 function send(...input) {
     try {
-        const lines = machine.console(selected(), ...input);
+        finish(machine.console(selected(), ...input));
+    }
+    catch (e) {
+        error(e);
+    }
+}
+async function submit(value) {
+    const buttons = [...document.querySelectorAll('button, select, input')];
+    const status = buttons.map((b) => b.disabled);
+    buttons.forEach((b) => (b.disabled = true));
+    const port = selected();
+    try {
+        const it = machine.advance(port, { port, line: value });
+        let last = performance.now();
+        for (;;) {
+            const r = it.next();
+            if (r.done) {
+                buttons.forEach((b, i) => (b.disabled = status[i]));
+                finish(r.value);
+                return;
+            }
+            if (performance.now() - last > 70) {
+                get('state').textContent = 'Running';
+                get('metrics').textContent =
+                    r.value.toLocaleString('en-GB') +
+                        ' instructions · ' +
+                        machine.drumTraffic.length +
+                        ' drum transfers';
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                last = performance.now();
+            }
+        }
+    }
+    catch (e) {
+        buttons.forEach((b, i) => (b.disabled = status[i]));
+        error(e);
+    }
+}
+function finish(lines) {
+    try {
         collect(selected(), lines);
         display();
         get('state').textContent = 'Waiting for input';
@@ -82,7 +121,7 @@ function load(crash = false) {
             const old = machine;
             machine = old.crash();
             get('dump').textContent =
-                'Tape closed · ' + old.tape.length + ' records · 768 KiB · fresh IPL';
+                'Tape closed · ' + old.tape.length + ' records · 768 KiB + registers and keys · fresh IPL';
         }
         else {
             machine = new System729(disc);
@@ -110,7 +149,7 @@ document.querySelector('form').onsubmit = (e) => {
     }
     if (line.type !== 'password')
         logs[selected()] += value + '\n';
-    send(value);
+    void submit(value);
 };
 get('load').onclick = () => load();
 get('crash').onclick = () => load(true);
@@ -130,6 +169,28 @@ get('pair').onclick = () => {
     }
     catch (e) {
         error(e);
+    }
+};
+get('imp').onclick = async () => {
+    load();
+    for (const value of [
+        '',
+        'GUEST1',
+        'EMAS',
+        'EDIT(TEST)',
+        '%BEGIN',
+        'PRINTSTRING("HELLO EDINBURGH")',
+        'NEWLINE',
+        '%ENDOFPROGRAM',
+        '.END',
+        'IMP(TEST,TESTOBJ)',
+        'RUN(TESTOBJ)',
+    ]) {
+        if (line.disabled)
+            break;
+        if (line.type !== 'password')
+            logs[selected()] += value + '\n';
+        await submit(value);
     }
 };
 get('demo').onclick = () => {
@@ -158,7 +219,7 @@ fetch('emas729.rdu', { cache: 'no-cache' })
     if (!response.ok)
         throw Error('Disc unavailable');
     disc = new Uint8Array(await response.arrayBuffer());
-    for (const id of ['load', 'demo', 'pair'])
+    for (const id of ['load', 'demo', 'pair', 'imp'])
         get(id).removeAttribute('disabled');
     get('state').textContent = 'Ready';
     paper.textContent = 'Select LOAD or Run example.';

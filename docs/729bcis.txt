@@ -1,0 +1,235 @@
+! P1 command subset. Local line editor. Files use one page each.
+%begin
+%constinteger b=65536,in=65664,out=65792,bitmap=294912
+%integer uid,index,buf,i,j,n,c,f,g,op
+%string(10) cmd
+%string(8) file,obj
+%string(80) line
+%routine service(%integer s,a)
+ integer(b)=(s<<16)!a
+ integer(b+4)=(131<<16)!11
+ *BAL_15,2300(12)
+%end
+%routine say(%string(80) text)
+ string(out)=text
+ service(106,2)
+%end
+%routine show(%integer first,count)
+ %integer p,t
+ %string(80) l
+ %return %unless 0<count<=4092
+ l=""
+ %cycle p=first,1,first+count-1
+  t=byteinteger(p)
+  %if t=10 %or length(l)=80 %start
+   say(l)
+   l=""
+  %finish
+  l=l.tostring(t) %if t>=32
+ %repeat
+ say(l) %unless l=""
+%end
+%integerfn find(%string(8) name,%integer create)
+ %integer h,r,d,k,m,y,empty
+ empty=0
+ h=0
+ %result=0 %if length(name)=0
+ %cycle r=1,1,length(name)
+  y=charno(name,r)
+  %result=0 %unless 'A'<=y<='Z' %or '0'<=y<='9' %or y='#'
+  h=(31*h+y)&127
+ %repeat
+ %cycle r=1,1,128
+  d=index+128+24*h
+  %if string(d)=name %start
+   %result=0 %unless byteinteger(d+18)=0 %and byteinteger(d+19)=1
+   %result=0 %if byteinteger(d+12)#0
+   %result=0 %if byteinteger(d+9)&create=0
+   %result=byteinteger(d+22)<<8!byteinteger(d+23)
+  %finish
+  empty=d %if empty=0 %and byteinteger(d)=0
+  h=(h+1)&127
+ %repeat
+ %result=0 %if create#1 %or empty=0
+ %cycle k=780,1,799
+  m=bitmap+(k>>3)
+  y=1<<(k&7)
+  %if byteinteger(m)&y=0 %start
+   byteinteger(m)=byteinteger(m)!y
+   string(empty)=name
+   byteinteger(empty+9)=15
+   byteinteger(empty+19)=1
+   byteinteger(empty+22)=k>>8
+   byteinteger(empty+23)=k&255
+   integer(index+16)=integer(index+16)+1
+   service(38,1)
+   %result=k
+  %finish
+ %repeat
+ %result=0
+%end
+%string(6)%fn hex(%integer x)
+ %integer r,t
+ %string(6) h
+ h=""
+ %cycle r=20,-4,0
+  t=(x>>r)&15
+  t=t+7 %if t>9
+  h=h.tostring(t+48)
+ %repeat
+ %result=h
+%end
+%routine readpage(%integer site)
+ integer(b+608)=site
+ service(38,5)
+%end
+uid=integer(b+96)
+index=270336+4096*uid
+buf=b+4096*uid
+cmd=""
+file=""
+obj=""
+op=0
+%cycle i=1,1,byteinteger(in)
+ c=byteinteger(in+i)
+ ->skip %if c=32
+ %if c='(' %and op=0 %start
+  op=1
+  ->skip
+ %finish
+ %if c=',' %and op=1 %start
+  op=2
+  ->skip
+ %finish
+ %if c=')' %and i=byteinteger(in) %and op#0 %then ->parse
+ %if op=0 %start
+  ->bad %if length(cmd)=10
+  cmd=cmd.tostring(c)
+ %finish
+ %if op=1 %start
+  ->bad %if length(file)=8
+  file=file.tostring(c)
+ %finish
+ %if op=2 %start
+  ->bad %if length(obj)=8
+  obj=obj.tostring(c)
+ %finish
+skip:%repeat
+->bad
+parse:
+%if cmd="EDIT" %and op=1 %start
+ n=24
+ say("ENTER LINES. .END SAVES, .CANCEL ABANDONS")
+ %cycle
+  service(106,1)
+  ->done %if string(in)=".CANCEL"
+  %exit %if string(in)=".END"
+  ->big %if n+byteinteger(in)>=2324
+  %if byteinteger(in)>0 %start
+   %cycle j=1,1,byteinteger(in)
+    byteinteger(buf+n)=byteinteger(in+j)
+    n=n+1
+   %repeat
+  %finish
+  byteinteger(buf+n)=10
+  n=n+1
+ %repeat
+ f=find(file,1)
+ ->bad %if f=0 %or f<780
+ integer(buf)=n
+ integer(buf+4)=24
+ %cycle i=8,4,20
+  integer(buf+i)=0
+ %repeat
+ integer(b+608)=f
+ service(38,6)
+ say("SAVED")
+ ->done
+%finish
+%if cmd="IMP" %and file="IMP918S" %and obj="NEWIMP" %start
+ integer(b+40)=7
+ *BAL_15,2400(12)
+ ->bad %if integer(b+44)#0
+ integer(b+40)=8
+ *BAL_15,2400(12)
+ ->bad %if integer(b+44)#0
+ integer(b+124)=integer(b+628)
+ integer(b+604)=3
+ ->launch
+%finish
+f=find(file,8)
+->bad %if f=0
+%if cmd="LIST" %start
+ readpage(f)
+ n=integer(buf)
+ %if file="SS#LIST" %then show(buf+4,n) %else %start
+  ->bad %unless integer(buf+4)=24 %and 24<=n<=2324
+  show(buf+24,n-24)
+ %finish
+ ->done
+%finish
+%if cmd="INSERTFILE" %and op=1 %start
+ readpage(f)
+ ->bad %unless 48<=integer(buf+12)<=4096 %and integer(buf+36)>0
+ string(index+72)=file
+ service(38,1)
+ ->done
+%finish
+integer(b+40)=7
+*BAL_15,2400(12)
+->bad %if integer(b+44)#0
+%if (cmd="IMP" %or cmd="NEWIMP") %and op=2 %start
+ readpage(f)
+ ->bad %unless integer(buf+4)=24 %and 24<integer(buf)<=2324
+ ->bad %if obj=file
+ g=find(obj,1)
+ ->bad %if g=0 %or (g<780 %and obj#"OBJECT")
+ integer(b+124)=g
+ integer(b+604)=1
+ %if cmd="NEWIMP" %start
+  integer(b+40)=9
+  *BAL_15,2400(12)
+  ->bad %if integer(b+44)#0
+  integer(b+604)=4
+ %finish
+launch:*SVC_253
+ %if integer(b+120)>0 %then say("COMPILATION SUCCESSFUL") %else %start
+  %if integer(buf)=0 %then say("COMPILATION FAILED") %else %c
+   show(buf+4,integer(buf))
+ %finish
+ ->done
+%finish
+%if cmd="RUN" %and op=1 %start
+ integer(b+124)=f
+ integer(b+616)=0
+ %if byteinteger(index+72)>0 %start
+  integer(b+616)=find(string(index+72),8)
+  ->bad %if integer(b+616)=0
+ %finish
+ integer(b+604)=2
+ *SVC_253
+ show(buf+4,integer(buf))
+ %if integer(b+120)=0 %start
+  %if integer(b+620)>=92 %start
+   %if integer(b+620)=104 %then say("DIVIDE ERROR") %else %c
+    say("ADDRESS ERROR")
+   line="NEXT PC ".hex(integer(b+624))
+   line=line."  R11 ".hex(integer(b+628))
+   say(line)
+   %if integer(b+632)=0 %then ->done
+   %cycle i=1,1,integer(b+632)
+    say("RETURN PC ".hex(integer(b+656+4*i)))
+   %repeat
+   ->done
+  %finish
+  %if integer(b+620)=4 %then say("UNRESOLVED ".string(b+640)) %else %c
+   say("PROGRAM ERROR")
+ %finish
+ ->done
+%finish
+bad:say("COMMAND OR FILE ERROR")
+->done
+big:say("SOURCE TOO LONG")
+done:integer(b+604)=0
+*BAL_15,2630(12)
+%endofprogram

@@ -176,6 +176,8 @@ kick(50,0)
    store(100,0)
    integer(2064)=58128
    integer(2068)=58000
+   integer(2068)=58500 %if integer(frames+604)=2 %or %c
+    integer(frames+604)=4
    *BAL_15,2500(12)
    ->again
   %finish
@@ -193,7 +195,7 @@ kick(50,0)
    ->again
   %finish
   fail(2) %unless 16<=page<560
-  master=frames+4096*integer(sites+128+4*process)
+  master=4096*integer(90112+4*integer(sites+128+4*process))
   slot=integer(sites+4*page)
   %if page=32 %then slot=integer(sites+128+4*process)
   %if page#32 %and page#48 %and page#49 %start
@@ -207,20 +209,9 @@ kick(50,0)
   %if site<=4 %or site>=728 %then kick(38,3) %else kick(33,1)
  %finish
  %if s=33 %or (s=38 %and a=3) %start
-  integer(2048)=integer(86016+4*slot)
-  integer(2052)=frames+4096*slot
-  %if integer(87040+4*slot)=2 %start
-   store(55,0)
-  %finish
-  %if integer(87040+4*slot)=0 %start
-   %if s=33 %start
-    *BAL_15,2400(12)
-   %finish %else %start
-    *BAL_15,2900(12)
-   %finish
-   integer(87040+4*slot)=1
-  %finish
-  integer(pt+4*page)=X'80000000'!((page&15)<<12)!(56+slot)
+  integer(2540)=page
+  integer(2544)=slot
+  store(103,s)
  %finish
  %if s=106 %start
   s=0 %if a=1 %and process>0
@@ -273,6 +264,15 @@ kick(50,0)
   kick(50,0)
  %finish
  %if s=128 %then fail(4)
+ %if s=38 %and a>=5 %start
+  integer(2048)=integer(frames+608)
+  integer(2052)=393216+4096*process
+  %if a=5 %start
+   *BAL_15,2900(12)
+  %finish %else %start
+   *BAL_15,2430(12)
+  %finish
+ %finish
  %if s=38 %and a=1 %start
   integer(pt+2176)=0
   *BAL_15,2580(12)

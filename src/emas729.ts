@@ -17,7 +17,7 @@ export class FileStore729 {
       throw Error('Disc-file address');
     const cylinder = 2 * Math.floor(site / 80) + quadrant;
     const key = 80 * cylinder + (site % 80);
-    if (!device && !quadrant && site < 800) {
+    if (!device && !quadrant && site < 1056) {
       const offset = 0x21000 + site * 4096;
       if (offset + 4096 > this.packed.length) throw Error('Missing disc page ' + site);
       return this.packed.subarray(offset, offset + 4096);
@@ -52,6 +52,7 @@ export class System729 {
       disc.subarray(24, 280),
       disc.subarray(280, 65816),
       disc.subarray(65816, 131352),
+      disc.subarray(0x21000 + 150 * 4096, 0x21000 + 166 * 4096),
     ];
     for (const event of initialLoad(cpu, records, 288)) void event;
     cpu.timer = 2272;
@@ -64,11 +65,13 @@ export class System729 {
         return 0;
       }
       if (selector === 297) {
-        const data = new Uint8Array(65536);
+        // Local P4 tape gate. R1 and R2 specify the record address and length.
+        if (cpu.regs[2] <= 0 || cpu.regs[2] > 65536) return 3;
+        const data = new Uint8Array(cpu.regs[2]);
         if (
           cpu.store.transfer({
             selector,
-            address: this.view.getUint32(2352),
+            address: cpu.regs[1],
             data,
             direction: 'out',
           }).error
@@ -153,8 +156,8 @@ export class System729 {
     if (!this.waiting || this.cpu.state !== 2 || this.tapeClosed)
       throw Error('Expected an idle console');
     this.cpu.request(flags.power);
-    for (let i = 0; i < 256 && !this.tapeClosed; i++) this.cpu.step();
-    if (!this.tapeClosed || this.tape.length !== 12) throw Error('Incomplete dump');
+    for (let i = 0; i < 12000 && !this.tapeClosed; i++) this.cpu.step();
+    if (!this.tapeClosed || this.tape.length !== 193) throw Error('Incomplete dump');
     return new System729(this.disc);
   }
   run(...lines: string[]) {
@@ -164,6 +167,13 @@ export class System729 {
     return this.exchange(port, ...lines.map((line) => ({ port, line })));
   }
   exchange(port: 1 | 2, ...events: { port: 1 | 2; line: string }[]) {
+    const execution = this.advance(port, ...events);
+    for (;;) {
+      const result = execution.next();
+      if (result.done) return result.value;
+    }
+  }
+  *advance(port: 1 | 2, ...events: { port: 1 | 2; line: string }[]) {
     if (this.tapeClosed) throw Error('Processor stopped after dump');
     this.ports.push(...events.map((e) => e.port));
     const lines = events.map((e) => e.line);
@@ -171,10 +181,11 @@ export class System729 {
     this.input.push(...lines);
     this.waiting = false;
     const start = output.length;
-    for (let budget = 8000000; !this.waiting; budget--) {
+    for (let budget = 150000000; !this.waiting; budget--) {
       const pc = this.cpu.pc,
         state = this.cpu.state;
       this.cpu.step();
+      if (budget % 50000 === 0) yield this.cpu.steps;
       if (!budget || (this.cpu.pc === pc && this.cpu.state === state))
         throw Error('Stopped in P' + state + ' at ' + pc.toString(16));
     }

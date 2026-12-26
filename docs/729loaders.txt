@@ -1,0 +1,125 @@
+! P1 loader. Five section lengths and 24-byte records from LPUT.
+! Binding for type 13 is deferred until first call.
+%begin
+%constinteger perm=1750000,root=262144,library=393216
+%constinteger code=2000000,gla=24576,sym=500000
+%integer n,stack
+%routine fail(%integer why)
+ integer(3496)=why
+ *LA_0,2
+ *SVC_2
+%end
+%routine move(%integer src,dest,len)
+ %integer k
+ %return %if len=0
+ %cycle k=0,4,len-4
+  integer(dest+k)=integer(src+k)
+ %repeat
+%end
+%routine define(%string(8) name,%integer c,g,e)
+ %integer p
+ fail(4) %if n>=128
+ p=sym+28*n
+ string(p)=name
+ integer(p+12)=c
+ integer(p+16)=g
+ integer(p+20)=e
+ n=n+1
+%end
+%routine link(%integer obj,pc,gp,stage)
+ %integer c,g,s,d,total,links,p,i,k,x,a,t,q,y
+ c=integer(obj+16)
+ g=integer(obj+20)
+ s=integer(obj+28)
+ d=integer(obj+32)
+ total=integer(obj+8)
+ links=integer(obj+36)
+ fail(3) %unless 0<c<=131072 %and 0<g<=4096
+ fail(3) %unless 0<=s<=131072 %and 0<=d<=4096 %and g+d<=4096
+ fail(3) %unless integer(obj+24)=0 %and c+g+s+d=total
+ fail(3) %unless (c!g!s!d)&3=0 %and 0<links<=4096
+ fail(3) %if integer(obj+12)>131072
+ fail(3) %if integer(3488)#2 %and integer(obj+12)>4096
+ fail(3) %if 48+total+24*links#integer(obj+12)
+ %if stage=1 %start
+  move(obj+48,pc,c)
+  move(obj+48+c,gp,g)
+  move(obj+48+c+g,pc+c,s)
+  move(obj+48+c+g+s,gp+g,d)
+ %finish
+ p=obj+48+total
+ %cycle i=1,1,links
+  k=integer(p)
+  x=integer(p+8)
+  fail(3) %if x<0 %or byteinteger(p+12)>8
+  %if k=11 %start
+   fail(3) %unless x<c %and x&1=0
+   define(string(p+12),pc,gp,pc+x) %if stage=1
+   ->next
+  %finish
+  ->next %if stage=1
+  fail(3) %if x>g-4 %or x&3#0
+  a=gp+x
+  %if k=12 %or k=13 %start
+   fail(3) %if x+12>g
+   %if k=13 %start
+    integer(p+4)=a
+    integer(a)=p
+    integer(a+4)=sym
+    integer(a+8)=1063552
+    ->next
+   %finish
+retry:
+   %cycle q=sym,28,sym+28*(n-1)
+    %if string(q)=string(p+12) %start
+     move(q+12,a,12)
+     ->next
+    %finish
+   %repeat
+   %if integer(3488)=1 %and integer(3492)=0 %start
+    integer(3492)=1
+    link(library,2300000,28672,1)
+    link(library,2300000,28672,2)
+    ->retry
+   %finish
+   string(3456)=string(p+12)
+   fail(4)
+  %finish
+  %if k=16 %start
+   fail(3) %if x+8>g
+   integer(a)=1
+   integer(a+4)=950000
+   ->next
+  %finish
+  fail(3) %unless 18<=k<=21
+  y=pc+c %if k=18
+  y=gp+g %if k=19
+  y=pc %if k=20
+  y=gp %if k=21
+  integer(a)=integer(a)+y
+next:p=p+24
+ %repeat
+%end
+! Re-entered by the type 13 gate with the application registers saved.
+%if integer(3492)=1 %start
+ n=integer(3472)
+ link(library,2300000,28672,1)
+ link(library,2300000,28672,2)
+ *BAL_15,2880(12)
+%finish
+n=0
+define("S#LPUT",perm,gla,perm+1400)
+define("S#RECODE",perm,gla,perm+1500)
+define("I#PERM",perm,gla,perm)
+define("S#IOCP",perm,gla,perm+1512)
+define("S#COMREG",perm,gla,perm+1320)
+fail(3) %unless integer(root+40)=1
+link(root,code,gla,1)
+link(root,code,gla,2)
+integer(3472)=n
+%if integer(3488)=2 %start
+ integer(27648+46*4)=3000000
+ integer(27648+27*4)=X'81007C'
+%finish
+*BAL_15,2600(12)
+%endofprogram

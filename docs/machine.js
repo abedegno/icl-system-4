@@ -173,14 +173,19 @@ export class Machine {
         r[a] = Number(product >> 32n);
         r[a + 1] = Number(BigInt.asIntN(32, product));
     }
+    divideError(reason) {
+        throw Error(reason);
+    }
     divide(a, operand) {
         const r = this.regs;
-        if (a % 2 || !operand)
+        if (a % 2)
             throw Error('Invalid register pair or divisor');
+        if (!operand)
+            return this.divideError('Invalid register pair or divisor');
         const dividend = (BigInt(r[a]) << 32n) + BigInt(r[a + 1] >>> 0), divisor = BigInt(operand);
         const q = dividend / divisor;
         if (BigInt.asIntN(32, q) !== q)
-            throw Error('Quotient overflow');
+            return this.divideError('Quotient overflow');
         r[a] = Number(dividend % divisor);
         r[a + 1] = Number(q);
     }
@@ -331,7 +336,10 @@ export class Machine {
         }
         else if (code >= 0x40) {
             const base = ins[p + 2] >> 4;
-            const addr = ((base ? r[base] : 0) + (code < 0x80 && b ? r[b] : 0) + (ins[p + 2] & 15) * 256 + ins[p + 3]) &
+            const addr = ((base ? r[base] : 0) +
+                (code < 0x80 && b ? r[b] : 0) +
+                (ins[p + 2] & 15) * 256 +
+                ins[p + 3]) &
                 0xffffff;
             next += 2;
             if ((code === op.IC || code === op.STC) && addr >= m.length)

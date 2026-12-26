@@ -121,6 +121,33 @@ integer(b+44)=1
  integer(b+44)=0
  ->done
 %finish
+%if op=8 %or op=9 %start
+ base=262144+4096*integer(master+3004)
+ string(b+500)="NEWIMP"
+ d=lookup(base,b+500,0)
+ ->done %if d=0
+ mode=1
+ mode=8 %if op=9
+ ->done %unless half(d+18)=32 %and byteinteger(d+9)&mode#0
+ link=half(d+22)
+ ->done %unless 3200<=link<=4092
+ integer(b+628)=half(base+link)
+ link=half(base+link+2)
+ ->done %unless 3200<=link<=4092
+ ->done %unless half(base+link)=integer(b+628)+16
+ string(b+500)="IMP918S"
+ d=lookup(system,b+500,0)
+ ->done %if d=0
+ ->done %unless half(d+18)=97 %and byteinteger(d+10)&8#0
+ link=half(d+22)
+ %cycle i=0,16,96
+  ->done %unless 3200<=link<=4092
+  ->done %unless half(system+link)=800+i
+  link=half(system+link+2)
+ %repeat
+ integer(b+44)=0
+ ->done
+%finish
 %if op=7 %start
  string(b+500)="IMP918"
  d=lookup(system,b+500,0)

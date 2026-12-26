@@ -1,0 +1,107 @@
+! Collect P1 output through the same pager, including nonresident pages.
+%begin
+%constinteger b=229376,pt=106496,buf=393216
+%integer at,n,k,i,j,p,mode,dst,sz,len
+%integerfn physical(%integer virtual)
+ %integer v
+ v=virtual>>12
+ %if integer(pt+4*v)=0 %start
+  integer(2056)=4194304+4096*v
+  *BAL_15,3150(12)
+ %finish
+ %result=((integer(pt+4*v)&4095)<<12)+(virtual&4095)
+%end
+%routine copy(%integer from,to,count)
+ %integer f,x,i,m
+ %while count>0 %cycle
+  f=physical(from)
+  m=4096-(from&4095)
+  m=count %if m>count
+  %if m=4096 %start
+   integer(2500)=f
+   integer(2052)=to
+   *BAL_15,3250(12)
+  %finish %else %start
+   %cycle i=0,4,m-4
+    integer(to+i)=integer(f+i)
+   %repeat
+  %finish
+  count=count-m
+  to=to+m
+  from=from+m
+ %repeat
+%end
+%routine writepage(%integer site)
+ integer(2048)=site
+ integer(2052)=buf
+ integer(41112)=integer(41112)+1
+ *BAL_15,2430(12)
+%end
+mode=integer(b+604)
+integer(2556)=1
+integer(2316)=0
+integer(b+120)=0
+dst=393216+4096*integer(2140)
+at=physical(0)
+n=integer(at+3400)-6000000
+%if mode=2 %start
+ integer(b+620)=integer(at+3496)
+ integer(b+624)=integer(at+3480)
+ string(b+640)=string(at+3456)
+ %if integer(2356)#0 %start
+  integer(b+620)=integer(2356)
+  integer(b+624)=integer(58264)&X'FFFFFF'
+  integer(b+628)=integer(58312)
+  ! Inspect saved link registers in active lexical frames R4..R9.
+  j=0
+  %cycle i=4,1,9
+   p=integer(58268+4*i)
+   ->skip %unless 32768<=p<=integer(b+628)-64 %and p&3=0
+   ->skip %if p>=262144
+   k=integer(physical(p+60))&X'FFFFFF'
+   ->skip %unless 2000000<=k<2131072 %or 2300000<=k<2431072
+   j=j+1
+   integer(b+656+4*j)=k
+skip:%repeat
+  integer(b+632)=j
+ %finish %else %start
+  integer(b+120)=1 %if integer(2360)=1
+ %finish
+ n=0 %unless 0<=n<=4000
+ integer(dst)=n
+ copy(6000000,dst+4,(n+3)&(-4))
+ ->done
+%finish
+len=integer(2364)
+sz=4096
+sz=131072 %if mode=3
+%if integer(2360)=1 %and 48<=len<=sz %start
+ i=(len-1)>>12
+ %while i>0 %cycle
+  k=len-i*4096
+  k=4096 %if k>4096
+  copy(7000000+i*4096,buf,k)
+  writepage(integer(b+124)+i)
+  i=i-1
+ %repeat
+ k=len
+ k=4096 %if k>4096
+ copy(7000000,buf,k)
+ integer(buf+12)=len
+ writepage(integer(b+124))
+ integer(b+120)=len
+%finish
+integer(dst)=0
+n=4092 %if n>4092
+%if n>0 %start
+ integer(buf)=n
+ copy(6000000,buf+4,(n+3)&(-4))
+ writepage(integer(b+600))
+ %if integer(b+120)=0 %start
+  integer(dst)=n
+  copy(6000000,dst+4,(n+3)&(-4))
+ %finish
+%finish
+done:integer(2556)=0
+*BAL_15,2700(12)
+%endofprogram

@@ -15,6 +15,7 @@ export const flags = {
   svc: 1 << 20,
   privileged: 1 << 21,
   address: 1 << 23,
+  divide: 1 << 26,
   fixedOverflow: 1 << 30,
   programTest: 1 << 31,
 };
@@ -197,6 +198,10 @@ export class StateMachine extends Machine {
     this.interruptWeight = 4 * (31 - Math.clz32(bit));
     this.regs[15] = this.interruptWeight;
     return true;
+  }
+  protected override divideError(reason: string) {
+    if (this.scratch[control[this.state]] & flags.divide) this.request(flags.divide);
+    else super.divideError(reason);
   }
   protected override fixedOverflow() {
     // SPM bit 4 controls whether the flag can be raised at all.

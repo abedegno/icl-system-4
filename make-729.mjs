@@ -22,7 +22,7 @@ const budget = resident.reduce((n, [code, data]) => n + code + data, 0);
 if (budget > 224 * 1024) throw Error('Resident budget');
 const page = 4096,
   offset = 0x21000,
-  disk = new Uint8Array(offset + 800 * page);
+  disk = new Uint8Array(offset + 1056 * page);
 const memory = new Uint8Array(0x220000),
   words = new DataView(memory.buffer);
 const source = (name) => readFileSync('docs/729' + name, 'utf8');
@@ -47,7 +47,8 @@ ENTRY DC F'16384'
 CHAIN DC X'0500260040000018'
  DC X'A500262040000100'
  DC X'A500400040000000'
- DC X'A501400000000000'`).bytes,
+ DC X'A501400040000000'
+ DC X'A502400000000000'`).bytes,
   24,
 );
 put(0x4000, source('control.uc'));
@@ -70,22 +71,29 @@ writeCategories(words);
 for (const [name, code] of [
   ['schedule', 0x20000],
   ['storage', 0x10000],
+  ['pager', 0x24000],
+  ['result', 0x28000],
 ]) {
   const obj = compile(name);
   // Build the resident overlays separately from the P1 virtual image.
-  const temp = new Uint8Array(0x24000);
+  const temp = new Uint8Array(0x30000);
   placeIMP(temp, obj, code);
   const tail = assemble(source('dispatch.uc')).bytes;
   temp.set(tail.subarray(2300), code + 12288 + 2300);
-  disk.set(temp.subarray(code, code + 16384), 280 + code - 0x4000);
+  disk.set(
+    temp.subarray(code, code + 16384),
+    code >= 0x24000 ? offset + 150 * page + code - 0x24000 : 280 + code - 0x4000,
+  );
 }
 for (let seg = 1; seg <= 191; seg++) words.setUint32(0x1c000 + 4 * seg, 0x19000 + 64 * seg);
 words.setUint32(0x19040, 0x80000038);
+words.setUint32(0x19044, 0x80001061);
+words.setUint32(0x19048, 0x80002062);
 const data = (site) => disk.subarray(offset + site * page, offset + (site + 1) * page);
 let slots = 0;
 function backing(site, writable = false) {
   const slot = ++slots;
-  if (slot >= 92) throw Error('Core capacity');
+  if (slot >= 40) throw Error('Core capacity');
   words.setUint32(86016 + 4 * slot, site);
   words.setUint32(88064 + 4 * slot, +writable);
   return slot;
@@ -115,11 +123,14 @@ registers.forEach((x, i) => words.setUint32(57728 + i * 4, x));
 placeIMP(memory, compile('director'), 0x30000, 0x24000, 0x25000, 0x31000);
 for (let proc = 0; proc <= 2; proc++) {
   placeIMP(memory, compile(proc ? 'user' : 'demons'), 0x200000, 0x210000, 0x211000, 0x31000);
-  for (const i of [0, 4, 5, 6]) map(0x20000 + i * page, 100 + proc * 10 + i, proc);
+  for (const i of [0, 4, 5, 6, 7, 8]) map(0x20000 + i * page, 100 + proc * 10 + i, proc);
   if (proc < 2) map(0x200000, 720 + proc * 3, proc);
   map(0x210000, proc === 2 ? 734 : 721 + proc * 3, proc);
   map(0x211000, proc === 2 ? 735 : 722 + proc * 3, proc);
 }
+placeIMP(memory, compile('bci'), 0x32000, 0x27000, 0x28000, 0x31000);
+for (const site of [107, 117, 127]) data(site).set(memory.subarray(0x27000, 0x28000));
+map(0x32000, 132);
 gate(0x31000, 'perm');
 map(0x30000, 726);
 map(0x31000, 727);
@@ -187,6 +198,15 @@ linked.set(assemble(' LA 0,2\n SVC 2').bytes, 1750000 + 1500);
 for (const [n, p] of [0, 6, ...Array.from({ length: 27 }, (_, i) => 488 + i)].entries())
   data(740 + n).set(linked.subarray(p * page, (p + 1) * page));
 for (const p of [427, 428]) data(732 + p - 427).set(linked.subarray(p * page, (p + 1) * page));
+const app = new Uint8Array(0x110000);
+placeIMP(app, compile('loader'), 0x100000);
+app.set(assemble(source('loader.uc')).bytes.subarray(2600), 0x103000 + 2600);
+for (let i = 0; i < 4; i++)
+  data(772 + i).set(app.subarray(0x100000 + page * i, 0x100000 + page * (i + 1)));
+const low = linked.slice(0, page);
+low.set(assemble(' LA 0,1\n SVC 2').bytes, 40);
+new DataView(low.buffer).setUint32(3404, 6004000);
+data(776).set(low);
 const compilerRegs = [
   0x140000,
   0x400600,
@@ -198,7 +218,26 @@ const compilerRegs = [
   24576,
 ];
 compilerRegs.forEach((x, i) => words.setUint32(58000 + i * 4, x));
+const runRegs = [
+  0x4940000,
+  0x400600,
+  0x100000,
+  ...Array(10).fill(0),
+  0x100000,
+  0x102000,
+  0x103000,
+  0x101000,
+];
+runRegs.forEach((x, i) => words.setUint32(58500 + i * 4, x));
+const archive = readFileSync('docs/imp918s.txt');
+const start = offset + 800 * page + 1728;
+if (Math.ceil((1752 + archive.length) / page) !== 97) throw Error('IMP918S extent');
+boot.setUint32(start, archive.length + 24);
+boot.setUint32(start + 4, 24);
+disk.set(archive, start + 24);
 index(2, 'SYSTEM', [
+  ['IMP918S', 800, 97, 8],
+  ['LOADER', 772, 5, 8],
   ['DEMONS', 720],
   ['DEMDATA', 721, 2],
   ['COMMAND', 723, 1, 8],
@@ -208,12 +247,14 @@ index(2, 'SYSTEM', [
   ['IMP918', 740, 29, 8],
 ]);
 index(3, 'GUEST1', [
+  ['NEWIMP', 900, 32],
   ['USERDATA', 724, 2],
   ['NOTE', 729],
   ['OBJECT', 737],
   ['SS#LIST', 770],
 ]);
 index(4, 'GUEST2', [
+  ['NEWIMP', 932, 32],
   ['USERDATA', 734, 2],
   ['NOTE', 736],
   ['OBJECT', 738],

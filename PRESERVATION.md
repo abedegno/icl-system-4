@@ -47,6 +47,31 @@ The [ancientgeek EMAS papers directory](https://www.ancientgeek.org.uk/EMAS/EMAS
 * [The CPU discussion](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/EMAS_System_Scheduling_and_Allocation_Policies_in_the_Resident_Supervisor.pdf#page=11) looks back at the single run queue and the choice of thirty milliseconds before describing two queues. [Printed pp. 11–12](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/EMAS_System_Scheduling_and_Allocation_Policies_in_the_Resident_Supervisor.pdf#page=15) describe the circular selection table and the original wait for unallocated pages to exceed the selected allocation. These passages informed the [729 scheduler](docs/729schedules.txt). The later allocation policy and added category fields are excluded.
 * [The standard subsystem, p. 217](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=5) identifies the compiler command arguments, SS#LIST default and optional printer route. The paper was [received in January 1974](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=1). It constrains the experiment without dating the command syntax to 729.
 
+### System 4 programs filed under emas-2900
+
+The [ERCC07 directory](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/) holds two System 4 assembly listings alongside IMP918S and MINPERMS. The instruction sequences identify the machine family. Neither listing supplies a date or a production release number. The directory timestamps describe archive copies.
+
+* [DUMPSRCE](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/dumpsrce.txt) is a dump **writer**. Its initial channel commands preserve pages 0 and 1 before loading the program backwards. It saves 136 scratchpad words, corrects the saved P3 R7, uses ISK at 512-byte intervals and writes the rest of core in 4,096-byte records. The final record contains scratchpad and keys. The constant of 254 remaining pages implies a 1 MiB configuration. The listing also tests for an address error at the next page. This is distinct from a surviving tape containing a dump. SHA-256 `4dcca2478bf7d59b1c15034c3c9a3393e99ea1f2b151847aa0020610e81a0fef`.
+* [MAGIPLS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/magipls.txt) loads a magnetic tape supervisor. P3 issues transfers and waits in P2. After the tape mark it tests for a 26-byte chapter header starting with hex 001A0000. In that format it skips 26 records and uses chained reads to discard the first 24 bytes of each 4,120-byte record. With plain 4,096-byte records the probe has already consumed a record, so it skips 25 more. The first supervisor page lands at 12288. The loader takes a copy of the first 16 bytes, uses the first word shifted right 12 as the additional page count, then adds 12288 to each of the first three words. They supply P2 R11–R13. R14 and the PC take the relocated second word. It also deposits translation tables at hex 1600. SHA-256 `66f7f9ffb59324a0a652c207dab64178a8e0c0c04d9b76bdef55ddc34f214010`.
+
+The [isolated entry experiment](docs/magipl-entry.uc) tests only the register transfer using a synthetic header and the mask and state constants in MAGIPLS. The [regression test](729-tests.mjs) checks P2, the entry address and R11–R14. A candidate tape could now be checked against the skip counts, page header, relocation and entry instructions. The contents of that supervisor and its relationship to resident EMAS remain unknown. The disc IPL is independent.
+
+### What survived in the later subsystem
+
+The [standard subsystem paper](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=2) calls the file component FDP and the logical file interface EDCP. The [published user extracts](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/allfiles.html) did not yield an identified 729 listing for either, BCI or BCLL. These extracts only show parts of files.
+
+The following paths are relative to [emas2.tgz](https://www.ancientgeek.org.uk/EMAS/Sources/emas2.tgz). Line numbers count from one.
+
+| File | Evidence |
+| --- | --- |
+| `subsystem/total0302ls.imp`, 10813 | BCI is exported as S#BCI. The following conditional distinguishes two loaders. |
+| `subsystem/system/ecce62jms.imp`, 116–118 | The author credits the 4/75 version of Hamish Dewar’s editor, version 2.1 dated 8 March 1977. |
+| `subsystem/omfutils/batape2s.imp`, 2–3 | The author records moving the program from the 4/75 to the 2970 on 2 May 1978 and changing the file interface. |
+| `enginr/tapecop6s.imp`, 1–4 | Both tape checks support 4/75 and 2900 media. The comment dates from June 1980. |
+| `volumes/vols20r.imp`, 3116 and 3133–34 | The restore path detects a 4/75 type suffix and suppresses incompatible permissions. |
+
+These are useful leads for identifying media and comparing command interfaces. The later editor and tape ports cannot establish what ran in August 1972.
+
 ### An apparent Director source match
 
 The [source directory](https://www.ancientgeek.org.uk/EMAS/Sources/) contains a 4.2 MB archive. Its [README](https://www.ancientgeek.org.uk/EMAS/Sources/README) calls it EMAS-2. I inspected [emas2.tgz](https://www.ancientgeek.org.uk/EMAS/Sources/emas2.tgz), SHA-256 `b506c579a04f54d612c30f7e237c493ab01ea97ada7bb60bac9e2b938377a426`. It contains `director/b01conn.imp` and `director/b02direct.imp`, two names resembling the XOUT build references below. However, `director/a01intro.imp` explicitly describes EMAS 2900 and a 32 MB virtual memory. The S-series build directions in `supervisor/sup29gs.imp` are another warning. No module from this archive was imported. A filename match alone cannot establish the target of XOUT.
@@ -111,6 +136,9 @@ The [public user index](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/em
 Compare a new listing against the [173 entries in the specification index](EMAP-INDEX.md) and the contemporary module names above. A match to the design alone cannot identify a production revision. Record the listing header, date, module name, target instructions and any linker map before assigning a release.
 
 ## Draft enquiry for Edinburgh University Archives
+
+The [Heritage Collections enquiry service](https://library.ed.ac.uk/heritage-collections/using-the-collections/enquiries-service) can check unpublished handlists and may be able to supply photographs. For the printed listings, the title page and last page with any revision or compilation details would be the most useful first request.
+
 
 Could you check the Computer Science and ERCC departmental records or point me to the custodian of the following material?
 

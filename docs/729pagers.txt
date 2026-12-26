@@ -1,0 +1,122 @@
+! Child workspace. CMAP reverse entries, BPT links and drum backing.
+%begin
+%constinteger b=229376,pt=106496,bpt=196608,cmap=204800
+%constinteger hand=2512,limit=2516,free=2520
+%integer mode,p,slot,v,addr,site,k,n,j,op,ptr
+%routine fail
+ *BAL_15,2600(12)
+%end
+%routine meter(%integer s)
+ integer(40960+4*s)=integer(40960+4*s)+1
+%end
+mode=integer(b+604)
+op=integer(2280)
+%if op=100 %start
+ integer(2356)=0
+ integer(2316)=1
+ integer(hand)=100
+ integer(limit)=144
+ integer(free)=128
+ integer(2556)=0
+ %cycle k=0,4,8188
+  integer(pt+k)=0
+  integer(bpt+k)=0
+ %repeat
+ %cycle k=100,1,191
+  integer(cmap+4*k)=-1
+ %repeat
+ ->done
+%finish
+p=(integer(2056)>>12)-1024
+fail %unless 0<=p<2048
+ptr=pt+4*p
+%if integer(ptr)#0 %then ->done
+! Second chance. ISK/SSK cover a whole 4K group in P2.
+%cycle
+ slot=integer(hand)
+ integer(hand)=slot+1
+ integer(hand)=100 %if slot+1>=integer(limit)
+ addr=4096*slot
+ integer(2052)=addr
+ v=integer(cmap+4*slot)
+ %exit %if v=-1
+ *BAL_15,2360(12)
+ %exit %if integer(2296)&12=0
+%repeat
+%if v#-1 %start
+ k=bpt+4*v
+ %if integer(k)=0 %start
+  fail %if integer(free)>=1016
+  integer(k)=integer(free)
+  integer(free)=integer(free)+1
+ %finish
+ integer(2048)=integer(k)
+ meter(29)
+ *BAL_15,2330(12)
+ integer(pt+4*v)=0
+ integer(2524)=integer(2524)+1
+ *BAL_15,3100(12)
+%finish
+integer(cmap+4*slot)=p
+%if integer(bpt+4*p)#0 %start
+ integer(2048)=integer(bpt+4*p)
+ meter(29)
+ *BAL_15,2300(12)
+ ->map
+%finish
+site=0
+site=integer(b+116)+p-427 %if 427<=p<=428
+%if mode=2 %or mode=4 %start
+ site=integer(b+112) %if mode=4 %and p=0
+ site=integer(b+628)+p-64 %if mode=4 %and 64<=p<=95
+ site=776 %if mode=2 %and p=0
+ site=772+p-256 %if 256<=p<=259
+ site=integer(b+124) %if mode=2 %and p=64
+ site=integer(b+616) %if mode=2 %and p=96
+%finish %else %start
+ site=integer(b+112) %if p=0
+ site=integer(b+112)+1 %if p=6
+ site=integer(b+112)+p-486 %if 488<=p<=514
+ site=800+p-732 %if mode=3 %and 732<=p<=828
+%finish
+%if site#0 %start
+ integer(2048)=site
+ meter(38)
+ *BAL_15,2900(12)
+%finish %else %start
+ %cycle j=addr,4,addr+4092
+  integer(j)=0
+ %repeat
+%finish
+%if mode=2 %start
+ %if p=0 %and integer(b+616)#0 %then integer(addr+3488)=1
+ ->map
+%finish
+integer(addr+3488)=2 %if mode=4 %and p=0
+%if mode=3 %start
+ integer(addr+3404)=8000000 %if p=0
+ integer(addr+3180)=X'81007E' %if p=6
+ ->map
+%finish
+%if p=732 %start
+ n=byteinteger(b+128)
+ k=b+129
+ %if mode=1 %or mode=4 %start
+  k=393216+4096*integer(2140)
+  n=integer(k)-24
+  k=k+24
+ %finish
+ fail %unless 0<n<=2300
+ integer(addr+1728)=n+25
+ integer(addr+1732)=24
+ %cycle j=0,1,n-1
+  byteinteger(addr+1752+j)=byteinteger(k+j)
+ %repeat
+ byteinteger(addr+1752+n)=10
+%finish
+map:integer(ptr)=X'80000000'!((p&15)<<12)!slot
+done:%if integer(2556)=1 %start
+ *BAL_15,3200(12)
+%finish
+*BAL_15,2700(12)
+%endofprogram

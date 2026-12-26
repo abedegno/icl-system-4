@@ -1,7 +1,7 @@
 import { systemCode } from './system-code.js?v=b074cfe7bf3d';
 import { compilerExit } from './compiler-port.js?v=44c0da9a532a';
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=4c34e09569d1';
-import { Machine } from './machine.js?v=a44940bd140a';
+import { Machine } from './machine.js?v=8ce014816720';
 import { image } from './imp-self-image.js?v=b28553dd7417';
 import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=28ed70b6e809';
 import { assemble } from './usercode.js?v=3aef9db61412';

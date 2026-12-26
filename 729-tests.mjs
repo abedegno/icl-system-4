@@ -89,7 +89,7 @@ test('729 restart clears stale connections and recounts user pages', () => {
   m.disc[site(3) + 19] = 99;
   m.run(...login, 'READ');
   assert.equal(m.disc[d + 11] + m.disc[d + 12], 0);
-  assert.equal(m.disc[site(3) + 19], 5);
+  assert.equal(m.disc[site(3) + 19], 37);
 });
 for (const damage of ['owner', 'overlap', 'extent', 'reserved']) {
   test('729 refuses damaged ' + damage + ' before login', () => {
@@ -226,11 +226,19 @@ test('729 missing compiler permission prevents launching the compiler', () => {
 test('729 P4 dumps core, seals tape and resets users at fresh IPL', () => {
   const m = fresh();
   m.run(...login, 'WRITE', 'SAVED');
+  m.cpu.store.storageKey(0x76000, false, 0x30);
+  const low = m.cpu.memory.slice(0, 8192);
   const next = m.crash();
   assert.equal(m.cpu.state, 4);
-  assert.equal(m.tape.length, 12);
+  assert.equal(m.tape.length, 193);
   assert.ok(m.tapeClosed);
-  assert.deepEqual(m.tape[2], m.cpu.memory.slice(131072, 196608));
+  assert.deepEqual(m.tape[0], low.slice(0, 4096));
+  assert.deepEqual(m.tape[1], low.slice(4096));
+  for (let i = 2; i < 192; i++)
+    assert.deepEqual(m.tape[i], m.cpu.memory.slice(i * 4096, (i + 1) * 4096));
+  assert.equal(m.tape[192].length, 136 * 4 + 1536);
+  assert.equal(m.tape[192][544 + 0x76000 / 512] & 0xf0, 0x30);
+  assert.equal(new DataView(m.tape[192].buffer).getUint32(96 * 4), m.cpu.scratch[96] >>> 0);
   assert.throws(() => m.run('READ'), /stopped/);
   assert.equal(next.cpu.pc, 0x2400);
   assert.equal(word(next, 122944), 0);
@@ -240,4 +248,163 @@ test('729 P4 dumps core, seals tape and resets users at fresh IPL', () => {
     'SAVED',
     ':',
   ]);
+});
+
+const edit = (name, ...lines) => ['EDIT(' + name + ')', ...lines, '.END'];
+const hello = edit('TEST', '%BEGIN', 'PRINTSTRING("HELLO")', 'NEWLINE', '%ENDOFPROGRAM');
+test('729 source, object and listing survive IPL and failed replacement', () => {
+  const m = fresh();
+  assert.ok(m.run(...login, ...hello, 'IMP(TEST,TESTOBJ)', 'RUN(TESTOBJ)').includes('HELLO'));
+  const reboot = new System729(m.disc);
+  assert.ok(reboot.run(...login, 'LIST(TEST)').includes('PRINTSTRING("HELLO")'));
+  assert.match(
+    reboot.run(...edit('TEST', '%BEGIN', 'BLAH', '%ENDOFPROGRAM'), 'IMP(TEST,TESTOBJ)').join('\n'),
+    /NAME NOT SET/,
+  );
+  assert.match(reboot.run('LIST(SS#LIST)').join('\n'), /NAME NOT SET/);
+  assert.deepEqual(reboot.run('RUN(TESTOBJ)'), ['HELLO', ':']);
+  assert.ok(
+    reboot.console(2, '', 'GUEST2', 'EMAS', 'RUN(TESTOBJ)').includes('COMMAND OR FILE ERROR'),
+  );
+});
+test('729 INSERTFILE resolves a dynamic reference on first call and reuses it', () => {
+  const m = fresh();
+  m.run(
+    ...login,
+    ...edit(
+      'LIB',
+      '%EXTERNALROUTINE TALK',
+      'PRINTSTRING("FROM LIB")',
+      'NEWLINE',
+      '%END',
+      '%ENDOFFILE',
+    ),
+    'IMP(LIB,LIBOBJ)',
+    ...edit('TEST', '%BEGIN', '%DYNAMICROUTINESPEC TALK', 'TALK', 'TALK', '%ENDOFPROGRAM'),
+    'IMP(TEST,TESTOBJ)',
+  );
+  assert.deepEqual(m.run('RUN(TESTOBJ)'), ['UNRESOLVED TALK', ':']);
+  assert.deepEqual(m.run('INSERTFILE(LIBOBJ)', 'RUN(TESTOBJ)'), [':', 'FROM LIB', 'FROM LIB', ':']);
+  assert.ok(new System729(m.disc).run(...login, 'RUN(TESTOBJ)').includes('FROM LIB'));
+  const siteNo = new DataView(m.disc.buffer, m.disc.byteOffset).getUint16(
+    descriptor(m.disc, 3, 'LIBOBJ') + 22,
+  );
+  const reads = () => m.transfers.filter((x) => x === siteNo).length;
+  m.run(
+    ...edit(
+      'TEST',
+      '%BEGIN',
+      '%DYNAMICROUTINESPEC TALK',
+      '%INTEGER I',
+      'I=0',
+      'TALK %IF I=1',
+      '%ENDOFPROGRAM',
+    ),
+    'IMP(TEST,TESTOBJ)',
+  );
+  const before = reads();
+  assert.deepEqual(m.run('RUN(TESTOBJ)'), [':']);
+  assert.equal(reads(), before);
+  m.run(
+    ...edit('TEST', '%BEGIN', '%EXTERNALROUTINESPEC TALK', 'TALK', '%ENDOFPROGRAM'),
+    'IMP(TEST,TESTOBJ)',
+  );
+  assert.deepEqual(m.run('RUN(TESTOBJ)'), ['FROM LIB', ':']);
+  assert.equal(reads(), before + 1);
+  assert.deepEqual(m.run('RUN(LIBOBJ)'), ['PROGRAM ERROR', ':']);
+});
+test('729 divide interrupt returns a saved link and resumes the console', () => {
+  const m = fresh();
+  m.run(
+    ...login,
+    ...edit(
+      'TEST',
+      '%BEGIN',
+      '%ROUTINE BAD(%INTEGER X)',
+      'WRITE(20//X,2)',
+      '%END',
+      'BAD(0)',
+      '%ENDOFPROGRAM',
+    ),
+    'IMP(TEST,TESTOBJ)',
+  );
+  assert.deepEqual(m.run('RUN(TESTOBJ)'), [
+    'DIVIDE ERROR',
+    'NEXT PC 1E84B8  R11 008098',
+    'RETURN PC 1E84D2',
+    ':',
+  ]);
+  assert.deepEqual(m.run('READ'), ['EMPTY', ':']);
+});
+test('729 core map is reciprocal and both users execute the same Director frame', () => {
+  const m = fresh();
+  m.run(...login, 'READ');
+  m.console(2, '', 'GUEST2', 'EMAS', 'READ');
+  assert.equal(m.transfers.filter((site) => site === 726).length, 1);
+  let shared = false;
+  for (let s = 1; s < 40; s++) {
+    const frame = word(m, 90112 + 4 * s);
+    if (frame) {
+      assert.ok(frame >= 57 && frame <= 95);
+      assert.equal(word(m, 91136 + 4 * frame), s);
+    }
+    if (word(m, 86016 + 4 * s) === 726) {
+      assert.ok(frame);
+      assert.equal(word(m, 102400 + 4 * 48) & 4095, frame);
+      shared = (word(m, 92160 + 4 * s) & 6) === 6;
+    }
+  }
+  assert.ok(shared);
+});
+test('729 rebuilds IMP from disc under replacement pressure and loads it after IPL', async () => {
+  const { compilerSeed } = await import('./docs/imp-self.js');
+  const seed = compilerSeed(),
+    m = fresh();
+  assert.ok(m.run(...login, 'IMP(IMP918S,NEWIMP)').includes('COMPILATION SUCCESSFUL'));
+  assert.ok(word(m, 2524) > 0);
+  const b = Buffer.from(m.disc.subarray(site(900), site(932)));
+  assert.equal(b.readUInt32BE(40), 1);
+  let pos = 48;
+  for (const [i, section] of seed.sections.entries()) {
+    assert.equal(b.readUInt32BE(16 + 4 * i), section.length);
+    assert.equal(b.compare(Buffer.from(section), 0, section.length, pos, pos + section.length), 0);
+    pos += section.length;
+  }
+  assert.equal(b.readUInt32BE(36), seed.links.length);
+  for (const link of seed.links) {
+    assert.deepEqual(
+      {
+        kind: b.readUInt32BE(pos),
+        extra: b.readUInt32BE(pos + 4),
+        offset: b.readUInt32BE(pos + 8),
+        name: b.toString('ascii', pos + 13, pos + 13 + b[pos + 12]),
+      },
+      link,
+    );
+    pos += 24;
+  }
+  assert.equal(pos, b.readUInt32BE(12));
+  // Remove the seed's code and globals. Only the shared low-page gates remain.
+  m.disc.fill(0, site(741), site(769));
+  const boot = new System729(m.disc);
+  assert.ok(boot.run(...login, ...hello, 'NEWIMP(TEST,TESTOBJ)', 'RUN(TESTOBJ)').includes('HELLO'));
+});
+
+test('separate MAGIPLS experiment relocates the three header words and enters P2', async () => {
+  const { StateMachine } = await import('./docs/states.js');
+  const { assemble } = await import('./docs/usercode.js');
+  const cpu = new StateMachine(assemble(readFileSync('docs/magipl-entry.uc', 'utf8')), 0x100000);
+  cpu.memory.copyWithin(0x40000, 0, 0x100);
+  cpu.memory.fill(0, 0, 0x100);
+  cpu.pc = 0x40000;
+  const v = new DataView(cpu.memory.buffer);
+  // Synthetic tape header at page 3. The production 729 disc never uses this path.
+  for (const [i, x] of [0x6800, 0x40, 0x5020, 0].entries()) v.setUint32(12288 + 4 * i, x);
+  for (let i = 0; i < 30 && cpu.state === 3; i++) cpu.step();
+  assert.equal(cpu.state, 2);
+  assert.equal(cpu.pc, 0x3040);
+  assert.deepEqual([...cpu.regs.slice(11, 15)], [0x9800, 0x3040, 0x8020, 0x3040]);
+  assert.equal(cpu.scratch[36], 0xf00003);
+  assert.equal(cpu.scratch[37] & 0xffff, 0x900);
+  assert.equal(v.getUint32(12288), 0x6800);
 });

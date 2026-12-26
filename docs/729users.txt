@@ -79,7 +79,7 @@ prompt:say(":")
     %if string(in)="SHARED" %then director(3) %else %start
      %if string(in)="DENIED" %then director(4) %else %start
       %if string(in)="JOB" %then integer(b+92)=1 %else %start
-       say("READ WRITE SHARED DENIED IMP JOB WORK LOGOUT STOP")
+       *BAL_15,2600(12)
       %finish
      %finish
     %finish

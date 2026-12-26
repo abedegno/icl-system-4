@@ -1,5 +1,5 @@
-import { Trial, compileTrial, sample } from './control-trial.js?v=854ede0d5673';
-import { dep } from './control4.js?v=c42d465c75b5';
+import { Trial, compileTrial, sample } from './control-trial.js?v=8e26f7fbfec0';
+import { dep } from './control4.js?v=f13443a73d0e';
 const el = (id) => document.getElementById(id);
 const kind = el('kind');
 let code, t, trace = 0, events = 0, dynamic = false;

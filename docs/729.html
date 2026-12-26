@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS 729 reconstruction</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="729-panel.js?v=54ad14254db4"></script>
+  <script type="module" src="729-panel.js?v=99178b4a459e"></script>
   <header>
     <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
@@ -43,6 +43,7 @@
         </form>
         <div class="controls">
           <button id="load" disabled>LOAD</button>
+          <button id="imp" disabled>Run IMP example</button>
           <button id="demo" disabled>Run example</button>
           <button id="pair" disabled>Run two users</button>
           <button id="crash" disabled>Dump and reload</button>
@@ -69,6 +70,17 @@
             <b>Run example</b> reloads, writes a sample note and spools a background job. These are
             local demonstrations.
           </p>
+          <details>
+            <summary>Rebuild IMP in the guest</summary>
+            <p>Start with <b>Run IMP example</b>. At the colon prompt, enter
+            <code>IMP(IMP918S,NEWIMP)</code>. Allow several minutes for the archived
+            compiler to compile its own source. Watch the instruction count above.</p>
+            <p>After success, enter <code>NEWIMP(TEST,REBUILT)</code>, then
+            <code>RUN(REBUILT)</code>. The new compiler is loaded from your guest files.</p>
+            <p>Use <code>EDIT(TEST)</code> to replace the example. Enter upper-case IMP,
+            one line at a time, then <code>.END</code> to save or <code>.CANCEL</code> to discard.
+            Use <code>LIST(SS#LIST)</code> for the first page of diagnostics.</p>
+          </details>
           <details>
             <summary>Other commands</summary>
             <p>

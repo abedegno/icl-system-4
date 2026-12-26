@@ -1,6 +1,6 @@
 import { ParityError } from './store.js?v=36a061b5a4d9';
 import { Paging, PageTurn, AddressError } from './paging.js?v=7f004a57dbed';
-import { Machine } from './machine.js?v=a44940bd140a';
+import { Machine } from './machine.js?v=8ce014816720';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = {
@@ -11,6 +11,7 @@ export const flags = {
     svc: 1 << 20,
     privileged: 1 << 21,
     address: 1 << 23,
+    divide: 1 << 26,
     fixedOverflow: 1 << 30,
     programTest: 1 << 31,
 };
@@ -203,6 +204,12 @@ export class StateMachine extends Machine {
         this.interruptWeight = 4 * (31 - Math.clz32(bit));
         this.regs[15] = this.interruptWeight;
         return true;
+    }
+    divideError(reason) {
+        if (this.scratch[control[this.state]] & flags.divide)
+            this.request(flags.divide);
+        else
+            super.divideError(reason);
     }
     fixedOverflow() {
         // SPM bit 4 controls whether the flag can be raised at all.

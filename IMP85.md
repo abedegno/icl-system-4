@@ -172,7 +172,9 @@ Passing D straight through previously caused the supervisor to reject the
 request. Missing names, wrong kinds and unsupported types now return a
 nonzero flag. The guest looks up resident definitions. The separate
 [IO call with F](archive/ecsc98-1980/io.imp#L824), file loading, load levels,
-unresolved lists and UNLOAD are outside this reconstruction.
+unresolved lists and UNLOAD are outside the March terminal. The
+[separate guest loader](LOAD475.md) exercises those paths with the
+original R, RR and LOAD EXTERNAL routine bodies.
 
 On the 2900, TOTAL0115S lines 8432–8544 take a 31-character name,
 type and flag. LOADENTRY searches directories and the outer routine

@@ -1,0 +1,133 @@
+# Loading and unloading programs on EMAS-A
+
+The [guest loader](src/load475.imp) can run the surviving bodies of
+[IO’s R](archive/ecsc98-1980/io.imp#L812) and
+[SERVB’s RR](archive/ecsc98-1980/servb.imp#L578) on the emulated 4/75.
+R loads a main program by file name. RR finds an external routine by
+entry name. Both call the loaded code and give the level returned by
+LOAD back to UNLOAD.
+
+This is an offline reconstruction. The original 4/75 loader is still
+missing. The experiment leaves EMAS 729, the 1969 reconstruction and
+the [March 1978 terminal](IMP85.md#load) unchanged.
+
+Run `npm run verify:load475` with Node, Python 3 and the project
+dependencies installed. The [test](verify-load475.mjs) compiles the
+loader and test programs with IMP 9/18, assembles the
+[first-call sequence](src/load475.uc) and runs the resulting machine
+code. The host provides a resident PERM, a register image, a tree of
+already connected files and the initial calls. The guest searches for
+entries, copies and relocates the globals, follows dependencies, patches
+calls and releases storage. No JavaScript lookup runs at a call site.
+
+## What the callers establish
+
+The six arguments are a counted name of up to 15 characters, a type,
+a destination address and three integer variables for the level,
+unsatisfied references and flag. Zero means success. The names of the
+last three parameters in IO and SERVB are particularly useful because
+[March SINT](archive/impi85/impis_sint.txt#L1418) reads only the flag.
+
+| Type | Evidence | Test |
+| --- | --- | --- |
+| F | R loads a program and saves its stack pointer in COMREG(36). | TEST calls BUMP from a second file, reads VALUE and returns 42. R restores COMREG(36) and unloads both files. |
+| E | RR places the argument at R11 + 64 and calls through R12–R14. | ECHO receives `EDINBURGH`. Its GLA is released while the caller stays loaded. |
+| D | [March SINT](archive/impi85/impis_sint.txt#L6458) supplies the address of one integer. | The March wrapper obtains BUMP and VALUE. BUMP changes the integer at that address from 41 to 42. |
+
+The test extracts the routine bodies verbatim. It supplies surrounding
+declarations, empty stream operations, error stops and a local COMREG
+map. A local P6 exit returns through the saved frame. The surviving
+[MINPERMS](docs/minperms.txt) stops at TOJCL. P28 and P29 use the
+original string resolution code. These tests cover the calling sequence
+and loader, leaving the full command and stream environments untested.
+
+## From the file to the first call
+
+[Millard, Rees and Whitfield, pp. 215–216][paper] describe read-shared
+code and a private copy of the general linkage area pattern (GLAP).
+The loader leaves the source bytes in place. It uses the project's
+staged IMP 9/18 sections and 24-byte LPUT records, so it can work
+directly with compiler output. It does not parse Edinburgh's original
+on-disc linkage lists or request Director connections.
+
+LOADENTRY checks existing entries first. The test indexes model the
+paper's recursive search in append order. A child of the first library
+beats an entry in the second library. Here an index names files whose
+exports are scanned directly. A real index associated names with files.
+The supplied tree must be acyclic.
+
+The loader publishes each file's definitions before it follows static
+references. Two files can refer to each other without allocating either
+twice. Once the set stops growing, the loader writes the code base, GLA
+and entry address into each static procedure reference. An external
+data reference receives an address plus the compiler's displacement.
+Absent common data gets uninitialised space, as described in the
+[EMAS Users' Guide, p. 91][guide]. A short definition, duplicate data
+definition or malformed record rolls back this load. These failure
+policies and the single nonzero flag are local choices.
+
+A dynamic reference starts with its own address, an environment address
+and the address of the first-call code. The register save follows
+[8d SINT](archive/impis.txt#L2244). The gate leaves the argument area
+intact, restores R4–R14 from the environment and invokes LOAD. The
+three new words send subsequent calls straight to the provider. The
+test passes 7 twice, observes 14, unloads the provider, then calls
+again and observes 7 from a fresh GLA.
+
+## Unsatisfied references
+
+The [1970 manual, pp. 57–58][manual] describes a list in COMREG(7)
+with zero address words. The later [8d CREATE DUMMY REFS][dummy]
+actually follows the link at offset 0, reads a call-site address at
+offset 4 and writes three words through it. [MEP](archive/impis.txt#L2445)
+reads a name pointer from call-site offset 12. The experiment follows
+these later instructions. It supplies one node per missing site and
+returns the current list head in UNSATLIST. The six-argument callers
+do not establish that final convention.
+
+A missing initial request fails. A missing static dependency allows
+the program to run until it tries the call. The test checks both paths,
+then runs the original CREATE DUMMY REFS and checks its three writes
+and clearing of COMREG(7). The test uses a stop at the missing entry.
+The guide's printed warning and MONITORSTOP diagnostic are still missing.
+
+## What a load level means
+
+The [2900 TOTAL0115S][total] lines 8432–8544 search the temporary
+directory first and follow outstanding references. Lines 8972–8987
+use the current GLA address as the boundary for removing files. Zero
+selects the user GLA base. The 2900 has a three-argument LOAD and uses
+SSCOMREG(7) as a count. Neither convention fits the surviving 4/75
+callers directly.
+
+The [1980 base object](BASEOBJECT.md) also contains S#UNLOAD at
+partition address 0x1a316, diagnostic line 7989. Run
+`python3 verify-unload.py` to check the following bytes using the
+recovered NCODE table in the project's evidence ZIP.
+
+| Partition address | Bytes | Decoding | Corresponding use in TOTAL0115S |
+| --- | --- | --- | --- |
+| 1a336 | 7a07 | LB 7 | Clear the unsatisfied count |
+| 1a342 | 7a26 | LB 38 | Obtain the user GLA base |
+| 1a348 | 7a2c | LB 44 | Test the current boundary |
+| 1a3aa | 7a2c | LB 44 | Lower that boundary |
+
+The sequence agrees with the later source. The operands alone cannot
+identify the indexed array or establish the 4/75 representation.
+
+Here the level is the first free address before a load. A private
+40-byte record saves the previous level, file chain and COMREG heads
+3 through 8. Reusing a loaded file consumes no further space.
+UNLOAD restores a saved boundary, dropping that load and all later
+ones. It resets retained dynamic slots that point into the released
+region. Zero removes every temporary load. An unknown boundary does
+nothing. The address encoding, saved record, invalidation rule and
+unknown-level behaviour are hypotheses. A 4/75 listing that inspects
+LDLEVEL or UNSATLIST would be a better test than another successful
+call through R.
+
+[paper]: https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=3
+[guide]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=95
+[manual]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=57
+[dummy]: archive/impis.txt#L8993
+[total]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp

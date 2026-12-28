@@ -6,6 +6,7 @@
     "build": "tsc && node make-system-code.mjs && node make-terminal-volume.mjs && node make-729.mjs && node version-emulator.mjs",
     "imp8": "node imp8.mjs",
     "verify:march": "npm run build && node verify-march.mjs",
+    "verify:load475": "npm run build && python3 verify-unload.py && node verify-load475.mjs",
     "verify:imp85": "npm run build && node verify-imp85.mjs",
     "test": "npm run build && node --test test.mjs listing-tests.mjs recovery-tests.mjs multi-tests.mjs emap-tests.mjs control-tests.mjs jobs-tests.mjs residency-tests.mjs 729-tests.mjs 729-comms-tests.mjs 729-tape-tests.mjs 729-director-tests.mjs tape-tests.mjs volumes-tests.mjs imp8-tests.mjs imp11-tests.mjs edinburgh-tests.mjs skimp-tests.mjs skimp-mk2-tests.mjs skimp-paged-tests.mjs stream-character-tests.mjs",
     "verify:paged": "npm run build && node verify-paged.mjs",

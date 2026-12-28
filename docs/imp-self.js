@@ -1,5 +1,5 @@
-import { systemCode } from './system-code.js?v=bec710b5d413';
-import { compilerExit } from './compiler-port.js?v=988cd64cacc7';
+import { systemCode } from './system-code.js?v=2ebce3632857';
+import { compilerExit, listingExit } from './compiler-port.js?v=1df9f3d9f860';
 import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=4c762face33c';
 import { Machine } from './machine.js?v=be6e6e5cc262';
 import { image } from './imp-self-image.js?v=b28553dd7417';
@@ -106,7 +106,10 @@ export function compilerTask(source, stored = false, large = false) {
         : flatCompiler(), size, extended ? 0x81007e : 0x81007c);
     if (source === undefined) {
         cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
-        cpu.memory.set(compilerExit.bytes.subarray(3500), 3500);
+        const exit = stored ? listingExit : compilerExit;
+        if (stored)
+            cpu.memory.set(exit.bytes.subarray(2500, 2620), 2500);
+        cpu.memory.set(exit.bytes.subarray(3500), 3500);
     }
     // IOCP(3/5) emits a symbol. IOCP(15) emits a length-prefixed string.
     // Keep both loops in P1 so that either stream can fault and restart.

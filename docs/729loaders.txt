@@ -25,8 +25,10 @@
  integer(p+12)=c
  integer(p+16)=g
  integer(p+20)=e
+ integer(p+24)=0
  n=n+1
 %end
+%routinespec libraries
 %routine link(%integer obj,pc,gp,stage)
  %integer c,g,s,d,total,links,p,i,k,x,a,t,q,y
  c=integer(obj+16)
@@ -36,11 +38,14 @@
  total=integer(obj+8)
  links=integer(obj+36)
  fail(3) %unless 0<c<=131072 %and 0<g<=4096
- fail(3) %unless 0<=s<=131072 %and 0<=d<=4096 %and g+d<=4096
+ t=4096
+ t=12288 %if integer(3488)=5
+ fail(3) %unless 0<=s<=131072 %and 0<=d<=t %and g+d<=t
  fail(3) %unless integer(obj+24)=0 %and c+g+s+d=total
  fail(3) %unless (c!g!s!d)&3=0 %and 0<links<=4096
  fail(3) %if integer(obj+12)>131072
  fail(3) %if integer(3488)<2 %and integer(obj+12)>4096
+ fail(3) %if integer(3488)=5 %and integer(obj+12)>32768
  fail(3) %if integer(3488)=3 %and integer(obj+12)>32768
  fail(3) %if 48+total+24*links#integer(obj+12)
  %if stage=1 %start
@@ -59,11 +64,20 @@
    define(string(p+12),pc,gp,pc+x) %if stage=1
    ->next
   %finish
+  %if k=14 %start
+   t=integer(p+4)
+   fail(3) %unless 0<t<=g+d-x
+   %if stage=1 %start
+    define(string(p+12),pc,gp,gp+x)
+    integer(sym+28*(n-1)+24)=t
+   %finish
+   ->next
+  %finish
   ->next %if stage=1
   fail(3) %if x>g-4 %or x&3#0
   a=gp+x
-  %if k=12 %or k=13 %start
-   fail(3) %if x+12>g
+  %if k=12 %or k=13 %or k=15 %start
+   fail(3) %if k#15 %and x+12>g
    %if k=13 %start
     integer(p+4)=a
     integer(a)=p
@@ -74,14 +88,20 @@
 retry:
    %cycle q=sym,28,sym+28*(n-1)
     %if string(q)=string(p+12) %start
+     %if k=15 %start
+      ->nextdef %if integer(q+24)=0
+      fail(3) %unless integer(p+4)=integer(q+24)
+      integer(a)=integer(a)+integer(q+20)
+      ->next
+     %finish
+     ->nextdef %if integer(q+24)#0
      move(q+12,a,12)
      ->next
     %finish
-   %repeat
+nextdef:%repeat
    %if integer(3488)=1 %and integer(3492)=0 %start
     integer(3492)=1
-    link(library,2300000,28672,1)
-    link(library,2300000,28672,2)
+    libraries
     ->retry
    %finish
    string(3456)=string(p+12)
@@ -102,16 +122,53 @@ retry:
 next:p=p+24
  %repeat
 %end
+%routine libraries
+ %integer stage,q
+ fail(3) %unless 1<=integer(3476)<=4
+ %cycle stage=1,1,2
+  %cycle q=0,1,integer(3476)-1
+   link(library+4096*q,2300000+4096*q,958464+4096*q,stage)
+  %repeat
+ %repeat
+%end
 ! Re-entered by the type 13 gate with the application registers saved.
 %if integer(3492)=1 %start
  n=integer(3472)
- link(library,2300000,28672,1)
- link(library,2300000,28672,2)
+ libraries
  *BAL_15,2880(12)
 %finish
 n=0
-define("S#LPUT",perm,gla,perm+1400)
+%if integer(3488)=4 %then define("S#LPUT",perm,gla,perm+1432) %else %c
+ define("S#LPUT",perm,gla,perm+1400)
 define("S#RECODE",perm,gla,perm+1500)
+%if integer(3488)=5 %start
+ define("I#PERM",perm,gla,perm)
+ %cycle i=exports,16,exports+80
+  define(string(i),io,gla,integer(i+12))
+ %repeat
+ %cycle count=1,1,2
+  %cycle i=0,1,5
+   link(root+32768*i,code+65536*i,gla+12288*i,count)
+  %repeat
+ %repeat
+ %cycle i=sym,28,sym+28*(n-1)
+  %if string(i)="SKIMPAI" %start
+   integer(integer(exports+96))=integer(i+20)
+   endpos=integer(exports+100)
+   integer(endpos)=integer(i+12)
+   integer(endpos+4)=262144
+   integer(endpos+8)=perm
+   integer(endpos+12)=integer(i+16)
+  %finish
+ %repeat
+ string(131136)="HANOI,OUT"
+ string(262208)="OUT"
+ integer(perm+24)=X'47F00ED8'
+ integer(3792)=io
+ integer(3796)=integer(exports+104)
+ integer(3404)=6065536
+ *BAL_15,3000(12)
+%finish
 define("I#PERM",perm,gla,perm)
 %if integer(3488)=3 %start
  ! Batch stream definitions for SKIMPS and SKIMPAIS only.
@@ -139,6 +196,11 @@ define("S#COMREG",perm,gla,perm+1320)
 fail(3) %unless integer(root+40)=1
 link(root,code,gla,1)
 link(root,code,gla,2)
+%if integer(3488)=4 %start
+ integer(27648+46*4)=3000000
+ *LA_0,1
+ *SVC_2
+%finish
 integer(3472)=n
 %if integer(3488)=2 %start
  integer(27648+46*4)=3000000

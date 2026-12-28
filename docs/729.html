@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS 729 reconstruction</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="729-panel.js?v=32ac93505e0f"></script>
+  <script type="module" src="729-panel.js?v=c6d9edde8ef1"></script>
   <header>
     <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
@@ -46,6 +46,7 @@
           <button id="imp" disabled>Run IMP example</button>
           <button id="demo" disabled>Run example</button>
           <button id="pair" disabled>Run two users</button>
+          <button id="parallel" disabled>Run two compilers</button>
           <button id="mount" disabled>Load generated disc</button>
           <button id="crash" disabled>Dump and reload</button>
         </div>
@@ -68,12 +69,14 @@
           </p>
           <p>
             To rebuild, log in as <b>GUEST1</b> with console 2 unused. If it has a session, end it with <code>STOP</code>. Type
-            <code>GENERATE</code>. This replaces SYSOBJ. After SYSTEM DISC READY,
+            <code>GENERATE</code>. This replaces ARCHOBJ, SYSOBJ and SS#LIST. After SYSTEM DISC READY,
             select <b>Load generated disc</b> and press Enter. LOAD or a reload
             before mounting discards the spare. Refresh restores the original image.
           </p>
           <p>
             <b>Run two users</b> reloads the machine and queues two CPU jobs together.
+            <b>Run two compilers</b> reloads and replaces TEST and TESTOBJ for both
+            accounts. Switch consoles after the run to compare USER1 and USER2.
             <b>Run example</b> reloads, writes a sample note and spools a background job. These are
             local demonstrations.
           </p>
@@ -100,6 +103,21 @@
             Each compilation replaces ARCHOBJ. To run the SKIMP example, use
             <code>EDIT(SKIMPI)</code> to enter <a href="skimp/answer.in">these lines</a>,
             then enter <code>.END</code> and <code>SKIMP</code>. Expect 42.</p>
+            <p>Enter <code>HANOI</code> for three discs. This replaces ARCHOBJ,
+            compiles all five SKIMP Mk II modules and runs the example with a
+            later interpreter adapted for IMP 9/18. Look for seven moves and
+            395 instructions.</p>
+          </details>
+          <details>
+            <summary>Director file services</summary>
+            <p>Try these local test commands in order. They create a seven-page file,
+            connect it at segment 58, write a word and show the current map.</p>
+            <pre>D 162 MATRIX 7
+D 169 MATRIX 58 3
+D PUT 58 0 SAMPLE
+D GET 58 0
+D 174
+D 170 MATRIX</pre>
           </details>
           <details>
             <summary>Other commands</summary>

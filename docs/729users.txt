@@ -30,10 +30,11 @@
  service(128,1) %unless integer(b+832)&65535=action
 %end
 %routine generate
- %conststring(8)%array names(1:13)="MAINS","SCHEDULS","STORAGES",%c
+ %conststring(8)%array names(1:16)="MAINS","SCHEDULS","STORAGES",%c
   "PAGERS","RESULTS","CONSOLES","USERS","DEMONSS","DIRECTOS",%c
-  "BCIS","INDEXS","LOADERS","LINKS"
- %conststring(8)%array decks(14:20)="CONTROL","DUMP","MAIN",%c
+  "BCIS","INDEXS","LOADERS","LINKS",%c
+  "FILES","CONNECTS","SHELLS"
+ %conststring(8)%array decks(17:23)="CONTROL","DUMP","MAIN",%c
   "DISPATCH","PERM","LOADER","IPL"
  %integer unit,rebuild
  rebuild=0
@@ -50,9 +51,14 @@
   *BAL_15,2400(12)
   ->bad %if integer(b+44)#0
  %finish
- %cycle unit=0,1,20
+ %cycle unit=0,1,23
   %if unit>0 %start
-   %if unit<=13 %start
+   %if unit=1 %start
+    say("ASSS")
+    *BAL_15,3400(12)
+    ->bad %if integer(b+120)=0
+   %finish
+   %if unit<=16 %start
    say(names(unit))
    integer(b)=1<<16
    string(b+12)=names(unit)
@@ -61,11 +67,11 @@
    %finish %else %start
     say(decks(unit))
     integer(b+112)=170
-    integer(b+884)=180+unit-14
+    integer(b+884)=180+unit-17
     integer(b+888)=1
    %finish
    integer(b+604)=5
-   integer(b+604)=7 %if unit<=13 %and rebuild=1
+   integer(b+604)=7 %if unit<=16 %and rebuild=1
    *SVC_253
    integer(b+604)=0
    ->bad %unless integer(b+120)>0
@@ -79,21 +85,29 @@
 bad:say("GENERATION FAILED")
 %end
 %routine skimp
- %integer part,base,i,ch,p
+ %conststring(8)%array mods(0:5)="SKIMPAS","SKIMPBS","SKIMPCS",%c
+  "SKIMPDS","SKIMPES","AI918"
+ %integer part,base,i,ch,p,last
  %string(80) line
  integer(b+40)=7
  *BAL_15,2400(12)
  ->bad %unless integer(b+44)=0
+ last=1
+ %if string(in)="HANOI" %start
+  last=5
+  ->build
+ %finish
  integer(b)=0
  string(b+12)="SKIMPI"
  integer(b+24)=8
  *BAL_15,3000(12)
  integer(b+892)=integer(b+12)
  ->bad %if integer(b+892)=0
- %cycle part=0,1,1
+build:%cycle part=0,1,last
   integer(b)=2<<16
   string(b+12)="SKIMPS"
   string(b+12)="SKIMPAIS" %if part=1
+  string(b+12)=mods(part) %if last=5
   *BAL_15,3000(12)
   ->bad %if integer(b+44)#0
   base=integer(b+124)
@@ -105,6 +119,7 @@ bad:say("GENERATION FAILED")
  %repeat
  integer(b+124)=base
  integer(b+616)=-1
+ integer(b+616)=-2 %if last=5
  integer(b+604)=2
  *SVC_253
  integer(b+604)=0
@@ -157,8 +172,12 @@ prompt:string(b+16)=":"
    generate
    ->prompt
   %finish
-  %if string(in)="SKIMP" %start
+  %if string(in)="SKIMP" %or string(in)="HANOI" %start
    skimp
+   ->prompt
+  %finish
+  %if byteinteger(in+1)='D' %and byteinteger(in+2)=32 %start
+   *BAL_15,3400(12)
    ->prompt
   %finish
   %if string(in)="WORK" %start
@@ -213,6 +232,9 @@ prompt:string(b+16)=":"
    %finish
   %finish
  %repeat
+ %if string(in)="STOP" %start
+  *BAL_15,3400(12)
+ %finish
  call(209,0)
  call(210,0)
  call(211,integer(b+84))

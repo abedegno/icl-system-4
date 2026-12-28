@@ -33,27 +33,29 @@ Unlabelled low rows, the additional scheduler and reply rows, and faint numbers 
 
 ## User services
 
+See [Director examples and restrictions](729-DIRECTOR.md) and the [dated evidence](729-ARCHIVE-NOTES.md). The P1 gate requires the local subsystem register convention.
+
 The [console implementation](docs/729consoles.txt) handles SVC 254 records in P2. The [index extension](docs/729indexs.txt) is entered through a local P1 gate. A similar operation in a different terminal experiment does not count here.
 
 | SRM number | Operation | 729 status |
 | --- | --- | --- |
-| 160–161 | System names | Index selection at startup only. No general calls. |
-| 162–166 | Create, destroy, rename, grow, transfer | Local allocation for editor, spool and system objects. No general calls. |
-| 167–168 | Get and set grants | Checks existing grants internally. No general calls. |
-| 169–171 | Connect, disconnect, change mode | Bounded mappings and permission checks, local gate and fixed segment roles |
-| 172 | File information | Own simple names only, selected GLA and private files. No general owner-qualified lookup. |
+| 160–161 | System names | Process-local slots 0–7 with read-only owner. No persistent subsystem replacement. |
+| 162–166 | Create, destroy, rename, grow, transfer | Contiguous pool of 128 pages. Direct transfer follows the earlier SRM. |
+| 167–168 | Get and set grants | Owner, one other account and general grants |
+| 169–171 | Connect, disconnect, change mode | Private and shared modes, segments 35–63, one physical window |
+| 172 | File information | Qualified names for the two accounts and SYSTEM. Local segment and global connection state. |
 | 173 | File names | Up to 100 entries of 20 bytes in the account's editor page |
-| 174 | Virtual memory map | Missing |
+| 174 | Virtual memory map | 96 records covering 32–127. Shows startup and explicit file connections only. |
 | 194 | Date and time | Missing |
 | 195–197 | Delivery, document output and job enquiry | Spool example only |
 | 198–199 | Change passwords and count processes | Missing |
 | 201 | Input available | Counts complete blocks in the device input sampled by the guest |
-| 202 | Output capacity | 128 after synchronous drain. No transmit delay. |
+| 202 | Output capacity | 128 after P2 has waited for the channel. |
 | 203 | Set prompt | Counted string limited to 15 characters, empty suppresses prompt |
 | 204–205 | Couple input and output | Stream numbers 0–15, independent directions, one attached console per user |
 | 206 | Get input | Immediate buffered input or a waiting request, LF, EM, ETX and 128-byte block |
 | 207 | Unassigned | Rejected |
-| 208 | Put output | Guest adds CR before bare LF. Synchronous device drains of at most 128 bytes. |
+| 208 | Put output | Guest adds CR before bare LF. Channel interrupt after each transfer of at most 128 bytes. |
 | 209–210 | Decouple input and output | Releases stream. Output is already drained. |
 | 211 | Logout | Checks ownership and both couplings. Local session switch follows in the interpreter. |
 | 212 | Kill input | Pending read gets an aborted reply, otherwise flag 3 on a coupled stream |

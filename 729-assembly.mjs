@@ -11,13 +11,13 @@ export const decks = ['control', 'dump', 'main', 'dispatch', 'perm', 'loader', '
 export function deck(source) {
   // docs/asss.txt requires four header words, all offsets from START.
   // Only ORG changes origin. Machine operands remain as in the input.
-  const lines = source.trimEnd().replace(/^ ORG (\d+)$/gm, ' ORG IMAGE+$1');
+  const lines = source.trimEnd().replace(/^\*.*$\n?/gm, "").replace(/^ ORG (\d+)$/gm, ' ORG II+$1');
   return Buffer.from(`GATE START
  DC A(LIMIT-GATE)
  DC F'16'
  DC A(LIMIT-GATE)
  DC A(LIMIT-GATE)
-IMAGE EQU *
+II EQU *
 ${lines}
 LIMIT DS 0D
  END
@@ -66,22 +66,24 @@ LOWASM DC F'32784'
 HIGHASM DC F'941808'`).bytes;
 if (done.length > 4096) throw Error('ASSS exit exceeds low page');
 
-export function installAssembler(data) {
+export function installAssembler(data, reference = false) {
   const archive = read('asss.txt');
   if (createHash('sha256').update(archive).digest('hex') !==
       'ac41bed927fefff6286522339dbea8e6d022966a41375b1e1de729edd126d3da')
     throw Error('Unexpected ASSS source');
-  const ass = compileArchive(archive);
-  const { cpu, v } = start(ass, 8000000, new Map([['S#LPUT', 1432]]));
-  if (ass.sections[0].length + ass.sections[3].length + origin % 4096 > 5 * 4096)
-    throw Error('ASSS text extent');
-  v.setUint32(gla + 3072 + 46 * 4, file);
-  // Runs with standard compiler registers, workspace, MINPERM and IOCP.
+  if (reference) {
+    const ass = compileArchive(archive);
+    const { cpu, v } = start(ass, 8000000, new Map([['S#LPUT', 1432]]));
+    if (ass.sections[0].length + ass.sections[3].length + origin % 4096 > 5 * 4096)
+      throw Error('ASSS text extent');
+    v.setUint32(gla + 3072 + 46 * 4, file);
+    // Runs with standard compiler registers, workspace, MINPERM and IOCP.
+    data(171).set(cpu.memory.subarray(gla, gla + 4096));
+    for (let p = 488; p <= 492; p++)
+      data(172 + p - 488).set(cpu.memory.subarray(p * 4096, (p + 1) * 4096));
+  }
   data(170).set(compilerTask().memory.subarray(0, 4096));
   data(170).set(done.subarray(3884), 3884);
-  data(171).set(cpu.memory.subarray(gla, gla + 4096));
-  for (let p = 488; p <= 492; p++)
-    data(172 + p - 488).set(cpu.memory.subarray(p * 4096, (p + 1) * 4096));
   for (const [i, name] of decks.entries()) {
     const source = deck(read('729' + name + '.uc').toString());
     const page = data(180 + i);

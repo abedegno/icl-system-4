@@ -1,4 +1,4 @@
-import { buildMk2, examples, objectRecords } from './skimp-mk2.js?v=f4ea50648d1b';
+import { buildMk2, examples, objectRecords } from './skimp-mk2.js?v=5a87ff9b93d2';
 const el = (id) => document.getElementById(id);
 const status = el('session');
 const buttons = Array.from(document.querySelectorAll('button'));

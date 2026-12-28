@@ -1,0 +1,233 @@
+! Z3.2 and the October 1972 user manual. Small contiguous test pack.
+%begin
+%constinteger b=65536,vm=131072,bitmap=294912,table=134272
+%integer s,uid,base,d,other,p,k,i,j,f,n,at,len,inc,z,seg
+%string(8) name,new
+%integerfn half(%integer a)
+ %result=byteinteger(a)<<8!byteinteger(a+1)
+%end
+%routine set(%integer a,x)
+ byteinteger(a)=x>>8
+ byteinteger(a+1)=x&255
+%end
+%integerfn valid(%string(8) t)
+ %integer c,q
+ %result=0 %if t=""
+ %cycle q=1,1,length(t)
+  c=charno(t,q)
+  %result=0 %unless 'A'<=c<='Z' %or '0'<=c<='9' %or c='#'
+ %repeat
+ %result=1
+%end
+%integerfn find(%integer index,%string(8) t)
+ %integer a
+ %cycle a=index+128,24,index+3176
+  %result=a %if string(a)=t
+ %repeat
+ %result=0
+%end
+%routine clear(%integer a)
+ %integer r
+ %cycle r=0,4,20
+  integer(a+r)=0
+ %repeat
+%end
+%routine layout
+ %integer q,cell
+ set(d+18,len)
+ set(d+22,at)
+ %return %if len<=16
+ ! Every multi-segment extent consumes at least eight pages per cell.
+ cell=3920+4*((at-1376)>>3)
+ set(d+22,cell)
+ %cycle q=0,16,len-1
+  set(base+cell,at+q)
+  set(base+cell+2,0)
+  set(base+cell+2,cell+4) %if q+16<len
+  cell=cell+4
+ %repeat
+%end
+%routine service(%integer a)
+ integer(b)=(38<<16)!a
+ integer(b+4)=(132<<16)!12
+ *BAL_15,2300(12)
+%end
+s=integer(b)>>16
+uid=integer(b+96)+2
+base=262144+4096*uid
+f=1
+%if s<=161 %start
+ n=integer(b+12)
+ ->done %unless 0<=n<=7
+ p=vm+3072+16*n
+ %if s=160 %start
+  string(b+16)=string(p)
+  string(b+16)=string(base) %if n=0
+  %if 1<=n<=2 %and byteinteger(vm+3060+n)=0 %then %c
+   string(b+16)=string(base+12+12*n)
+ %finish %else %start
+  ->done %if n=0 %or byteinteger(b+16)>15
+  string(p)=string(b+16)
+  byteinteger(vm+3060+n)=1
+ %finish
+ ->ok
+%finish
+->done %if byteinteger(b+12)>8
+name=string(b+12)
+->done %if valid(name)=0
+d=find(base,name)
+%if s=162 %start
+ inc=integer(b+24)
+ ->done %unless 1<=inc<=1024
+ f=3
+ ->done %if d#0
+ f=4
+ d=find(base,"")
+ ->done %if d=0
+ len=0
+ at=1376
+ ->grow
+%finish
+f=2
+f=3 %if s>=165 %and s#166
+->done %if d=0
+len=half(d+18)
+at=half(d+22)
+at=half(base+at) %if len>16
+! The installed system files have separate allocation rules.
+f=1
+->done %unless 1376<=at<=1504-len
+%if s=165 %start
+ inc=integer(b+24)
+ ->done %unless 1<=inc<=1024
+ f=4
+ ->done %if inc+len>1024
+ seg=0
+ %cycle i=35,1,63
+  seg=i %if integer(table+8*i)=d %and seg=0
+ %repeat
+ f=6
+ ->done %if byteinteger(d+12)>0 %and seg=0
+ ->done %if byteinteger(d+12)>1
+ %if seg#0 %start
+  f=7
+  ->done %if seg*16+len+inc>1024
+  %cycle i=seg,1,seg+((len+inc-1)>>4)
+   k=integer(table+8*i)
+   ->done %if k#0 %and k#d
+  %repeat
+ %finish
+grow:f=2
+again:->done %if at+len+inc>1504
+ %cycle i=at+len,1,at+len+inc-1
+  %if byteinteger(bitmap+(i>>3))&(1<<(i&7))#0 %start
+   ->done %unless s=162
+   at=i+1
+   ->again
+  %finish
+ %repeat
+ z=b+4096*(uid-2)
+ %cycle i=0,4,4092
+  integer(z+i)=0
+ %repeat
+ %cycle i=at+len,1,at+len+inc-1
+  j=bitmap+(i>>3)
+  byteinteger(j)=byteinteger(j)!(1<<(i&7))
+  integer(b+608)=i
+  service(6)
+ %repeat
+ %if s=162 %start
+  clear(d)
+  string(d)=name
+  byteinteger(d+9)=15
+ %finish %else %start
+  %if seg#0 %start
+   %cycle i=len,1,len+inc-1
+    integer(vm+3712+4*(seg-35+(i>>4)))=at+(i&(-16))
+    k=table+8*(seg+(i>>4))
+    integer(k)=d
+    integer(k+4)=integer(table+seg*8+4)
+   %repeat
+  %finish
+ %finish
+ len=len+inc
+ integer(base+16)=integer(base+16)+inc
+ layout
+ ->save
+%finish
+%if s>=166 %start
+ f=1
+ ->done %if byteinteger(b+21)>6
+ other=0
+ other=3 %if string(b+21)="GUEST1"
+ other=4 %if string(b+21)="GUEST2"
+ f=2
+ f=4 %if s=166
+ ->done %if other=0 %and s=166
+ ->done %if other=0 %and byteinteger(b+21)#0
+%finish
+%if s>=167 %start
+ k=3400+4*(at-1376)
+ p=d+9
+ p=d+10 %if other=0
+ %if s=167 %start
+  n=byteinteger(p)
+  %if other#0 %and other#uid %start
+   n=0
+   n=half(base+k)>>12 %if half(d+20)=k
+  %finish
+  integer(b+16)=n
+  ->ok
+ %finish
+ n=integer(b+28)
+ f=1
+ ->done %unless 0<=n<=15
+ %if other=0 %or other=uid %then byteinteger(p)=n %else %start
+  set(d+20,k)
+  integer(base+k)=((n<<12)!other)<<16
+ %finish
+ ->save
+%finish
+f=3
+->done %if byteinteger(d+12)#0
+%if s=163 %start
+ %cycle i=at,1,at+len-1
+  j=bitmap+(i>>3)
+  byteinteger(j)=byteinteger(j)&(255!!(1<<(i&7)))
+ %repeat
+ clear(d)
+ integer(base+16)=integer(base+16)-len
+ ->save
+%finish
+%if s=164 %start
+ f=1
+ ->done %if byteinteger(b+21)>8
+ new=string(b+21)
+ ->done %if valid(new)=0
+ f=4
+ ->done %if find(base,new)#0
+ string(d)=new
+ ->save
+%finish
+p=262144+4096*other
+f=5
+->done %if find(p,name)#0
+f=6
+k=find(p,"")
+->done %if k=0
+clear(d)
+integer(base+16)=integer(base+16)-len
+base=p
+d=k
+clear(d)
+string(d)=name
+byteinteger(d+9)=15
+integer(base+16)=integer(base+16)+len
+layout
+save:service(1)
+integer(b+16)=len %if s=165
+ok:f=0
+done:integer(b)=s<<16
+integer(b+12)=f
+*BAL_15,2460(12)
+%endofprogram

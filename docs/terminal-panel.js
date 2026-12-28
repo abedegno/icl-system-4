@@ -1,7 +1,7 @@
-import { mk2Files } from './skimp-guest.js?v=0ef308fbe583';
-import { sourceLimit } from './director.js?v=ed9b00e6bcfb';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=e747fc43b03a';
-import { filename, hashes } from './edinburgh.js?v=bee1e8508409';
+import { mk2Files } from './skimp-guest.js?v=5b2a39634323';
+import { sourceLimit } from './director.js?v=d1dd82cf7ee2';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=196ae351e6ef';
+import { filename, hashes } from './edinburgh.js?v=7d34b3c64970';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -173,11 +173,11 @@ async function send(command) {
     }
     finally {
         clearInterval(timer);
+        if (term.revision !== revision)
+            store();
     }
     if (response)
         print(response);
-    if (term.revision !== revision)
-        store();
     if (phase === 'command' && term.phase === 'edit')
         editor.value = term.draft;
 }

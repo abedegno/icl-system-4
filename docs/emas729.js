@@ -17,7 +17,7 @@ export class FileStore729 {
             throw Error('Disc-file address');
         const cylinder = 2 * Math.floor(site / 80) + quadrant;
         const key = 80 * cylinder + (site % 80);
-        if (!device && !quadrant && site < 1376) {
+        if (!device && !quadrant && site < 1504) {
             const offset = 0x21000 + site * 4096;
             if (offset + 4096 > this.packed.length)
                 throw Error('Missing disc page ' + site);
@@ -75,6 +75,7 @@ export class System729 {
             void event;
         cpu.timer = 2272;
         let dma;
+        let outputPort = 0;
         cpu.startDevice = (selector) => {
             if (selector === 288) {
                 const c = startChain(cpu);
@@ -112,12 +113,16 @@ export class System729 {
                     return 3;
                 if (!dma.done)
                     return 2;
-                const error = dma.error;
+                const { error, data } = dma;
+                // The terminal shares the channel status gate with disc and drum.
+                // Keep the port selected at start even if P2 changes the line word.
+                if (dma.selector === 303 && !error)
+                    this.display(outputPort, data);
                 dma = undefined;
                 return error ? 3 : 0;
             }
             // Local raw volume channel. Offset and count are supplied by P2.
-            if (selector >= 304 && selector <= 305) {
+            if (selector >= 304 && selector <= 306) {
                 if (dma)
                     return 2;
                 const medium = selector === 304 ? disc : this.spare;
@@ -160,6 +165,8 @@ export class System729 {
                 return 0;
             }
             if (selector === 291) {
+                if (dma)
+                    return 2;
                 const line = this.input.shift();
                 if (line === undefined) {
                     this.waiting = true;
@@ -190,23 +197,16 @@ export class System729 {
                 return 0;
             }
             if (selector === 303) {
+                if (dma)
+                    return 2;
                 const port = this.view.getUint32(2304) - 1;
                 const length = this.view.getUint32(2576);
                 if (port < 0 || port > 1 || length < 1 || length > 128)
                     return 3;
-                const data = new Uint8Array(length);
-                if (cpu.store.transfer({ selector, address: 0x37100, data, direction: 'out' }).error)
-                    return 3;
-                const log = port ? this.second : this.output;
-                for (const byte of data) {
-                    this.transmitted[port].push(byte);
-                    if (byte === 10) {
-                        log.push(this.partial[port]);
-                        this.partial[port] = '';
-                    }
-                    else if (byte !== 13)
-                        this.partial[port] += String.fromCharCode(byte);
-                }
+                outputPort = port;
+                dma = cpu.store.issue({
+                    selector, address: 0x37100, data: new Uint8Array(length), direction: 'out',
+                });
                 return 0;
             }
             if (selector === 292 || selector === 293) {
@@ -222,6 +222,18 @@ export class System729 {
             }
             return 3;
         };
+    }
+    display(port, data) {
+        const log = port ? this.second : this.output;
+        for (const byte of data) {
+            this.transmitted[port].push(byte);
+            if (byte === 10) {
+                log.push(this.partial[port]);
+                this.partial[port] = '';
+            }
+            else if (byte !== 13)
+                this.partial[port] += String.fromCharCode(byte);
+        }
     }
     crash() {
         if (!this.waiting || this.cpu.state !== 2 || this.tapeClosed)

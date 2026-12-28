@@ -3,10 +3,11 @@
 %begin
 %constinteger b=229376,obj=655360,text=663552,data=667648
 %constinteger disk=135168
-%constintegerarray code(1:13)=24576,131072,65536,147456,163840,%c
- 180224,2097152,2097152,196608,204800,208896,1048576,208896
-%constintegerarray position(1:13)=8472,114968,49432,749568,%c
- 765952,782336,723,720,726,132,133,772,815104
+%constintegerarray code(1:16)=24576,131072,65536,147456,163840,%c
+ 180224,2097152,2097152,196608,204800,208896,1048576,208896,%c
+ 212992,217088,221184
+%constintegerarray position(1:16)=8472,114968,49432,749568,%c
+ 765952,782336,723,720,726,132,133,772,815104,134,135,136
 %integer u,j,k,x,c,g,s,d,pc,gp,stack,perm,len,links,p,a,base,at,sz
 %routine io(%integer selector,offset,buffer,size)
  integer(2048)=offset
@@ -54,13 +55,13 @@ integer(b+868)=1
  %repeat
  io(0,131352,obj,3816)
  put(131352,obj,3816)
- %cycle j=0,1,1375
+ %cycle j=0,1,1503
   k=4096
   %if 100<=j<=129 %start
    x=j-10*(j//10)
    k=0 %if x=4 %or x=7
   %finish
-  k=0 %if j=132 %or j=133
+  k=0 %if 132<=j<=136 %or 171<=j<=176
   %if 150<=j<=161 %or 166<=j<=169 %start
    x=(j-150)&3
    k=0 %if x<2
@@ -75,7 +76,7 @@ integer(b+868)=1
  ->ok
 %finish
 ->done %unless u=integer(2584)
-->done %unless 1<=u<=20
+->done %unless 1<=u<=23
 ->done %unless integer(b+124)=1030
 %cycle j=0,4096,4096
  io(0,4354048+j,obj+j,4096)
@@ -83,33 +84,33 @@ integer(b+868)=1
 len=integer(obj+12)
 ->done %unless 48<len<=8192 %and integer(b+120)=len
 c=integer(obj+16)
-%if u>13 %start
+%if u>16 %start
  ! ASSS supplies aligned code with no GLA. Skip each ORG gap.
  ->done %unless 0<c<=4096 %and len=48+c %and c&7=0
  a=obj+48
- %if u=14 %start
+ %if u=17 %start
   ->done %if c>1536
   put(280,a,c)
  %finish
- %if u=15 %start
+ %if u=18 %start
   ->done %if c>2560
   put(1816,a,c)
  %finish
- %if 16<=u<=19 %start
+ %if 19<=u<=22 %start
   x=2300
-  x=2600 %if u=19
+  x=2600 %if u=22
   ->done %if c<=x
-  %if u=16 %then put(2300+20760,a+x,c-x)
-  %if u=17 %start
+  %if u=19 %then put(2300+20760,a+x,c-x)
+  %if u=20 %start
    %cycle j=2,1,6
     put(position(j)+12288+x,a+x,c-x)
    %repeat
    put(position(13)+12288+x,a+x,c-x)
   %finish
-  %if u=18 %then put(disk+727*4096+x,a+x,c-x)
-  %if u=19 %then put(disk+775*4096+x,a+x,c-x)
+  %if u=21 %then put(disk+727*4096+x,a+x,c-x)
+  %if u=22 %then put(disk+775*4096+x,a+x,c-x)
  %finish
- %if u=20 %start
+ %if u=23 %start
   ->done %unless 104<=c<=280 %and integer(a)=9216
   put(24,a+24,c-24)
   put(0,a,24)
@@ -132,6 +133,17 @@ perm=pc+12288
 at=position(u)
 sz=4096
 %if 7<=u<=12 %then at=disk+4096*at
+%if u>=14 %start
+ at=disk+4096*at
+ perm=200704
+ gp=148480
+ gp=150528 %if u=15
+ gp=161792 %if u=16
+ stack=151552
+ stack=163840 %if u=16
+ sz=1024
+ sz=2048 %if u=16
+%finish
 %if 7<=u<=11 %start
  perm=200704
  gp=2162688
@@ -139,10 +151,11 @@ sz=4096
  %if u=9 %or u=11 %start
   gp=147456
   gp=gp+2048 %if u=11
-  sz=2048
+  sz=1024
   stack=151552
  %finish
  %if u=10 %start
+  sz=2048
   gp=159744
   stack=163840
  %finish
@@ -184,7 +197,7 @@ p=obj+48+c+g+s+d
  p=p+24
 %repeat
 put(at,text,4096)
-%if 9<=u<=11 %start
+%if 9<=u<=11 %or u>=14 %start
  %cycle j=104,10,124
   put(disk+j*4096+gp-147456,data,sz)
  %repeat

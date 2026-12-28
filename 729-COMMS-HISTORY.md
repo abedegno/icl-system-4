@@ -32,6 +32,16 @@ Rees supplies the following tests for the [729 console reconstruction](docs/729c
 * [Arbitration][output]. Idle consoles read ahead. A full buffer stops reading and the user is told to wait. Output outranks input but waits for a partially typed block to finish. The cyclic output buffer is double buffered internally. The caller can resume as soon as the final portion enters the buffer, before the terminal has finished printing.
 * [Interrupts][interrupt]. ESC interrupts reading. During output **any** key can interrupt. EMAS avoids line break. The Supervisor asks for an identifier. The Director handles Z by terminating the process and other single characters by outer level signals, including A for abandon in the standard subsystem. Longer identifiers are saved with the console number for later enquiry.
 
+## Where PUT OUTPUT completes
+
+The [1971 manual, Z3.6.2][capacity] gives a way to distinguish two events. Service 202 measures spare positions in the output buffer. The maximum of 128 means that all earlier output has been transmitted. An inserted carriage return before LF costs a position. [Z3.6.8][put] lets service 208 reply as soon as the last character fits in the buffer. The distinction matters for a program which asks for capacity immediately after receiving its reply. It may see fewer than 128 free positions.
+
+Two further services constrain any future implementation. [DECOUPLE OUTPUT][decouple] waits for the output buffer to drain before replying. [KILL OUTPUT][kill] stops a transfer in progress. A successful cancellation returns 0 to the caller of service 213, while the interrupted PUT OUTPUT receives −1 with the stream, address and remaining length needed to resume. With no PUT OUTPUT in progress, 213 returns 3.
+
+The reconstruction models channel completion. The [P2 dispatch routine](docs/729dispatch.uc) starts a transfer with local selector 303 and waits for [P3](docs/729control.uc) to acknowledge the channel interrupt. P3 increments the word at 2592 and sets the byte at 2596. P2 clears the byte and collects status with selector 296. The [terminal device](src/emas729.ts) keeps the selected port throughout the transfer. The [tests](729-comms-tests.mjs) check both ports and inject a parity fault after the transfer starts.
+
+P2 still waits for each block before reusing the single transfer area. No separate time elapses for transmission down the line, so a caller cannot yet observe the partially free buffer described above. The selectors, work addresses and decision to stop on a data check are local conventions. Nothing in this test establishes the original controller's wiring or error recovery.
+
 ## What the controller evidence supports
 
 The [4/75 Hardware Summary, section S, 2 December 1966][summary] explicitly describes a provisional design. It calls the communications unit MCCU. Ordinary transfers use channel command words. A reserved Co-ordination Message Line (CML) accepts writes to initialise the electrical interface information for each device. The CPU leaves a read on the CML with program controlled interrupt enabled. Completing that read signals an event independently of the ordinary data transfer.
@@ -67,3 +77,7 @@ For an instruction-level reconstruction the outstanding evidence is an installed
 [modular]: https://era.ed.ac.uk/server/api/core/bitstreams/cd892223-fd69-49bd-a36a-42551d77cd80/content#page=155
 [adams]: https://era.ed.ac.uk/server/api/core/bitstreams/436db42d-d86f-446f-bc46-1895fcc1b76b/content#page=109
 [trial]: https://era.ed.ac.uk/server/api/core/bitstreams/436db42d-d86f-446f-bc46-1895fcc1b76b/content#page=112
+[capacity]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=81
+[put]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=84
+[decouple]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=85
+[kill]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=86

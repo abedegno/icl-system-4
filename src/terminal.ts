@@ -1,3 +1,4 @@
+import { ecce } from './ecce.js';
 import type { Basefiles } from './basefiles.js';
 import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js';
 import { verifySkimp } from './skimp.js';
@@ -50,6 +51,7 @@ export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const standardNames = ['MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELIB', '', ''];
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 POP2                   After IMP POP2V11S,POP2OBJ. Return with .END
+.ECCE in,out,deck      Run EDINNER with a command file ending in %C
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)
 .SKIMPS                Compile SKIMPI to SKIMPO (.SKIMPS REPLACE to overwrite)
@@ -76,7 +78,7 @@ JOBS                   Show terminal and child jobs
 NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
-IMP source,object      Compile and save
+IMP source,obj[,list]  Compile and save. Use a new name for the listing.
 ASSEMBLE MINPERMS      Stage MINPERM using ASSO
 ASSEMBLE INTPERMS      Stage the IMP 8 interpreter PERM
 ASSEMBLE PERMRTS       Stage the shared PERM services
@@ -592,6 +594,15 @@ export class Terminal {
     if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
       return this.language(line);
     // Local terminal extensions. Leave guest command lookup alone.
+    const editDeck = /^\.ECCE ([A-Z0-9]{1,8}),([A-Z0-9]{1,8}),([A-Z0-9]{1,8})$/.exec(cmd);
+    if (editDeck) {
+      const source = await fetch(new URL('./edsrc21.txt', import.meta.url));
+      if (!source.ok) throw Error('EDSRC21 unavailable');
+      const response = await ecce(d, editDeck[1], editDeck[2], editDeck[3], job => this.run(job),
+        new Uint8Array(await source.arrayBuffer()));
+      this.revision++;
+      return response;
+    }
     const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
     if (mk2) {
       if (mk2[1] === 'MK2OUT') throw Error('Choose a source file other than MK2OUT');
@@ -692,7 +703,13 @@ export class Terminal {
     switch (request) {
       case 240: {
         const job = this.system.submit(name, d.compilerProgram());
-        await this.run(job);
+        try {
+          await this.run(job);
+        } catch (error) {
+          // A failed compile can still have committed the diagnostic listing.
+          if (job.status === 'failed' && d.compilerChanged()) this.revision++;
+          throw error;
+        }
         const object = d.compilerReport(action === 'ASSEMBLE', name);
         if (action === 'ASSEMBLE') return 'ASSS · ' + object.size + ' bytes staged';
         this.revision++;

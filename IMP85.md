@@ -4,6 +4,38 @@ The [Edinburgh listing](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/langu
 
 The [archived bytes](archive/sints85.txt) include two NULs. The file is 310,135 bytes and has SHA-256 `9b8cb0f4e434d1c2b4b8d9f2f91b4d08fc3249981bcbd76b840a439440910434`. The date is taken from the text. It cannot establish when Edinburgh installed this version or which compiler built it.
 
+## A second copy with a dated compiler listing
+
+[Graham Toal](https://github.com/abedegno/icl-system-4/issues/1) pointed us to
+[ECSC03.IMPIL_SINT](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/impil_sint.txt).
+The header records a compilation of SINTS to SINTO on 14 March 1978 at
+22.42.23 with ERCC IMPS release 9 version 16 and `PARM(OPT)`. Source
+line 421 identifies version 8.5. Lines 813 and 6573 give STREAM ten
+characters, enough for ST79. This dates one build of 8.5. It leaves the
+compiler used for the May 1977 copy and for 8e unidentified.
+
+The two sections missing from the May copy appear at numbered lines 7–415
+and 1406–1436. Their contents match the 8e donor sections after whitespace
+removal. The two copies differ elsewhere. The May reconstruction compiles
+6,290 statements and the March listing records 6,287.
+
+Save the linked listing unchanged and run
+`node verify-imp85.mjs /path/to/impil_sint.txt`. The verifier checks the
+digest, removes the print columns, keeps C continuation lines and trims
+leading indentation to fit the compiler margin. It compiles the March
+copy without inserting either donor section.
+
+| Build | Statements | Code | GLAP | Diagnostics |
+| --- | ---: | ---: | ---: | ---: |
+| 9/16 listing, OPT | 6,287 | 68,280 | 1,784 + 288 | 11,216 |
+| 9/18 experiment, OPT | 6,287 | 68,760 | 1,784 + 288 | 11,216 |
+
+The extra 480 code bytes remain unexplained. For execution the verifier
+uses the existing 9/18 OPT, NO TRACE configuration and the reconstructed
+8e environment. Both copies pass the monitor, restart and procedure tests.
+After `$SENDTO`, the paged terminal reloads ADD and TWICE and returns 22
+from an initial 20. The installed volumes remain unchanged.
+
 ## Repeat the experiment
 
 Run `npm run verify:imp85` from this directory. With the project already built, run `node verify-imp85.mjs`. The [verifier](verify-imp85.mjs) expects three unsuccessful compilations before the successful one. Everything happens in memory. The packaged terminals remain 8d and 8e.

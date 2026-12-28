@@ -173,8 +173,10 @@ f=find(file,8)
 %if cmd="INSERTFILE" %and op=1 %start
  readpage(f)
  ->bad %unless 48<=integer(buf+12)<=4096 %and integer(buf+36)>0
- string(index+72)=file
- service(38,1)
+ integer(b)=3<<16
+ string(b+12)=file
+ *BAL_15,3000(12)
+ ->bad %if integer(b+44)#0
  ->done
 %finish
 integer(b+40)=7
@@ -203,11 +205,9 @@ launch:*SVC_253
 %finish
 %if cmd="RUN" %and op=1 %start
  integer(b+124)=f
- integer(b+616)=0
- %if byteinteger(index+72)>0 %start
-  integer(b+616)=find(string(index+72),8)
-  ->bad %if integer(b+616)=0
- %finish
+ integer(b)=4<<16
+ *BAL_15,3000(12)
+ ->bad %if integer(b+44)#0
  integer(b+604)=2
  *SVC_253
  show(buf+4,integer(buf))

@@ -236,6 +236,7 @@ spaces
  string(parm+9)=b
  spaces
  integer(1524)=0
+ string(1664)=""
  %if k=8 %and byteinteger(p)=44 %then %start
   p=p+1
   spaces
@@ -244,7 +245,11 @@ spaces
   integer(1524)=2 %if word="LPUT"
   integer(1524)=3 %if word="LPUTOPT"
   integer(1524)=4 %if word="LPUTMON"
-  ->syntax %if integer(1524)=0
+  %if integer(1524)=0 %start
+   ->syntax %unless 1<=length(word)<=8
+   ->syntax %if word=a %or word=b
+   string(1664)=word
+  %finish
   spaces
  %finish
 %finish

@@ -50,22 +50,19 @@
  *BAL_15,2950(12)
  fail(8) %if integer(2564)>1 %and op#0
 %end
+%routine sched(%integer op,id)
+ integer(2260)=op
+ integer(2264)=id
+ *BAL_15,2700(12)
+%end
 %routine change(%integer target)
- %integer old,new,n
+ %integer old,new
+ sched(7,target)
  old=57344+process*128
  new=57344+target*128
  integer(2064)=old
  integer(2068)=new
  *BAL_15,2500(12)
- %cycle i=2,30,32
-  k=64*i
-  n=64
-  n=192 %if i=32
-  j=0
-  j=64 %if i=32
-  copy(pt+k,118784+process*1024+j,n)
-  copy(118784+target*1024+j,pt+k,n)
- %repeat
  process=target
  integer(2140)=process
 %end
@@ -78,11 +75,6 @@
   %finish
  %repeat
  fail(5)
-%end
-%routine sched(%integer op,id)
- integer(2260)=op
- integer(2264)=id
- *BAL_15,2700(12)
 %end
 %routine store(%integer op,all)
  integer(2264)=process
@@ -171,6 +163,11 @@ kick(50,0)
   %finish
  %finish
  %if s=57 %start
+  %if 160<=integer(request)>>16<=174 %and integer(2316)=0 %and %c
+   integer(2312)&255=254 %start
+   *BAL_15,3100(12)
+   ->again
+  %finish
   %if integer(2312)&255=253 %start
    store(100,0)
    integer(2064)=58128
@@ -211,6 +208,10 @@ kick(50,0)
   page=integer(2056)>>12
   %if page>=1024 %and integer(2316)=1 %start
    store(101,0)
+   ->again
+  %finish
+  %if 560<=page<1024 %start
+   sched(8,page)
    ->again
   %finish
   fail(2) %unless 16<=page<560
@@ -275,6 +276,10 @@ readline:*BAL_15,2460(12)
   kick(50,0)
  %finish
  %if s=128 %then fail(4)
+ %if s=38 %and a=8 %start
+  sched(8,0)
+  ->again
+ %finish
  %if s=38 %and a=7 %start
   *BAL_15,3000(12)
   ->again

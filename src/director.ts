@@ -169,8 +169,10 @@ export class Director {
     const space = new Uint8Array(loginSize);
     const pages = system.systemPages;
     if (pages) space.set(pages.subarray(0,4096));
-    else for (const [at, data] of volume.blocks) {
-      if (systemImage === undefined || at === 0) space.set(unpack(data), at);
+    for (const [at, data] of volume.blocks) {
+      // The later terminal's decoder is staged just beyond the POP-2 slot.
+      if (at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
+        space.set(unpack(data), at);
     }
     if (systemImage !== undefined) {
       const v = new DataView(space.buffer);
@@ -206,6 +208,9 @@ export class Director {
       if (this.system instanceof Basefiles) this.system.disconnect(this);
       throw Error('Terminal system volume failed to boot');
     }
+  }
+  compilerChanged() {
+    return !!new DataView(this.get(loc('RESPONSE') + 12, 4).buffer).getUint32(0);
   }
   compilerReport(assembly = false, source = '') {
     const v = new DataView(this.get(reportTo, 16).buffer);

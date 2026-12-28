@@ -8,7 +8,7 @@ import { installAssembler, decks } from './729-assembly.mjs';
 
 const disc = readFileSync(new URL('./docs/emas729.rdu', import.meta.url));
 const data = n => disc.subarray(0x21000 + n * 4096, 0x21000 + (n + 1) * 4096);
-installAssembler(data);
+installAssembler(data,true);
 // Give the ordinary IMP command the ASSS image instead of IMP 9/18.
 // The two jobs have identical entry conventions. MAINS is our scratch input.
 for (let i = 0; i < 7; i++) data(740 + i).set(data(170 + i));
@@ -50,3 +50,26 @@ assert.match(submit().join('\n'), /\*ASSEMBLY FAILS/);
 assert.ok(!m.transfers.includes(-1030) && !m.transfers.includes(-1031));
 assert.deepEqual(Buffer.concat([data(1030), data(1031)]), before);
 console.log('Invalid mnemonic rejected, previous object preserved');
+
+// Stop a separate, untouched generation after loading ASSS. IMP 9/18
+// initialises SW(0:33) from low memory before writing the defined labels.
+// SW(20) and SW(21) retain bytes 42 and 43 of the compiler exit branch.
+const boot = readFileSync(new URL('./docs/emas729.rdu', import.meta.url));
+const guest = new System729(boot);
+guest.run('', 'GUEST1', 'EMAS');
+for (const step of guest.advance(1, {port:1, line:'GENERATE'})) {
+  if (guest.output.includes('MAINS')) break;
+}
+assert.ok(guest.output.includes('MAINS'));
+const site = n => 0x21000 + n * 4096;
+const low = boot.subarray(site(740), site(741));
+const delta = [];
+for (let i = 0; i < 6 * 4096; i++) {
+  const address = site(171) + i;
+  if (guest.spare[address] !== disc[address]) delta.push(address - site(176));
+}
+assert.deepEqual(delta, [3189,3190]);
+for (const offset of delta) {
+  assert.equal(guest.spare[site(176)+offset],low[42+offset-3189]);
+}
+console.log('ASSS matches across six pages except for low-page bytes in SW(20:21)');

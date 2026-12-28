@@ -1,6 +1,7 @@
 ! Collect P1 output through the same pager, including nonresident pages.
 %begin
-%constinteger b=229376,pt=106496,buf=393216
+%constinteger b=229376,buf=393216
+%integer pt
 %integer at,n,k,i,j,p,mode,dst,sz,len
 %integerfn physical(%integer virtual)
  %integer v
@@ -37,12 +38,28 @@
  integer(41112)=integer(41112)+1
  *BAL_15,2430(12)
 %end
+pt=106496
+pt=770048 %if integer(2140)=2
 mode=integer(b+604)
 integer(2556)=1
 integer(2316)=0
 integer(b+120)=0
 dst=393216+4096*integer(2140)
 at=physical(0)
+%if mode=4 %and integer(b+112)=170 %start
+ ->done %unless integer(2360)=1 %and integer(2584)=1
+ %cycle i=171,1,176
+  k=i+316
+  k=6 %if i=171
+  p=physical(k*4096)
+  integer(2052)=p
+  integer(2048)=135168+i*4096
+  integer(2580)=4096
+  *BAL_15,3420(12)
+ %repeat
+ integer(b+120)=1
+ ->done
+%finish
 n=integer(at+3400)-6000000
 %if mode=2 %start
  integer(b+620)=integer(at+3496)
@@ -69,7 +86,12 @@ skip:%repeat
  %finish
  n=0 %unless 0<=n<=4000
  integer(dst)=n
- copy(6000000,dst+4,(n+3)&(-4))
+ %if integer(b+616)=-2 %start
+  n=integer(physical(0)+3400)-5000000
+  n=0 %unless 0<=n<=4000
+  integer(dst)=n
+  copy(5000000,dst+4,(n+3)&(-4))
+ %finish %else copy(6000000,dst+4,(n+3)&(-4))
  ->done
 %finish
 len=integer(2364)
@@ -77,6 +99,7 @@ sz=4096
 sz=8192 %if mode=5 %or mode=7
 sz=131072 %if mode=3
 sz=196608 %if mode=6
+sz=196608 %if mode=7 %and integer(b+884)>=1152
 sz=32768 %if mode=8
 %if integer(2360)=1 %and 48<=len<=sz %start
  i=(len-1)>>12
@@ -102,7 +125,12 @@ n=4092 %if n>4092
  writepage(integer(b+600))
  %if integer(b+120)=0 %start
   integer(dst)=n
-  copy(6000000,dst+4,(n+3)&(-4))
+  %if integer(b+616)=-2 %start
+  n=integer(physical(0)+3400)-5000000
+  n=0 %unless 0<=n<=4000
+  integer(dst)=n
+  copy(5000000,dst+4,(n+3)&(-4))
+ %finish %else copy(6000000,dst+4,(n+3)&(-4))
  %finish
 %finish
 done:integer(2556)=0

@@ -31,7 +31,7 @@ function send(...input: string[]) {
     error(e);
   }
 }
-async function submit(value: string) {
+async function submit(value: string, both = false) {
   const buttons = [...document.querySelectorAll('button, select, input')] as (
     | HTMLButtonElement
     | HTMLInputElement
@@ -41,12 +41,16 @@ async function submit(value: string) {
   buttons.forEach((b) => (b.disabled = true));
   const port = selected();
   try {
-    const it = machine.advance(port, { port, line: value });
+    const second = machine.second.length;
+    const it = both
+      ? machine.advance(1, { port: 1, line: value }, { port: 2, line: value })
+      : machine.advance(port, { port, line: value });
     let last = performance.now();
     for (;;) {
       const r = it.next();
       if (r.done) {
         buttons.forEach((b, i) => (b.disabled = status[i]));
+        if (both) collect(2, machine.second.slice(second));
         finish(r.value);
         return;
       }
@@ -192,6 +196,31 @@ get('pair').onclick = () => {
     error(e);
   }
 };
+get('parallel').onclick = async () => {
+  load();
+  if (line.disabled) return;
+  try {
+    for (const n of [1, 2] as const) {
+      collect(n, machine.console(n, '', 'GUEST' + n, 'EMAS'));
+      const source = [
+        'EDIT(TEST)', '%BEGIN', '%INTEGER X', '%CYCLE X=1,1,20000', '%REPEAT',
+        'PRINTSTRING("USER' + n + '")', 'NEWLINE', '%ENDOFPROGRAM', '.END',
+      ];
+      for (const text of source) {
+        logs[n] += text + '\n';
+        collect(n, machine.console(n, text));
+      }
+    }
+    for (const text of ['IMP(TEST,TESTOBJ)', 'RUN(TESTOBJ)']) {
+      for (const n of [1, 2]) logs[n] += text + '\n';
+      display();
+      await submit(text, true);
+      if (line.disabled) return;
+    }
+  } catch (e) {
+    error(e);
+  }
+};
 get('imp').onclick = async () => {
   load();
   for (const value of [
@@ -235,7 +264,7 @@ fetch('emas729.rdu', { cache: 'no-cache' })
   .then(async (response) => {
     if (!response.ok) throw Error('Disc unavailable');
     disc = new Uint8Array(await response.arrayBuffer());
-    for (const id of ['load', 'demo', 'pair', 'imp']) get(id).removeAttribute('disabled');
+    for (const id of ['load', 'demo', 'pair', 'parallel', 'imp']) get(id).removeAttribute('disabled');
     get('state').textContent = 'Ready';
     paper.textContent = 'Select LOAD or Run example.';
   })

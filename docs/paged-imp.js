@@ -1,10 +1,10 @@
-import { systemCode } from './system-code.js?v=bec710b5d413';
-import { stageProgram } from './linkage.js?v=13e2a3938f77';
+import { systemCode } from './system-code.js?v=2ebce3632857';
+import { stageProgram } from './linkage.js?v=e7e081a580e5';
 import { StateMachine } from './states.js?v=1aa6326ac2b2';
-import { compile918, start } from './imp-self.js?v=546f3c37346d';
+import { compile918, start } from './imp-self.js?v=919d500e585e';
 import { base, origin, gla, frame } from './imp-object.js?v=13a143d520dd';
-import { processDisc, supervisorSource } from './process.js?v=11d2e1c25c45';
-import { entry, coldBoot, listing } from './reloader.js?v=d3502a46a3cd';
+import { processDisc, supervisorSource } from './process.js?v=5d9a4349826d';
+import { entry, coldBoot, listing } from './reloader.js?v=1ce34edd3183';
 import { assemble, mnemonic } from './usercode.js?v=838c9f9ba41c';
 import { hex } from './machine.js?v=be6e6e5cc262';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
@@ -269,6 +269,21 @@ OUT DC F'67584'
 LIMIT DC F'69632'
 IN DC F'66560'
 ENDIN DS F`;
+// EDINNER also needs READ CH (4) and NEXT CH (18). Keep the normal
+// Director data and failure address at their existing disc offsets.
+export const editorDirector = systemCode('editorDirector', director.replace(' BC 7,FAIL', ' BC 7,EXTRA') + `
+EXTRA LA 2,4
+ CR 0,2
+ BC 8,READ
+ LA 2,18
+ CR 0,2
+ BC 7,FAIL
+ L 3,IN
+ C 3,ENDIN
+ BC 10,FAIL
+ SR 1,1
+ IC 1,0(3)
+ SVC 4`);
 const bootstrap = ` DC X'454D4153'
  DC F'1'
  DC F'12800'

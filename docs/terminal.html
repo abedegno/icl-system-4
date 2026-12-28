@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="terminal-panel.js?v=e140c271aaba"></script>
+  <script type="module" src="terminal-panel.js?v=d6a820d3cd67"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -86,6 +86,22 @@
             To write a program, enter <code>NEW TEST</code>. Save the source, then enter
             <code>IMP TEST,TESTOBJ</code> and <code>RUN TESTOBJ</code>.
           </p>
+          <details>
+            <summary>Listings and System 4 code</summary>
+            <p>Enter <code>IMP SUM,SUMY,SUML</code> then <code>LIST SUML</code>.
+            Use a new listing name each time. To include assembly, start your
+            source with <code>%CONTROL X'10000000'</code> before <code>%BEGIN</code>.</p>
+          </details>
+          <details>
+            <summary>Try ECCE 2.1</summary>
+            <p>Enter <code>NEW OLD</code>, type <code>WORLD</code> and save.
+            Use <code>NEW DECK</code> to save these two lines.</p>
+            <pre>I/HELLO /
+%C</pre>
+            <p>Run <code>.ECCE OLD,OUT,DECK</code> and <code>LIST OUT</code>.
+            This local command runs the March 1977 editing routine with a
+            batch of commands. Use a new output name.</p>
+          </details>
           <details>
             <summary>Rebuild IMP from source</summary>
             <p>After login, load the archived source into a new file. This takes seven free segments.</p>

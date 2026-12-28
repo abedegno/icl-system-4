@@ -1,5 +1,5 @@
 import { systemCode } from './system-code.js';
-import { compilerExit } from './compiler-port.js';
+import { compilerExit, listingExit } from './compiler-port.js';
 import {
   debugInfo,
   listingCall,
@@ -149,7 +149,9 @@ export function compilerTask(source?: string | Uint8Array, stored = false, large
   );
   if (source === undefined) {
     cpu.memory.set(compilerExit.bytes.subarray(40, 44), 40);
-    cpu.memory.set(compilerExit.bytes.subarray(3500), 3500);
+    const exit = stored ? listingExit : compilerExit;
+    if (stored) cpu.memory.set(exit.bytes.subarray(2500, 2620), 2500);
+    cpu.memory.set(exit.bytes.subarray(3500), 3500);
   }
   // IOCP(3/5) emits a symbol. IOCP(15) emits a length-prefixed string.
   // Keep both loops in P1 so that either stream can fault and restart.

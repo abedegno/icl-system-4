@@ -145,6 +145,11 @@ header: integer(integer(1364)-16)=0
    integer(a+4)=${gla}
    x=1432 %if x=1400 %and integer(1028)=14
    integer(a+8)=${base}+x
+   %if x=1500 %and integer(1028)=8 %start
+    integer(a)=28104
+    integer(a+4)=27848
+    integer(a+8)=28104
+   %finish
   %finish %else %start
    %if k=16 %then %start
     integer(a)=1
@@ -180,6 +185,19 @@ header: integer(integer(1364)-16)=0
  integer(1176)=g
  integer(1180)=${gla}
  integer(1184)=3264
+ %if integer(1028)=8 %start
+  %return %if g+5824>34<<16
+  integer(1480)=1982464
+  integer(1484)=g+3264
+  integer(1488)=2560
+  integer(1492)=0
+  *BAL_15,848
+  integer(g+3264)=byteinteger(1664)
+   ! An explicit third file requests a listing even for a large source.
+  %if byteinteger(1664)#0 %then %c
+   integer(g+3180)=integer(g+3180)&(-3)
+  integer(1184)=5824
+ %finish
  integer(1320)=0
 %end
 %endoffile
@@ -193,9 +211,7 @@ export const reportTo = 35 * 65536 - 16;
 const maxSections = 16 + 32 + 131072;
 const maxLinks = 24 * 4096;
 export const reportLimit = reportAt + maxSections + maxLinks;
-export const compilerExit = systemCode(
-  'compilerExit',
-  ` ORG 40
+const exitSource = ` ORG 40
  BC 15,3500
  ORG 3500
  L 12,PERM
@@ -346,5 +362,41 @@ ASMTAB DC F'1824'
  DC F'16'
  DC F'1544'
  DC F'1632'
- DC F'1696'`,
-);
+ DC F'1696'`;
+export const compilerExit = systemCode('compilerExit', exitSource);
+// Only the later terminal uses this extension. Leave the 729 port unchanged.
+export const listingExit = systemCode('listingExit', exitSource
+  .replace(' ORG 3500', ` ORG 2500
+RETOK LA 0,1
+ B RETURN
+RETERR LA 0,2
+RETURN L 8,COMREG
+ L 7,192(8)
+ LTR 7,7
+ BC 8,LEAVE
+ L 4,LIST
+ L 6,3400
+ SR 6,4
+ ST 6,12(9)
+ LTR 6,6
+ BC 12,LEAVE
+ C 6,MAXLIST
+ BC 2,LEAVE
+ LR 5,9
+ AR 5,1
+ LR 7,5
+ AR 7,6
+ C 7,LIMIT
+ BC 2,TOOLONG
+ AR 1,6
+MORE MVC 0(1,5),0(4)
+ LA 4,1(4)
+ LA 5,1(5)
+ BCT 6,MORE
+LEAVE SVC 2
+TOOLONG XC 12(4,9),12(9)
+ B LEAVE
+MAXLIST DC F'65531'
+ ORG 3500`)
+  .replace(' LA 0,1\n SVC 2', ' B RETOK')
+  .replace('QUIT LA 0,2\n SVC 2', 'QUIT B RETERR'));

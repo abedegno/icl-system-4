@@ -175,9 +175,9 @@ async function send(command: string) {
     response = await task;
   } finally {
     clearInterval(timer);
+    if (term.revision !== revision) store();
   }
   if (response) print(response);
-  if (term.revision !== revision) store();
   if (phase === 'command' && term.phase === 'edit') editor.value = term.draft;
 }
 async function submit(commands: string[]) {

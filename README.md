@@ -74,7 +74,11 @@ RUN(REBUILT)
 
 The first command compiles all 9,420 lines of IMP 9/18. The next two load the result, compile TEST and run it. Look for `HELLO EDINBURGH`. [Try the library and diagnostic examples](EMAS729.md#rebuild-the-compiler-on-the-guest-disc).
 
-With console 2 unused, type `GENERATE(NEWIMP)` after the compiler rebuild, or `GENERATE` to use the supplied compiler. Wait for `SYSTEM DISC READY`, select **Load generated disc** and log in again. The [guest build](EMAS729.md#building-and-booting-a-replacement-disc) compiles 13 IMP units and assembles seven Usercode decks. It keeps the bootstrap tools and fixed tables from the starting disc. Edinburgh’s original generation deck is still missing.
+With console 2 unused, type `GENERATE(NEWIMP)` after the compiler rebuild, or `GENERATE` to use the supplied compiler. Wait for `SYSTEM DISC READY`, select **Load generated disc** and log in again. The [guest build](EMAS729.md#building-and-booting-a-replacement-disc) compiles the Edinburgh assembler from source, rebuilds 16 IMP units and assembles seven Usercode decks. The starting disc still supplies low pages, runtime support and fixed tables. Edinburgh’s original generation deck is still missing.
+
+Enter `HANOI` to compile the five SKIMP Mk II modules and run Rees’s three-disc example with an adapted later interpreter. It replaces ARCHOBJ. Expect seven moves and 395 instructions.
+
+Try [sharing a file between two users](729-DIRECTOR.md). Select **Run two compilers** to watch both accounts compile and run separate programs. This replaces TEST and TESTOBJ in both accounts. The [tape experiment](729-TAPE.md) boots a replacement disc using Edinburgh’s MAGIPLS and a reconstructed tape Supervisor.
 
 To run [the SKIMP example](EMAS729.md#archived-programs-on-729), enter `EDIT(SKIMPI)`, type the [example lines](docs/skimp/answer.in), finish with `.END` and type `SKIMP`. The compiler and assembler/interpreter both run in paged P1.
 
@@ -128,6 +132,8 @@ LOGOFF
 On a new volume, `FILES` lists `IMP918` as a 32-page object. That’s the compiler. Each `IMP` command reads it from the same file system as your source and loads it into a new process. The five sections total 112,048 bytes. With its header and linkage records, the file occupies 113,648 bytes across two segments. If `IMP918` is absent, the interpreter reads `#IMP918` from the read-only system volume.
 
 The resident [IMP and RUN commands](src/file-commands.ts) manage the files and request separate jobs. The [IMP command](EMAS.md#compiling-a-saved-file) prepares the compiler input and waits while IMP 9/18 runs. P2 transfers the result back and resumes the same command. On success, the IMP routine [PACKOBJ](src/program-file.ts) writes a [binary program file](EMAS.md#binary-program-files) using the 1970 EMAS header and linkage lists with extensions for IMP 9/18. A second IMP routine, [UNPACK](EMAS.md#reading-a-program-file), checks the file and follows its linkage lists for both programs and libraries. `RUN` starts a fresh process whose [System 4 loader](src/linkage.ts) installs the saved code and data before entering the program. Log back in and try `RUN TESTOBJ` again. You can also compile the supplied example with `IMP CHECK,KEY` and enter `RUN KEY EXAMP002290QZ9` to print `GF`.
+
+To save a compiler listing, enter `IMP SUM,SUMY,SUML` and then `LIST SUML`. Use a fresh listing name. For assembly output, put `%CONTROL X'10000000'` before `%BEGIN` in your source. The [listing and ECCE notes](ECSC03.md) include a complete example, the March 1977 editor and comparisons with surviving Edinburgh printouts.
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). At [cold boot](EMAS.md#booting-the-terminal), System 4 Usercode reads MINPERM, the command caller and the interpreter from the system volume. The interpreter runs before the terminal first waits for input. The browser mounts the files and emulates the machine. The offline build assembles the fixed Usercode and uses IMP 9/18 to compile the interpreter.
 

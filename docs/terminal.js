@@ -1,16 +1,17 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=0ef308fbe583';
-import { verifySkimp } from './skimp.js?v=51dfd1a97c10';
-import { guestEdinburgh } from './logo-guest.js?v=ca484ce2cbae';
-import { openImpi } from './imp8.js?v=e6790d5c3311';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=ed9b00e6bcfb';
-import { TimeShare, outcomes } from './timeshare.js?v=6477e91485a8';
+import { ecce } from './ecce.js?v=9e18af004598';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=5b2a39634323';
+import { verifySkimp } from './skimp.js?v=67f866d85651';
+import { guestEdinburgh } from './logo-guest.js?v=4f8ce1221aee';
+import { openImpi } from './imp8.js?v=e41913a04b24';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=d1dd82cf7ee2';
+import { TimeShare, outcomes } from './timeshare.js?v=03dca8553892';
 import { unpack } from './imp-object.js?v=13a143d520dd';
-import { checkCompilerSource } from './imp-self.js?v=546f3c37346d';
-import { bciSource } from './bci.js?v=cae2b18d80ed';
-import { fileCommands } from './file-commands.js?v=3c86f5017dc7';
-import { prepareSource } from './compiler-port.js?v=988cd64cacc7';
+import { checkCompilerSource } from './imp-self.js?v=919d500e585e';
+import { bciSource } from './bci.js?v=b71cd4978fb0';
+import { fileCommands } from './file-commands.js?v=79468e880ebd';
+import { prepareSource } from './compiler-port.js?v=1df9f3d9f860';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=2d12315ac984';
+import { buildSource } from './build-program.js?v=c1637ac87b23';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -48,6 +49,7 @@ export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const standardNames = ['MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELIB', '', ''];
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 POP2                   After IMP POP2V11S,POP2OBJ. Return with .END
+.ECCE in,out,deck      Run EDINNER with a command file ending in %C
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)
 .SKIMPS                Compile SKIMPI to SKIMPO (.SKIMPS REPLACE to overwrite)
@@ -74,7 +76,7 @@ JOBS                   Show terminal and child jobs
 NEW name               Enter source, finish with .END
 EDIT name              Replace source, .CANCEL to abandon
 LIST name              Print source
-IMP source,object      Compile and save
+IMP source,obj[,list]  Compile and save. Use a new name for the listing.
 ASSEMBLE MINPERMS      Stage MINPERM using ASSO
 ASSEMBLE INTPERMS      Stage the IMP 8 interpreter PERM
 ASSEMBLE PERMRTS       Stage the shared PERM services
@@ -623,6 +625,15 @@ export class Terminal {
         if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
             return this.language(line);
         // Local terminal extensions. Leave guest command lookup alone.
+        const editDeck = /^\.ECCE ([A-Z0-9]{1,8}),([A-Z0-9]{1,8}),([A-Z0-9]{1,8})$/.exec(cmd);
+        if (editDeck) {
+            const source = await fetch(new URL('./edsrc21.txt', import.meta.url));
+            if (!source.ok)
+                throw Error('EDSRC21 unavailable');
+            const response = await ecce(d, editDeck[1], editDeck[2], editDeck[3], job => this.run(job), new Uint8Array(await source.arrayBuffer()));
+            this.revision++;
+            return response;
+        }
         const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
         if (mk2) {
             if (mk2[1] === 'MK2OUT')
@@ -728,7 +739,15 @@ export class Terminal {
         switch (request) {
             case 240: {
                 const job = this.system.submit(name, d.compilerProgram());
-                await this.run(job);
+                try {
+                    await this.run(job);
+                }
+                catch (error) {
+                    // A failed compile can still have committed the diagnostic listing.
+                    if (job.status === 'failed' && d.compilerChanged())
+                        this.revision++;
+                    throw error;
+                }
                 const object = d.compilerReport(action === 'ASSEMBLE', name);
                 if (action === 'ASSEMBLE')
                     return 'ASSS · ' + object.size + ' bytes staged';

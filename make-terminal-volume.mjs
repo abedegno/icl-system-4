@@ -13,7 +13,7 @@ import { popLoader } from './docs/pop2-load.js';
 import { popAgency } from './docs/pop2-guest.js';
 import { assemble } from './docs/usercode.js';
 import { base, origin, linkObject } from './docs/imp-object.js';
-import { start, compile918, compilerTask, compilerSeed } from './docs/imp-self.js';
+import { start, compileArchive, compile918, compilerTask, compilerSeed } from './docs/imp-self.js';
 import { images } from './docs/imp-images.js';
 import { programMemory, installConsole } from './docs/paged-imp.js';
 import { residentImage, loader } from './docs/linkage.js';
@@ -60,6 +60,17 @@ const { cpu } = start(
   128 * segment,
 );
 installConsole(cpu.memory);
+// Edinburgh DECODE expects a base address. RECODE supplies a code offset.
+// Adapt the entry only, retaining the original opcode table and formatter.
+const decode = imp8Sources('8d').get('intexts').toString('latin1').split('%SYSTEMROUTINE DECODE')[1]
+  .split('!\n\n%SYSTEMINTEGERFN RTINFO')[0];
+const recode = compileArchive(Buffer.from('%SYSTEMROUTINE RECODE' + decode
+  .replace('S = S&', 'BASE=S-BASE\n          S = S&') + '%ENDOFFILE\n','latin1'));
+const decoder = start({sections:Array.from({length:5},()=>new Uint8Array()),links:[]},128*segment).cpu;
+assert.ok(recode.sections[1].length <= 256 && recode.sections[0].length + recode.sections[3].length <= 2296);
+linkObject(decoder,{...recode,links:recode.links.filter(l=>l.kind!==11)},new Map(),32768,28104,27848);
+assert.equal(popAt + popSize, 1982464);
+blocks.push([popAt + popSize,encode(decoder.memory.slice(27840,30400))]);
 assert.ok(loader.bytes.length <= 512);
 const perm = Buffer.alloc(8704 + 3 * 8192);
 perm.set(cpu.memory.subarray(0, 4096));

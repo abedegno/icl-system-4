@@ -361,7 +361,7 @@ test('729 rebuilds IMP from disc under replacement pressure and loads it after I
   const seed = compilerSeed(),
     m = fresh();
   assert.ok(m.run(...login, 'IMP(IMP918S,NEWIMP)').includes('COMPILATION SUCCESSFUL'));
-  assert.ok(word(m, 2524) > 0);
+  assert.ok(word(m, word(m,2140) === 1 ? 2524 : 59000 + 160 + 16) > 0);
   const b = Buffer.from(m.disc.subarray(site(900), site(932)));
   assert.equal(b.readUInt32BE(40), 1);
   let pos = 48;
@@ -420,7 +420,7 @@ test('729 rebuilds each guest IMP unit from its on-disc source with matching sec
   const m = fresh();
   m.run(...login);
   for (const unit of ['console','index','user','bci','director','demons','main','pager',
-    'result','storage','schedule','loader','link']) {
+    'result','storage','schedule','loader','link','file','connect','shell']) {
     const source = unit.slice(0,7).toUpperCase() + 'S';
     const expected = compile918(readFileSync('docs/729'+unit+'s.txt','utf8'));
     assert.deepEqual(m.run('IMP('+source+',SYSOBJ)'), ['COMPILATION SUCCESSFUL',':'],unit);
@@ -614,7 +614,7 @@ test('729 P3 takes the input and page channel interrupts before P2 checks status
   m.cpu.startDevice = (selector) => {
     const status = device(selector);
     if (status === 0 && selector === 291) lines++;
-    if (status === 0 && [289,290,294,295,300,301].includes(selector)) pages++;
+    if (status === 0 && [289,290,294,295,300,301,303].includes(selector)) pages++;
     if (selector === 296) {
       assert.equal(status, 0);
       assert.equal(word(m,2592), start + ++replies);
@@ -643,10 +643,13 @@ test('729 guest builds two generations from disc and boots edited IMP and Userco
   m.run(...login);
   const first = m.run('GENERATE');
   assert.deepEqual(first.slice(-2), ['SYSTEM DISC READY',':']);
-  assert.equal(word(m,2584),21);
+  assert.equal(word(m,2584),24);
   const check = (a,b) => assert.equal(image.compare(m.spare,a,b,a,b),0,'offset '+a);
   check(0,site(2));
-  check(site(100),site(187));
+  check(site(100),site(171));
+  assert.ok(!image.subarray(site(171),site(177)).some(Boolean));
+  assert.ok(m.spare.subarray(site(171),site(177)).some(Boolean));
+  check(site(177),site(187));
   check(site(720),site(729));
   check(site(734),site(735));
   check(site(772),site(776));
@@ -665,6 +668,7 @@ test('729 guest builds two generations from disc and boots edited IMP and Userco
   insert.copy(bytes,end);
   bytes.writeUInt32BE(bytes.readUInt32BE(deck+1728)+insert.length,deck+1728);
   assert.ok(second.run('GENERATE').includes('SYSTEM DISC READY'));
+  assert.deepEqual(second.spare.subarray(site(171),site(177)),m.spare.subarray(site(171),site(177)));
   assert.equal(Buffer.from(second.spare).readUInt32BE(128),0x12345678);
   assert.equal(bytes.readUInt32BE(128),0);
   const cold = new System729(second.spare);
@@ -705,7 +709,7 @@ test('729 rejects an empty NEWIMP and an unknown link type before publishing IPL
     }
     return start(s);
   };
-  assert.deepEqual(m.run('GENERATE'),['MAINS','GENERATION FAILED',':']);
+  assert.deepEqual(m.run('GENERATE'),['ASSS','MAINS','GENERATION FAILED',':']);
   assert.ok(injected);
   assert.equal(new DataView(m.spare.buffer).getUint32(0),0);
   assert.deepEqual(m.run('READ'),['EMPTY',':']);

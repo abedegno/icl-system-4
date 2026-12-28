@@ -1,8 +1,8 @@
 // Local System 4 support for the surviving IMPIS modules. The image is private
 // to each P1 process. R12 is the code base from the IMP external descriptor.
-import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=c6bd8b25079e';
+import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=43d944129748';
 import { objectMap, indexView, extentTable, stackSlot, stackBase, stackCapacity } from './storage.js?v=9d563c640ef7';
-import { systemCode } from './system-code.js?v=bec710b5d413';
+import { systemCode } from './system-code.js?v=2ebce3632857';
 // The archived variable printer rejects indirect slots below X'100000'.
 // RTS (including the interpreted GLA) lives on the SINTS activation stack.
 // Keep the command selector at its old address for installed P1 loaders.

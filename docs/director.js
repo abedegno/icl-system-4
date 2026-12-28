@@ -1,13 +1,13 @@
-import { Basefiles } from './basefiles.js?v=d4a6f71b852c';
-import { reportTo } from './compiler-port.js?v=988cd64cacc7';
+import { Basefiles } from './basefiles.js?v=8ffca120c6ab';
+import { reportTo } from './compiler-port.js?v=1df9f3d9f860';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { activityBase, loginSize } from './core.js?v=02516c7b6982';
-import { impiDirector } from './impi-runtime.js?v=e68e06a35ada';
+import { impiDirector } from './impi-runtime.js?v=46add1e3d03a';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=6477e91485a8';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=32d1c0e9993e';
-import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=32d1c0e9993e';
-import { volume } from './terminal-volume.js?v=91423cf03c15';
+import { TimeShare } from './timeshare.js?v=03dca8553892';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=5b73e31e2f55';
+import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=5b73e31e2f55';
+import { volume } from './terminal-volume.js?v=6407061f571f';
 export const sourceLimit = 7 * segment - 5;
 const words = [
     'HELP',
@@ -153,11 +153,11 @@ export class Director {
         const pages = system.systemPages;
         if (pages)
             space.set(pages.subarray(0, 4096));
-        else
-            for (const [at, data] of volume.blocks) {
-                if (systemImage === undefined || at === 0)
-                    space.set(unpack(data), at);
-            }
+        for (const [at, data] of volume.blocks) {
+            // The later terminal's decoder is staged just beyond the POP-2 slot.
+            if (at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
+                space.set(unpack(data), at);
+        }
         if (systemImage !== undefined) {
             const v = new DataView(space.buffer);
             for (let i = 0; i < count; i++)
@@ -198,6 +198,9 @@ export class Director {
                 this.system.disconnect(this);
             throw Error('Terminal system volume failed to boot');
         }
+    }
+    compilerChanged() {
+        return !!new DataView(this.get(loc('RESPONSE') + 12, 4).buffer).getUint32(0);
     }
     compilerReport(assembly = false, source = '') {
         const v = new DataView(this.get(reportTo, 16).buffer);

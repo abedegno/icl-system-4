@@ -1647,7 +1647,7 @@ test('8d loads a renamed catalogue object without the source or packaged FRED', 
     .replace('X=17', 'X=31').replace('X=X+1', 'X=X+7');
   for (const line of ['NEW TRIAL', ...source.trimEnd().split('\n'), '.END'])
     await t.line(line);
-  await assert.rejects(t.line('IMP(TRIAL,MOD,BAD)'), /Invalid arguments/);
+  await assert.rejects(t.line('IMP(TRIAL,MOD,TRIAL)'), /Invalid arguments/);
   assert.match(await t.line('imp(trial,mod,mon)'), /COMPILED SUCCESSFULLY/);
   const monitored = t.director.library('MOD');
   assert.ok(monitored.links.some(l => l.name === 'S#IMPMON'));

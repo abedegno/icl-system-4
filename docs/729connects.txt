@@ -1,0 +1,182 @@
+! Director connection services. Active user windows at segments 35..63.
+%begin
+%constinteger b=65536,vm=131072,table=134272
+%integer s,uid,base,d,f,i,k,owner,access,mode,seg,want,pages,size
+%integer where,at,n,p,start,m,old
+%string(15) full
+%string(8) name
+%integerfn half(%integer a)
+ %result=byteinteger(a)<<8!byteinteger(a+1)
+%end
+%routine service(%integer a)
+ integer(b)=(38<<16)!a
+ integer(b+4)=(132<<16)!12
+ *BAL_15,2300(12)
+%end
+s=integer(b)>>16
+uid=integer(b+96)+2
+f=1
+%if s=174 %start
+ p=integer(b+12)
+ ->done %unless p=b+4096*(uid-2)
+ %cycle i=32,1,127
+  string(p)=""
+  integer(p+16)=0
+  %if i=32 %or i=33 %start
+   string(p)="SYSTEM.COMMAND"
+   integer(p+16)=6
+   %if i=33 %start
+    string(p)="USERDATA"
+    integer(p+16)=3
+   %finish
+  %finish
+  %if 35<=i<=63 %start
+   d=integer(table+8*i)
+   %if d#0 %start
+    base=d&(-4096)
+    full=string(d)
+    %if base#262144+4096*uid %then full=string(base).".".full
+    string(p)=full
+    integer(p+16)=integer(table+8*i+4)
+   %finish
+  %finish
+  p=p+20
+ %repeat
+ ->ok
+%finish
+->done %unless 1<=byteinteger(b+12)<=15
+full=string(b+12)
+owner=uid
+start=1
+%cycle i=1,1,length(full)
+ %if charno(full,i)='.' %start
+  ->done %unless i=7
+  f=2
+  owner=0
+  name=""
+  %cycle k=1,1,6
+   name=name.tostring(charno(full,k))
+  %repeat
+  %cycle k=2,1,4
+   %if name=string(262144+4096*k) %then owner=k
+  %repeat
+  ->done %if owner=0
+  start=8
+ %finish
+%repeat
+f=1
+->done %unless 1<=length(full)-start+1<=8
+name=""
+%cycle i=start,1,length(full)
+ k=charno(full,i)
+ ->done %unless 'A'<=k<='Z' %or '0'<=k<='9' %or k='#'
+ name=name.tostring(k)
+%repeat
+base=262144+4096*owner
+f=3
+f=2 %if s=170 %or s=171
+%cycle d=base+128,24,base+3176
+ ->found %if string(d)=name
+%repeat
+->done
+found:access=byteinteger(d+10)
+access=access!byteinteger(d+9) %if owner=uid
+k=half(d+20)
+%if 3200<=k<=4092 %start
+ i=half(base+k)
+ access=access!(i>>12) %if i&4095=uid
+%finish
+seg=0
+pages=half(d+18)
+size=(pages+15)>>4
+old=byteinteger(d+11)
+n=byteinteger(d+12)
+%cycle i=35,1,63
+ seg=i %if integer(table+8*i)=d %and seg=0
+%repeat
+%if s=172 %start
+ ->done %if access=0
+ %if owner=uid %and name="USERDATA" %start
+  seg=33
+  old=3
+  n=1
+ %finish
+ %if owner=2 %and name="COMMAND" %start
+  seg=32
+  old=6
+  n=1
+ %finish
+ integer(b+16)=seg
+ integer(b+20)=pages
+ integer(b+24)=old
+ integer(b+28)=n
+ ->ok
+%finish
+%if s=169 %start
+ want=half(b+28)
+ mode=half(b+30)
+ f=1
+ ->done %unless 32<=want<=127
+ ->done %unless mode=2 %or mode=3 %or mode=6 %or mode=7
+ f=3
+ ->done %if access=0
+ f=5
+ ->done %if seg#0
+ f=4
+ ->done %if n>0 %and old#mode
+ ->done %if n>0 %and mode<6
+ f=7
+ ->done %if want+size>128
+ f=6
+ ->done %unless 35<=want<=64-size
+ %cycle i=want,1,want+size-1
+  ->done %if integer(table+8*i)#0
+ %repeat
+ seg=want
+ f=3
+ at=half(d+22)
+ at=half(base+at) %if pages>16
+ ->done %unless 1376<=at<=1504-pages
+%finish %else %start
+ ->done %if seg=0
+ %if s=170 %start
+  mode=0
+  ->map
+ %finish
+ mode=integer(b+28)
+ f=1
+ ->done %unless mode=2 %or mode=3
+ f=3
+ ->done %if old>=6
+ f=4
+%finish
+m=1
+m=2 %if mode=2
+m=4 %if mode=7
+m=8 %if mode=6
+->done %if access&m=0
+map:service(8)
+%if s=169 %then n=n+1
+%if s=170 %then n=n-1
+byteinteger(d+12)=n
+byteinteger(d+11)=mode %unless s=170
+byteinteger(d+11)=0 %if n=0
+%cycle i=seg,1,seg+size-1
+ k=table+8*i
+ integer(k)=d
+ integer(k)=0 %if s=170
+ integer(k+4)=mode
+%repeat
+%cycle i=0,16,pages-1
+ where=vm+3712+4*(seg-35+(i>>4))
+ integer(where)=at+i %if s=169
+ integer(where)=0 %if s=170
+%repeat
+integer(b+16)=seg
+integer(b+20)=size
+integer(b+16)=size %if s=169
+ok:f=0
+done:integer(b)=s<<16
+integer(b+12)=f
+*BAL_15,2460(12)
+%endofprogram

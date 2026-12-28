@@ -1,3 +1,4 @@
+import { installResolution } from './docs/imp-resolution.js';
 import { systemCode } from './docs/system-code.js';
 import { compilerExit } from './docs/compiler-port.js';
 import { skimpai918 } from './docs/skimp-mk2.js';
@@ -26,7 +27,7 @@ const budget = resident.reduce((n, [code, data]) => n + code + data, 0);
 if (budget > 224 * 1024) throw Error('Resident budget');
 const page = 4096,
   offset = 0x21000,
-  disk = new Uint8Array(offset + 1376 * page);
+  disk = new Uint8Array(offset + 1504 * page);
 const memory = new Uint8Array(0x220000),
   words = new DataView(memory.buffer);
 const source = (name) => readFileSync('docs/729' + name, 'utf8');
@@ -91,10 +92,41 @@ for (const [i, key] of ['DEFINE','IOCP','READ','DECKEND','DATAEND','FAIL'].entri
 const grammar = readFileSync('docs/skimp/skimpps.txt');
 data(189).set(grammar);
 boot.setUint32(offset + 188*page + 3924,grammar.length);
+// Reconstructed fixed stream job for the later Mk II compiler.
+// Store the unlinked service entries and input decks. The guest binds them.
+const mk = systemCode('mk2Library');
+const mkAt = key => {
+  const value=mk.symbols.get(key);
+  if(value === undefined) throw Error('Mk II export '+key);
+  return value;
+};
+const mkWord = (at,value) => new DataView(data(190).buffer,data(190).byteOffset).setUint32(at,value);
+const counted = (at,s) => data(190).set([s.length,...Buffer.from(s)],at);
+data(190).set(mk.bytes);
+for(const [i,name] of ['HANOI','OUT','SKIMPPS','SKIMPPSL'].entries())
+  counted(mkAt('NAME'+(i+1)),'STREAM0'+(i+1)+','+name);
+for(const [i,[name,label]] of [
+  ['OPENINPU','OPEN'],['S#READ','NUMBER'],['S#IOCP','IOCP'],
+  ['DEFINE','DEFINE'],['SETMARGI','MARGINS'],['CLOSESTR','CLOSE']
+].entries()) {
+  counted(3900+16*i,name);
+  mkWord(3912+16*i,524288+mkAt(label));
+}
+for(const [i,key] of ['ENTRY','AIREGS','EXIT'].entries()) mkWord(3996+4*i,524288+mkAt(key));
+data(190)[mkAt('PHASE')]=1;
+for(const [site,path,at,end] of [
+  [191,'HANOI.in',3000000,'SRCEND'],[196,'grammar.txt',3100000,'GRAMEND'],
+]) {
+  const bytes=readFileSync('docs/skimp/mk2/'+path);
+  disk.set(bytes,offset+site*page+at%page);
+  mkWord(mkAt(end),at+bytes.length);
+}
+data(193).set(Buffer.from('3 1 3 0\n'),3200000%page);
+mkWord(mkAt('ENDIN'),3200008);
 let slots = 0;
 function backing(site, writable = false) {
   const slot = ++slots;
-  if (slot > 40) throw Error('Core capacity');
+  if (slot > 43) throw Error('Core capacity');
   words.setUint32(86016 + 4 * slot, site);
   words.setUint32(88064 + 4 * slot, +writable);
   return slot;
@@ -126,6 +158,15 @@ const catalogue = compile('index');
 const director = compile('director');
 for (const part of [director,catalogue])
   if (part.sections[1].length + part.sections[4].length > 2048) throw Error('Director GLA overlap');
+for (const [unit,pc,gp,stack] of [
+  ['file',0x34000,0x24400,0x25000],
+  ['connect',0x35000,0x24c00,0x25000],
+  ['shell',0x36000,0x27800,0x28000],
+]) {
+  const object = compile(unit);
+  if (object.sections[1].length+object.sections[4].length > 1024) throw Error('GLA overlap');
+  placeIMP(memory,object,pc,gp,stack,0x31000);
+}
 placeIMP(memory, catalogue, 0x33000, 0x24800, 0x25000, 0x31000);
 placeIMP(memory, director, 0x30000, 0x24000, 0x25000, 0x31000);
 for (let proc = 0; proc <= 2; proc++) {
@@ -139,6 +180,7 @@ placeIMP(memory, compile('bci'), 0x32000, 0x27000, 0x28000, 0x31000);
 for (const site of [107, 117, 127]) data(site).set(memory.subarray(0x27000, 0x28000));
 map(0x32000, 132);
 map(0x33000, 133);
+for(let i=0;i<3;i++) map(0x34000+4096*i,134+i);
 gate(0x31000, 'perm');
 map(0x30000, 726);
 map(0x31000, 727);
@@ -191,7 +233,11 @@ function index(uid, name, files) {
       }
     }
   }
-  boot.setUint16(at + 10, (4096 - cell) / 4);
+  // Reserve the high cells of each private index for grants and extent chains.
+  const end = uid >= 3 ? 3400 : 4096;
+  if (cell >= end) throw Error('Secondary index full');
+  boot.setUint16(at + end - 2, 0);
+  boot.setUint16(at + 10, (end - cell) / 4);
   boot.setUint16(at + 12, cell);
   boot.setUint32(at + 16, total);
   string(at + 24, uid === 2 ? 'DEMONS' : 'COMMAND');
@@ -210,6 +256,10 @@ linked.set(assemble(' LA 0,2\n SVC 2').bytes, 1750000 + 1500);
 for (const [n, p] of [0, 6, ...Array.from({ length: 27 }, (_, i) => 488 + i)].entries())
   data(740 + n).set(linked.subarray(p * page, (p + 1) * page));
 for (const p of [427, 428]) data(732 + p - 427).set(linked.subarray(p * page, (p + 1) * page));
+const high = linked.slice(1750000,1754096);
+installResolution(high,readFileSync('docs/asss.txt','utf8'),readFileSync('docs/minperms.txt','utf8'));
+for (const p of [427,428]) data(194+p-427).set(data(732+p-427));
+disk.set(high,offset+194*page+1750000%page);
 const app = new Uint8Array(0x110000);
 placeIMP(app, compile('loader'), 0x100000);
 app.fill(0, 0x103000 + 2600, 0x104000);
@@ -251,7 +301,7 @@ disk.set(archive, start + 24);
 // Use the same file header and input alignment as IMP918S. Keep the
 // cold build source beside the executable on the 729 volume.
 const sources = ['main','schedule','storage','pager','result','console',
-  'user','demons','director','bci','index','loader','link'].map((unit,i) => {
+  'user','demons','director','bci','index','loader','link','file','connect','shell'].map((unit,i) => {
   const name = unit.slice(0,7).toUpperCase() + 'S';
   const bytes = sourceBytes(source(unit + 's.txt'));
   const site = 964 + 3*i;
@@ -273,13 +323,14 @@ const applications = [
   ['SINTS', 'sints-8e.txt'],
   ...Array.from('abcde', c => ['SKIMP'+c.toUpperCase()+'S','skimp/skimp'+c+'s.txt']),
   ['AI918', 'skimp/mk2/skimpai.imp'],
+  ['ASSS', 'asss.txt'],
 ].map(([name, path]) => {
   const input = readFileSync('docs/' + path);
   const bytes = name === 'AI918' ? Buffer.from(skimpai918(input.toString())) : input;
   const pages = Math.ceil((1752 + bytes.length) / page);
   const site = nextSite;
   nextSite += pages;
-  if (offset + nextSite * page > disk.length) throw Error('Archive overflow');
+  if (nextSite > 1376) throw Error('Archive overflow');
   const start = offset + site * page + 1728;
   boot.setUint32(start, bytes.length + 24);
   boot.setUint32(start + 4, 24);

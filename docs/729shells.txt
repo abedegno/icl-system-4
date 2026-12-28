@@ -1,0 +1,165 @@
+! Local diagnostic console for Z3 record calls. D number and operands.
+%begin
+%constinteger b=65536,in=65664,out=65792,table=134272
+%integer i,p,s,n,k,x,f,buf
+%string(15) a,c,e
+%string(80) line
+%routine say(%string(80) t)
+ string(out)=t
+ *BAL_15,2700(12)
+%end
+%string(15)%fn token
+ %string(15) t
+ t=""
+ p=p+1 %while p<=byteinteger(in) %and byteinteger(in+p)=32
+ %while p<=byteinteger(in) %cycle
+  %exit %if byteinteger(in+p)=32
+  %result="?" %if length(t)=15
+  t=t.tostring(byteinteger(in+p))
+  p=p+1
+ %repeat
+ %result=t
+%end
+%integerfn number(%string(15) t)
+ %integer j,r,z
+ %result=-1 %unless 1<=length(t)<=7
+ r=0
+ %cycle j=1,1,length(t)
+  z=charno(t,j)-48
+  %result=-1 %unless 0<=z<=9
+  r=10*r+z
+ %repeat
+ %result=r
+%end
+%string(12)%fn decimal(%integer value)
+ %string(12) t
+ t=""
+ %cycle
+  t=tostring(48+value-10*(value//10)).t
+  value=value//10
+  %exit %if value=0
+ %repeat
+ %result=t
+%end
+%if string(in)="GENERATE" %or string(in)="GENERATE(NEWIMP)" %start
+ integer(b+120)=0
+ integer(b)=2<<16
+ string(b+12)="ASSS"
+ *BAL_15,3000(12)
+ ->done %if integer(b+44)#0
+ integer(b+604)=6
+ integer(b+604)=7 %if string(in)="GENERATE(NEWIMP)"
+ *SVC_253
+ integer(b+604)=0
+ ->done %if integer(b+120)=0
+ integer(b+112)=170
+ n=integer(b+628)
+ integer(b+628)=integer(b+124)
+ integer(b+604)=4
+ *SVC_253
+ integer(b+604)=0
+ integer(b+628)=n
+ integer(b+112)=740
+ ->done
+%finish
+integer(b+900)=1
+%if string(in)="STOP" %start
+ integer(b)=(38<<16)!8
+ *BAL_15,2300(12)
+ %cycle i=35,1,63
+  k=table+8*i
+  x=integer(k)
+  %if x#0 %start
+   byteinteger(x+12)=byteinteger(x+12)-1
+   byteinteger(x+11)=0 %if byteinteger(x+12)=0
+   %cycle n=i,1,63
+    %exit %if integer(table+8*n)#x
+    integer(table+8*n)=0
+    integer(134784+4*(n-35))=0
+   %repeat
+  %finish
+ %repeat
+ ->done
+%finish
+p=2
+a=token
+c=token
+e=token
+%if a="GET" %or a="PUT" %start
+ k=number(c)
+ x=number(e)
+ ->bad %unless 35<=k<=63 %and 0<=x<=15
+ n=integer(table+8*k)
+ ->bad %if n=0
+ i=k
+ i=i-1 %while i>35 %and integer(table+8*(i-1))=n
+ ->bad %if (k-i)*16+x>=byteinteger(n+18)<<8!byteinteger(n+19)
+ i=k*65536+x*4096
+ %if a="PUT" %start
+  ->bad %if integer(table+8*k+4)&1=0
+  string(i)=token
+ %finish
+ ->bad %if byteinteger(i)>80
+ say(string(i))
+ ->done
+%finish
+s=number(a)
+->bad %unless 160<=s<=174
+buf=b+4096*integer(b+96)
+%cycle i=0,4,28
+ integer(b+i)=0
+%repeat
+integer(b)=s<<16
+string(b+12)=c
+%if s<=161 %start
+ integer(b+12)=number(c)
+ string(b+16)=e
+%finish
+%if s=162 %or s=165 %then integer(b+24)=number(e)
+%if s=164 %or 166<=s<=168 %start
+ e="" %if e="*"
+ ->bad %if length(e)>8
+ string(b+21)=e
+ integer(b+28)=number(token) %if s=168
+%finish
+%if s=169 %start
+ k=number(e)
+ n=number(token)
+ ->bad %unless 0<=k<=127 %and 0<=n<=7
+ integer(b+28)=(k<<16)!n
+%finish
+integer(b+28)=number(e) %if s=171
+integer(b+12)=buf %if s>=173
+*BAL_15,2300(12)
+f=integer(b+12)
+line="FLAG ".decimal(f)
+%if f=0 %start
+ %if s=160 %then line=line." ".string(b+16)
+ n=0
+ n=1 %if s=165 %or s=167 %or s=169 %or s=173
+ n=2 %if s=170 %or s=171
+ n=4 %if s=172
+ %if n>0 %start
+  %cycle i=1,1,n
+   line=line." ".decimal(integer(b+12+4*i))
+  %repeat
+ %finish
+ %if s>=173 %start
+  n=96
+  n=integer(b+16) %if s=173
+  %cycle i=0,1,n-1
+   k=buf+i*20
+   %if byteinteger(k)#0 %start
+    %if s=174 %start
+     say(decimal(32+i)." ".string(k)." ".decimal(integer(k+16)))
+    %finish %else say(string(k)." ".decimal(integer(k+16)))
+   %finish
+  %repeat
+ %finish
+%finish
+say(line)
+->done
+bad:say("INVALID REQUEST")
+done:integer(b+900)=0
+*BAL_15,2630(12)
+%endofprogram

@@ -203,7 +203,7 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
 %externalroutine imp
  %externalroutinespec prepimp
  %externalroutinespec prepcode
- %integer p,n,bytes,stage,a,b,x,count,body
+ %integer i,p,n,bytes,stage,a,b,x,count,body
  %string(8) old
  %if integer(1028)=14 %then %start
   stage=229376
@@ -216,6 +216,18 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
   integer(stage-4)=0
   n=0
  %finish %else %start
+  %if byteinteger(1664)#0 %start
+   names
+   %return %if integer(status)#0
+   p=integer(directory)
+   %cycle i=1,1,integer(parm+4)
+    %if string(p)=string(1664) %start
+     fail("Listing file already exists")
+     %return
+    %finish
+    p=p+20
+   %repeat
+  %finish
   %if integer(1524)>=2 %then %start
    names
    %return %if integer(status)#0
@@ -271,6 +283,27 @@ export const fileCommands = `! Trusted BCI file commands. The Director call gate
  service(240)
  ! Wait with the IMP frame intact. P2 wakes us through RECEIVE.
  *BAL_15,768
+ %if integer(1028)=8 %and byteinteger(1664)#0 %start
+  ! The P1 compiler exit appends the listing to the object or fault report.
+  p=integer(1364)-16
+  a=integer(1348)
+  n=integer(p+12)
+  %unless 0<n<=65531 %start
+   fail("Listing exceeds one segment or empty")
+   %return
+  %finish
+  integer(a)=n
+  integer(1480)=p+integer(p)+16
+  integer(1480)=p+48+integer(p+8)+24*integer(p+36) %if integer(708)=1
+  integer(1484)=a+4
+  integer(1488)=n
+  integer(1492)=0
+  *BAL_15,848
+  byteinteger(1024)=3
+  string(first)=string(1664)
+  save
+  %return %if integer(status)#0
+ %finish
  %return %unless integer(708)=1
  %if integer(1028)=14 %then %start
   ! Preserve the assembler output outside the connection and link workspaces.

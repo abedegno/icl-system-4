@@ -72,40 +72,74 @@ assert.equal(expected.get('18/anonymous'), 83);
 expected.set('18/anonymous', 84);
 assert.deepEqual(counts(object), expected);
 console.log('One additional kind 18 relocation. All named link counts match 8e.');
-const experiment = {...build, objects: build.objects.map((o, n) => n ? o :
-  {...o, object, statements: object.count, steps: object.steps})};
-const s = imp8Session(experiment);
-const run = cmd => {
-  const {output} = s.run(cmd);
-  console.log(output.replace('\x07', '').trim());
-  return output;
-};
-assert.match(run(''), /version 8\.5/i);
-assert.match(run('%INTEGER N\nN=7\nWRITE(N*6,1)\n'), / 42/);
-assert.match(run('%EXTRINSICINTEGER INTSIZE\nWRITE(INTSIZE,1)\n'), / 16/);
-assert.match(run('%EXTERNALROUTINESPEC HEX(%INTEGER N)\nHEX(45)\n'), /0000002D/);
-assert.match(run('N=0\nWRITE(42//N,1)\n'), /DIVIDE ERROR[\s\S]+MONITOR ENTERED[\s\S]+LOCAL VARIABLES\s+INTSIZE = 16\s+N = 0/);
-assert.equal(s.interrupt('Q'), true);
-assert.match(run(''), /INT:Q ignored/);
-assert.match(run('$CANCEL\n'), /\*\* CANCEL \*\*/);
-assert.match(run('$RESTART\n'), /version 8\.5/i);
-assert.match(run(read('examples/imp8.in')), /SQUARES\s+1\s+4\s+9/);
+await exercise(object);
+if (process.argv[2]) {
+  // ECSC03 IMPIL_SINT. Keep the archive file external to the project.
+  const bytes = readFileSync(process.argv[2]);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    'f01cdd0cf2b5e5804ebaeff99100bb0ecd88f676180f72642306fe145c1c999b');
+  const rows = [];
+  for (const line of bytes.toString('latin1').split('\n')) {
+    const label = line.slice(0, 6).trim();
+    if (label === String(rows.length + 1)) rows.push(line.slice(10));
+    else if (label === 'C') rows[rows.length - 1] += '\n' + line.slice(10);
+  }
+  assert.equal(rows.length, 7328);
+  assert.equal(rows.at(-1).trim(), '%ENDOFPROGRAM');
+  const compact = text => text.replace(/\s/g, '');
+  for (const [i, first, last] of [[0,7,415], [1,1406,1436]]) {
+    const donor = e[i].split('%ENDOFLIST')[1].split('%LIST')[0];
+    assert.equal(compact(rows.slice(first-1,last).join('')), compact(donor));
+  }
+  const source = rows.join('\n').split('\n').map(line =>
+    line.slice(Math.min(Math.max(0,line.length-72),line.match(/^ */)[0].length))
+  ).join('\n') + '\n';
+  const opt = compileArchive(Buffer.from(source, 'latin1'), 0x810000);
+  assert.equal(opt.count, 6287);
+  assert.deepEqual(opt.sections.map(x => x.length), [68760,1784,0,11216,288]);
+  const runtime = compile(source);
+  assert.equal(runtime.count, 6287);
+  assert.deepEqual(runtime.sections.map(x => x.length), [64648,1784,0,7480,288]);
+  console.log('14 March 1978 listing, both tables verified. Running with OPT, NO TRACE.');
+  await exercise(runtime);
+}
 
-// Inject the experimental object into a disposable copy of the 8e system.
-const t = new Terminal(undefined, false, undefined, 'GUEST1', '8e');
-await t.line('GUEST1');
-await t.line('DEMO');
-const image = packImpi(experiment);
-t.system.transfer(t.director.process, impiAt, image, true);
-assert.deepEqual(t.director.interpreterFile('#IMPIOBJ'), image);
-assert.match(await t.line('IMPI(/DECLS)'), /version 8\.5/i);
-const deck = read('examples/imp8-sendto.in').trimEnd().split('\n');
-for (const line of deck.slice(0, -2)) await t.line(line);
-assert.match(await t.line(deck.at(-2)), /2 procedures output to file DECLS/);
-assert.match(await t.line(deck.at(-1)), /DECLS saved/);
-assert.match(await t.line('IMPIP(DECLS)'), /RT\/FN\/MAP ADD[\s\S]+RT\/FN\/MAP TWICE/);
-await t.line('N=20');
-await t.line('TWICE');
-assert.equal(await t.line('WRITE(N,1)'), ' 22');
-await t.line('%ENDOFPROGRAM');
-console.log('Reconstructed 8.5 saved and reloaded ADD and TWICE. Result 22.');
+async function exercise(object) {
+  const experiment = {...build, objects: build.objects.map((o, n) => n ? o :
+    {...o, object, statements: object.count, steps: object.steps})};
+  const s = imp8Session(experiment);
+  const run = cmd => {
+    const {output} = s.run(cmd);
+    console.log(output.replace('\x07', '').trim());
+    return output;
+  };
+  assert.match(run(''), /version 8\.5/i);
+  assert.match(run('%INTEGER N\nN=7\nWRITE(N*6,1)\n'), / 42/);
+  assert.match(run('%EXTRINSICINTEGER INTSIZE\nWRITE(INTSIZE,1)\n'), / 16/);
+  assert.match(run('%EXTERNALROUTINESPEC HEX(%INTEGER N)\nHEX(45)\n'), /0000002D/);
+  assert.match(run('N=0\nWRITE(42//N,1)\n'), /DIVIDE ERROR[\s\S]+MONITOR ENTERED[\s\S]+LOCAL VARIABLES\s+INTSIZE = 16\s+N = 0/);
+  assert.equal(s.interrupt('Q'), true);
+  assert.match(run(''), /INT:Q ignored/);
+  assert.match(run('$CANCEL\n'), /\*\* CANCEL \*\*/);
+  assert.match(run('$RESTART\n'), /version 8\.5/i);
+  assert.match(run(read('examples/imp8.in')), /SQUARES\s+1\s+4\s+9/);
+
+  // Inject the experimental object into a disposable copy of the 8e system.
+  const t = new Terminal(undefined, false, undefined, 'GUEST1', '8e');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const image = packImpi(experiment);
+  t.system.transfer(t.director.process, impiAt, image, true);
+  assert.deepEqual(t.director.interpreterFile('#IMPIOBJ'), image);
+  assert.match(await t.line('IMPI(/DECLS)'), /version 8\.5/i);
+  const deck = read('examples/imp8-sendto.in').trimEnd().split('\n');
+  for (const line of deck.slice(0, -2)) await t.line(line);
+  assert.match(await t.line(deck.at(-2)), /2 procedures output to file DECLS/);
+  assert.match(await t.line(deck.at(-1)), /DECLS saved/);
+  assert.match(await t.line('IMPIP(DECLS)'), /RT\/FN\/MAP ADD[\s\S]+RT\/FN\/MAP TWICE/);
+  await t.line('N=20');
+  await t.line('TWICE');
+  assert.equal(await t.line('WRITE(N,1)'), ' 22');
+  await t.line('%ENDOFPROGRAM');
+  console.log('Reconstructed 8.5 saved and reloaded ADD and TWICE. Result 22.');
+}

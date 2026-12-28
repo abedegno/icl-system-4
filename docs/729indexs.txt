@@ -49,6 +49,34 @@
 uid=integer(b+96)
 index=270336+4096*uid
 s=integer(b)>>16
+! Bounded insertion order for the private command environment.
+%if s=3 %start
+ integer(b+44)=1
+ %cycle p=index+72,12,index+108
+  %if byteinteger(p)=0 %or string(p)=string(b+12) %start
+   string(p)=string(b+12)
+   service(38,1)
+   integer(b+44)=0
+   ->done
+  %finish
+ %repeat
+ ->done
+%finish
+%if s=4 %start
+ integer(b+44)=1
+ integer(b+616)=0
+ n=0
+ %cycle p=index+72,12,index+108
+  %exit %if byteinteger(p)=0
+  k=find(string(p),8)
+  ->done %if k=0
+  integer(b+920+4*n)=k
+  n=n+1
+ %repeat
+ integer(b+616)=n
+ integer(b+44)=0
+ ->done
+%finish
 %if s=2 %start
  ! The archival sources and the private object use consecutive extents.
  integer(b+44)=1
@@ -99,7 +127,7 @@ output:p=1056+48*(uid-1)
    ->done %unless byteinteger(d+10)&8#0
    n=byteinteger(d+18)<<8!byteinteger(d+19)
    k=byteinteger(d+22)<<8!byteinteger(d+23)
-   ->done %unless 964<=k<=1000 %and 1<=n<=3
+   ->done %unless 964<=k<=1009 %and 1<=n<=3
    integer(b+884)=k
    integer(b+888)=n
    ->found

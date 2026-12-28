@@ -10,13 +10,15 @@ The date and version come from an actual [metering printout, Table 6](https://ww
 * Type `WRITE` and give it a line of text. Select **LOAD** again, log in and type `READ`. LOAD starts with a fresh processor and keeps the disc. Refreshing the browser restores the factory image. `SHARED` reads SYSTEM.NOTICE using an individual grant. `DENIED` asks for unshared write access to the same file.
 
 * **Run two users** starts GUEST1 on line 1 and GUEST2 on line 2. Each adds the integers from 1 to 60,000. Switch console to inspect the other transcript. The regression test observes P1 execution in the order 1, 2, 1, 2 before both return to the prompt. Each has a private NOTE and master segment. The command and Director code pages are shared.
+* **Run two compilers** replaces TEST and TESTOBJ in both accounts. Both copies of IMP compile the same filename, then both programs run. Look for USER1 on the first console and USER2 on the second.
+* Try the [MATRIX exercise](729-DIRECTOR.md) to connect the same file at different addresses in two processes.
 * Select **Dump and reload** while waiting for a line. Log in again and read your note. The service counters start afresh.
 
 WORK, the demonstration credentials, fixed time of noon and sample files are local choices. Use only the public demonstration password.
 
 ## What the processor executes
 
-1. [The bootstrap builder](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over thirteen sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000 and a 16 KiB linker record at 33000 hex. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
+1. [The bootstrap builder](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over sixteen sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000 and a 16 KiB linker record at 33000 hex. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
 2. [P3](docs/729control.uc) loads processor state and the segment table pointer. [P2 MAIN](docs/729mains.txt) runs with physical addresses. [The P2 gates](docs/729main.uc) switch to paged P1, save and restore process registers, invalidate translation cells and drive I/O. P3 takes page turns, supervisor calls and channel 1 completions. A page turn returns to the interrupted instruction.
 3. [The segment 3 entry](docs/729perm.uc) touches the private master page, calls [Director](docs/729directors.txt) and enters the subsystem mapped by Director. [DEMONS](docs/729demonss.txt) runs first. Its successful login requests a process from P2. P2 checks for a detached session and switches to [the user subsystem](docs/729users.txt).
 4. [The TypeScript machine adapter](src/emas729.ts) supplies IPL records, page transfers, console lines and printer output. It steps one CPU until the input device has no line ready. It has no entry-point breakpoints or guest command dispatch. The two line buffers are selected by a local port number. The browser supplies line events. A separate device input accepts bytes already typed. P2 handles block boundaries and output carriage returns. Character timing and multiplexer interrupts remain unmodelled.
@@ -35,8 +37,9 @@ Whitfield and Wight give [the configuration](https://www.gtoal.com/history.dcs.e
 | 4–31 | Shared file system range. Only the three indexes and two bitmap/name pages are populated |
 | 32–33 | Subsystem code and private data selected by name in the index header |
 | 34 | Temporary single-page file connection |
+| 35–63 | [Director connections](729-DIRECTOR.md) for the two test accounts |
 
-The segment roles follow [Rees, Figure 1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=11) and [his subsystem startup description](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=23). The archive copies of both reports carry April 1974 covers. Whitfield and Wight appeared in November 1973. Rees may describe changes since August 1972. Our master page offsets and frame assignments are experimental. P2 assigns frames on demand. Compiler and application jobs share a separate bounded frame pool.
+The segment roles follow [Rees, Figure 1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=11) and [his subsystem startup description](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=23). The archive copies of both reports carry April 1974 covers. Whitfield and Wight appeared in November 1973. Rees may describe changes since August 1972. Our master page offsets and frame assignments are experimental. P2 assigns frames on demand. Each account has its own bounded application frame pool.
 
 [MAIN-Q and the parameter diagram](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.pdf#page=9) describe 192 common 32-byte blocks. The guest puts the first request for a resident service on MAIN-Q in arrival order. Further requests queue on that service. Paged heads use the same pool separately. The six halfwords are DSNO, DACT, SSNO, SACT, unused and LINK. P1 passes the block through four floating-point registers. Replies use SACT as DACT.
 
@@ -54,7 +57,7 @@ The [service audit](729-SERVICES.md) separates the functions in the August 1972 
 
 The [independent test client](729-tests.mjs) replaces the command program on a disposable disc, then boots normally. It submits a capacity query while a GET is pending, collects the later request's reply first, cancels the GET and verifies the aborted reply. Other checks cover SACT 127, all 32 positions and wraparound, overflow, incomplete input following a complete block, ETX, EM and the 128-byte limit. No test inserts an entry into the running queue.
 
-The queue locations, selectors 302–303 and the dispatch split between P2 and the paged subsystem are local. Each account has one console. Calls accept bounded buffers in segment 1. A process with an invalid PON is stopped because 729 lacks the full INVALID SVC recovery mechanism. Line events and pretyped bytes are separate device inputs. The browser accepts 80-character commands, with no WAIT/CONTINUE flow control. A line sent to a sleeping process without a GET is discarded. Synchronous output leaves no in-flight operation for KILL OUTPUT. The ordinary paged terminal and the basefile experiment retain their own startup paths.
+The queue locations, selectors 302–303 and the dispatch split between P2 and the paged subsystem are local. Each account has one console. Calls accept bounded buffers in segment 1. A process with an invalid PON is stopped because 729 lacks the full INVALID SVC recovery mechanism. Line events and pretyped bytes are separate device inputs. The browser accepts 80-character commands, with no WAIT/CONTINUE flow control. A line sent to a sleeping process without a GET is discarded. Waiting in P2 for the output interrupt leaves no in-flight operation for KILL OUTPUT. The ordinary paged terminal and the basefile experiment retain their own startup paths.
 
 [couple]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=82
 [pon]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=89
@@ -84,9 +87,9 @@ Two 2 MiB drums provide 1,024 physical pages. The paper reports 1,016 available.
 
 The reconstruction uses frames 57–95 for the subsystem. P2 maintains a map from backing slots to frames, a reverse map and a process mask for shared mappings. A new user inherits the Director translation even if another process brought the page into core. The tests check that two users share one Director frame and require a single disc read. Private pages can surrender their frames on transfer to drum. The small set of backed pages fits in the pool.
 
-The [child pager](docs/729pagers.txt) uses 44 frames for 2,048 virtual pages. It samples storage keys, gives referenced frames a second chance and records victims in a block table backed by drum slots 128–1015. A page turn restores the last copy and retries the interrupted instruction. The complete compiler rebuild exercises replacement. The frame split, replacement rule and table layouts are local choices.
+The [child pager](docs/729pagers.txt) uses 43 frames per user for 2,048 virtual pages each. The scheduler changes the active page tables and saves each replacement cursor alongside the interrupted registers. Frames 100–142 and drum slots 128–571 serve GUEST1. Frames 144–186 and slots 572–1015 serve GUEST2. It samples storage keys, gives referenced frames a second chance and records victims in a block table backed by drum slots 128–1015. A page turn restores the last copy and retries the interrupted instruction. The complete compiler rebuild exercises replacement. The frame split, replacement rule and table layouts are local choices.
 
-The channel moves words while instructions execute. Line input, drum, disc file and raw pack operations raise channel 1 on completion. The P2 mask enables that channel. [P3](docs/729control.uc) recognises weight 12, increments the count at 2592, sets byte 2596 and resumes P2. The gates wait on that byte and request status once. This local protocol serialises requests. Output, typeahead and the printer still use synchronous transfers. We lack the installed controller command formats, character interrupts, sector queues, arm ordering and limbo queue. See [the controller and DEMONS evidence](729-COMMS-HISTORY.md).
+The channel moves words while instructions execute. Line input, line output, drum, disc file and raw pack operations raise channel 1 on completion. The P2 mask enables that channel. [P3](docs/729control.uc) recognises weight 12, increments the count at 2592, sets byte 2596 and resumes P2. The gates wait on that byte and request status once. This local protocol serialises requests. Typeahead and the printer still use synchronous transfers. We lack the installed controller command formats, character interrupts, sector queues, arm ordering and limbo queue. See [the controller and DEMONS evidence](729-COMMS-HISTORY.md).
 
 ## Files, restart and login
 
@@ -100,11 +103,11 @@ The [1971 login instructions](https://www.gtoal.com/history.dcs.ed.ac.uk/archive
 
 At the prompt try `FLIST` and `FILEANAL(NEWIMP)`. The latter reports 32 pages as `X000020`. [Appendix 2 of the subsystem paper](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=7) identifies both commands. The historical FILEANAL also interpreted file contents. This version only displays a page count.
 
-The [paged Director extension](docs/729indexs.txt) implements own-file queries following [172](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=69) and [173](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70). FLIST reads the counted name at the start of each 20-byte record. The final word is the file length in pages. The Director now owns the single-page editor lookup and allocation code previously in BCI. These calls use a local second Director entry, with a separate GLA and the same stack as the first entry. The two entries must never be nested.
+The [paged Director extension](docs/729indexs.txt) handles the file list. The [Director experiments](729-DIRECTOR.md) cover services 160–174, including owner-qualified connections. See the manual for [172](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=69) and [173](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70). FLIST reads the counted name at the start of each 20-byte record. The final word is the file length in pages. The Director now owns the single-page editor lookup and allocation code previously in BCI. These calls use a local second Director entry, with a separate GLA and the same stack as the first entry. The two entries must never be nested.
 
 ## Reproduction
 
-Run `npm ci`, then `npm test`. For just this path run `npm run build && node --test 729-tests.mjs`. [The tests](729-tests.mjs) change the name table, a permission cell and the subsystem name independently. They also remove a required page and corrupt file indexes before IPL.
+Run `npm ci`, then `npm test`. For just this path run `npm run build && node --test 729-tests.mjs 729-director-tests.mjs 729-comms-tests.mjs 729-tape-tests.mjs`. [The tests](729-tests.mjs) change the name table, a permission cell and the subsystem name independently. They also remove a required page and corrupt file indexes before IPL.
 
 ## Rebuild the compiler on the guest disc
 
@@ -135,13 +138,13 @@ The second command invokes the [guest loader](docs/729loaders.txt) on that file.
 
 ### Rebuilding the 729 IMP units
 
-Enter `IMP(CONSOLES,SYSOBJ)`, then `FILEANAL(SYSOBJ)`. Running `IMP(BCIS,SYSOBJ)` replaces that object. The input files are MAINS, SCHEDULS, STORAGES, PAGERS, RESULTS, CONSOLES, USERS, DEMONSS, DIRECTOS, BCIS, INDEXS, LOADERS and LINKS. These names are local abbreviations. The thirteen sources are the reconstruction's own IMP units.
+Enter `IMP(CONSOLES,SYSOBJ)`, then `FILEANAL(SYSOBJ)`. Running `IMP(BCIS,SYSOBJ)` replaces that object. The input files are MAINS, SCHEDULS, STORAGES, PAGERS, RESULTS, CONSOLES, USERS, DEMONSS, DIRECTOS, BCIS, INDEXS, LOADERS, LINKS, FILES, CONNECTS and SHELLS. These names are local abbreviations. The sixteen sources are the reconstruction's own IMP units.
 
-The volume builder puts the source at sites 964–1002 using the compiler's upper-case convention outside quoted strings. Director resolves the selected SYSTEM file and its grant. The guest pager reads its extent, and the existing IMP 9/18 writes to a private two-page SYSOBJ. The test compares every section and the raw link records with a separate compilation of each source. The tests use the same compiler revision in both paths. Agreement establishes reproducibility only.
+The volume builder puts the source at sites 964–1011 using the compiler's upper-case convention outside quoted strings. Director resolves the selected SYSTEM file and its grant. The guest pager reads its extent, and the existing IMP 9/18 writes to a private two-page SYSOBJ. The test compares every section and the raw link records with a separate compilation of each source. The tests use the same compiler revision in both paths. Agreement establishes reproducibility only.
 
 ### Building and booting a replacement disc
 
-Start with console 2 unused. If it has a session, use `STOP` there first. `LOGOUT` leaves a detached process. Log in to console 1 as `GUEST1` with password `EMAS`. Use one of the following routes. Both overwrite the private SYSOBJ and compiler listing. The longer route also replaces NEWIMP.
+Start with console 2 unused. If it has a session, use `STOP` there first. `LOGOUT` leaves a detached process. Log in to console 1 as `GUEST1` with password `EMAS`. Use one of the following routes. Both overwrite ARCHOBJ, SYSOBJ and SS#LIST. The longer route also replaces NEWIMP.
 
 | Compiler | Commands in order |
 | --- | --- |
@@ -151,15 +154,17 @@ Start with console 2 unused. If it has a session, use `STOP` there first. `LOGOU
 Wait for `SYSTEM DISC READY`. Select **Load generated disc**, press Enter and log in. Try `READ` or compile a program. A normal LOAD before mounting loses the spare. Refreshing the browser restores the packaged volume. The spare is a snapshot of the packed part of the disc at the start of generation. Changes made later on the old disc stay there.
 
 1. The [guest command](docs/729users.txt) asks Director for the compiler and checks the source grants. The [P2 linker](docs/729links.txt) invalidates the spare IPL header, carries over file pages and fixed tables, and clears the regions reserved for rebuilt code and globals. It retains the initial PERM bytes before each gate.
-2. P1 compiles the thirteen units in turn. After each job P2 reads the object, checks section bounds and link offsets, binds I#PERM, sets the stack limit and relocates types 18–21. It writes text and the separate global areas, including the Director and index globals for each process. The new linker goes on the spare like any other resident unit.
+2. P1 first compiles ASSS from disc into ARCHOBJ and loads it. P2 writes the assembler to the spare. P1 then compiles the sixteen units in turn. After each job P2 reads the object, checks section bounds and link offsets, binds I#PERM, sets the stack limit and relocates types 18–21. It writes text and the separate global areas, including the Director and index globals for each process. The new linker goes on the spare like any other resident unit.
 3. The [archived ASSS assembler](729-assembly.md) processes CONTROL, DUMP, MAIN, DISPATCH, PERM, LOADER and IPL in paged P1. P2 installs the gate bodies after their ORG gaps. The last write supplies the first 24 bytes of the [IPL record](docs/729ipl.uc).
 4. Mounting creates a fresh CPU and empty drums. The new machine obtains the load records from the spare. There is no call to the bootstrap builder, host compiler or host linker during generation or IPL.
 
 [Tests](729-tests.mjs) compare the executable regions to the bootstrap, then change both the login text in USERS and a spare word in the IPL deck. The next generation must display the changed greeting, contain the marked word and compile and run a fresh program. The NEWIMP test checks for compiler object reads without page loads of the supplied compiler text or globals. Missing permission for MAINS, an empty NEWIMP and an unknown relocation type must each leave the spare unbootable.
 
-This is a rebuild of the reconstructed components. The initial pack still supplies the compiler low page, prepared ASSS, adapted MINPERM, SKIMP service code, initial register and mapping tables, catalogue, file data and source decks. No recovered Edinburgh link map, generation script or boot disc establishes these addresses or commands. See [the linker and printout investigation](729-LINK-HISTORY.md). The 1969 system remains separate.
+This is a rebuild of the reconstructed components. The initial pack still supplies the compiler low page, the assembler exit, adapted MINPERM, SKIMP service code, initial register and mapping tables, catalogue, file data and source decks. No recovered Edinburgh link map, generation script or boot disc establishes these addresses or commands. See [the linker and printout investigation](729-LINK-HISTORY.md). The 1969 system remains separate.
 
 ### Archived programs on 729
+
+Enter `HANOI` to compile SKIMPAS through SKIMPES and AI918 into six eight-page parts of ARCHOBJ. The guest links them in P1 and runs the HANOI example with fixed input `3 1 3 0`. Expect seven moves and `STOPPED AT 50$, 395 INSTRUCTIONS EXECUTED`. The stream support is prebuilt. The interpreter derives from a later listing. This is a compatibility experiment on the reconstruction.
 
 Type `EDIT(SKIMPI)`, then enter the following lines, including the editor terminator and command.
 
@@ -183,7 +188,7 @@ To compile an individual listing use `IMP(POP2V11S,ARCHOBJ)`. Each successful co
 | Input | Current extent of the 729 experiment |
 | --- | --- |
 | SKIMPS, SKIMPAIS | Compiled, linked and executed together |
-| SKIMPAS through SKIMPES | Five individual Mk II compiler objects |
+| SKIMPAS through SKIMPES | Compiled and linked together by HANOI |
 | AI918 | [Dialect conversion](src/skimp-mk2.ts) of the later SKIMPAI listing for 9/18 |
 | AI2LOG72 | Object only. Graphics, external data and dictionary services remain open |
 | POP2V11S | External routines only. The bootstrap and work-file services remain open |
@@ -193,7 +198,7 @@ The [POP-2 routine](docs/ecmi05/pop2v11s.txt#L2-L16) identifies itself as 8 Janu
 
 [AI2LOG72](docs/ecmi05/ai2log72.txt#L1-L30) is LOGO **7.2**, dated January 1979. Its 175,824-byte object has 103 linkage records. Its code alone exceeds the 128 KiB RUN limit and its private data exceeds a single globals page. The [earlier LOGO and POP-2 experiments](EDINBURGH.md) describe the editions and reconstructed services. Neither listing establishes the application software installed on 729.
 
-[SINTS](docs/sints-8e.txt#L701) produced 76,760 bytes and 124 linkage records. The ordinary 729 loader handles calls but lacks the external data definitions and references required here. The [8e library search](IMPI-SEARCH.md) explains why the provenance of IIGEN, LOAD and SIGNAL matters.
+[SINTS](docs/sints-8e.txt#L701) produced 76,760 bytes and 124 linkage records. The ordinary loader now binds external data in small objects. SINTS still needs the interpreter library and its run-time services. The [8e library search](IMPI-SEARCH.md) explains why the provenance of IIGEN, LOAD and SIGNAL matters.
 
 Run `node 729-archive-proof.mjs` to compare the five sections and linkage bytes of each paged result with a separate run of IMP 9/18. This tests transport and reproducibility, not correspondence with a recovered Edinburgh binary. Earlier demonstrations use another environment and are not invoked by the 729 commands.
 
@@ -231,7 +236,7 @@ On a fresh account `RUN(TESTOBJ)` reports `UNRESOLVED TALK`. Type `INSERTFILE(LI
 
 [Millard, Rees and Whitfield](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=2) distinguish the basic command interpreter, File Directory Package (FDP) and Environment Definition and Control Package (EDCP). Their [calling sequence](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=4), [compiler arguments](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=5) and [command list](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=7) guide these experiments. That account postdates 729.
 
-The reconstruction recognises a fixed command set, remembers one library filename per account and uses IMP’s LPUT records directly. Types 11–13 cover routine entries and references, 16 supplies a local workspace binding and 18–21 relocate addresses. Linked library indexes, general external data binding, shared read-only application code and EDCP logical device selection remain open. The editor, filenames for rebuilding, object envelope, SVC 253 and return gates are local. Only one child workspace runs at a time.
+The reconstruction recognises a fixed command set, remembers up to four inserted filenames per account in insertion order and uses IMP’s LPUT records directly. Types 11–13 cover routine entries and references, 14–15 bind external data with size checks, 16 supplies a local workspace binding and 18–21 relocate addresses. The guest resolves definitions before references across the inserted group. Each inserted object must fit one page. Linked library indexes, shared read-only application code and EDCP logical device selection remain open. The editor, filenames for rebuilding, object envelope, SVC 253 and return gates are local. The [two-user test](729-director-tests.mjs) queues simultaneous compilations and runs under identical filenames with distinct output. See also the [tape recovery test](729-TAPE.md).
 
 ## Crash experiment
 

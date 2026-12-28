@@ -44,6 +44,69 @@
  integer(a+8)=0
  integer(a+28)=integer(a+28)+1
 %end
+! One file window. Flush it before switching address spaces.
+%if integer(op)=7 %or integer(op)=8 %start
+ t=integer(60100)
+ %if t#0 %start
+  integer(2052)=765952
+  *BAL_15,2360(12)
+  %if integer(2296)&8#0 %start
+   integer(2048)=integer(60104)
+   *BAL_15,2430(12)
+  %finish
+  integer(t)=0
+  integer(60100)=0
+ %finish
+ %if integer(op)=8 %start
+  i=integer(pid)
+  %if i#0 %start
+   j=integer(98432+4*integer(2140))
+   h=4096*integer(90112+4*j)
+   n=integer(h+3712+4*((i>>4)-35))
+   n=n+ (i&15)
+   %unless 1376<=n<=1503 %start
+    *BAL_15,2600(12)
+   %finish
+   integer(2052)=765952
+   integer(2048)=n
+   *BAL_15,2900(12)
+   t=102400+4*i
+   integer(t)=X'800000BB'!((i&15)<<12)
+   integer(60100)=t
+   integer(60104)=n
+  %finish
+  *BAL_15,3100(12)
+  ->done
+ %finish
+%finish
+! Keep the interrupted subsystem registers and replacement cursor private.
+! Switch the segment table rather than copying the application image.
+%if integer(op)=7 %start
+ p=59000+160*integer(2140)
+ t=59000+160*integer(pid)
+ %cycle i=0,4,252
+  j=i
+  j=i+1856 %if i>=64
+  integer(118784+1024*integer(2140)+i)=integer(102400+128+j)
+  integer(102400+128+j)=integer(118784+1024*integer(pid)+i)
+ %repeat
+ integer(p)=integer(2316)
+ integer(2316)=integer(t)
+ %cycle i=0,4,12
+  integer(p+4+i)=integer(2512+i)
+  integer(2512+i)=integer(t+4+i)
+ %repeat
+ %cycle i=0,4,104
+  integer(p+20+i)=integer(58128+i)
+  integer(58128+i)=integer(t+20+i)
+ %repeat
+ h=106496
+ h=770048 %if integer(pid)=2
+ %cycle i=0,4,508
+  integer(114944+i)=h+16*i
+ %repeat
+ ->done
+%finish
 defer=0
 p=integer(pid)
 r=entry(p)
@@ -57,7 +120,14 @@ reason=integer(op)
 %if reason=2 %then unload(r,4)
 %if reason=3 %then admit(r)
 %if reason=4 %start
- %if p>0 %and integer(2316)=0 %and integer(heads)=0 %start
+ ! Finish an in-flight catalogue update before admitting another user.
+ %if integer(230276)=1 %start
+  integer(next)=p
+  integer(clock)=30000
+  integer(r+16)=30000
+  ->done
+ %finish
+ %if p>0 %and integer(heads)=0 %start
   *BAL_15,2500(12)
   i=integer(2308)
   %if i#0 %and i#p %and integer(2320+4*i)=1 %start

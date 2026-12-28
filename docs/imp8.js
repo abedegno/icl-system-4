@@ -1,7 +1,7 @@
 import { installResolution } from './imp-resolution.js?v=c9cd0a85c123';
 import { analyserOffset } from './terminal-layout.js?v=3158aba322a6';
 import { activityBase } from './core.js?v=02516c7b6982';
-import { TimeShare } from './timeshare.js?v=8986a9dae84f';
+import { TimeShare } from './timeshare.js?v=9bc79c7fa3a3';
 import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=9d04db4d5de9';
 // The outer IMP compiler and code generated at the prompt use different PERMs.
 import { base } from './imp-object.js?v=13a143d520dd';

@@ -54,7 +54,7 @@ To [save procedures with `$SENDTO`](IMP8.md#saving-procedures-with-sendto), open
 
 For the [March 1978 build of IMPI 8.5](IMP85.md), open [the separate terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8.5) and enter `IMPI`. Graham Toal located the seven source members. The recovered interpreter runs without borrowed 8e modules. The original diagnostic monitor is missing. Run `npm run verify:march` to rebuild and test it.
 
-In [One program, two processes](https://abedegno.github.io/icl-system-4/shared475.html), MANAGR compiles an IMP program once. Two processes run it from the same physical code page. Compare their private data frames and watch each connection close.
+In [Two users, one compiler](https://abedegno.github.io/icl-system-4/shared475.html), choose **Share the compiler**. GUEST1 and GUEST2 compile different programs with the same read-shared IMP 9/18. Compare the physical code and private data frames, then check the output from each saved object. The counter example shares a single compiled program instead.
 
 Open the [paged loader experiment](https://abedegno.github.io/icl-system-4/terminal.html?loader=475) and choose **Run example session**. The guest compiles two IMP sources, adds a routine to USERLIB and runs the archived R and RR command bodies. The [loader report](LOAD475.md) describes the separate catalogue and the limits of the reconstruction. Run `npm run verify:load475` to check the single-login, shared and offline builds.
 

@@ -1,7 +1,7 @@
 import { Terminal } from './terminal.js';
 import { Director } from './director.js';
 import { volume } from './terminal-volume.js';
-import { programBase, SharedProgram } from './shared-program.js';
+import { compilerBase, programBase, SharedProgram } from './shared-program.js';
 import { timePage, frameMap } from './core.js';
 import type { Process } from './timeshare.js';
 
@@ -49,9 +49,13 @@ export async function prepareReaders(bci:string, source=counter,frames=8) {
   await manager.line('.END');
   const listing=await manager.line('IMP COUNT,COUNTO');
   site.mount('COUNTO');
-  const users=['GUEST1','GUEST2'].map(name=>new Director(site,[],bci,undefined,'8d',
+  return {site,users:logins(site,bci),listing};
+}
+
+export function logins(site:SharedProgram,bci:string) {
+  return ['GUEST1','GUEST2'].map(name=>new Director(site,[],bci,undefined,'8d',
     [name,'MANAGR.BASEFILE','','SS#LIB','SS#LIB','','MANAGR.BASELIB','']));
-  return {site,users,listing};
+
 }
 
 export async function runReaders(
@@ -59,6 +63,17 @@ export async function runReaders(
   update?: (readers:number,slices:number)=>Promise<void>,
 ) {
   const {site,users}=machine;
+  for(const user of users) enqueue(site,user.process);
+  const trial=await measure(site,users.map(u=>u.process),programBase,'COUNTO',update);
+  const rows=users.map(({process:job},i)=>{
+    if(job.status!=='input') throw Error(job.error || 'Reader stopped');
+    return {...trial.rows[i],...result(site,job)};
+  });
+  return {...trial,rows};
+}
+
+async function measure(site:SharedProgram,jobs:Process[],base:number,file:string,
+  update?: (readers:number,slices:number)=>Promise<void>) {
   const view=new DataView(site.cpu.memory.buffer);
   // Sample the active process's PTE after an instruction retires.
   // Reading the page table does not fault in a page or touch its age.
@@ -67,44 +82,100 @@ export async function runReaders(
     return pte>>>31 ? (pte&4095)<<12 : 0;
   }
   let peak=0, turns=0, previous=0;
-  const stats=users.map(({process:job})=>{
-    const row={id:job.id,code:0,globals:0,physical:0,steps:0,overlap:0};
+  const stats=jobs.map(job=>{
+    const row={id:job.id,code:0,globals:0,physical:0,steps:0,overlap:0,pages:new Map<number,number>()};
     job.trace=pc=>{
-      if(pc<programBase+16 || pc>=programBase+site.extent) return;
+      if(pc<base+16 || pc>=base+(job.guestCompiler ? 131072 : 262144)) return;
+      if(!row.pages.has(pc>>>12)) row.pages.set(pc>>>12,frame(pc));
       row.steps++;
-      if(pc===programBase+16) {
+      if(pc===base+16) {
         row.code=frame(pc);
         row.globals=site.cpu.regs[13];
       }
-      if(site.readers===2) {
+      if(site.readersOf(file)===2) {
         row.overlap++;
         if(previous!==job.id) turns++;
         previous=job.id;
       }
     };
-    enqueue(site,job);
+
     return row;
   });
   const start=site.slices;
   let last=-1;
   while(site.runSlice()) {
-    peak=Math.max(peak,site.readers);
+    const readers=site.readersOf(file);
+    peak=Math.max(peak,readers);
     // Sample both private frame records at one P2 scheduling boundary.
-    if(site.readers===2 && !stats[0].physical && stats.every(s=>s.overlap)) {
+    if(readers===2 && !stats[0].physical && stats.every(s=>s.overlap)) {
       const frames=site.frames;
       const slots=stats.map(s=>frames.findIndex(f=>f?.job.id===s.id && f.page===s.globals>>>12));
       if(slots.every(i=>i>=0))
         stats.forEach((s,i)=>s.physical=view.getUint32(frameMap+32*slots[i]+8));
     }
-    if(update && (last!==site.readers || site.slices%100===0)) {
-      last=site.readers;
+    if(update && (last!==readers || site.slices%100===0)) {
+      last=readers;
       await update(last,site.slices-start);
     }
   }
-  const rows=users.map(({process:job},i)=>{
-    job.trace=undefined;
-    if(job.status!=='input') throw Error(job.error || 'Reader stopped');
-    return {...stats[i],...result(site,job)};
+  for(const job of jobs) job.trace=undefined;
+  return {rows:stats,peak,turns,remaining:site.readers,reads:site.store.reads,writes:site.store.writes};
+}
+
+export const examples=[
+  {name:'SUM',source:`%BEGIN
+%INTEGER I,N
+N=0
+%CYCLE I=1,1,10
+N=N+I
+%REPEAT
+WRITE(N,1)
+%ENDOFPROGRAM`},
+  {name:'LETTERS',source:`%BEGIN
+%INTEGER C
+%CYCLE C=65,1,70
+PRINTSYMBOL(C)
+%REPEAT
+%ENDOFPROGRAM`},
+];
+
+export function compilerMachine(bci:string) {
+  const site=new SharedProgram(16);
+  new Director(site); // Manager boots the installed system volume.
+  site.mount('#IMP918');
+  return {site,users:logins(site,bci)};
+}
+
+export async function compilePair(machine:ReturnType<typeof compilerMachine>,
+  sources=examples,update?: (readers:number,slices:number)=>Promise<void>) {
+  const {site,users}=machine;
+  if(sources.length!==2) throw Error('Expected two compilation requests');
+  for(const [i,d] of users.entries()) {
+    const {name,source}=sources[i];
+    d.saveSource(name,source+'\n');
+    const reply=d.interpret('IMP '+name+','+name+'O');
+    if(reply.job!==240 || reply.flag) throw Error(reply.message || 'IMP request refused');
+  }
+  const jobs=users.map((d,i)=>site.submit(sources[i].name,d.compilerProgram()));
+  const trial=await measure(site,jobs,compilerBase,'#IMP918',update);
+  const rows=users.map((d,i)=>{
+    const name=sources[i].name;
+    if(d.process.status!=='input') throw Error(d.process.error || 'No compiler reply');
+    const report=d.compilerReport();
+    if(jobs[i].status!=='finished') throw Error(jobs[i].error || 'Compiler stopped');
+    return {...trial.rows[i],...report,name};
   });
-  return {rows,peak,turns,remaining:site.readers,reads:site.store.reads,writes:site.store.writes};
+  // Run the two saved objects using the terminal's normal guest BUILD path.
+  const runs=users.map((d,i)=>{
+    const object=rows[i].name+'O';
+    const reply=d.interpret('RUN '+object);
+    if(reply.job!==241 || reply.flag) throw Error(reply.message || 'RUN request refused');
+    return site.submit(object,d.buildProgram());
+  });
+  while(site.runSlice()) {}
+  const results=runs.map((job,i)=>{
+    if(job.status!=='finished') throw Error(job.error || 'Program stopped');
+    return {...rows[i],output:job.output};
+  });
+  return {...trial,rows:results};
 }

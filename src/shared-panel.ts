@@ -1,31 +1,51 @@
-import { counter, prepareReaders, runReaders } from './shared-run.js';
+import { counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js';
 
 const run=document.querySelector<HTMLButtonElement>('#run')!;
+const compile=document.querySelector<HTMLButtonElement>('#compile')!;
 const status=document.getElementById('status')!;
 const results=document.getElementById('results')!;
-document.getElementById('source')!.textContent=counter;
 const hex=(address:number)=>address ? address.toString(16).toUpperCase().padStart(6,'0') : '—';
-
-run.onclick=async()=>{
-  run.disabled=true;
+function showSources(sharedCompiler:boolean) {
+  document.getElementById('title')!.textContent=sharedCompiler?'IMP sources':'MANAGR.COUNT';
+  document.getElementById('file')!.textContent=sharedCompiler?'MANAGR.#IMP918':'MANAGR.COUNTO';
+  document.getElementById('source')!.textContent=sharedCompiler
+    ? examples.map(({name,source},i)=>'GUEST'+(i+1)+'  IMP '+name+','+name+'O\n'+source).join('\n\n')
+    : counter;
+}
+showSources(true);
+compile.onclick=()=>start(true);
+run.onclick=()=>start(false);
+async function start(sharedCompiler:boolean) {
+  run.disabled=compile.disabled=true;
+  showSources(sharedCompiler);
   status.textContent='Compiling on the guest…';
-  results.textContent='MANAGR  IMP COUNT,COUNTO';
+  results.textContent=sharedCompiler?'Starting two compiler jobs…':'MANAGR  IMP COUNT,COUNTO';
   try {
     const response=await fetch('shared475.json',{cache:'no-cache'});
     if(!response.ok) throw Error('Could not load the shared program interpreter');
-    const machine=await prepareReaders((await response.json()).bci);
-    results.textContent=machine.listing+'\n\nGUEST1  R(COUNTO)\nGUEST2  R(COUNTO)';
+    const {bci}=await response.json();
     const history:number[]=[];
-    const trial=await runReaders(machine,async(readers,slices)=>{
+    const update=async(readers:number,slices:number)=>{
       if(history.at(-1)!==readers) history.push(readers);
       status.textContent=readers+' connected · '+slices+' slices';
       await new Promise(resolve=>setTimeout(resolve,16));
-    });
+    };
+    let report:string;
+    let trial;
+    if(sharedCompiler) {
+      trial=await compilePair(compilerMachine(bci),examples,update);
+      report=trial.rows.map(r=>r.name+'O   '+r.count+' statements   '+r.size+' bytes').join('\n');
+    } else {
+      const machine=await prepareReaders(bci);
+      report=machine.listing;
+      results.textContent=report+'\n\nGUEST1  R(COUNTO)\nGUEST2  R(COUNTO)';
+      trial=await runReaders(machine,update);
+    }
     results.textContent=[
-      machine.listing,
+      report,
       '',
       'Login    Code    GLA     Output',
-      ...trial.rows.map((r,i)=>'GUEST'+(i+1)+'   '+hex(r.code)+'  '+hex(r.physical)+'  '+r.output),
+      ...trial.rows.map((r,i)=>'GUEST'+(i+1)+'   '+hex(r.code)+'  '+hex(r.physical)+'  '+r.output.trim()),
       '',
       'Readers    '+history.join(' → '),
       'Shared file page reads    '+trial.reads,
@@ -37,6 +57,6 @@ run.onclick=async()=>{
     status.textContent='Run stopped';
     results.textContent=error instanceof Error ? error.message : String(error);
   } finally {
-    run.disabled=false;
+    run.disabled=compile.disabled=false;
   }
-};
+}

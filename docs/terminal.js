@@ -1,9 +1,9 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=06da6a9f7ecf';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=f1e4964b65ac';
 import { verifySkimp } from './skimp.js?v=6e5420eb121c';
-import { guestEdinburgh } from './logo-guest.js?v=062dba848444';
-import { openImpi } from './imp8.js?v=4a0911060851';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=ada8b2ce6a2b';
-import { TimeShare, outcomes } from './timeshare.js?v=8986a9dae84f';
+import { guestEdinburgh } from './logo-guest.js?v=930dffd0700a';
+import { openImpi } from './imp8.js?v=581ad1b50e50';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=a20072c2f69e';
+import { TimeShare, outcomes } from './timeshare.js?v=9bc79c7fa3a3';
 import { unpack } from './imp-object.js?v=13a143d520dd';
 import { checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
 import { bciSource } from './bci.js?v=7e018e6b8648';

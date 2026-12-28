@@ -667,7 +667,7 @@ export class TimeShare {
     this.collect(job);
   }
   // Mirror P2's completed transition in the UI and drop host backing arrays.
-  private collect(job: Process) {
+  protected collect(job: Process) {
     this.readStats();
     job.status = outcomes[this.view.getUint32(q('OUTCOME')) - 1];
     const owner = job.activityOwner;
@@ -691,6 +691,7 @@ export class TimeShare {
       parent.requestStart = parent.instructions;
     }
   }
+  protected mapCompiler?: (job: Process) => () => void;
   protected mapResident?: (job: Process) => () => void;
   private saveTerminal(job: Process) {
     const { cpu } = this;
@@ -751,7 +752,7 @@ export class TimeShare {
     job.slices++;
     this.slices++;
     const prior = job.instructions;
-    const restore = job.resident ? this.mapResident?.(job) : undefined;
+    const restore = job.resident ? this.mapResident?.(job) : job.guestCompiler ? this.mapCompiler?.(job) : undefined;
 
     try {
       // Resident commands can change their stack, loader scratch and

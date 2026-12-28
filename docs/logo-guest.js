@@ -1,7 +1,7 @@
 // Experimental text service subset for the archived ECMI05 interpreters.
 // All service entries run in paged P1. The register link is IMP 9/18's.
 import { activityBase } from './core.js?v=02516c7b6982';
-import { initialiseActivity } from './imp8.js?v=4a0911060851';
+import { initialiseActivity } from './imp8.js?v=581ad1b50e50';
 import { impiDirector } from './impi-runtime.js?v=9d04db4d5de9';
 import { compileArchive, start } from './imp-self.js?v=10955a35fd7b';
 import { gla } from './imp-object.js?v=13a143d520dd';

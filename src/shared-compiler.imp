@@ -1,0 +1,51 @@
+ ! Attach the manager's compiler until RECEIVE resumes this frame.
+ ! The two segment connection at 44 is inherited at 28 in the child.
+ %if integer(1028)#8 %or integer(1160)>327680 %start
+  fail("Expected an IMP source up to five segments")
+  %return
+ %finish
+ %cycle i=parm,4,parm+16
+  integer(i)=0
+ %repeat
+ string(parm)="MANAGR.#IMP918"
+ byteinteger(parm+17)=44
+ byteinteger(parm+19)=6
+ service(169)
+ %if integer(parm)#0 %start
+  fail("Shared compiler unavailable")
+  %return
+ %finish
+ integer(window)=44<<16
+ unpack
+ integer(window)=32<<16
+ %if integer(status)=0 %start
+  ! Relocation must never change the GLAP in the shared file.
+  p=integer(1364)
+  n=integer(p+12)+integer(p+28)
+  %if n>3072 %then integer(status)=4 %else %start
+   a=integer(p+8)
+   b=integer(window)
+   %cycle i=0,4,n-4
+    integer(b+i)=integer(a+i)
+   %repeat
+   integer(p+8)=b
+   prepcode
+  %finish
+ %finish
+ %if integer(status)=0 %start
+  ! Supply R10's launch word instead of transferring the code.
+  integer(1164)=integer(window)+6000
+  integer(integer(1164))=(28<<16)+16
+  integer(1168)=12816
+  integer(1172)=4
+  restore
+  string(parm+9)=string(second)
+  service(240)
+  *BAL_15,768
+ %finish
+ %cycle i=parm,4,parm+16
+  integer(i)=0
+ %repeat
+ string(parm)="MANAGR.#IMP918"
+ service(170)
+ %return %if integer(status)#0

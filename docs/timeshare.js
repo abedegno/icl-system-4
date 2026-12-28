@@ -688,6 +688,7 @@ export class TimeShare {
             parent.requestStart = parent.instructions;
         }
     }
+    mapCompiler;
     mapResident;
     saveTerminal(job) {
         const { cpu } = this;
@@ -750,7 +751,7 @@ export class TimeShare {
         job.slices++;
         this.slices++;
         const prior = job.instructions;
-        const restore = job.resident ? this.mapResident?.(job) : undefined;
+        const restore = job.resident ? this.mapResident?.(job) : job.guestCompiler ? this.mapCompiler?.(job) : undefined;
         try {
             // Resident commands can change their stack, loader scratch and
             // command storage. File pages and interpreter state remain read-only.

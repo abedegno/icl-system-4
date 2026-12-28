@@ -8,37 +8,40 @@
   <title>System 4/75 · Read-shared programs</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
   <link rel="stylesheet" href="multi.css?v=9822c9e07e67" />
-  <script type="module" src="shared-panel.js?v=2299231e7bc7"></script>
+  <script type="module" src="shared-panel.js?v=a4cb95b9a503"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS-A / LOADER</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/LOAD475.md">Notes ↗</a>
   </header>
   <main>
     <div class="title">
-      <h1>One program <em>/</em> Two processes</h1>
+      <h1>Two users <em>/</em> One compiler</h1>
       <nav><a href="terminal.html?loader=475">Loader terminal</a><a href="basefiles.html">Basefiles</a></nav>
     </div>
-    <p>Compile COUNT under MANAGR, then run the same object from two logins on one time-sharing 4/75.
-      Each process should print <strong>12</strong> from its own counter. The loop gives the other process time to run.</p>
+    <p>Share IMP 9/18 on one time-sharing 4/75. GUEST1 adds the numbers from 1 to 10.
+      GUEST2 prints the letters A to F. Each user compiles a separate source file and runs the saved object.</p>
     <div class="rack tools">
-      <button id="run">Compile and run both</button>
+      <button id="compile">Share the compiler</button>
+      <button id="run">Share the counter program</button>
       <span id="status" role="status">Ready</span>
     </div>
     <div class="grid">
       <section class="deck">
-        <div class="rack"><strong>MANAGR.COUNT</strong><span>IMP 9/18</span></div>
+        <div class="rack"><strong id="title">IMP sources</strong><span>IMP 9/18</span></div>
         <pre id="source"></pre>
       </section>
       <section class="deck">
-        <div class="rack"><strong>MANAGR.COUNTO</strong><span>Segment 44 · Mode 6</span></div>
+        <div class="rack"><strong id="file">MANAGR.#IMP918</strong><span>Read shared · Mode 6</span></div>
         <pre id="results" aria-label="Measured frame addresses and output">Waiting for compilation.</pre>
       </section>
     </div>
     <h2>Reading the result</h2>
     <p>Compare the physical page addresses in hexadecimal. Both processes should fetch instructions from
       the same code frame. Their general linkage areas (GLAs) hold private data in different frames.
-      Each call to UNLOAD should release one reader.</p>
-    <p>This reconstruction uses the surviving R command body and a single public file.
-      Each run starts a fresh machine and leaves saved terminals alone.</p>
+      Each process releases its connection when it finishes.</p>
+    <p>For comparison, share the counter program. MANAGR compiles COUNT once and both users
+      issue R(COUNTO). Each should print <strong>12</strong> from its own initialised variable.</p>
+    <p>The compiler runs as a child job of each terminal in this reconstruction.
+      Each demonstration starts a fresh machine and leaves saved terminals alone.</p>
   </main>
 </html>

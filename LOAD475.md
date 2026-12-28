@@ -12,12 +12,109 @@ pair of paged experiments and a smaller offline test. The standard
 terminal, EMAS 729, the 1969 reconstruction and the [March 1978
 interpreter](IMP85.md#load) retain their existing loaders.
 
+## Two users sharing IMP 9/18
+
+Open [the two-user experiment](https://abedegno.github.io/icl-system-4/shared475.html)
+and choose **Share the compiler**. For a local build serve `docs` and open
+`shared475.html`. Each demonstration starts a fresh machine and leaves
+saved browser catalogues alone.
+
+The [December 1976 EMAS User’s Guide, p. 49][sharing] singles out
+compilers as an important use of read-shared object files. A page of
+code brought into store for one user can satisfy a second user’s
+instruction fetch. Each user needs a private copy of the linkage and
+initialised variables. The [subsystem paper, pp. 215–216][paper]
+describes how the loader copies the GLAP into the GLA. Page 218
+places compilers among the separate files loaded on demand.
+
+The experiment starts with the system volume’s two-segment `#IMP918`
+file. The seed is the project’s recovered IMP 9/18 build. The public
+name `MANAGR.#IMP918` is local. Each login issues an IMP command and
+the [guest command body](src/shared-compiler.imp) connects the same file
+through Director 169 in mode 6. UNPACK reads its descriptors and PREPCODE
+relocates a private copy of the GLAP. The second P2 image transfer now
+supplies just four bytes, the launch address for R10. The child fetches
+code from the same file pages through its own page table. The terminal
+waits for the compiler report, disconnects through Director 170 and
+saves its own object. RUN uses the ordinary guest BUILD path.
+
+| Login | Command | Entry frame | Private GLA frame | Object bytes | RUN output |
+| --- | --- | --- | --- | --- | --- |
+| GUEST1 | `IMP SUM,SUMO` | 020000 | 015000 | 200 | 55 |
+| GUEST2 | `IMP LETTERS,LETTERSO` | 020000 | 01D000 | 208 | ABCDEF |
+
+The [console driver](src/shared-run.ts) admits both jobs before the
+first compiler instruction. On one emulated processor, the jobs took
+125 alternating turns in compiler code while both connections were
+open. The 16-frame pool needed 67 page reads and no writes. These
+counts include repeated reads after replacement. Frame addresses are
+hexadecimal and depend on scheduling. The verifier checks that the
+private child images contain no compiler code at the mapped address.
+A second trial gives one user an undeclared name. IMP reports fault 16
+and the other user still receives LETTERSO.
+
+The parent maps the file at segment 44 and its compiler job at 28.
+The two logins, child jobs, transfer plan, scratch addresses and
+16-frame pool are emulator choices. The original mechanism for entering
+IMP from the subsystem remains unverified. The host submits jobs and
+mounts the manager’s file. The compiler uses its existing private
+paged workspace. The trial accepts a single source up to five segments
+and does not reproduce automatic library updates or default SS#LIST
+handling described on [pp. 50–51][stack].
+
+## Libraries, private data and release
+
+The [library test](verify-shared-compiler.mjs) asks MANAGR to compile
+four files and build three indexes using USERLIB, INSERTFILE and
+APPENDLIB. The [guest loader](src/load475-shared.imp) follows the
+selected index and its children depth first, then MANAGR.BASELIB.
+Both users start COUNTO. Its first dynamic call loads STEP from STEPO
+through BASELIB. STEP’s static reference finds ADD in ADDO through
+the appended MATH index. The second call uses the patched private
+call slot. Both processes print `START 12`. Selecting OTHER for just
+one login changes that result to `START XX`. The other login still
+starts with a fresh counter.
+
+The test observes two readers of each of the five files, three pairs
+of matching executable frames, five reads and no writes. A further
+run reserves segment 44 for ALTO in one login. The same COUNTO page
+then executes at segment 45 in that login and 44 in the other. UNLOAD
+drops the files acquired at or above its saved level. The earlier ALTO
+connection survives. Director 170 returns the original segment and
+extent. Termination also releases outstanding claims and reader slots.
+Unreferenced clean pages remain available for reuse or replacement.
+
+The [guide, pp. 49–50][sharing] names the private files SS#GLA and
+SS#STK. The shared R experiment backs its GLA with a private file per
+login, starting with one segment and adding a second on demand.
+The file is internal to the emulator and disappears at logout. The
+stack still uses ordinary process storage. [Page 58][limits] describes
+growth to twelve segments. The trial has space for two. It retains
+UNPACK’s descriptors privately because the next file reuses the
+unpacking workspace. Each file keeps its own relocated GLA and the
+original public file remains unchanged.
+
+[Pages 55–58][libraries] describe a 4,096-byte hashed index with 238
+cells, up to 16 appended indexes and a 16-level search limit. No
+matching 4/75 hash routine was identified. The trial reads the existing
+local one-page linear index with 126 entry/file pairs and five append
+slots. Its public windows allow four index segments and four object
+segments. The two readers select among mounted manager indexes.
+Only the manager builds them. The compiler and library demonstrations
+use separate mounts. The [1971 Director manual, pp. 67–68][connect]
+supplies the mode, duplicate connection, segment conflict and
+disconnect conventions. The directory bytes and placement windows
+are reconstructed. The later [editor’s FDP call](docs/neweds.txt#L871)
+uses operation 7 for read-shared input at a different interface.
+
+[sharing]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=53
+[stack]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=54
+[libraries]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=59
+[limits]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=62
+
 ## One executable in two processes
 
-Open [the two-process experiment](https://abedegno.github.io/icl-system-4/shared475.html)
-and choose **Compile and run both**. For a local build serve `docs`
-and open `shared475.html`. The page starts a fresh machine on each
-run. No saved browser catalogue is used.
+Choose **Share the counter program** for the smaller trial.
 
 MANAGR compiles COUNT with the guest IMP compiler. At logout the
 [trial machine](src/shared-program.ts) flushes the process and retains
@@ -54,8 +151,8 @@ frames are sampled together from the Supervisor frame records.
 
 | Login | Virtual code entry | Physical code page | Physical GLA page | Output |
 | --- | --- | --- | --- | --- |
-| GUEST1 | 2C0010 | 020000 | 014000 | 12 |
-| GUEST2 | 2C0010 | 020000 | 011000 | 12 |
+| GUEST1 | 2C0010 | 020000 | 00A000 | 12 |
+| GUEST2 | 2C0010 | 020000 | 01C000 | 12 |
 
 The reader count went from 0 to 1 to 2 to 1 to 0. The 248-byte file
 needed one page read and no writeback. Both jobs executed while two
@@ -71,12 +168,6 @@ A separate 17,552-byte program exercised five file pages with four
 frames. Both jobs completed after six page reads and two evictions.
 The test checks the bounded console output and that no executable
 page was written back.
-
-The trial supports one public main program and two reader slots.
-It resolves resident PERM and IOCP references. Sharing an arbitrary
-tree of separately compiled library files, Edinburgh's permissions
-and placement policy, and a file-backed private GLA remain open.
-The single-login loader below retains its own USERLIB experiment.
 
 ## Try the single-login paged terminal
 

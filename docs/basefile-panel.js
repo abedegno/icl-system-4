@@ -1,5 +1,5 @@
-import { Basefiles } from './basefiles.js?v=7126fa0a8e2a';
-import { Terminal, interpreterCommands } from './terminal.js?v=2aef10b5581e';
+import { Basefiles } from './basefiles.js?v=073e1c7e0925';
+import { Terminal, interpreterCommands } from './terminal.js?v=e44da211a323';
 let site = new Basefiles();
 let manager = new Terminal(undefined, false, undefined, 'MANAGR', '8d', site);
 let guest = new Terminal(undefined, false, undefined, 'GUEST1', '8d', site);

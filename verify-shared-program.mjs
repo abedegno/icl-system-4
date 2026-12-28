@@ -83,3 +83,11 @@ assert.ok(large.site.store.evictions>0);
 assert.deepEqual(report.rows.map(row=>row.output),['A'.repeat(4095),'A'.repeat(4095)]);
 assert.equal(report.writes,0);
 assert.equal(report.remaining,0);
+
+// Reader slots and file connections survive the other user's logout.
+assert.equal(request(first,169)[0],0);
+assert.equal(request(second,169)[0],0);
+site.endTerminal(first.process);
+assert.equal(site.readers,1);
+assert.deepEqual(request(second,170),[0,44,1]);
+assert.equal(site.readers,0);

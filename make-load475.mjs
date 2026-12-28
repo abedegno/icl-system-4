@@ -110,24 +110,39 @@ function connected(source) {
   assert.doesNotMatch(shared,/NEXTCODE|NEXTCELL|RECORDS\(H\)|PC\+C/);
   return shared;
 }
-function make(addr,source) {
+// This private trial reads manager indexes. The normal BCI still creates
+// and updates those files. Keep both builds inside the original volume slot.
+const trialCommands=fileCommands.split('! Local library index')[0]+`%externalroutine library
+ %if integer(1028)=15 %then string(1310)=string(1292)
+ %if 16<=integer(1028)<=18 %then integer(1320)=1
+%end
+%endoffile
+`;
+function trialModules() {
+ const commands=trialCommands.replace(/ old=string\(first\)\n string\(first\)="#IMP918"[\s\S]*?\*BAL_15,768\n/,read('shared-compiler.imp'));
+ const prepare=prepareSource.replace('b=2000000','b=(28<<16)+16');
+ assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(28<<16)+16'));
+ return [compile918(commands),compile918(prepare),...basic.slice(2)];
+}
+function make(addr,source,modules) {
  const o=compileArchive(Buffer.from(source.replace('BINDPC',String(addr))),0x810040);
  // The local BCI bootstrap reserves '#' for resident names. Apply the
  // same private spelling to both ends of the archived system imports.
  for(const l of o.links) {
    if(['S#LOAD','S#UNLOAD','S#BIND'].includes(l.name)) l.name=l.name.slice(2);
  }
- const image=residentImage({...main,libraries:[...basic,o]},origin,windowAt);
+ const image=residentImage({...main,libraries:[...modules,o]},origin,windowAt);
  assert.ok(image);
  const code=Buffer.from(image).readUInt32BE(loader.symbols.get('INIT'));
- const bind=code+[main,...basic].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0)+o.links.find(l=>l.name==='BIND').offset;
+ const bind=code+[main,...modules].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0)+o.links.find(l=>l.name==='BIND').offset;
  return {bind,bytes:image.slice(0,code-origin)};
 }
 export function loaderBCI(shared=false){
  const source=shared ? connected(src) : src;
  // Bind the gate to the actual guest entry, then check placement is stable.
- const first=make(origin,source);
- const {bind,bytes}=make(first.bind,source);
+ const modules=shared ? trialModules() : basic;
+ const first=make(origin,source,modules);
+ const {bind,bytes}=make(first.bind,source,modules);
  assert.equal(bind,first.bind);
  const file=Buffer.alloc(16+bytes.length);
  file.write('\x04#BCI');

@@ -135,6 +135,8 @@ The resident [IMP and RUN commands](src/file-commands.ts) manage the files and r
 
 For the March 1977 ECCE editor, enter `E(HELLO/COPY)`, then `P` to print the current line and `%C` to save COPY. Choose an unused output name. [Editing at the guest terminal](ECSC03.md#edit-a-file-with-ecce-21) covers insertion, a second input file and the limits of the reconstruction.
 
+The [late EMAS-A supplement](LATE-EMAS.md) also runs `CHECK(SMALL)` on uppercase IMP, `SOAP(SMALL/.TT)` to preview formatted source and `LAYOUT(TEXT/DOC)` to set a document. In ECCE, `%CHECK` checks the current buffer and closes the editor. **It can save even when the checker finds errors.** These commands belong to the reconstructed terminal and are separate from EMAS 729.
+
 To save a compiler listing, enter `IMP SUM,SUMY,SUML` and then `LIST SUML`. Use a fresh listing name. For assembly output, put `%CONTROL X'10000000'` before `%BEGIN` in your source. The [listing and ECCE notes](ECSC03.md) include a complete example, the March 1977 editor and comparisons with surviving Edinburgh printouts.
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). At [cold boot](EMAS.md#booting-the-terminal), System 4 Usercode reads MINPERM, the command caller and the interpreter from the system volume. The interpreter runs before the terminal first waits for input. The browser mounts the files and emulates the machine. The offline build assembles the fixed Usercode and uses IMP 9/18 to compile the interpreter.
@@ -338,7 +340,7 @@ IMP 9/18 can also compile [Edinburgh’s Release 5 source](https://www.gtoal.com
 node release5.mjs /path/to/allimpc1.txt
 ```
 
-The script builds Release 5, runs it to compile a sum of squares, then runs the resulting program on a fresh machine. It checks for 385 in memory and on the output device. See [the limits of the reconstructed runtime](EMAS.md#release-5).
+The script builds Release 5, runs it to compile a sum of squares, then runs the resulting program on a fresh machine. It checks for 385 in memory and on the output device. See [the limits of the reconstructed runtime](EMAS.md#release-5) and [the Release 5 listing comparisons](LATE-EMAS.md#release-5-listings).
 
 ## Run locally
 

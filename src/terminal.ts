@@ -51,6 +51,9 @@ const standardNames = ['MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELI
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 POP2                   After IMP POP2V11S,POP2OBJ. Return with .END
 E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
+CHECK(in/out)          Check IMP. Omit /out for terminal diagnostics
+SOAP(in/out)           Format IMP. Use /.TT to preview
+LAYOUT(in/out)         Set a document ending in a line containing $E
 .ECCE in,out,deck      Feed a command file to E
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)

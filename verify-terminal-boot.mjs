@@ -56,9 +56,19 @@ await t.line('G');
 await t.line('From ECCE');
 await t.line('%C');
 assert.equal(await t.line('LIST NOTE'), 'From ECCE\n');
+for (const line of ['NEW SMALL','%BEGIN','%INTEGER I','I=3','%ENDOFPROGRAM','.END'])
+  await t.line(line);
+assert.equal(await t.line('CHECK SMALL'),' OK\n');
+await t.line('SOAP SMALL/PRETTY');
+assert.match(await t.line('LIST PRETTY'),/I = 3/);
+await t.line('E(SMALL/COPY)');
+assert.equal(await t.line('%CHECK'),' NO FAULTS\nCOPY saved');
+for (const line of ['NEW TEXT','HELLO WORLD','$E','.END','LAYOUT TEXT/DOC'])
+  await t.line(line);
 const restored = new Terminal(t.snapshot());
 await restored.line('GUEST1');
 await restored.line('DEMO');
+assert.match(await restored.line('LIST DOC'),/^\n\nhello world\n+$/);
 assert.equal(await restored.line('GREET(again)'), 'Hello again');
 assert.match(await restored.line('IMPI()'), /IMP Interpreter Version 8d/);
 assert.match(await restored.line('%ENDOFPROGRAM'), /#CLOSE/);

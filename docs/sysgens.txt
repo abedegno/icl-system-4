@@ -320,6 +320,7 @@ entry(0,first,33280,"#PERM")
   %finish
  %finish %else %start
   ! Compiler exit, ASSS LPUT adapter and listing service.
+  copy(new+2500,low+2500,120)
   copy(new+3500,low+3500,596)
   copy(new+5528,low+512,20)
   copy(new+5608,low+544,4)

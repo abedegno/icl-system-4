@@ -1,6 +1,6 @@
-import { mk2Files } from './skimp-guest.js?v=86ee4062ae67';
-import { sourceLimit } from './director.js?v=9baca7ae8777';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=bbe3280781cb';
+import { mk2Files } from './skimp-guest.js?v=25fc2f44392d';
+import { sourceLimit } from './director.js?v=7795738ce8a3';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=3a16eaf9bbd4';
 import { filename, hashes } from './edinburgh.js?v=b675eb310148';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);

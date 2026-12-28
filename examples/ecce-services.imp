@@ -24,11 +24,12 @@
  integer(1492)=0
  *BAL_15,848
 %end
-%externalroutine checkinner(%integer a,n,%integername f)
- f=-1
- integer(state+4)=1
- printstring("CHECKINNER unavailable")
- newline
+! No guest accounting clock. The optional statistics path is disabled.
+%externallongrealfn cputime
+ %result=0
+%end
+%systemroutine print(%longreal x,%integer n,m)
+ printstring("Statistics unavailable")
 %end
 %RECORDFORMAT FINF(%INTEGER CONAD,FILESIZE, %BYTEINTEGER RUP, %C
               EEP,MODE,CONS,ARCH, %STRING(6) TRAN, %C
@@ -51,12 +52,26 @@
  service(170)
  %return %unless integer(parm)=0
  r_filetype=0
+ %return %if kind#83 %and integer(state+4)=1
  f=0
  %return %unless kind=83
  f=1
  %return %unless 0<=n<=65531
  b=3014656+integer(state+8)
  integer(state+8)=65536
+ %if integer(state+4)=2 %start
+  %return %unless 1<=n<=65515 %and byteinteger(window+4+n)=10
+  integer(b)=16+n
+  integer(b+4)=16
+  move(n,window+5,b+16)
+  byteinteger(b+16+n)=0
+  r_conad=b
+  r_datastart=16
+  r_dataend=n+16
+  r_filetype=3
+  f=0
+  %return
+ %finish
  move(n,window+5,b)
  r_conad=b
  r_datastart=0
@@ -71,6 +86,7 @@
 %end
 %systemroutine outfile(%string(15) s,%integer l,m,p,%integername c,f)
  c=temp
+ integer(c+4)=16
  integer(c+8)=m
  f=0
 %end
@@ -79,7 +95,7 @@
 %end
 %routine publish(%string(15) s,%integername f)
  f=1
- %return %if integer(state+4)#0 %or integer(temp)<=16
+ %return %if integer(temp)<=16
  integer(temp+12)=integer(temp)-16
  string(1292)=s
  integer(state+12)=1
@@ -114,6 +130,126 @@
  f=-1
 %end
 %externalstringfn ssfmessage
+ %result="File or operation unavailable" %unless integer(state+4)=0
  %result="E: file or operation unavailable"
+%end
+%constinteger port=1987224
+%externalroutine setmargins(%integer stream,l,r)
+ ! LAYOUT uses the full 160 and 132 column defaults.
+ integer(port+12)=1 %unless l=1 %and (r=132 %or r=160)
+%end
+%externalintegerfn ssfail
+ %result=integer(port+12)
+%end
+%externalroutine define(%string(63) s)
+ %string(63) t,u
+ %integer f,p,n,i
+ %record r(finf)
+ integer(port+12)=1
+ %return %unless s->t.(",").u
+ %unless t="STREAM77" %or t="STREAM78" %or t="STREAM79" %c
+  %or t="ST19" %then %return
+ %if t="STREAM77" %start
+  %return %unless 1<=length(u)<=8
+  connect(u,0,0,0,r,f)
+  %return %if f#0 %or r_filetype#3
+  p=r_conad+r_datastart
+  n=r_dataend-r_datastart
+  %return %unless n>=3
+  %return %unless byteinteger(p+n-3)='$' %and byteinteger(p+n-2)='E'
+  %return %unless byteinteger(p+n-1)=10
+  %return %if n>3 %and byteinteger(p+n-4)#10
+  integer(port)=-1
+  i=0
+  %while i<n %cycle
+   %return %if byteinteger(p+i)#10 %and i-integer(port)>160
+   integer(port)=i %if byteinteger(p+i)=10
+   i=i+1
+  %repeat
+  integer(port)=p
+  integer(port+4)=p+n
+  integer(port+12)=0
+  %return
+ %finish
+ %if t="STREAM78" %start
+  %return %unless u->u.(",").s
+  %return %unless s="256"
+ %finish
+ %if t="STREAM79" %start
+  %return %unless u=".NULL"
+ %finish
+ integer(port+12)=0
+%end
+%externalroutine send(%string(63) s)
+ printstring("SEND unavailable")
+%end
+%externalroutine list(%string(63) s)
+ %integer i
+ %cycle i=temp+16,1,temp+integer(temp)-1
+  printsymbol(byteinteger(i))
+ %repeat
+%end
+%externalroutine destroy(%string(63) s)
+ ! SP#WORK is private scratch.
+%end
+%externalroutine tools(%string(63) s)
+ %externalintegerfnspec tty(%string(15) file)
+ %externalroutinespec e(%string(63) p)
+ %externalroutinespec check(%string(63) p)
+ %externalroutinespec soap(%string(128) p)
+ %externalroutinespec layout(%string(63) p)
+ %string(63) t,u,d
+ %integer f,i,k
+ k=integer(state+4)
+ %cycle i=port,4,port+24
+  integer(i)=0
+ %repeat
+ ! Restore the writable areas as for a fresh load.
+ %cycle i=state+2304,12,state+2328
+  move(integer(i),integer(i+4),integer(i+8))
+ %repeat
+ %if k=0 %then e(s) %and %return
+ d=""
+ %if s->t.("/").d %start
+  %unless 1<=length(d)<=8 %then ->bad
+  ! Only the current terminal exists. Do not create a named TTY as a file.
+  %if length(d)<=4 %and d#".TT" %start
+   ->bad %if tty(d)='Y'
+  %finish
+  %if d#".TT" %start
+   %cycle i=1,1,length(d)
+    f=charno(d,i)
+    ->bad %unless 'A'<=f<='Z' %or (i>1 %and '0'<=f<='9')
+   %repeat
+   ->bad %if k#2 %and t=d
+  %finish
+ %finish
+ t=s %if d=""
+ ->bad %unless 1<=length(t)<=8
+ %if k=2 %start
+  ->bad %if s->t.(",").u
+  soap(s)
+  %return
+ %finish
+ ->bad %if d=".TT"
+ %if k=1 %start
+  ->bad %if s->t.(",").u
+  check(s)
+ %finish %else %start
+  ->bad %if d=""
+  layout(s)
+ %finish
+ selectoutput(0)
+ %if integer(port+12)#0 %start
+  printstring("Stream unavailable or missing $E")
+  %return
+ %finish
+ %return %if d="" %or integer(port+16)=0
+ integer(temp)=integer(port+16)+16
+ newgen("SS#TEMP",d,f)
+ rename("SS#TEMP",d,f) %if f=11
+ printstring("Cannot save output") %if f#0
+ %return
+bad:printstring("Unsupported file or options")
 %end
 %endoffile

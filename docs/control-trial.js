@@ -1,5 +1,5 @@
 import { compile918 } from './imp-self.js?v=b5f94d289227';
-import { JobsExecutive } from './jobs.js?v=83528bf11a5a';
+import { JobsExecutive } from './jobs.js?v=ec70f766c3e9';
 import { MainQueue } from './priority.js?v=2dde1b6b0284';
 import { Residency } from './residency.js?v=9d445cbd9d1a';
 import { dep } from './control4.js?v=09cfb3280dc1';

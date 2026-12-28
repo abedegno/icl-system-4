@@ -109,9 +109,6 @@ test('E uses both inputs, MINPERM print text, null output and the archive error 
   await term.line('%C');
   await term.line('E(A/IMP918)');
   assert.match(await term.line('%C'),/unavailable/);
-  await term.line('E(A)');
-  await term.line('I/test/');
-  assert.match(await term.line('%CHECK'),/CHECKINNER unavailable/);
   assert.equal(term.snapshot(),original);
   await term.line('E(.N/OUT)');
   await term.line('G');
@@ -120,4 +117,53 @@ test('E uses both inputs, MINPERM print text, null output and the archive error 
   assert.equal(await term.line('LIST OUT'),'first\n');
   await term.line('IMP SUM,SUMY');
   assert.equal(await term.line('RUN SUMY'),'Sum of squares = 385');
+});
+
+test('CHECK and ECCE share CHECKINNER, including save on a diagnostic', async t => {
+  const term = await login();
+  await create(term,'GOOD','%BEGIN','%INTEGER I','I=3','%ENDOFPROGRAM');
+  await create(term,'BAD','%BEGIN','X=1','%ENDOFPROGRAM');
+  const forbidden = () => assert.fail('unexpected host command or file operation');
+  for (const name of ['saveSource','read','files']) t.mock.method(term.director,name,forbidden);
+  t.mock.method(term.system,'submit',forbidden);
+  const diagnostic = '   2 |X=1\n*NAME?\n';
+  assert.equal(await term.line('CHECK(GOOD)'),' OK\n');
+  assert.equal(await term.line('CHECK BAD'),diagnostic);
+  assert.match(await term.line('CHECK IMP918'),/unavailable/);
+  assert.equal(await term.line('CHECK BAD/FAULTS'),'FAULTS saved');
+  assert.equal(await term.line('LIST FAULTS'),diagnostic);
+  const before = term.revision;
+  await term.line('E(BAD/.N)');
+  assert.equal(await term.line('%CHECK'),diagnostic);
+  assert.equal(term.revision,before);
+  assert.match(await term.line('CHECK BAD/IMP918'),/Cannot save/);
+  assert.equal(term.revision,before);
+  await term.line('E(BAD/ERR)');
+  assert.equal(await term.line('%CHECK'),diagnostic+'ERR saved');
+  assert.equal(await term.line('LIST ERR'),await term.line('LIST BAD'));
+  await term.line('E(GOOD/COPY)');
+  assert.equal(await term.line('%CHECK'),' NO FAULTS\nCOPY saved');
+  assert.equal(await term.line('LIST COPY'),await term.line('LIST GOOD'));
+});
+
+test('late EMAS-A utilities reset streams and writable data between calls', async () => {
+  const term = await login();
+  await create(term,'GOOD','%BEGIN','%INTEGER I','I=3','%ENDOFPROGRAM');
+  await create(term,'TEXT','HELLO WORLD','$E');
+  const formatted = '\n\n%BEGIN\n%INTEGER I\n   I = 3\n%ENDOFPROGRAM\n';
+  assert.match(await term.line('SOAP GOOD/TT1'),/Unsupported/);
+  assert.match(await term.line('SOAP GOOD/.TT'),/I = 3/);
+  assert.match(await term.line('LAYOUT GOOD/FAIL'),/missing \$E/);
+  for (const n of [1,2]) {
+    assert.match(await term.line('SOAP(GOOD/OUT'+n+')'),/saved/);
+    assert.equal(await term.line('LIST OUT'+n),formatted);
+    assert.match(await term.line('LAYOUT TEXT/DOC'+n),/saved/);
+    assert.match(await term.line('LIST DOC'+n),/^\n\nhello world\n+$/);
+  }
+  assert.equal(await term.line('CHECK OUT2'),' OK\n');
+  const restored = new Terminal(term.snapshot());
+  await restored.line('GUEST1');
+  await restored.line('DEMO');
+  assert.equal(await restored.line('LIST OUT2'),formatted);
+  assert.equal(await restored.line('LIST DOC1'),await restored.line('LIST DOC2'));
 });

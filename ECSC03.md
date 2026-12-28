@@ -129,8 +129,9 @@ in LF. EDINNER discards an unterminated final line. The line port accepts
 767 characters and the display retains the first 8,000 bytes between
 input requests. The catalogue adapter cannot publish an empty result.
 Partitioned files, RECAP and operator interruption are unavailable.
-TESTINT returns zero. `%CHECK` reports that CHECKINNER is unavailable
-and leaves the destination alone.
+TESTINT returns zero. [CHECK and %CHECK](LATE-EMAS.md) use the same
+surviving CHECKINNER. The editor continues to its save path after a
+diagnostic. Use `E(OLD/.N)` to discard the output.
 
 ## Test the surviving listings
 

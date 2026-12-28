@@ -15,7 +15,7 @@ import {
   objectAt,
   workspaceAt,
 } from './terminal-layout.js';
-import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js';
+import { lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js';
 import { volume } from './terminal-volume.js';
 export const sourceLimit = 7 * segment - 5;
 const words = [
@@ -171,7 +171,7 @@ export class Director {
     if (pages) space.set(pages.subarray(0,4096));
     for (const [at, data] of volume.blocks) {
       // The decoder and E share the later terminal supplement beyond POP-2.
-      if (at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
+      if (at === lateAt || at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
         space.set(unpack(data), at);
     }
     if (systemImage !== undefined) {

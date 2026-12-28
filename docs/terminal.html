@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="terminal-panel.js?v=96742ed6a140"></script>
+  <script type="module" src="terminal-panel.js?v=e50f92617ef9"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -105,6 +105,23 @@ LIST OUT</pre>
             <code>E(OLD)</code> replaces OLD on close.</p>
             <p>The guest runs the March 1977 editor. The local
             <code>.ECCE OLD,OUT,DECK</code> form reads commands from a file.</p>
+          </details>
+          <details>
+            <summary>Late EMAS-A utilities</summary>
+            <p>These commands accompany the 1977 editor in this reconstruction.
+            The separate EMAS 729 machine does not load them.</p>
+            <p>Use <code>NEW SMALL</code> to save this uppercase IMP source.</p>
+            <pre>%BEGIN
+%INTEGER I
+I=3
+%ENDOFPROGRAM</pre>
+            <pre>CHECK(SMALL)
+SOAP(SMALL/.TT)
+E(SMALL/COPY)
+%CHECK</pre>
+            <p><code>%CHECK</code> closes the editor and can save even after errors.
+            Use a fresh destination. <code>LAYOUT(TEXT/DOC)</code> sets a document.
+            End TEXT with <code>$E</code> on a line of its own.</p>
           </details>
           <details>
             <summary>Rebuild IMP from source</summary>

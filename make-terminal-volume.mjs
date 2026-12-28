@@ -72,8 +72,8 @@ assert.ok(recode.sections[1].length <= 256 && recode.sections[0].length + recode
 linkObject(decoder,{...recode,links:recode.links.filter(l=>l.kind!==11)},new Map(),32768,28104,27848);
 assert.equal(popAt + popSize, 1982464);
 const decoderBytes = decoder.memory.slice(27840,30400);
-const editor = editorBlock(popAt + popSize + decoderBytes.length);
-blocks.push([popAt + popSize,encode(Buffer.concat([decoderBytes, editor]))]);
+const { editor, supplement } = editorBlock(popAt + popSize + decoderBytes.length);
+blocks.push([popAt + popSize,encode(Buffer.concat([decoderBytes, editor]))], supplement);
 assert.ok(loader.bytes.length <= 512);
 const perm = Buffer.alloc(8704 + 3 * 8192);
 perm.set(cpu.memory.subarray(0, 4096));

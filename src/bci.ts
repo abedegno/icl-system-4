@@ -119,6 +119,7 @@ integer(result)=0
  ->done
 %finish
 p=line
+integer(1985028)=0
 ! The local .ECCE deck spelling uses the same E entry and stream as the terminal.
 vector=1985024
 %if byteinteger(p)=46 %and byteinteger(1024)=2 %then %start
@@ -211,7 +212,10 @@ token
 %finish
 ! An alias that can be changed in the guest to identify a rebuilt BCI.
 word="FILES" %if word="DIR"
-k=21 %and ->found %if word="E"
+integer(vector+4)=1 %if word="CHECK"
+integer(vector+4)=2 %if word="SOAP"
+integer(vector+4)=3 %if word="LAYOUT"
+k=21 %and ->found %if word="E" %or integer(vector+4)#0
 k=lookup(baselib)
 %if k#0 %then k=integer(k+24) %and ->found
 ->badname %if length(word)>8
@@ -253,7 +257,7 @@ last=last+1 %while byteinteger(last)#0
 starte:
  ->syntax %unless integer(vector)=X'45434345'
  integer(result)=21
- integer(vector+4)=0
+ ->syntax %unless integer(983040)=X'4C415445'
  integer(vector+8)=0
  integer(vector+12)=0
  integer(1324)=integer(1336)
@@ -268,6 +272,8 @@ starte:
  *MVC_112(8,12),48(1)
  *MVC_944(256,12),56(1)
  *MVC_1200(120,12),312(1)
+ *MVC_2112(64,1),3000
+ *MVC_3000(64,0),2048(1)
  *MVC_480(24,1),3064
  *MVC_3064(24,0),456(1)
  *MVC_444(12,1),3100
@@ -278,10 +284,12 @@ starte:
  *L_1,vector
  *MVC_3100(12,0),444(1)
  *MVC_3064(24,0),480(1)
+ *MVC_3000(64,0),2112(1)
  *MVC_112(8,12),508(1)
  *MVC_944(256,12),516(1)
  *MVC_1200(120,12),772(1)
  integer(result)=21
+ ->syntax %if integer(vector+2220)#0 %and integer(vector+4)=3
  save %if integer(vector+12)=1
  ->done
 %finish

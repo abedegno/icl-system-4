@@ -289,6 +289,8 @@ IMP 9/18 compiles the [archived assembler](docs/asss.txt) as ASSO in 1,266 state
 | Ordinary compiler | LPUT adapter for ASSS, listing writer and compiler exit, 128 KiB listing limit |
 | Large compiler | Same code with a 2,000,000-byte listing limit |
 
+The later terminal’s PERMRTS also assembles a listing return routine at low offset 2500. SYSGEN copies its 120-byte area into both compiler environments. The 729 compiler port remains separate.
+
 [PERMRTS](docs/permrts.txt) is a reconstruction. The array service at P13 adapts [MINPERMS](docs/minperms.txt) lines 176–206 and 219–250 with local limits. The registration routine at P20 adapts [IBM PERM 9/7](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/ibm_iperm97s.txt) lines 642–676. Its presence here does not establish that Edinburgh used this routine on the 4/75. The LPUT buffers, compiler exit, retained CSS bootstrap helper, loader and service handoffs follow the emulator’s existing port. The archived assembler and MINPERMS are unchanged.
 
 The [BASEFS](docs/basefs.txt) build uses BLIST, BRENAME and BDESTROY so a saved BASEFO cannot compete with the command interpreter’s exports during INSTALL. SYSGEN checks the specific PACKOBJ layout and installs LIST, RENAME and DESTROY in the RUN workspace. Six bytes of scratch data after counted names in the initial image become zero padding. The names and executable bytes are unchanged.

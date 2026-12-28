@@ -1,0 +1,13 @@
+%EXTERNALINTEGERFN TTY(%STRING(15) F)
+    !  'TTY' YIELDS THE VALUE 'N'.
+    %SHORTROUTINE
+    %STRING(6) U
+    %STRING(2) Y
+    %BYTEINTEGERNAME D
+     D==BYTEINTEGER(ADDR(Y)+1)
+     U='' %UNLESS F->U.('.').F
+     %RESULT='Y' %IF F='' %OR F='TT'
+     %RESULT='Y' %IF F->('TT').Y %AND LENGTH(Y)>0 %AND '0'<=D<='9'
+     %RESULT='N'
+    %END
+%ENDOFFILE

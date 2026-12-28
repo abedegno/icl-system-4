@@ -17,6 +17,18 @@ const inputs = {
 };
 const root = process.argv[2];
 if (!root) throw Error('Supply a directory of printouts. See ECSC03.md');
+// Optionally check the extracted routine against the CONVS printout.
+if (process.argv[3]) {
+  const conv = readFileSync(process.argv[3]);
+  assert.equal(createHash('sha256').update(conv).digest('hex'),
+    'e725ea87220d057835556279c7b147e6302c9e985a7523117202bed679d62d05');
+  const tty = conv.toString('latin1').split('\n')
+    .filter(line => /^ +(?:7[89]|8[0-9])    /.test(line))
+    .map(line => line.slice(10));
+  assert.equal(tty.length, 12);
+  assert.equal(readFileSync('archive/late-emas/tty.imp', 'latin1'),
+    tty.join('\n') + '\n%ENDOFFILE\n');
+}
 // The later collection repeats five members and replaces the launcher.
 const collection = readFileSync(join(root,'pubimpil.txt')).toString('latin1');
 assert.equal(createHash('sha256').update(collection,'latin1').digest('hex'),
@@ -42,6 +54,9 @@ function check(name,listing) {
     const excess = Math.max(0,text.length-72);
     return text.slice(Math.min(excess,text.match(/^ */)[0].length));
   });
+  if (name === 'impil_layout' || name === 'impil_soap')
+    assert.equal(readFileSync('archive/late-emas/'+name.slice(6)+'.imp','latin1'),
+      fitted.join('\n')+'\n',name);
   const result = compileArchive(Buffer.from(fitted.join('\n')+'\n','latin1'), options);
   assert.deepEqual(sourceLines(result.log).map(s=>s.trim()), rows.map(s=>s.trim()),name);
   if (name === 'impil_intext') {

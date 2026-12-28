@@ -1,4 +1,4 @@
-import { windowAt } from './terminal-layout.js?v=e2ab90dd557f';
+import { windowAt } from './terminal-layout.js?v=c8a0625bd84d';
 import { instructionNs, meterAt } from './meter.js?v=c16cd409a32f';
 import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=f4119880595d';
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=b5f94d289227';

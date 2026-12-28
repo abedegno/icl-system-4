@@ -34,7 +34,15 @@ IOCP ST 15,60(11)
 HERE EQU *
  USING HERE,5
  L 6,STATE
- LA 2,4
+ LA 2,8
+ CR 0,2
+ BE DONE
+ LA 2,9
+ CR 0,2
+ BNE NORMAL
+ ST 1,2208(6)
+ B DONE
+NORMAL LA 2,4
  CR 0,2
  BE READ
  LA 2,18
@@ -65,7 +73,23 @@ LOOP IC 4,1(1)
 ONE LR 4,1
  BAL 3,PUT
  BR 15
-PUT L 14,1328
+PUT L 6,STATE
+ CLI 2211(6),0
+ BE PAPER
+ CLI 2211(6),79
+ BE FULL
+ L 14,2216(6)
+ C 14,FILEMAX
+ BNL LIMIT
+ A 14,1348
+ STC 4,4(14)
+ LA 14,1(14)
+ S 14,1348
+ ST 14,2216(6)
+ BR 3
+LIMIT MVI 2215(6),1
+ BR 3
+PAPER L 14,1328
  C 14,MAX
  BNL FULL
  A 14,1336
@@ -76,7 +100,21 @@ PUT L 14,1328
 FULL BR 3
  DROP 5
  USING HERE,5
-READ L 3,44(6)
+READ L 3,2200(6)
+ LTR 3,3
+ BE CONSOLE
+ C 3,2204(6)
+ BNL EXHAUST
+ SR 1,1
+ IC 1,0(3)
+ LA 3,1(3)
+ ST 3,2200(6)
+ B DONE
+* Stop a file reader at physical EOF. No simulated input after exhaustion.
+EXHAUST MVI 2223(6),1
+ LM 11,15,2240(6)
+ BR 15
+CONSOLE L 3,44(6)
  LTR 3,3
  BNE GET
 * Return the IMP prompt and release the processor until the next line.
@@ -105,3 +143,8 @@ KEEP ST 3,44(6)
  B DONE
 STATE DC F'1985024'
 MAX DC F'8000'
+FILEMAX DC F'458747'
+* R1 is the BCI vector. Save the outer return before entering TOOLS.
+ENTER STM 11,15,2240(1)
+ L 14,2260(1)
+ BR 14

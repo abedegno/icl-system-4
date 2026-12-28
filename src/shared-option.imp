@@ -1,0 +1,23 @@
+! Guide pp. 124-125. Record the value for the next login.
+%if k=27 %start
+ %if last=p+1 %and byteinteger(p)=63 %then %start
+  string(16384)="STACK=".tostring(48+integer(15508))
+  integer(1324)=16385
+  integer(1328)=7
+  ->done
+ %finish
+ token
+ spaces
+ ->syntax %unless word="STACK" %and byteinteger(p)=61
+ p=p+1
+ spaces
+ n=byteinteger(p)-48
+ p=p+1
+ spaces
+ ->syntax %unless 2<=n<=8 %and p=last
+ %if byteinteger(1024)=2 %start
+  integer(15504)=n
+  integer(1332)=1
+ %finish
+ ->done
+%finish

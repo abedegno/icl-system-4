@@ -1,4 +1,5 @@
-import { counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js';
+import { SharedProgram } from './shared-program.js';
+import { residentTerminal, counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js';
 
 const run=document.querySelector<HTMLButtonElement>('#run')!;
 const compile=document.querySelector<HTMLButtonElement>('#compile')!;
@@ -19,7 +20,7 @@ async function start(sharedCompiler:boolean) {
   run.disabled=compile.disabled=true;
   showSources(sharedCompiler);
   status.textContent='Compiling on the guest…';
-  results.textContent=sharedCompiler?'Starting two compiler jobs…':'MANAGR  IMP COUNT,COUNTO';
+  results.textContent=sharedCompiler?'Starting two login sessions…':'MANAGR  IMP COUNT,COUNTO';
   try {
     const response=await fetch('shared475.json',{cache:'no-cache'});
     if(!response.ok) throw Error('Could not load the shared program interpreter');
@@ -44,8 +45,8 @@ async function start(sharedCompiler:boolean) {
     results.textContent=[
       report,
       '',
-      'Login    Code    GLA     Output',
-      ...trial.rows.map((r,i)=>'GUEST'+(i+1)+'   '+hex(r.code)+'  '+hex(r.physical)+'  '+r.output.trim()),
+      'Login    PID   Code    GLA     Output',
+      ...trial.rows.map((r,i)=>'GUEST'+(i+1)+'   '+String(r.id).padEnd(6)+hex(r.code)+'  '+hex(r.physical)+'  '+r.output.trim()),
       '',
       'Readers    '+history.join(' → '),
       'Shared file page reads    '+trial.reads,
@@ -60,3 +61,82 @@ async function start(sharedCompiler:boolean) {
     run.disabled=compile.disabled=false;
   }
 }
+
+const openUsers=document.querySelector<HTMLButtonElement>('#start-users')!;
+const both=document.querySelector<HTMLButtonElement>('#both')!;
+const live=document.getElementById('live')!;
+openUsers.onclick=async()=>{
+  openUsers.disabled=true;
+  live.textContent='Starting EMAS-A…';
+  try {
+    const response=await fetch('shared475.json',{cache:'no-cache'});
+    if(!response.ok) throw Error('Missing shared BASEFILE');
+    const {bci}=await response.json();
+    const site=new SharedProgram(16);
+    const template=document.querySelector<HTMLTemplateElement>('#console')!;
+    const users=examples.map(({name,source},i)=>{
+      const user='GUEST'+(i+1);
+      const tty=residentTerminal(site,bci,user,[[name,'S'+source+'\n']]);
+      const deck=template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const field=deck.querySelector('input')!;
+      const log=deck.querySelector('pre')!;
+      const label=deck.querySelector('label')!;
+      const button=deck.querySelector('button')!;
+      const key=deck.querySelector<HTMLButtonElement>('.opkey')!;
+      key.onclick=()=>{
+        if(site.interrupt(tty.director.process)) key.disabled=true;
+      };
+      deck.querySelector('strong')!.textContent=user;
+      field.id=label.htmlFor='line-'+user;
+      log.setAttribute('aria-label',user+' output');
+      const refresh=()=>{
+        label.textContent=tty.prompt;
+        field.type=tty.phase==='password'?'password':'text';
+        deck.querySelector('span')!.textContent=tty.director.process.record?'PID '+tty.director.process.id:'Logged off';
+      };
+      const send=async(line:string)=>{
+        if(field.disabled) return;
+        button.disabled=field.disabled=true;
+        key.disabled=tty.phase!=='command' || !/^(RUN|RR?)(?:\s|\()/i.test(line.trim());
+        both.disabled=true;
+        log.textContent+=tty.prompt+' '+(tty.phase==='password'?'':line)+'\n';
+        try {
+          const reply=await tty.line(line);
+          if(reply) log.textContent+=reply+'\n';
+        } catch(error) {
+          log.textContent+=String(error)+'\n';
+        } finally {
+          refresh();
+          log.scrollTop=log.scrollHeight;
+          key.disabled=true;
+          button.disabled=field.disabled=false;
+          update();
+        }
+      };
+      deck.querySelector('form')!.onsubmit=async event=>{
+        event.preventDefault();
+        const line=field.value;
+        field.value='';
+        await send(line);
+        field.focus();
+      };
+      return {tty,deck,name,send,field,log,refresh};
+    });
+    function update(){
+      both.disabled=users.some(u=>u.field.disabled || u.tty.phase!=='command');
+      live.textContent=site.readersOf('BASEFILE')+' BASEFILE readers · '+site.slices+' CPU slices';
+    }
+    for(const u of users) {
+      await u.tty.line(u.tty.user);
+      await u.tty.line('DEMO');
+      u.log.textContent='Try IMP('+u.name+',OBJ) then RUN(OBJ)\n';
+      u.refresh();
+    }
+    document.getElementById('consoles')!.replaceChildren(...users.map(u=>u.deck));
+    both.onclick=async()=>{await Promise.all(users.map(u=>u.send('IMP('+u.name+',OBJ)')));};
+    update();
+  } catch(error) {
+    openUsers.disabled=false;
+    live.textContent=String(error);
+  }
+};

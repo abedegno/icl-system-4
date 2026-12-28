@@ -111,6 +111,97 @@ The [shared Usercode](src/emas-stream.ts) implements line reconstruction for bot
 
 The harness binds INPUT to stream 1 and OUTPUT to stream 2. It reports an exhausted input as fault 9 to the caller. It does not yet deliver a trappable IMP event. Switching to raw access inside an already reconstructed line is unsupported. Its output formatting is applied on selection and exit. SKIMP uses its own narrower stream adapters and default input margins. Other terminal programs retain their existing runtimes.
 
+## HANOI in a resident EMAS-A login
+
+Serve the built `docs` directory and open
+[the resident terminal](docs/terminal.html?loader=475). Choose
+**Run example session** or log in with `GUEST1` and `DEMO`. In a
+fresh catalogue choose **Load SKIMP Mk II**, then **Build and run HANOI**.
+The build takes several minutes on some machines. The button submits
+these ordinary commands in order.
+
+```text
+IMP SKIMPAS,SKIMPAO
+IMP SKIMPBS,SKIMPBO
+IMP SKIMPCS,SKIMPCO
+IMP SKIMPDS,SKIMPDO
+IMP SKIMPES,SKIMPEO
+RR(SKIMP,HANOI,OUT)
+IMP AIS918,AIO
+IMP HDVS,HDVO
+RUN HDVO
+```
+
+The five compilation units come from the Edinburgh archive. The
+[guest loader](src/load475-shared.imp) resolves their external routines
+and data through SS#LIB. RR passes `HANOI,OUT` to SKIMP. The compiler
+reads the reconstructed SKIMPPS grammar twice, produces the phrase
+listing SKIMPPSL and writes OUT. Enter `LIST OUT` to inspect the
+listing that SKIMPAI reads. The final line reports zero faults.
+
+The loader preserves the [1979 transcription](docs/skimp/mk2/skimpai.imp)
+as SKIMPAI. AIS918 is a separate [syntax adaptation](src/skimp-mk2.ts)
+for IMP 9/18. The [source importer](src/skimp-guest.ts) also supplies
+a short new IMP driver HDVS and a data file HDATA containing
+`3 1 3 0`. The driver defines stream 1 and calls SKIMPAI with `OUT`.
+The interpreter reads the listing, assembles it and executes the
+teaching-machine instructions on the emulated 4/75.
+
+```text
+ 1 3
+ 1 2
+ 3 2
+ 1 3
+ 2 1
+ 2 3
+ 1 3
+
+STOPPED AT 50$, 395 INSTRUCTIONS EXECUTED
+```
+
+Edit HDATA to change the problem, then enter `RUN HDVO` again. After
+a fresh login, `INSERTFILE(AIO)` restores the interpreter entry in the
+temporary library. No compiler is needed to repeat the run. To keep
+the original listing, give a new compilation a different output name
+and rename SKIMPPSL first. The guest refuses to replace an existing
+stream output.
+
+### Sources and reconstruction choices
+
+The [surviving I/O source](archive/ecsc98-1980/io.imp#L414) routes
+SELECT INPUT and SELECT OUTPUT through IOCP operations 8 and 9.
+The [modular compiler](docs/skimp/skimpas.txt#L125) specifies the
+counted STREAMnn names. Its [second pass](docs/skimp/skimpas.txt#L177)
+selects stream 0, closes stream 3 and selects it again. That sequence
+requires the association to survive the close. The [1974 manual][lines475]
+describes discarded input and completed output on a change of streams.
+
+The [resident routines](src/streams475.imp) implement that subset in
+IMP. Director calls 169 and 170 connect and disconnect catalogue files.
+Service 162 creates an output file at close. The routines keep a private
+table for the duration of a command, pointed to by COMREG(15), and
+record selections in 22 and 23. They stage up to one segment per file.
+The direct mapping of stream numbers, buffers, file size limits and
+command error return are local. The subsystem lacks the full virtual
+stream mapping and trappable end-of-input event. READ accepts signed
+decimal integers. The file service treats the later interpreter’s
+`.lis` suffix as a request for the corresponding listing in the
+eight-character catalogue. It preserves double quotes in the grammar.
+Applying the 1974 erase-character rule there would destroy the quoted
+keywords.
+
+Run `node verify-streams475.mjs` to exercise stream selection, margins,
+rewind, padding, invalid operations and existing-file protection.
+`node verify-applications475.mjs` compiles the applications in two
+concurrent logins, compares all 74 HANOI records against the published
+example and checks the moves and instruction count. The three other
+decks also reproduced the 31, 51 and 37 records listed below in separate
+resident trials with the corresponding options. These comparisons
+cover numbered records, including repeated addresses. They do not
+establish identical page layout or a recovered Edinburgh stream library.
+
+[lines475]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Manuals/IMP/Edinburgh_IMP_Language_Manual.pdf#page=71
+
 ## Running the five Mk II modules
 
 [Open Mk II](docs/skimp-mk2.html) to reproduce the four listings in [D. J. Rees, *SKIMP Mk II*, Appendix 1](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/skimp/Skimp_MkII.pdf#page=58). HANOI runs on opening the page. TEST runs the monitor example. The three listing-only examples show SKIMPPSL beside the compiler output, including the dictionaries and the reduced grammar. For a local run after building the project, use

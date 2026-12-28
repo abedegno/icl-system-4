@@ -1,4 +1,6 @@
-import { mk2Files } from './skimp-guest.js';
+import { SharedProgram } from './shared-program.js';
+import { residentTerminal } from './shared-run.js';
+import { mk2Files, hanoiCommands } from './skimp-guest.js';
 import { sourceLimit } from './director.js';
 import {
   Terminal,
@@ -17,10 +19,12 @@ const line = el('line') as HTMLInputElement,
   paper = el('paper');
 const params = new URLSearchParams(location.search);
 const choice = params.get('imp');
-const loader475 = params.get('loader') === '475' && !choice;
+const resident475 = params.get('loader') === '475' && !choice;
+const hanoi=document.createElement('button');
+const loader475 = resident475 || (params.get('loader')==='private' && !choice);
 const sints = choice === '8.5' || choice === '8e' ? choice : '8d';
 const systemCommands = sints === '8.5' ? [] : buildCommands(sints);
-const key = 'system4.terminal.guest1.v1' + (loader475 ? '.loader475' : sints === '8d' ? '' : '.' + sints);
+const key = 'system4.terminal.guest1.v1' + (resident475 ? '.resident475' : loader475 ? '.loader475' : sints === '8d' ? '' : '.' + sints);
 let saved: string | undefined,
   canSave = true,
   busy = false;
@@ -42,7 +46,33 @@ if (loader475 && initial === undefined) {
 }
 let term: Terminal;
 let rescued = location.hash === '#rescue';
-try {
+if(resident475) {
+  const response=await fetch('shared475.json',{cache:'no-cache'});
+  if(!response.ok) throw Error('Missing shared BASEFILE');
+  const {bci}=await response.json();
+  // Retain the catalogue and options, always boot the matching public code.
+  const files=JSON.parse(initial!).filter(([name]:string[])=>name!=='#BCI');
+  term=residentTerminal(new SharedProgram(16),bci,'GUEST1',files);
+  rescued=false;
+  const notes=document.querySelector<HTMLElement>('.right section')!;
+  for(const child of notes.children) (child as HTMLElement).hidden=true;
+  const intro=document.createElement('p');
+  intro.textContent='IMP and RUN use your login process. Try FILES, E(GREET), IMP(GREET,GOBJ), RR(SAY) or OPTION(STACK=4). Stack changes take effect on your next login.';
+  const legacy=document.createElement('a');
+  legacy.href='terminal.html?loader=private';
+  legacy.textContent='Open the earlier private loader and its saved catalogue';
+  const sources=document.createElement('p');
+  sources.textContent='Load SKIMP Mk II, then build and run HANOI. The guest compiles seven IMP files. LIST OUT shows the listing. RUN HDVO repeats the example. After a new login, enter INSERTFILE(AIO) first.';
+  const standard=document.createElement('a');
+  standard.href='terminal.html';
+  standard.textContent='Open the standard terminal for IMPI and interactive POP-2';
+  const mk=button('load-mk2'), pop=button('load-pop2');
+  mk.hidden=pop.hidden=false;
+  hanoi.textContent='Build and run HANOI';
+  hanoi.id='resident-hanoi';
+  hanoi.onclick=()=>void submit(hanoiCommands);
+  notes.append(intro,sources,mk,hanoi,pop,standard,document.createElement('br'),legacy);
+} else try {
   term = new Terminal(initial, rescued, undefined, 'GUEST1', sints);
 } catch {
   try {
@@ -79,6 +109,7 @@ function store() {
   }
 }
 let interruptDraft: string | undefined;
+let runningObject=false;
 function render() {
   const interrupting = interruptDraft !== undefined;
   const editing = term.phase === 'edit',
@@ -95,7 +126,7 @@ function render() {
   line.hidden = editing;
   editor.hidden = !editing;
   button('enter').textContent = editing ? 'Save source' : 'Enter';
-  button('interrupt').hidden = !term.canInterrupt || interrupting;
+  button('interrupt').hidden = (!runningObject && !term.canInterrupt) || interrupting;
   button('enter').disabled = line.disabled = busy && !interrupting;
   editor.disabled = busy;
   button('abort').hidden = !editing && !term.active;
@@ -109,6 +140,12 @@ function render() {
   const ready = !busy && term.phase === 'command';
   const names = directory.map((row) => row.slice(0, 8).trim());
   button('load-mk2').disabled = !ready || names.some(n => n in mk2Files && n !== 'HANOI' && !n.startsWith('TEST'));
+  if(resident475) {
+    const targets=hanoiCommands.filter(c=>c.startsWith('IMP ')).map(c=>c.split(',')[1]);
+    const conflict=[...targets,'OUT','SKIMPPSL'].find(n=>names.includes(n));
+    hanoi.disabled=!ready || !!conflict || !['HDVS','HANOI','AIS918','HDATA','SKIMPPS','SKIMPAS','SKIMPBS','SKIMPCS','SKIMPDS','SKIMPES'].every(n=>names.includes(n));
+    hanoi.title=conflict ? conflict+' already exists. Use individual commands for an existing build.' : '';
+  }
   button('load-skimp').disabled = !ready || names.some(n => ['SKIMPS','SKIMPPS','SKIMPAIS'].includes(n));
   button('load-pop2').disabled = !ready || names.some(n => n === 'POP2V11S' || n === 'POPSET11');
   button('load-logo').disabled = !ready || names.some(n => ['OLDLOGOS','OLDNAMES','AI2LOG72','LOGNAM72'].includes(n));
@@ -181,6 +218,8 @@ async function send(command: string) {
   if (phase !== 'edit' || command === '.END' || command === '.CANCEL')
     print(term.prompt + ' ' + (phase === 'password' ? '' : command));
   const revision = term.revision;
+  runningObject=resident475 && phase==='command' && /^(RUN|RR?)(?:\s|\()/i.test(command.trim());
+  if(runningObject) render();
   const task = term.line(command);
   if (term.active) render();
   const timer = term.active ? setInterval(render, 500) : undefined;
@@ -188,6 +227,7 @@ async function send(command: string) {
   try {
     response = await task;
   } finally {
+    runningObject=false;
     clearInterval(timer);
     if (term.revision !== revision) store();
   }
@@ -212,6 +252,10 @@ async function submit(commands: string[]) {
   }
 }
 function beginInterrupt() {
+  if(runningObject && term.system instanceof SharedProgram) {
+    if(term.system.interrupt(term.director.process)) button('interrupt').hidden=true;
+    return;
+  }
   if (!term.canInterrupt || interruptDraft !== undefined) return;
   interruptDraft = line.value;
   line.value = '';
@@ -239,7 +283,7 @@ async function endInterrupt(identifier: string) {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !term.canInterrupt || e.repeat) return;
+  if (e.key !== 'Escape' || (!runningObject && !term.canInterrupt) || e.repeat) return;
   e.preventDefault();
   if (interruptDraft !== undefined) void endInterrupt('');
   else beginInterrupt();
@@ -292,6 +336,7 @@ button('load-mk2').onclick = async () => {
       files[key] = new Uint8Array(await response.arrayBuffer());
     }));
     print(await term.importMk2(files));
+    if(resident475) print('Choose Build and run HANOI or enter the commands individually. AIS918 adapts the 1979 interpreter for IMP 9/18. SKIMPPS is reconstructed.');
     store();
   } catch (e) {
     print('? ' + (e instanceof Error ? e.message : String(e)));
@@ -341,7 +386,8 @@ async function loadEdinburgh(pop: boolean) {
       const response = await fetch('ecmi05/popset11-reconstructed.txt');
       if (!response.ok) throw Error('Missing reconstructed POPSET11');
       print(term.importPop2({ POP2V11S: await read('pop2v11s'), POPSET11: await response.text() }));
-      print('POPSET11 is an experimental reconstruction. Enter IMP POP2V11S,POP2OBJ once, then POP2.');
+      print(resident475 ? 'Enter IMP POP2V11S,POP2OBJ to compile the interpreter.' :
+        'POPSET11 is an experimental reconstruction. Enter IMP POP2V11S,POP2OBJ once, then POP2.');
     } else print(term.importLogo({
       OLDLOGOS: await read('oldlogos'), OLDNAMES: await read('oldnames'),
       AI2LOG72: await read('ai2log72'), LOGNAM72: await read('lognam72'),
@@ -443,6 +489,10 @@ button('demo').onclick = () => {
   const names = directory.map((s) => s.slice(0, 8).trim());
   if (loader475 && term.customInterpreter && names.includes('GREET') && names.includes('TEST')) {
     let n = 1;
+    if(resident475) {
+      void submit(['GUEST1','DEMO','IMP GREET,GOBJ'+n,'IMP TEST,TOBJ'+n,'RR(SAY)','R(TOBJ'+n+')']);
+      return;
+    }
     while (['GOBJ', 'TOBJ', 'LIB'].some(prefix => names.includes(prefix + n))) n++;
     void submit(['GUEST1', 'DEMO', 'IMP GREET,GOBJ' + n, 'IMP TEST,TOBJ' + n,
       'USERLIB(LIB' + n + ')', 'INSERTFILE(GOBJ' + n + ')', 'RR(SAY)', 'R(TOBJ' + n + ')']);

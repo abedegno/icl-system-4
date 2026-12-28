@@ -1,7 +1,7 @@
 import { activityBase } from './core.js?v=02516c7b6982';
-import { mk2Activity } from './skimp-mk2.js?v=3be0a7404723';
-import { initialiseActivity, bootstrapPages } from './imp8.js?v=581ad1b50e50';
-import { impiDirector, impiRuntime } from './impi-runtime.js?v=9d04db4d5de9';
+import { mk2Activity, skimpai918 } from './skimp-mk2.js?v=3be0a7404723';
+import { initialiseActivity, bootstrapPages } from './imp8.js?v=f49262f62e6f';
+import { impiDirector, impiRuntime } from './impi-runtime.js?v=e73a58bb5de2';
 import { skimpActivity, verifySkimpFile } from './skimp.js?v=6e5420eb121c';
 const encoder = new TextEncoder();
 export const mk2Files = {
@@ -18,6 +18,30 @@ export const mk2Files = {
     TESTE: 'mk2/TESTE.in',
     TESTT: 'mk2/TESTT.in',
 };
+// The resident loader can compile each member separately. Keep the
+// original interpreter alongside its mechanically translated 9/18 edition.
+export function residentMk2Sources(sources) {
+    return {
+        SKIMPPS: sources.MK2PS,
+        AIS918: skimpai918(sources.SKIMPAI),
+        HDATA: '3 1 3 0\n',
+        HDVS: `%BEGIN
+%EXTERNALROUTINESPEC DEFINE(%STRING(63) S)
+%EXTERNALROUTINESPEC SKIMPAI(%STRING(63) S)
+DEFINE("STREAM01,HDATA")
+SELECT INPUT(1)
+SKIMPAI("OUT")
+%ENDOFPROGRAM
+`,
+    };
+}
+export const hanoiCommands = [
+    ...Array.from('ABCDE', x => 'IMP SKIMP' + x + 'S,SKIMP' + x + 'O'),
+    'RR(SKIMP,HANOI,OUT)',
+    'IMP AIS918,AIO',
+    'IMP HDVS,HDVO',
+    'RUN HDVO',
+];
 const hashes = {
     SKIMPAS: '2b46183860d818b50b95fba32d9ff3ebb7e5a537b0ca70a8a70e43aac746bbd3',
     SKIMPBS: 'bf6f75ded9b47ed236ff606598fead895ef4a400cb8b06d55cc1098a15175112',

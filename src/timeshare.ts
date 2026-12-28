@@ -23,7 +23,7 @@ export type InteractiveImage = {
   director: Uint8Array;
   trace?: (pc: number) => void;
 };
-type ResidentImage = { space: Uint8Array; services: Uint8Array };
+type ResidentImage = { fullSpace?:boolean; space: Uint8Array; services: Uint8Array };
 export const outcomes = ['finished', 'failed', 'cancelled'] as const;
 type Outcome = (typeof outcomes)[number];
 type Status = 'activity' | 'child' | 'input' | 'ready' | 'held' | 'finished' | 'failed' | 'cancelled';
@@ -72,7 +72,9 @@ export class Process {
   activityOwner?: Process;
   activity?: Process;
   get bias() { return this.activityOwner ? activityBase : 0; }
+  private fullSpace=false;
   get span() {
+    if(this.fullSpace) return this.memory.length;
     return this.resident ? Math.min(activityBase, this.memory.length) : this.memory.length - this.bias;
   }
   get directorFrame() { return this.resident ? consoleFrame : dirFrame; }
@@ -113,6 +115,7 @@ export class Process {
       return;
     }
     if (typeof source === 'object' && 'space' in source) {
+      this.fullSpace=!!source.fullSpace;
       this.memory = source.space;
       if (this.memory.length === loginSize)
         this.terminal = this.memory.subarray(dirVirtual, dirVirtual + pageSize);
@@ -140,6 +143,8 @@ export class Process {
 
 type Frame = { job: Process; page: number; last: number; history: number; dirty: boolean };
 export class TimeShare {
+  interpreterPrefix(bytes:Uint8Array) { return bytes; }
+  get residentCommands() { return false; }
   readonly cpu: StateMachine;
   private readonly view: DataView;
   readonly jobs: Process[] = [];
@@ -691,7 +696,6 @@ export class TimeShare {
       parent.requestStart = parent.instructions;
     }
   }
-  protected mapCompiler?: (job: Process) => () => void;
   protected mapResident?: (job: Process) => () => void;
   private saveTerminal(job: Process) {
     const { cpu } = this;
@@ -752,7 +756,7 @@ export class TimeShare {
     job.slices++;
     this.slices++;
     const prior = job.instructions;
-    const restore = job.resident ? this.mapResident?.(job) : job.guestCompiler ? this.mapCompiler?.(job) : undefined;
+    const restore = job.resident ? this.mapResident?.(job) : undefined;
 
     try {
       // Resident commands can change their stack, loader scratch and

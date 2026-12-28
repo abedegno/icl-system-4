@@ -1,4 +1,4 @@
-import { Trial, compileTrial, sample } from './control-trial.js?v=b19c55094903';
+import { Trial, compileTrial, sample } from './control-trial.js?v=6f1dfd02fec8';
 import { dep } from './control4.js?v=ff80a3ad94ae';
 const el = (id) => document.getElementById(id);
 const kind = el('kind');

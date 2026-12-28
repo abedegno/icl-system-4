@@ -1,0 +1,107 @@
+! MANAGR builds a named public index in its own catalogue before publication.
+! File references are offsets so a reader can connect at any segment.
+%externalroutine putindex
+ %integer i
+ %return %if byteinteger(1310)=0 %or integer(15500)=0
+ byteinteger(1024)=2
+ string(first)=string(1310)
+ restore
+ integer(parm+16)=(32<<16)+3
+ service(169)
+ %if integer(parm)#0 %then fail("Write error") %and %return
+ %cycle i=0,4,4092
+  integer((32<<16)+i)=integer(8519680+i)
+ %repeat
+ restore
+ service(170)
+ integer(change)=1
+%end
+%externalroutine library
+ %externalroutinespec index475(%integer op,%string(8) id)
+ %externalroutinespec putindex
+ %integer k,p,n,i
+ %constinteger lib=8519680
+ %string(8) key
+ k=integer(1028)
+ key=string(first)
+ %return %if k=19
+ %if k=15 %start
+  %return %if key=string(1310)
+  %if integer(15500)#0 %start
+   %if string(1310)="" %then %start
+    %cycle i=0,4,4092
+     integer((131<<16)+4096+i)=integer(lib+i)
+    %repeat
+   %finish
+   %if key="" %then %start
+    %cycle i=0,4,4092
+     integer(lib+i)=integer((131<<16)+4096+i)
+    %repeat
+   %finish %else %start
+    restore
+    integer(parm+12)=16
+    service(162)
+    n=integer(parm)
+    %if n#0 %and n#3 %then fail("Create error") %and %return
+    %if n=3 %then %start
+     restore
+     integer(parm+16)=(32<<16)+2
+     service(169)
+     %if integer(parm)#0 %then fail("Read error") %and %return
+     restore
+     service(170)
+     %if integer((32<<16)+4)#X'4C483735' %then %c
+      fail("Bad") %and %return
+    %finish
+    %cycle i=0,4,4092
+     integer(lib+i)=0
+     integer(lib+i)=integer((32<<16)+i) %if n=3
+    %repeat
+    integer(lib)=4096
+    integer(lib+4)=X'4C483735'
+   %finish
+  %finish
+  string(1310)=key
+  putindex %if key#""
+  send("USERLIB ".key)
+  %return
+ %finish
+ %if string(1310)#"" %and integer(15500)=0 %then %c
+  fail("Private") %and %return
+ %if k=26 %then index475(0,key) %and putindex %and %return
+ %if k=16 %start
+  p=integer(1068)
+  %cycle i=0,1,79
+   %if string(p)=key %and byteinteger(p+15)=79 %start
+    index475(0,key)
+    index475(i+2,key)
+    putindex
+    %return
+   %finish
+   p=p+24
+  %repeat
+  fail("Object not found")
+  %return
+ %finish
+ n=integer(lib+8)
+ p=lib+32
+ %while p<lib+32+16*n %cycle
+  %exit %if string(p)=key
+  p=p+16
+ %repeat
+ %if k=17 %start
+  %if key=string(1310) %then fail("Loop") %and %return
+  %if n=16 %or p<lib+32+16*n %then fail("Append failed") %and %return
+  string(p)=key
+  integer(lib+8)=n+1
+ %finish %else %start
+  %if p>=lib+32+16*n %then fail("No such link") %and %return
+  %while p<lib+16+16*n %cycle
+   string(p)=string(p+16)
+   p=p+16
+  %repeat
+  integer(lib+8)=n-1
+ %finish
+ putindex
+%end
+%endoffile

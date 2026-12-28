@@ -67,6 +67,10 @@ export function editorBlock(at) {
   const store = Buffer.alloc(65536);
   store.write('LATE');
   let next = 8;
+  // The local LATE envelope records whole pages of code and constants.
+  // Pages straddling a GLA boundary must stay private.
+  let globals = next + modules.reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0);
+  const mask=(1<<(globals>>>12))-1;
   const imports = [], writable = [];
   function words(pos, values, target = store) {
     assert.ok(values, 'Missing ECCE service');
@@ -74,11 +78,15 @@ export function editorBlock(at) {
   }
   for (const {sections:[code,data,,shared,local],links} of modules) {
     const pc = lateAt + next;
-    for (const bytes of [code,shared,data,local]) {
+    for (const bytes of [code,shared]) {
       store.set(bytes,next);
       next += bytes.length;
     }
-    const gla = pc + code.length + shared.length;
+    const gla = lateAt + globals;
+    for (const bytes of [data,local]) {
+      store.set(bytes,globals);
+      globals += bytes.length;
+    }
     writable.push([gla,data.length+local.length]);
     const areas = [pc+code.length,gla+data.length,pc,gla];
     for (const {kind,offset,name} of links) {
@@ -93,6 +101,8 @@ export function editorBlock(at) {
       }
     }
   }
+  next=globals;
+  store.writeUInt32BE(mask,4);
   const interactive=interactiveBlock(editor,names,cpu);
   for (const [pos,name] of imports) words(pos,names.get(name));
   const [code,gla,entry] = names.get('TOOLS');

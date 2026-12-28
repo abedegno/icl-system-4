@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=f1e4964b65ac';
+import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=d0dfb6a223a6';
 import { verifySkimp } from './skimp.js?v=6e5420eb121c';
-import { guestEdinburgh } from './logo-guest.js?v=930dffd0700a';
-import { openImpi } from './imp8.js?v=581ad1b50e50';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=a20072c2f69e';
-import { TimeShare, outcomes } from './timeshare.js?v=9bc79c7fa3a3';
+import { guestEdinburgh } from './logo-guest.js?v=3abf28f9e6ca';
+import { openImpi } from './imp8.js?v=f49262f62e6f';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=7988e8b387b7';
+import { TimeShare, outcomes } from './timeshare.js?v=7e15c00bfe3b';
 import { unpack } from './imp-object.js?v=13a143d520dd';
 import { checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
 import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
 import { prepareSource } from './compiler-port.js?v=dfd7b00acbbb';
-import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=c68d92861311';
+import { packSource, unpackSource } from './program-file.js?v=e2ad40c06b6e';
+import { buildSource } from './build-program.js?v=0fb2ac517d76';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -115,6 +115,7 @@ export class Terminal {
     site;
     machine;
     savedFiles;
+    pendingStack;
     privateImage;
     privateError;
     selection;
@@ -210,6 +211,12 @@ export class Terminal {
                 this.selection = names;
             }
         }
+        let stack = 2;
+        if (system?.residentCommands && files.at(-1)?.[0] === '#STACK') {
+            stack = Number(files.pop()[1]);
+            if (!Number.isInteger(stack) || stack < 2 || stack > 8)
+                throw Error('Invalid stack option');
+        }
         if (site) {
             if (system || this.installed || this.systemImage)
                 throw Error('Use a fresh basefile site');
@@ -217,8 +224,18 @@ export class Terminal {
             site.register(this);
             return;
         }
-        this.machine = new Director(system ?? new TimeShare(2048, 48, 64, {}, bootDisc(this.systemImage)), volume === undefined ? factory : [], this.installed, this.systemImage, sints, system ? undefined : [user, ...(this.selection ?? standardNames)]);
+        this.machine = new Director(system ?? new TimeShare(2048, 48, 64, {}, bootDisc(this.systemImage)), system?.residentCommands ? this.options(stack) : volume === undefined ? factory : [], this.installed, this.systemImage, sints, system && !system.residentCommands ? undefined : [user, ...(this.selection ?? standardNames)]);
         this.restoreFiles(files);
+    }
+    options(stack) {
+        return [[15504, btoa(String.fromCharCode(0, 0, 0, stack))]];
+    }
+    nextStack() {
+        if (this.pendingStack !== undefined)
+            return this.pendingStack;
+        const bytes = new Uint8Array(4);
+        this.system.transfer(this.director.process, 15504, bytes);
+        return bytes[3];
     }
     restoreFiles(files) {
         if (!Array.isArray(files) || files.length > 80)
@@ -302,11 +319,13 @@ export class Terminal {
         if (this.phase !== 'command' || this.active)
             throw Error('Wait for the command prompt');
         const names = this.director.files();
+        if (this.system.residentCommands)
+            Object.assign(sources, residentMk2Sources(sources));
         const added = [];
         try {
             for (const [name, source] of Object.entries(sources)) {
                 if (names.includes(name)) {
-                    if (name === 'HANOI' || name.startsWith('TEST'))
+                    if ((!this.system.residentCommands && name === 'HANOI') || name.startsWith('TEST'))
                         continue;
                     throw Error(name + ' already exists');
                 }
@@ -407,8 +426,10 @@ export class Terminal {
         return added.join(', ') + ' saved';
     }
     snapshot(includeBoot = true) {
-        const files = this.site && !this.machine?.process.record
-            ? JSON.parse(this.savedFiles ?? '[]') : this.director.files().map((name) => [name, this.director.read(name, true)]);
+        const files = this.pendingStack !== undefined || this.site && !this.machine?.process.record
+            ? JSON.parse(this.savedFiles ?? '[]') : this.director.files().filter(name => !(this.system.residentCommands && name.startsWith('SS#'))).map((name) => [name, this.director.read(name, true)]);
+        if (includeBoot && this.system.residentCommands)
+            files.push(['#STACK', String(this.nextStack())]);
         if (includeBoot && this.selection)
             files.push(['#SFI', JSON.stringify(this.selection)]);
         if (includeBoot && this.systemImage !== undefined)
@@ -605,6 +626,11 @@ export class Terminal {
                 return 'INVALID NAME';
             if (line !== 'DEMO')
                 return 'INVALID PASSWORD';
+            if (this.pendingStack !== undefined) {
+                this.machine = new Director(this.system, this.options(this.pendingStack), this.installed, undefined, this.sints, [this.user, ...standardNames]);
+                this.restoreFiles(JSON.parse(this.savedFiles));
+                this.pendingStack = undefined;
+            }
             if (this.selection || this.site) {
                 try {
                     this.startBase();
@@ -654,6 +680,17 @@ export class Terminal {
             }
             return this.converse(line + '\n');
         }
+        if (this.system.residentCommands) {
+            if (cmd === 'HELP')
+                return [
+                    'FILES   NEW name   EDIT name   LIST name   E(name)   LOGOFF',
+                    'IMP(source,object[,listing])   RUN(object)   R(object)   RR(entry)',
+                    'RR(entry,parameters)   INSERTFILE(object)   REMOVEFILE(object)   LIST SS#LIST',
+                    'PARM(MAP,NOLIST,NOENTRIES)   OPTION(?)   OPTION(STACK=2) to OPTION(STACK=8)',
+                ].join('\n');
+            if (/^(?:INSTALL|ASSEMBLE|SYSGEN|IMPI|POP2)(?:\s|\(|$)|^[.#]/.test(cmd))
+                throw Error('Use the standard terminal for that command');
+        }
         if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
             return this.language(line);
         // Local terminal extensions. Leave guest command lookup alone.
@@ -694,7 +731,8 @@ export class Terminal {
                 throw Error('No March 1978 SYSGEN recipe');
             d.forgetCommands();
         }
-        const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, waiting, prompt, } = d.interpret(cmd === '.POP2' ? 'POP2' : line);
+        const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, waiting, prompt, } = this.system.residentCommands ? await d.scheduled(line)
+            : d.interpret(cmd === '.POP2' ? 'POP2' : line);
         if (waiting || action === 'E') {
             if (changed)
                 this.revision++;
@@ -726,6 +764,14 @@ export class Terminal {
             this.phase = 'edit';
             return name + ' · enter source, then .END on a line of its own';
         }
+        if (this.system.residentCommands && !request) {
+            if (action === 'IMP') {
+                const object = d.compilerReport();
+                return object.count + ' STATEMENTS COMPILED SUCCESSFULLY\n' + target + ' · ' + object.size + ' object bytes';
+            }
+            if (!action)
+                return message;
+        }
         if (handled && !request)
             return message;
         switch (action) {
@@ -752,6 +798,11 @@ export class Terminal {
                     this.site.disconnect(d);
                     this.runningPrivate = false;
                 }
+                if (this.system.residentCommands) {
+                    this.savedFiles = this.snapshot(false);
+                    this.pendingStack = this.nextStack();
+                    this.system.endTerminal(d.process);
+                }
                 this.phase = 'name';
                 this.login = '';
                 return 'PROCESS STOPPED\n\n' + banner;
@@ -769,6 +820,8 @@ export class Terminal {
                     }),
                 ].join('\n');
         }
+        if (this.system.residentCommands && (request === 240 || request === 241))
+            throw Error('Unexpected child request in the resident subsystem');
         // Only a request accepted by the guest Director can launch a child.
         switch (request) {
             case 240: {

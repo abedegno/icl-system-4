@@ -1,7 +1,7 @@
 import type { Director } from './director.js';
 import type { Process } from './timeshare.js';
 import { activityBase } from './core.js';
-import { mk2Activity } from './skimp-mk2.js';
+import { mk2Activity, skimpai918 } from './skimp-mk2.js';
 import { initialiseActivity, bootstrapPages } from './imp8.js';
 import { impiDirector, impiRuntime } from './impi-runtime.js';
 import { skimpActivity, verifySkimpFile } from './skimp.js';
@@ -22,6 +22,31 @@ export const mk2Files = {
   TESTE: 'mk2/TESTE.in',
   TESTT: 'mk2/TESTT.in',
 };
+// The resident loader can compile each member separately. Keep the
+// original interpreter alongside its mechanically translated 9/18 edition.
+export function residentMk2Sources(sources: Record<string,string>) {
+  return {
+    SKIMPPS: sources.MK2PS,
+    AIS918: skimpai918(sources.SKIMPAI),
+    HDATA: '3 1 3 0\n',
+    HDVS: `%BEGIN
+%EXTERNALROUTINESPEC DEFINE(%STRING(63) S)
+%EXTERNALROUTINESPEC SKIMPAI(%STRING(63) S)
+DEFINE("STREAM01,HDATA")
+SELECT INPUT(1)
+SKIMPAI("OUT")
+%ENDOFPROGRAM
+`,
+  };
+}
+export const hanoiCommands = [
+  ...Array.from('ABCDE', x=>'IMP SKIMP'+x+'S,SKIMP'+x+'O'),
+  'RR(SKIMP,HANOI,OUT)',
+  'IMP AIS918,AIO',
+  'IMP HDVS,HDVO',
+  'RUN HDVO',
+];
+
 type Key = keyof typeof mk2Files;
 const hashes = {
   SKIMPAS: '2b46183860d818b50b95fba32d9ff3ebb7e5a537b0ca70a8a70e43aac746bbd3',

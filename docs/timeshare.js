@@ -1,16 +1,16 @@
-import { windowAt } from './terminal-layout.js?v=3158aba322a6';
+import { windowAt } from './terminal-layout.js?v=8a3e03a8fddb';
 import { instructionNs, meterAt } from './meter.js?v=c16cd409a32f';
 import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=dfd7b00acbbb';
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
-import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=796b1f63c0bb';
+import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=d6edf212425a';
 import { ActiveStore, TemporaryDisc, stackSlot } from './storage.js?v=9d563c640ef7';
 import { flags, StateMachine } from './states.js?v=8729e51c4f35';
 import { coldBoot } from './reloader.js?v=0dcffe531b28';
 import { processDisc } from './process.js?v=900d8adff109';
-import { commandStart, loader } from './linkage.js?v=734ba7da32a3';
+import { commandStart, loader } from './linkage.js?v=fcccf39ae4cb';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
 import { activityBase, loginSize, consoleFrame, segmentTable, pageTables, frameMap, statsOffset, staging, userBase } from './core.js?v=02516c7b6982';
-import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=877b82898e0f';
+import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=db6070dba800';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -60,7 +60,10 @@ export class Process {
     activityOwner;
     activity;
     get bias() { return this.activityOwner ? activityBase : 0; }
+    fullSpace = false;
     get span() {
+        if (this.fullSpace)
+            return this.memory.length;
         return this.resident ? Math.min(activityBase, this.memory.length) : this.memory.length - this.bias;
     }
     get directorFrame() { return this.resident ? consoleFrame : dirFrame; }
@@ -95,6 +98,7 @@ export class Process {
             return;
         }
         if (typeof source === 'object' && 'space' in source) {
+            this.fullSpace = !!source.fullSpace;
             this.memory = source.space;
             if (this.memory.length === loginSize)
                 this.terminal = this.memory.subarray(dirVirtual, dirVirtual + pageSize);
@@ -127,6 +131,8 @@ export class Process {
 }
 export class TimeShare {
     quantum;
+    interpreterPrefix(bytes) { return bytes; }
+    get residentCommands() { return false; }
     cpu;
     view;
     jobs = [];
@@ -688,7 +694,6 @@ export class TimeShare {
             parent.requestStart = parent.instructions;
         }
     }
-    mapCompiler;
     mapResident;
     saveTerminal(job) {
         const { cpu } = this;
@@ -751,7 +756,7 @@ export class TimeShare {
         job.slices++;
         this.slices++;
         const prior = job.instructions;
-        const restore = job.resident ? this.mapResident?.(job) : job.guestCompiler ? this.mapCompiler?.(job) : undefined;
+        const restore = job.resident ? this.mapResident?.(job) : undefined;
         try {
             // Resident commands can change their stack, loader scratch and
             // command storage. File pages and interpreter state remain read-only.

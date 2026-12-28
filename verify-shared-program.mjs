@@ -27,9 +27,25 @@ assert.deepEqual(site.cpu.memory.slice(a.code,a.code+4096),original.slice(0,4096
 for(const row of trial.rows) {
   assert.ok(row.steps>=row.overlap && row.overlap>0);
   assert.equal(row.output,'12');
-  assert.deepEqual(row.services,[169,170]);
+  assert.deepEqual(row.services,[218,169,170,218]);
 }
-assert.ok(trial.rows.some(row=>row.steps>row.overlap));
+// Identical users can finish the loop before either one disconnects.
+// Stagger a second run to exercise execution after the first release.
+let firstSteps=0,both=false,alone=false;
+users[0].process.trace=pc=>{
+  if(pc>=programBase+16 && pc<programBase+264) firstSteps++;
+};
+const early=users[0].scheduled('R(COUNTO)');
+while(firstSteps<20000) assert.ok(site.runSlice());
+users[1].process.trace=pc=>{
+  if(pc<programBase+16 || pc>=programBase+264) return;
+  if(site.readersOf('COUNTO')===2) both=true;
+  if(both && site.readersOf('COUNTO')===1) alone=true;
+};
+const late=users[1].scheduled('R(COUNTO)');
+assert.deepEqual((await Promise.all([early,late])).map(reply=>reply.message),['12','12']);
+assert.ok(both && alone);
+for(const user of users) user.process.trace=undefined;
 assert.deepEqual(log,[0,1,2,1,0]);
 assert.deepEqual(object,original);
 

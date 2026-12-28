@@ -1,7 +1,9 @@
 // PACP, Primary Subsystem Reference Manual §§3.1, 3.3 and 9.3.2.
 // The original compiler's types 11–21 postdate that interface. See EMAS.md
 // for the local additions to the reference nodes and list seven.
-export const packSource = `! One IMP 9/18 compilation unit. Work areas are supplied by Director.
+export const packSource = packing(false);
+export function packing(data) {
+    return `! One IMP 9/18 compilation unit. Work areas are supplied by Director.
 %externalroutine packobj
  %integer b,c,g,l,r,p,t,h,n,i,k,a,j,code,glap,shared,local,limit
  %routine copy(%integer src,dst,len)
@@ -37,11 +39,11 @@ export const packSource = `! One IMP 9/18 compilation unit. Work areas are suppl
  l=p
  %cycle i=1,1,n
   k=integer(j)
-  %unless 11<=k<=13 %or k=16 %or 18<=k<=21 %then %start
+  %unless 11<=k<=${data ? 15 : 13} %or k=16 %or 18<=k<=21 %then %start
    integer(1320)=4
    %return
   %finish
-  l=l+40 %if k=12 %or k=13
+  l=l+40 %if k=12 %or k=13${data ? ' %or k=15' : ''}
   j=j+24
  %repeat
  t=l+32
@@ -65,7 +67,30 @@ export const packSource = `! One IMP 9/18 compilation unit. Work areas are suppl
    %return %if t+32>limit
    entry(string(j+12),a)
   %finish
-  %if k=12 %or k=13 %then %start
+${data ? `  ! PSRM 3-9-0. List 4 is relative to linkage, list 5 to GLAP.
+  ! Retain the 9/18 slot in an extra doubleword on reference nodes.
+  %if k=14 %or k=15 %then %start
+   h=l+4*(k-10)
+   %if k=14 %then %start
+    %return %if t+32>limit
+    integer(t)=integer(h)
+    integer(h)=t-l
+    integer(t+4)=a
+    integer(t+8)=integer(j+4)
+    integer(t+16)=x'80000000'
+    string(t+20)=string(j+12)
+    t=t+32
+   %finish %else %start
+    integer(p)=integer(h)
+    integer(h)=p-g
+    integer(p+8)=integer(j+4)
+    integer(p+16)=x'80000000'
+    string(p+20)=string(j+12)
+    integer(p+32)=a
+    p=p+40
+   %finish
+  %finish
+` : ''}  %if k=12 %or k=13 %then %start
    h=l+4*(k-10)
    integer(p)=integer(h)
    integer(h)=p-g
@@ -89,6 +114,7 @@ export const packSource = `! One IMP 9/18 compilation unit. Work areas are suppl
 %end
 %endoffile
 `;
+}
 function check(ok) {
     if (!ok)
         throw Error('Invalid System 4 program file');
@@ -136,7 +162,9 @@ export function workspace(object) {
 // Director clears the 16 KiB occupancy map and export catalogue at 448.
 // A record consumes at least 16 bytes, so up to 4096 records fit in
 // two workspace segments after expansion to 24-byte LPUT records.
-export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offsets checked before addition.
+export const unpackSource = unpacking(false);
+export function unpacking(data) {
+    return `! Reconstructed reader for PACKOBJ files. All offsets checked before addition.
 %externalroutine unpack
  %integer b,n,g,l,c,d,r,t,seen,used,first,list,base,lo,hi,width
  %integer off,p,i,j,k,x,a,e,main,exports,names
@@ -170,7 +198,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
  %return %unless 0<c<=g-16
  %return %unless 16<=d<=l-g
  %return %if (c!d)&7#0
- %return %if integer(b+l)#7 %or integer(b+l+16)#0 %or integer(b+l+20)#0
+ %return %if integer(b+l)#7${data ? '' : ' %or integer(b+l+16)#0 %or integer(b+l+20)#0'}
  r=integer(1364)
  t=r+40
  names=integer(1360)
@@ -188,13 +216,13 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
    %return %if a&3#0
    record(16,0,a,0)
   %finish
-  %if list<=3 %or list=7 %then %start
+  %if list<=${data ? 5 : 3} %or list=7 %then %start
    base=l
    lo=l+32
    hi=n
    width=32
    width=16 %if list=7
-   %if list=2 %or list=3 %then %start
+   %if list=2 %or list=3${data ? ' %or list=5' : ''} %then %start
     base=g
     lo=g+d
     hi=l
@@ -224,7 +252,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
      %return %if a&3#0
      record(k,integer(p+8),a,0)
     %finish %else %start
-     %return %if integer(p+4)#0 %or integer(p+8)#0
+     %return %if ${data ? 'list<=3 %and (integer(p+4)#0 %or integer(p+8)#0)' : 'integer(p+4)#0 %or integer(p+8)#0'}
      %return %if integer(p+16)#x'80000000'
      e=p+20
      %return %unless 1<=byteinteger(e)<=8
@@ -233,10 +261,16 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
       %return %if list=1 %and x=35 %and string(e)#"S#GO"
       %return %unless 65<=x<=90 %or 48<=x<=57 %or x=35
      %repeat
-     %if list=1 %then %start
+     %if list=1${data ? ' %or list=4' : ''} %then %start
       %return %unless 0<=a<c
       %return %if a&1#0
-      %if string(e)="S#GO" %then %start
+${data ? `      %if list=4 %start
+       %return %if a#0 %or string(e)="S#GO"
+       a=integer(p+4)
+       %return %unless 0<=a<first-g
+       %return %unless 0<integer(p+8)<=first-g-a
+      %finish
+` : ''}      %if string(e)="S#GO" %then %start
        %return %if main#0 %or a#0
        main=1
       %finish %else %start
@@ -246,22 +280,27 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
        %finish
        string(names+9*exports)=string(e)
        exports=exports+1
-       record(11,0,a,e)
+       ${data ? 'record(list+10,integer(p+8),a,e)' : 'record(11,0,a,e)'}
       %finish
      %finish %else %start
       %return %if a#0
       a=integer(p+32)
-      %return %unless 0<=a<=d-16
+${data ? `      %if list=5 %start
+       %return %unless 0<=a<=d-4 %and integer(p+8)>0
+       %return %if a&3#0 %or integer(p+4)#0
+       record(15,integer(p+8),a,e)
+      %finish %else %start
+` : ''}      %return %unless 0<=a<=d-16
       %return %if a&3#0
       record(list+10,integer(p+36),a,e)
-     %finish
+${data ? '      %finish\n' : ''}     %finish
     %finish
     off=integer(p)
    %repeat
   %finish
  %repeat
  %return %if used#n-first-32
- %return %if main+exports=0 %or (main=1 %and exports#0)
+ %return %if main+exports=0${data ? '' : ' %or (main=1 %and exports#0)'}
  section(0,16,c)
  section(8,g,d)
  section(16,16+c,g-16-c)
@@ -271,6 +310,7 @@ export const unpackSource = `! Reconstructed reader for PACKOBJ files. All offse
 %end
 %endoffile
 `;
+}
 // Marshal the flat descriptors returned by UNPACK. No file-relative
 // addresses or linked lists cross this interface.
 export function loaderObject(get, at) {

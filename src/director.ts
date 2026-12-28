@@ -184,7 +184,7 @@ export class Director {
     }
     for (const [at, data] of userBlocks) space.set(unpack(data), at);
     if (interpreter !== undefined) {
-      const bytes = unpack(interpreter);
+      const bytes = system.interpreterPrefix(unpack(interpreter));
       checkInterpreter(bytes);
       const at = pages ? staging + directorySize + volume.bciAt - firstFile : volume.bciAt;
       space.fill(0, at, at + bciCapacity);
@@ -400,12 +400,35 @@ export class Director {
     this.enter(op);
     return this.response();
   }
-  interpret(line: string, execute = true) {
+  private commandLine(line:string) {
     const input = line.trim();
     if (input.length >= 768 || /[^\t -~]/.test(input))
       throw Error('Use up to 767 ASCII characters');
     this.put(loc('LINE'), ascii.encode(input + '\0'));
+    return input;
+  }
+  interpret(line: string, execute = true) {
+    const input=this.commandLine(line);
     this.enter(execute ? 2 : 1);
+    return this.commandReply(input,execute);
+  }
+  // The browser yields between batches of P2 slices. Either terminal may
+  // enqueue input during that wait. P2 selects the next runnable process.
+  async scheduled(line:string) {
+    if(this.awaitingLine) throw Error('Terminal awaiting a line');
+    const input=this.commandLine(line);
+    this.put(loc('OP'),Uint8Array.of(2));
+    const job=this.process;
+    this.system.resumeTerminal(job);
+    while(job.status==='ready') {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      for(let n=0;n<80 && job.status==='ready';n++)
+        if(!this.system.runSlice()) throw Error('Terminal stalled');
+    }
+    if(job.status!=='input') throw Error(job.error || 'Terminal stopped');
+    return this.commandReply(input,true);
+  }
+  private commandReply(input:string,execute:boolean) {
     const reply = new DataView(this.get(loc('RESULT'), 8).buffer);
     const action = words[reply.getUint32(0) - 1];
     const data = this.get(loc('ERROR'), 30);
@@ -703,16 +726,30 @@ export class Director {
   }
   restoreLibrary(name: string, page: Uint8Array) {
     const v = new DataView(page.buffer, page.byteOffset, page.length);
-    if (page.length !== 4096 || v.getUint32(0) !== 4096 || v.getUint32(4) !== 0x4c343735 ||
-        v.getUint32(8) > 126 || v.getUint32(12) > 5) throw Error('Invalid library file');
+    const hashed=page.length===4096 && v.getUint32(4)===0x4c483735;
+    if (page.length !== 4096 || v.getUint32(0) !== 4096 || (hashed ? v.getUint32(8)>16 :
+        v.getUint32(4) !== 0x4c343735 ||
+        v.getUint32(8) > 126 || v.getUint32(12) > 5)) throw Error('Invalid library file');
     const key = (at: number) => {
       if (!page[at] || page[at] > 8) throw Error('Invalid library name');
       simple(text.decode(page.slice(at + 1, at + 1 + page[at])));
     };
-    for (let i=0; i<v.getUint32(12); i++) key(16+i*9);
-    for (let i=0; i<v.getUint32(8); i++) {
-      key(64+i*32);
-      key(76+i*32);
+    if(hashed) {
+      for(let i=0;i<v.getUint32(8);i++) key(32+i*16);
+      for(let p=288;p<4096;p+=16) {
+        if(!page[p] || page[p]===255) continue;
+        key(p);
+        if(page[p+9]===1) continue;
+        const file=v.getUint32(p+12);
+        if(page[p+9]!==2 || file<288 || file>4080 || file%16 ||
+           page[file+9]!==1 || !page[file] || page[file]===255) throw Error('Invalid library cell');
+      }
+    } else {
+      for (let i=0; i<v.getUint32(12); i++) key(16+i*9);
+      for (let i=0; i<v.getUint32(8); i++) {
+        key(64+i*32);
+        key(76+i*32);
+      }
     }
     if (this.call(162, name)) throw Error('Cannot restore library');
     this.connect(name, 3);

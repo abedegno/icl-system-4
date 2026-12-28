@@ -9,16 +9,16 @@ export class SharedFrames {
     writes = 0;
     evictions = 0;
     faults = 0;
-    constructor(cpu, capacity) {
+    constructor(cpu, capacity, firstFrame = 32) {
         this.cpu = cpu;
         if (!Number.isInteger(capacity) || capacity < 4 || capacity > 16)
             throw Error('Choose 4 to 16 shared frames');
         for (let i = 0; i < capacity; i++)
-            this.slots.push({ address: 0x20000 + i * page, block: -1, used: 0, dirty: false });
+            this.slots.push({ address: (firstFrame + i) * page, block: -1, used: 0, dirty: false });
         const touch = cpu.paging.touch;
         cpu.paging.touch = (at, write) => {
             touch(at, write);
-            const slot = this.slots[(at >>> 12) - 32];
+            const slot = this.slots[(at >>> 12) - firstFrame];
             if (slot) {
                 slot.used = ++this.clock;
                 if (write)
@@ -36,6 +36,14 @@ export class SharedFrames {
         else
             this.writes++;
         slot.dirty = false;
+    }
+    // Called only after the last reader of a read-only pack has left.
+    unmount() {
+        if (this.slots.some(slot => slot.dirty))
+            throw Error('Dirty public file');
+        for (const slot of this.slots)
+            slot.block = -1;
+        this.reads = this.writes = this.evictions = this.faults = 0;
     }
     flush() {
         for (const slot of this.slots)

@@ -1,0 +1,91 @@
+! Private runtime for the resident compiler. The system volume holds
+! the compiler PERM page immediately after its low-page template.
+%routine call918
+ %constinteger perm=1835008,gla=8650752,stack=9445376,listing=11534336
+ %integer i,p,q,n,j,a,gate,old,lim,r,previous
+ %constinteger com36=8588432
+ %routine move(%integer src,dest,length)
+  %return %if length<=0
+  integer(1480)=src
+  integer(1484)=dest
+  integer(1488)=length
+  integer(1492)=0
+  *BAL_15,848
+ %end
+ move(integer(1200),perm,4096)
+ integer(perm+940)=integer(1750940)
+ integer(perm+3048)=integer(1750940)
+ %cycle i=0,1,3
+  integer(perm+3020+4*i)=(152+4*i)<<16
+ %repeat
+ integer(perm+3116)=168<<16
+ integer(perm+3104)=172<<16
+ integer(perm+3108)=(172<<16)+98304
+ ! Save the calling IMP frame. P6 restores it in the same process.
+ gate=perm+2560
+ ! ENTRY VECTORS
+ move(integer(1188),perm+4096,2500)
+ integer(perm+2792)=perm+4096+1824
+ integer(perm+2796)=perm+4096+16
+ integer(perm+2800)=perm+4096+2224
+ move(3100,perm+2816,64)
+ move(integer(1188)+3100,3100,64)
+ integer(gate+144)=(44<<16)+16
+ integer(gate+148)=stack
+ ! P20 tests the trap table pointer in the outer stack frame.
+ integer(stack+8)=0
+ integer(gate+152)=perm
+ integer(gate+156)=gla
+ old=integer(3400)
+ lim=integer(3404)
+ integer(3400)=listing
+ integer(3404)=listing+65532
+ previous=integer(com36)
+ integer(com36)=stack
+ *L_2,gate
+ *BALR_15,2
+ integer(com36)=previous
+ move(perm+2816,3100,64)
+ n=integer(3400)-listing
+ integer(3400)=old
+ integer(3404)=lim
+ r=integer(1364)-16
+ integer(708)=2
+ integer(r)=0
+ integer(r+12)=0
+ %if integer((131<<16)+3168)#0 %or byteinteger(perm+3000)#2 %start
+  j=n
+  j=180 %if j>180
+  integer(r)=j
+  move(listing+n-j,r+16,j)
+  p=r+16+j
+ %finish %else %start
+  integer(r+4)=integer((131<<16)+3260)
+  integer(r+8)=integer(perm+3092)
+  move(perm+3072,r+16,20)
+  integer(r+40)=0
+  integer(r+44)=0
+  integer(r+40)=1 %if string(perm+3096)="S#GO"
+  p=r+48
+  %cycle i=0,4,16
+   a=integer(perm+3020+i)
+   a=integer(perm+3116) %if i=16
+   q=integer(perm+3072+i)
+   ->bad %unless 0<=q<=r+131120-p
+   move(a,p,q)
+   p=p+q
+  %repeat
+  j=integer(perm+3104)-(172<<16)
+  ->bad %unless 0<j<=98304 %and j//24*24=j
+  integer(r+36)=j//24
+  move(172<<16,p,j)
+  p=p+j
+  integer(708)=1
+ %finish
+ %if byteinteger(1664)#0 %start
+  integer(r+12)=n
+  move(listing,p,n)
+ %finish
+ %return
+bad: integer(r)=2
+%end

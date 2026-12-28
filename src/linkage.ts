@@ -116,7 +116,7 @@ const childLayout = {
 // Put each resident command and its dependencies in a contiguous region.
 // Leave the terminal's own IMP image, MINPERM and connected files in place.
 export const commandStart = 0x40000;
-export function residentImage(main: LinkedObject, entry: number, ceiling = base) {
+export function residentImage(main: LinkedObject, entry: number, ceiling = base, publicText?: {at:number, bytes:Uint8Array, globals:number}) {
   const modules = [main, ...(main.libraries ?? [])];
   const links = modules.reduce((n, m) => n + m.links.length, 0);
   const records = entry + ((loader.bytes.length + 7) & ~7);
@@ -126,15 +126,16 @@ export function residentImage(main: LinkedObject, entry: number, ceiling = base)
     modules.reduce((n, m) => n + m.sections[a].length + m.sections[b].length, 0);
   const body = size(0, 3),
     data = size(1, 4);
-  const code = (staging + body + data + 7) & ~7;
-  const globals = code + body,
+  const end = (staging + (publicText ? 0 : body) + data + 7) & ~7;
+  const code = publicText?.at ?? end;
+  const globals = publicText?.globals ?? code + body,
     limit = globals + data;
-  if (limit > ceiling) return undefined;
-  const memory = new Uint8Array(limit);
-  stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit });
+  if (publicText ? end>ceiling || data>65536-8192 : limit>ceiling) return undefined;
+  const memory = new Uint8Array(publicText ? end : limit);
+  stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit }, publicText);
   return memory.slice(entry);
 }
-export function stageProgram(memory: Uint8Array, main: LinkedObject, layout = childLayout) {
+export function stageProgram(memory: Uint8Array, main: LinkedObject, layout = childLayout, publicText?: {at:number, bytes:Uint8Array}) {
   const { entry, records, symbols, staging, code, globals, limit } = layout;
   const v = new DataView(memory.buffer);
   let record = records,
@@ -169,7 +170,7 @@ export function stageProgram(memory: Uint8Array, main: LinkedObject, layout = ch
   }
   function copy(bytes: Uint8Array, to: number) {
     if (!bytes.length) return;
-    check(source + bytes.length <= code);
+    check(source + bytes.length <= (publicText ? memory.length : code));
     memory.set(bytes, source);
     emit(1, to, source, bytes.length);
     source += bytes.length;
@@ -203,11 +204,17 @@ export function stageProgram(memory: Uint8Array, main: LinkedObject, layout = ch
     const [body, data, , shared, local] = object.sections;
     check(
       body.length > 0 &&
-        pc + body.length + shared.length <= globals &&
+        pc + body.length + shared.length <= (publicText ? code + publicText.bytes.length : globals) &&
         gp + data.length + local.length <= limit,
     );
-    copy(body, pc);
-    copy(shared, pc + body.length);
+    // A read-shared BASEFILE has no per-login code copy records.
+    if (publicText) {
+      publicText.bytes.set(body, pc-code);
+      publicText.bytes.set(shared, pc-code+body.length);
+    } else {
+      copy(body, pc);
+      copy(shared, pc + body.length);
+    }
     copy(data, gp);
     copy(local, gp + data.length);
     const areas = [pc + body.length, gp + data.length, pc, gp];

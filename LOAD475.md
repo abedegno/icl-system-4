@@ -32,35 +32,135 @@ file. The seed is the project’s recovered IMP 9/18 build. The public
 name `MANAGR.#IMP918` is local. Each login issues an IMP command and
 the [guest command body](src/shared-compiler.imp) connects the same file
 through Director 169 in mode 6. UNPACK reads its descriptors and PREPCODE
-relocates a private copy of the GLAP. The second P2 image transfer now
-supplies just four bytes, the launch address for R10. The child fetches
-code from the same file pages through its own page table. The terminal
-waits for the compiler report, disconnects through Director 170 and
-saves its own object. RUN uses the ordinary guest BUILD path.
+relocates a private copy of the GLAP. The [guest call sequence](src/call918.imp)
+and [Usercode entry](src/call918.uc) save the caller’s registers and
+enter IMP at its connected address in segment 44. The login keeps
+its Director and the shared BASEFILE connected throughout. On return the login disconnects the
+compiler through Director 170 and saves the object. RUN uses the guest
+loader and a private copy of the local object in that same process.
 
-| Login | Command | Entry frame | Private GLA frame | Object bytes | RUN output |
-| --- | --- | --- | --- | --- | --- |
-| GUEST1 | `IMP SUM,SUMO` | 020000 | 015000 | 200 | 55 |
-| GUEST2 | `IMP LETTERS,LETTERSO` | 020000 | 01D000 | 208 | ABCDEF |
+| Login | PID | Command | Entry frame | Private GLA frame | Object bytes | RUN output |
+| --- | --- | --- | --- | --- | --- | --- |
+| GUEST1 | 2 | `IMP SUM,SUMO` | 020000 | 01D000 | 200 | 55 |
+| GUEST2 | 3 | `IMP LETTERS,LETTERSO` | 020000 | 014000 | 208 | ABCDEF |
 
-The [console driver](src/shared-run.ts) admits both jobs before the
-first compiler instruction. On one emulated processor, the jobs took
-125 alternating turns in compiler code while both connections were
-open. The 16-frame pool needed 67 page reads and no writes. These
-counts include repeated reads after replacement. Frame addresses are
-hexadecimal and depend on scheduling. The verifier checks that the
-private child images contain no compiler code at the mapped address.
-A second trial gives one user an undeclared name. IMP reports fault 16
-and the other user still receives LETTERSO.
+The [console driver](src/shared-run.ts) queues both commands before
+the first compiler instruction. On one emulated CPU the logins took
+125 alternating turns in compiler code. The shared file needed 72
+page reads and no writes with a 16-frame pool. Frame addresses are
+hexadecimal and depend on scheduling. The [test](verify-shared-compiler.mjs)
+checks the original process records and job count through IMP and RUN.
+It also gives one user an undeclared name. That login gets fault 16
+in SS#LIST while the other can still run LETTERSO.
 
-The parent maps the file at segment 44 and its compiler job at 28.
-The two logins, child jobs, transfer plan, scratch addresses and
-16-frame pool are emulator choices. The original mechanism for entering
-IMP from the subsystem remains unverified. The host submits jobs and
-mounts the manager’s file. The compiler uses its existing private
-paged workspace. The trial accepts a single source up to five segments
-and does not reproduce automatic library updates or default SS#LIST
-handling described on [pp. 50–51][stack].
+The [guide, pp. 50–51][stack] describes listings and library updates.
+The trial defaults to SS#LIST and accepts a named third argument.
+Recompilation removes the previous entry points before calling IMP.
+Successful compilation inserts the new entries unless PARM(NOENTRIES)
+is set. REMOVEFILE and INSERTFILE also work explicitly. The
+[PARM subset](src/shared-parm.imp) covers NOENTRIES, NOLIST and MAP.
+Bare PARM resets the selection. A source can occupy up to five segments.
+
+The host mounts the public file and supplies terminal input. The
+register hand-off, private PERM workspace, output buffers and segment
+numbers are reconstruction choices. The Edinburgh entry sequence
+remains unknown. MANAGR also uses the in-process compiler to prepare the public
+objects. A short bootstrap process provides the compiler file. The
+standard terminal and the older private loader retain their child jobs.
+
+## Two live terminals and a shared BASEFILE
+
+Choose **Start terminals** on the same page, then **Compile both**.
+Enter `RUN OBJ` at each console. The same file name gives different
+results because the catalogues are private. Use `E(SUM)` and
+`E(LETTERS)` to enter ECCE. Type `%C` at each prompt to save.
+The consoles accept independent commands. The browser passes input to
+each process and yields between batches of Supervisor slices. P2 selects
+the runnable process. Reloading the page discards both catalogues.
+
+The [build](make-load475.mjs) separates the interpreter’s code and
+constants from its linkage records and writable data. The bootstrap
+uses the space formerly occupied by WAITIMP to connect MANAGR.BASEFILE
+through Director 169 in mode 6. P1 executes the shared instructions in
+segment 230. Its loader still relocates private data for every login.
+The emulator supplies a separate 16-frame bank for the public basefile.
+In the [console test](verify-resident475.mjs) both users entered the
+interpreter through physical frame `040000`. Logging off released one
+connection while the other remained open.
+
+The [1976 guide, p. 58][limits] describes standard commands in an
+always-loaded basefile. The later [2900 listing][total], lines 1829–1849,
+keeps BASEFILE and T#BGLA connected. The 2900 *Program Loader Manual*,
+Technical Aspects, lines 96–140, describes Director entering the
+subsystem and a separate user stack, with a 252 KiB hardware limit.
+That limit belongs to the later machine. I found no corresponding
+4/75 startup listing. The packaging, address, frame pool and bootstrap
+are local. The [1976 listing][flist] gives the 4/75 spelling SS#BGLA.
+The Director creates it before the first command. Both processes enter
+the same interpreter with register 13 addressing their own globals in
+SS#BGLA. See the [COMREG table and Jobber comparison](COMREG475.md).
+
+The [editor build](make-ecce.mjs) puts code and constants together and
+records which complete pages the two readers can share. The last
+partial page, all writable globals, and the editor port stay private.
+The test observes both ECCE sessions executing through the same page
+table frame, saves different files with `%C` and checks both logins
+still have their original process records. This grouping of editor
+modules in a common frame pool is local.
+
+### Command recovery
+
+R and RR register a single return environment with Director 218.
+On a processor exception the reconstructed P3 gate passes the weight
+and saved state to the Director. The guest writes 104 bytes of state
+outside the COMREG table in SS#BGLA. The command return restores the
+caller and unloads the program. The terminal's **Interrupt** button
+requests an operator interrupt during execution. The guest checks it
+on a clock return. The JavaScript event handler sets the request byte.
+
+The [two-login test](verify-resident475.mjs) exercises integer division
+by zero, access past SS#LIB and operator interruption. It checks
+weights 104, 92 and 128 respectively, a clean second login and a
+successful subsequent RUN. A separate RR test exercises MINPERM
+return on `%STOP`. This reconstruction covers one command boundary.
+Nested SIGNAL handlers, full diagnostics and recovery inside the
+compiler are still open.
+
+### Archived applications
+
+Run `node verify-applications475.mjs` after the build. One user compiles
+the five original SKIMP Mk II modules. The other compiles POP2V11S
+(2,210 statements, 27,680 object bytes) and the March 1978 IMPI
+utilities (64 statements, 1,040 bytes). The test checks the process
+records and job count. The [single terminal](docs/terminal.html?loader=475)
+also has source buttons for SKIMP Mk II and POP-2.
+
+SKIMP needs external data. The [1970 diagrams][data] locate list 4
+definitions relative to the linkage area and list 5 references relative
+to the GLAP. The resident [PACKOBJ and UNPACK](src/program-file.ts)
+use those bases, the address and length fields and the format flag.
+The extra doubleword carrying the IMP 9/18 reference slot is a local
+extension. The loader adds the address to the existing slot value so
+array lower bounds survive. Two separately compiled test pairs import
+VALUE and print 41 and 42 in their respective logins.
+
+The [resident HANOI run](SKIMP.md#hanoi-in-a-resident-emas-a-login)
+uses the guest DEFINE, SELECT INPUT and OUTPUT, SET MARGINS and CLOSE
+STREAM routines. RR now passes a counted argument after the entry name.
+`RR(SKIMP,HANOI,OUT)` compiles HANOI to a catalogue file. The guest
+compiles an IMP 9/18 adaptation of the 1979 interpreter and the driver,
+then runs them against that listing. The interpreter reports 395
+instructions and prints all seven moves. With an empty argument,
+`RR(SKIMP)` still reaches the original parameter check.
+
+The original IMPI interpreter
+and POP-2 runtime remain on the standard terminal. Their existing
+activity loader uses the high half of the login, overlapping the new
+private subsystem files. Copying an activity there would overwrite
+the command environment.
+
+[flist]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=39
+[data]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=32
 
 ## Libraries, private data and release
 
@@ -84,29 +184,56 @@ connection survives. Director 170 returns the original segment and
 extent. Termination also releases outstanding claims and reader slots.
 Unreferenced clean pages remain available for reuse or replacement.
 
-The [guide, pp. 49–50][sharing] names the private files SS#GLA and
-SS#STK. The shared R experiment backs its GLA with a private file per
-login, starting with one segment and adding a second on demand.
-The file is internal to the emulator and disappears at logout. The
-stack still uses ordinary process storage. [Page 58][limits] describes
-growth to twelve segments. The trial has space for two. It retains
-UNPACK’s descriptors privately because the next file reuses the
-unpacking workspace. Each file keeps its own relocated GLA and the
-original public file remains unchanged.
+The [guide, pp. 49–50][sharing] names SS#GLA and SS#STK. In the
+[trial Director](src/shared-program.ts) each login has private catalogue
+entries for those files, SS#BGLA and SS#LIB. Services 162, 165, 169, 170 and 172
+create, enlarge, connect, disconnect and inspect them. The two GLAs and stack use mode 3. The index reports mode 2. They expire at logout.
 
-[Pages 55–58][libraries] describe a 4,096-byte hashed index with 238
-cells, up to 16 appended indexes and a 16-level search limit. No
-matching 4/75 hash routine was identified. The trial reads the existing
-local one-page linear index with 126 entry/file pairs and five append
-slots. Its public windows allow four index segments and four object
-segments. The two readers select among mounted manager indexes.
-Only the manager builds them. The compiler and library demonstrations
-use separate mounts. The [1971 Director manual, pp. 67–68][connect]
+SS#GLA starts at segment 132 and grows from one segment to the
+[twelve-segment limit][limits]. SS#STK starts at 144. The command
+interpreter uses the bottom of the stack and IMP enters 8 KiB above
+it. The [guide, pp. 124–125][options] specifies two
+segments by default and a range of two to eight. `OPTION(STACK=4)`
+records the next login’s size. `OPTION(?)` shows the active size.
+Log off and back in to apply the change. The browser retains the option
+alongside the catalogue. Session files beginning SS# expire at logout.
+
+The test requests an array of 40,000 integers. The reconstructed
+MINPERM [P13 check](docs/permrts.txt#L64) rejects it with two segments
+and the same object runs with four. The local error return uses P6.
+It covers array allocation failures. Recovery from a smashed stack remains untested.
+
+[Pages 55–58][libraries] describe a 4,096-byte index with 238 cells,
+16 appended indexes and a 16-level search limit. The
+[SS#LIB implementation](src/shared-index.imp) uses 16-byte cells for
+files and entries. The layout is local. I could find no 4/75 hash
+listing. The algorithm and linear probe come from the later 2900
+[TOTAL0115S][total], lines 7484–7490 and 7713–7756, adapted to 238 cells.
+
+An earlier example survives in the 2900 Jobber source
+[ECOMP38S](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/ecomp38s.imp),
+marked 28 February 1978. Lines 370–410 use the same padding string,
+three-word calculation and wraparound probe when searching SSBASEDIR.
+The number of cells comes from the directory. Lines 289–297 put the
+address of SS#GLA in COMREG(38) and the first free byte in COMREG(44).
+The 256 KiB allocation and ICL9 entries belong to the 2900. These
+details support the comparison without establishing the 4/75 layout.
+
+The [library commands](src/shared-library.imp) have 16 append slots.
+The compiler sessions can create named indexes with USERLIB. The
+guest stores offsets within the page so an index can move between
+virtual addresses. Appended indexes are searched depth first. The
+public trial uses this format for BASELIB, MATH and OTHER. It still
+has windows for four public indexes and four object segments.
+Cross-account two-cell names and the original overflow diagnostic
+are missing. The BCI’s built-in command table is separate. The compiler and
+library demonstrations use separate mounts. The [1971 Director manual, pp. 67–68][connect]
 supplies the mode, duplicate connection, segment conflict and
 disconnect conventions. The directory bytes and placement windows
 are reconstructed. The later [editor’s FDP call](docs/neweds.txt#L871)
 uses operation 7 for read-shared input at a different interface.
 
+[options]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128
 [sharing]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=53
 [stack]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=54
 [libraries]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=59
@@ -151,13 +278,14 @@ frames are sampled together from the Supervisor frame records.
 
 | Login | Virtual code entry | Physical code page | Physical GLA page | Output |
 | --- | --- | --- | --- | --- |
-| GUEST1 | 2C0010 | 020000 | 00A000 | 12 |
-| GUEST2 | 2C0010 | 020000 | 01C000 | 12 |
+| GUEST1 | 2C0010 | 020000 | 00F000 | 12 |
+| GUEST2 | 2C0010 | 020000 | 009000 | 12 |
 
 The reader count went from 0 to 1 to 2 to 1 to 0. The 248-byte file
 needed one page read and no writeback. Both jobs executed while two
-connections were open. One continued executing after the other
-disconnected. The [verifier](verify-shared-program.mjs) checks the
+connections were open. In a second run the first user executed 20,000
+instructions in COUNTO before the second issued R. The second user
+continued executing after the first disconnected. The [verifier](verify-shared-program.mjs) checks the
 frame addresses and file bytes, rejects duplicate and wrong-mode
 requests and tries a real guest store to the executable. The emulator
 rejects that store and releases the failed reader. This guard is a
@@ -180,17 +308,23 @@ log in as GUEST1 with password DEMO and enter
 ```text
 IMP GREET,GOBJ1
 IMP TEST,TOBJ1
-USERLIB(LIB1)
-INSERTFILE(GOBJ1)
 RR(SAY)
 R(TOBJ1)
 ```
 
 RR prints `HELLO`. R prints `BEFORE HELLOHELLO`. TEST declares SAY as
 dynamic. Its first call connects GOBJ1 and patches the reference. The
-second call uses the new address directly. The browser stores this
-catalogue and private command interpreter separately. The ordinary
-RUN command still starts a child job.
+second call uses the new address directly. IMP registers SAY in SS#LIB automatically.
+The browser saves this catalogue separately. Choose a named USERLIB
+before compilation to keep its entries across sessions.
+
+### Earlier private loader
+
+The [previous terminal](https://abedegno.github.io/icl-system-4/terminal.html?loader=private)
+keeps the original browser storage key and the private BCI. Its IMP and
+RUN commands use child jobs. To reproduce the older example enter
+`USERLIB(LIB1)` and `INSERTFILE(GOBJ1)` before RR and R.
+The following notes describe that version.
 
 ### What runs in the guest
 
@@ -223,7 +357,7 @@ an empty string. Full stream selection, input and monitor recovery are
 missing. A missing static procedure produces a warning. Calling a
 missing procedure returns an error to the command interpreter. The
 adapter reports only the first warning and replaces buffered output
-on failure. Object files produced by this terminal's PACKOBJ cannot
+on failure. Object files produced by the earlier private loader's PACKOBJ cannot
 represent external data definitions or references. The offline test
 covers those using the raw compiler records.
 

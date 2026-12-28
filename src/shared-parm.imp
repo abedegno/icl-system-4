@@ -1,0 +1,24 @@
+! PARM replaces the previous selection for this login.
+%if k=25 %start
+ c=0
+ n=0
+ %while p<last %cycle
+  token
+  %if word="NOENTRIES" %then n=1 %else %start
+   %if word="NOLIST" %then c=c!2 %else %start
+    %if word="MAP" %then c=c!32768 %else ->syntax
+   %finish
+  %finish
+  spaces
+  %exit %if p=last
+  ->syntax %unless byteinteger(p)=44
+  p=p+1
+  spaces
+  ->syntax %if p=last
+ %repeat
+ %if byteinteger(1024)=2 %start
+  integer(15488)=n
+  integer(15492)=c
+ %finish
+ ->done
+%finish

@@ -7,8 +7,8 @@
     content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'" />
   <title>System 4/75 · Read-shared programs</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <link rel="stylesheet" href="multi.css?v=9822c9e07e67" />
-  <script type="module" src="shared-panel.js?v=a4cb95b9a503"></script>
+  <link rel="stylesheet" href="multi.css?v=88b9a4105621" />
+  <script type="module" src="shared-panel.js?v=e694a51f3863"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS-A / LOADER</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/LOAD475.md">Notes ↗</a>
@@ -35,13 +35,30 @@
         <pre id="results" aria-label="Measured frame addresses and output">Waiting for compilation.</pre>
       </section>
     </div>
+    <h2>Two live terminals</h2>
+    <p>Start a separate machine with SUM in GUEST1’s catalogue and LETTERS in GUEST2’s.
+      Try <code>E(SUM)</code> or <code>E(LETTERS)</code> to edit. Enter <code>%C</code> to save.
+      Compile both sources together or enter your own commands. These catalogues last until you reload the page.</p>
+    <div class="rack tools">
+      <button id="start-users">Start terminals</button>
+      <button id="both" disabled>Compile both</button>
+      <span id="live" role="status"></span>
+    </div>
+    <div class="grid" id="consoles"></div>
+    <template id="console">
+      <section class="deck">
+        <div class="rack"><strong></strong><span></span></div>
+        <pre role="log"></pre>
+        <form><label></label><input autocomplete="off" spellcheck="false" /><button>Enter</button><button type="button" class="opkey" disabled>Interrupt</button></form>
+      </section>
+    </template>
     <h2>Reading the result</h2>
     <p>Compare the physical page addresses in hexadecimal. Both processes should fetch instructions from
       the same code frame. Their general linkage areas (GLAs) hold private data in different frames.
       Each process releases its connection when it finishes.</p>
     <p>For comparison, share the counter program. MANAGR compiles COUNT once and both users
       issue R(COUNTO). Each should print <strong>12</strong> from its own initialised variable.</p>
-    <p>The compiler runs as a child job of each terminal in this reconstruction.
+    <p>IMP and RUN execute in each user’s original login process. The two users share compiler code and have separate linkage areas and stacks.
       Each demonstration starts a fresh machine and leaves saved terminals alone.</p>
   </main>
 </html>

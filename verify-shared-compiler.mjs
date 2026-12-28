@@ -1,12 +1,14 @@
 import {SharedProgram,programBase,compilerBase} from './docs/shared-program.js';
-import {Terminal} from './docs/terminal.js';
+import {residentTerminal} from './docs/shared-run.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {runReaders,compilerMachine,compilePair,examples,logins} from './docs/shared-run.js';
 const {bci}=JSON.parse(readFileSync('docs/shared475.json'));
 const site=new SharedProgram(8);
-const m=new Terminal(undefined,false,site,'MANAGR');
+const m=residentTerminal(site,bci,'MANAGR');
+const managerJobs=site.jobs.length;
 for(const c of ['MANAGR','DEMO'])await m.line(c);
+await m.line("PARM(NOENTRIES)");
 const sources={
  COUNT:`%BEGIN
 %DYNAMICROUTINESPEC STEP
@@ -40,7 +42,8 @@ for(const [key,src] of Object.entries(sources)){
  assert.match(await m.line('IMP '+key+','+key+'O'),/COMPILED SUCCESSFULLY/);
 }
 for(const c of ['USERLIB(MATH)','INSERTFILE(ADDO)','USERLIB(BASELIB)','INSERTFILE(STEPO)','APPENDLIB(MATH)','USERLIB(OTHER)','INSERTFILE(ALTO)'])console.log(c,await m.line(c));
-site.mount('COUNTO','STEPO','ADDO','ALTO','BASELIB','MATH','OTHER');
+assert.equal(site.jobs.length,managerJobs);
+site.publish(m.director.process,'COUNTO','STEPO','ADDO','ALTO','BASELIB','MATH','OTHER');
 const users=logins(site,bci);
 const before=site.store.segments.map(s=>s.slice());
 const peaks=new Map();
@@ -83,6 +86,9 @@ function connect(d,service,name,seg) {
   return [reply.getUint32(12),reply.getUint32(16)];
 }
 users[0].interpret('USERLIB');
+users[0].interpret('APPENDLIB(OTHER)');
+assert.equal(users[0].interpret('R(COUNTO)').message,'START XX');
+users[0].interpret('REMOVELIB(OTHER)');
 assert.equal(connect(users[0],169,'MANAGR.ALTO',44)[0],0);
 assert.equal(connect(users[0],169,'MANAGR.COUNTO',44)[0],6);
 const relocated=await runReaders({site,users,listing:''});
@@ -94,18 +100,27 @@ assert.equal(site.readers,0);
 
 const machine=compilerMachine(bci);
 const original=machine.site.store.segments.map(s=>s.slice());
+const initial=machine.users.map(d=>[d.process.id,d.process.record]);
+const admissionCount=machine.site.jobs.length;
 let checked=false;
 const result=await compilePair(machine,examples,async n=>{
   if(n!==2 || checked) return;
-  const jobs=machine.site.jobs.filter(j=>j.guestCompiler);
+  const jobs=machine.site.jobs.filter(j=>j.record);
   assert.equal(jobs.length,2);
   for(const job of jobs) {
     assert.ok(job.memory.subarray(compilerBase,compilerBase+131072).every(x=>!x));
-    assert.equal(new DataView(job.memory.buffer).getUint32(12816),compilerBase+16);
+    assert.ok(job.resident && !job.parent && !job.activity && !job.guestCompiler);
   }
   checked=true;
 });
 assert.ok(checked);
+assert.equal(machine.site.jobs.length,admissionCount);
+assert.deepEqual(machine.users.map(d=>[d.process.id,d.process.record]),initial);
+assert.deepEqual(result.rows.map(r=>r.id),initial.map(([id])=>id));
+for(const row of result.rows) {
+  assert.equal(row.globals,132*65536);
+  assert.ok(row.stack>=144*65536 && row.stack<146*65536);
+}
 console.log('Concurrent IMP 9/18',result);
 const [one,two]=result.rows;
 assert.ok(one.code && one.code===two.code);
@@ -116,7 +131,12 @@ assert.equal(result.remaining,0);
 assert.equal(result.writes,0);
 assert.equal(one.output.trim(),'55');
 assert.equal(two.output,'ABCDEF');
-assert.deepEqual(machine.users.map(d=>d.files()),[['SUM','SUMO'],['LETTERS','LETTERSO']]);
+const ordinary=d=>d.files().filter(name=>!name.startsWith('SS#'));
+for(const d of machine.users) {
+  assert.deepEqual(d.files().filter(name=>name.startsWith('SS#')),['SS#BGLA','SS#GLA','SS#LIB','SS#LIST','SS#STK']);
+  assert.match(d.interpret('LIST SS#LIST').message,/COMPILER RELEASE 9 VERSION 18/);
+}
+assert.deepEqual(machine.users.map(ordinary),[['SUM','SUMO'],['LETTERS','LETTERSO']]);
 assert.deepEqual(machine.site.store.segments,original);
 
 const errors=compilerMachine(bci);
@@ -124,6 +144,63 @@ await assert.rejects(compilePair(errors,[
   {name:'BAD',source:'%BEGIN\nBADTOKEN\n%ENDOFPROGRAM'},examples[1]
 ]),/FAULT 16.*BADTOKEN/);
 assert.equal(errors.site.readers,0);
-assert.deepEqual(errors.users.map(d=>d.files()),[['BAD'],['LETTERS','LETTERSO']]);
+assert.deepEqual(errors.users.map(ordinary),[['BAD'],['LETTERS','LETTERSO']]);
 assert.equal(errors.site.store.writes,0);
+assert.match(errors.users[0].interpret('LIST SS#LIST').message,/FAULT 16.*BADTOKEN/);
+assert.doesNotMatch(errors.users[1].interpret('LIST SS#LIST').message,/FAULT 16/);
+assert.equal(errors.users[1].interpret('RUN(LETTERSO)').message,'ABCDEF');
 console.log('A rejected compilation left the second object intact.');
+
+const [first,second]=machine.users;
+function fileRequest(d,op,key,pages=0){
+  const data=new Uint8Array(32);
+  const v=new DataView(data.buffer);
+  v.setUint16(0,op);
+  data[12]=key.length;
+  data.set(new TextEncoder().encode(key),13);
+  v.setUint32(24,pages);
+  const reply=d.exchangeBlock(data);
+  return [12,16,20,24].map(i=>reply.getUint32(i));
+}
+assert.deepEqual(fileRequest(first,172,'SS#BGLA'),[0,131,16,3]);
+assert.deepEqual(fileRequest(first,172,'SS#LIB'),[0,130,1,2]);
+assert.deepEqual(fileRequest(first,172,'SS#GLA'),[0,132,16,3]);
+assert.deepEqual(fileRequest(first,172,'SS#STK'),[0,144,32,3]);
+assert.equal(fileRequest(first,165,'SS#GLA',1)[0],1);
+assert.deepEqual(fileRequest(first,165,'SS#GLA',176).slice(0,2),[0,192]);
+assert.equal(fileRequest(first,165,'SS#GLA',16)[0],7);
+assert.deepEqual(fileRequest(first,172,'SS#GLA'),[0,132,192,3]);
+assert.deepEqual(fileRequest(second,172,'SS#GLA'),[0,132,16,3]);
+assert.equal(fileRequest(first,165,'SS#STK',96)[0],0);
+assert.equal(fileRequest(first,165,'SS#STK',16)[0],7);
+assert.deepEqual(fileRequest(second,172,'SS#STK'),[0,144,32,3]);
+
+// Reuse one login across successive compilations. In particular the
+// P20 table address from a prior invocation must not survive on entry.
+first.saveSource('SUB',"%EXTERNALROUTINE SAY\n%PRINTTEXT 'HI'\n%END\n%ENDOFFILE\n");
+first.saveSource('TEST','%BEGIN\n%EXTERNALROUTINESPEC SAY\nSAY\n%ENDOFPROGRAM\n');
+first.saveSource('FAULT','%BEGIN\nBADTOKEN\n%ENDOFPROGRAM\n');
+const command=line=>first.interpret(line).message;
+command('IMP(SUB,SUBO)');
+command('IMP(TEST,TESTO)');
+assert.equal(command('RUN TESTO'),'HI');
+command('REMOVEFILE(SUBO)');
+assert.match(command('RUN TESTO'),/Illegal call on routine SAY/);
+command('INSERTFILE(SUBO)');
+assert.equal(command('RUN TESTO'),'HI');
+command('PARM(NOENTRIES,NOLIST)');
+command('IMP SUB,SUBO');
+assert.doesNotMatch(command('LIST SS#LIST'),/%EXTERNALROUTINE/);
+assert.match(command('RUN TESTO'),/Illegal call on routine SAY/);
+command('PARM');
+command('IMP SUB,SUBO');
+assert.equal(command('RUN TESTO'),'HI');
+command('IMP FAULT,SUBO');
+assert.throws(()=>first.compilerReport(),/FAULT 16/);
+assert.match(command('RUN TESTO'),/Illegal call on routine SAY/);
+command('IMP SUM,SUMO,MYLIST');
+assert.match(command('LIST MYLIST'),/COMPILER RELEASE 9 VERSION 18/);
+assert.equal(command('RUN SUMO').trim(),'55');
+assert.equal(machine.site.jobs.length,admissionCount);
+assert.equal(machine.site.readers,0);
+console.log('Resident IMP and RUN, private file growth, PARM, SS#LIST and index updates passed.');

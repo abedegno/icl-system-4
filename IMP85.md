@@ -3,8 +3,9 @@
 The [March 1978 terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8.5) uses the seven-member
 [IMPIS recovery](archive/impi85/) identified by Graham Toal in
 [issue 1](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8157035720).
-All seven members build from their archived bytes. No 8d or 8e interpreter
-member supplies missing code. The system services are partly reconstructed.
+All seven members build from their archived bytes. The separate
+[guest services](src/impi85.imp) use the local SIGNAL and FDP routines
+from 8d as evidence for two missing system interfaces.
 
 Open `terminal.html?imp=8.5` on the emulator site. Log in as `GUEST1` with
 password `DEMO`, enter `IMPI`, and wait for the version 8.5 banner and
@@ -139,6 +140,83 @@ variable dump. Some external entries, including mathematical functions,
 remain unresolved. Guest SYSGEN and the 8d user library extension are
 disabled for this volume. Building the package still requires the offline
 tools.
+
+## Reconstructing LOAD and SIGNAL on the 4/75
+
+The [January 1980 base object](BASEOBJECT.md) shows where to compare
+the two implementations. The 2900 SIGNAL switch survives at partition
+offset 0x46c. LOAD and its nested LOADENTRY have separate prologues at
+0x188f6 and 0x18924. The [later 1.15 source][total] explains the roles
+of these routines. We used System 4 sources to decide what to implement
+when the interfaces differ. The installed 4/75 library is still missing.
+
+### LOAD
+
+The [May 1977 listing](archive/sints85.txt#L985) and
+[March SINT](archive/impi85/impis_sint.txt#L1418) agree on six arguments.
+The caller supplies a name, a type and a destination address. It receives
+a load level, an unresolved-reference result and a flag. SINT reads only
+the flag after the call. The [SERVB caller](archive/ecsc98-1980/servb.imp#L580)
+also uses the level for UNLOAD. The March reconstruction leaves the
+two unused outputs alone and cannot support that SERVB call sequence.
+
+| March caller | Earlier 8d evidence | Guest result on success |
+| --- | --- | --- |
+| E at lines 1427 and 2386 | FDP 28 E at [SINTS line 1609](docs/sints.txt#L1609) and 2570 | Three words for R12–R14 |
+| D at lines 1922 and 6458 | FDP 28 X at [SINTS line 2102](docs/sints.txt#L2102) and 6672 | One data address |
+
+The [8d constants](archive/impis.txt#L1675) explicitly call X temporary.
+Translating D to X is our way to connect these two documented interfaces.
+There is no evidence that the installed March library made that translation.
+Passing D straight through previously caused the supervisor to reject the
+request. Missing names, wrong kinds and unsupported types now return a
+nonzero flag. The guest looks up resident definitions. The separate
+[IO call with F](archive/ecsc98-1980/io.imp#L824), file loading, load levels,
+unresolved lists and UNLOAD are outside this reconstruction.
+
+On the 2900, TOTAL0115S lines 8432–8544 take a 31-character name,
+type and flag. LOADENTRY searches directories and the outer routine
+processes unresolved references. See also the [March 1978 directory
+description][directory]. Substituting this three-argument interface
+would lose the destination that SINT passes explicitly.
+
+### SIGNAL
+
+[8d SINTS](archive/impis.txt#L2501) supplies the actual IMP bodies of
+SIGNAL and FDP. The service module changes SIGNAL's visibility to
+%SYSTEMROUTINE. FDP passes the first argument's address to AGENCY.
+SIGNAL constructs a record with the entry number at byte 0, parameters
+at 24 and 28, and the flag address at 32. The [guest agency](src/impi-runtime.ts)
+continues to call [Director 218](IMP8.md#signal-delivery).
+
+The 2900 table groups entries −1, 0 and 9. In TOTAL0115S lines 671–739
+entry 0 saves a program counter and local name base, entry 5 invokes
+the monitor and stops, and entry 6 writes a depth through P1. On the
+4/75, SINT lines 1217–1221 save R4–R15 and pass the address of those
+twelve words. Lines 5398–5399 use entry 5 to resume an interruption.
+Importing the later cases would change recovery. The reconstructed
+full-dump exception for that one resume path remains a local assumption.
+
+To try both LOAD modes on a fresh 8.5 terminal, enter these lines after
+the IMPI banner.
+
+```imp
+%EXTRINSICINTEGER INTSIZE
+WRITE(INTSIZE,1)
+NEWLINE
+%EXTERNALROUTINESPEC HEX(%INTEGER N)
+HEX(45)
+%ENDOFPROGRAM
+```
+
+The expected values are 16 and 0000002D. The [agency trace](verify-impi-library.mjs)
+checks E for S#I8PERM, X for INTSIZE, E for HEX and entry 2 with
+weight 240 and extra word zero for $RESTART. The [terminal test](verify-march.mjs)
+also checks failed lookups and continued execution. Existing saved
+volumes may contain the previous #IMPIOBJ.
+
+[total]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp
+[directory]: https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Manuals/Notes/EMAS_2900_Notes.pdf#page=327
 
 ## Repeating the checks
 

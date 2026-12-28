@@ -5,8 +5,8 @@ import { compile918 } from './imp-self.js?v=10955a35fd7b';
 import { supervisor } from './paged-imp.js?v=796b1f63c0bb';
 import { timePage } from './core.js?v=02516c7b6982';
 import { q } from './runq.js?v=877b82898e0f';
-import { volume } from './terminal-volume.js?v=112f09a78359';
-import { Terminal } from './terminal.js?v=f9720e48da32';
+import { volume } from './terminal-volume.js?v=beb13f2c094b';
+import { Terminal } from './terminal.js?v=6ecf3c24a7a5';
 const area = 0x30000, dir = 0x35000, gate = 0x2f000;
 const { k } = supervisor;
 export function compileSystem(main, files) {

@@ -141,6 +141,12 @@ if (process.argv[3]) {
     assert.deepEqual(warnings(object.log),warnings(listing),name);
   }
 }
+// Check the 8d 4/75 witnesses separately from the seven March members.
+const witness = readFileSync('archive/impis.txt','latin1').split('\n').slice(2500,2511).join('\n');
+assert.match(witness,/^%ROUTINE SIGNAL.*AGENCY\(1, RECORD\(ADDR\(EP\)\)\)\n%END$/s);
+assert.ok(readFileSync('src/impi85.imp','ascii').includes(
+  witness.replace('%ROUTINE SIGNAL','%SYSTEMROUTINE SIGNAL')));
+
 async function login(saved) {
   const t = new Terminal(saved,false,undefined,'GUEST1','8.5');
   await t.line('GUEST1');
@@ -160,6 +166,17 @@ async function deck(name) {
 assert.match(await deck('imp8'),/SQUARES  1  4  9\n#CLOSE#/);
 assert.equal(t.snapshot(),before);
 await t.line('IMPI');
+// Exercise both output shapes in a packaged, paged session. Failed lookups
+// must return to SINT, including a procedure requested as common data.
+assert.match(await t.line('%EXTRINSICINTEGER HEX'),/cannot load HEX/);
+assert.match(await t.line('%EXTERNALROUTINESPEC REG9'),/cannot load REG9/);
+assert.match(await t.line('%EXTRINSICINTEGER ABSENT'),/cannot load ABSENT/);
+await t.line('%EXTRINSICINTEGER INTSIZE');
+assert.equal(await t.line('WRITE(INTSIZE,1)'), ' 16');
+assert.match(await t.line('$RESTART'), /version 8\.5/);
+await t.line('%EXTERNALROUTINESPEC HEX(%INTEGER N)');
+assert.equal(await t.line('HEX(45)'), '0000002D');
+console.log('March LOAD resolved data and procedures, rejected unknown and wrong-kind names.');
 assert.match(await t.line('$RESTART'),/version 8\.5/);
 assert.match(await t.line('%MONITOR'),/MDIAG unavailable/);
 await t.line('%INTEGER N');

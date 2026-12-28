@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {buildMarch, digest} from './imp85.mjs';
 import {compileArchive, start} from './docs/imp-self.js';
+import {impiRuntime} from './docs/impi-runtime.js';
 import {imp8Session} from './docs/imp8.js';
 import {linkObject, gla, origin, frame, base} from './docs/imp-object.js';
 
@@ -104,6 +105,35 @@ assert.equal(exercise('IMPI','B'),'ECSC03.PUBIMPIO');
 for (const [w,expected] of [[9,140],[29,136],[35,35]])
   assert.deepEqual(exercise('MONITOR','A',w),[2,expected,0,frame+64]);
 console.log('SERVB GET INFO selected both owners. MONITOR forwarded three weights to SIGNAL.');
+
+// Inspect the record passed by compiled IMP, before the guest agency reads
+// it. The name field is undefined for SIGNAL. Do not interpret those bytes.
+{
+  const s=imp8Session(build);
+  const {job,system:{cpu}}=s;
+  const trace=job.trace;
+  const agency=393216+impiRuntime.symbols.get('AGENCY');
+  const loads=[], signals=[];
+  job.trace=pc=>{
+    trace(pc);
+    if (pc!==agency) return;
+    const [kind,at]=cpu.regs;
+    const record=Buffer.from(Array.from({length:36},(_,i)=>cpu.paging.read(at+i)));
+    const ep=record.readUInt32BE(0), p1=record.readUInt32BE(24), p2=record.readUInt32BE(28);
+    if (kind===1 && ep===28)
+      loads.push([record.toString('ascii',5,5+record[4]),String.fromCharCode(p1)]);
+    if (kind===2) signals.push([ep,p1,p2]);
+  };
+  s.run('');
+  assert.equal(s.run('%EXTRINSICINTEGER INTSIZE\nWRITE(INTSIZE,1)\n').output,' 16');
+  assert.equal(s.run('%EXTERNALROUTINESPEC HEX(%INTEGER N)\nHEX(45)\n').output,'0000002D');
+  assert.deepEqual(loads,[['S#I8PERM','E'],['INTSIZE','X'],['HEX','E']]);
+  assert.deepEqual(signals.map(a=>a[0]),[1,0,0]);
+  assert.match(s.run('$RESTART\n').output,/version 8\.5/);
+  assert.deepEqual(signals[3],[2,240,0]);
+  assert.equal(s.run('%ENDOFPROGRAM\n').done,true);
+  console.log('Verified March FDP 28 E/X and SIGNAL recovery records at AGENCY.');
+}
 
 // Observe entry before the reconstructed MDIAG executes its first instruction.
 const session=imp8Session(build);

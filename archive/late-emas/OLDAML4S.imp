@@ -1,0 +1,1523 @@
+%CONSTSHORTINTEGERARRAY LINE(1:20) = 0,
+0,0,0,0,0,0,0,297,459,640,337,654,
+372,647,720,256,731,395,381
+%CONSTSHORTINTEGERARRAY SYN(256:780) = 258,
+129,262,130,1,-2,266,131,1,-2,272,130,-1,
+132,417,-2,276,297,133,459,280,297,134,459,285,
+344,459,135,349,294,130,-1,430,1,435,-1,136,
+776,296,297,0,299,137,301,138,303,139,305,140,
+309,141,61,3,312,142,8,317,1,60,45,3,
+327,143,-1,144,-1,1,7,-1,61,3,331,1,
+7,-1,336,533,-2,356,-1,0,341,3,61,3,
+343,3,0,346,133,348,134,0,353,297,145,297,
+355,297,0,359,146,459,362,147,459,371,148,1,
+61,3,44,3,44,3,0,374,5,376,2,380,
+1,386,-1,0,383,5,385,337,0,391,91,3,
+93,7,394,6,7,0,397,149,399,150,404,405,
+151,395,-1,0,409,3,152,412,411,412,0,414,
+5,416,654,0,424,1,-2,40,425,-2,41,0,
+429,3,58,3,0,432,153,434,154,0,440,40,
+441,-2,41,0,445,446,1,-2,0,448,155,450,
+156,452,132,454,157,456,153,458,158,0,463,484,
+159,470,467,484,160,477,469,484,0,474,484,159,
+470,476,484,0,481,484,160,477,483,484,0,488,
+40,459,41,493,3,47,47,3,499,1,7,-1,
+161,711,505,1,7,-1,162,711,511,3,518,3,
+514,-1,513,776,0,517,518,3,0,521,60,61,
+524,62,61,526,60,528,62,530,35,532,61,0,
+537,163,776,-3,541,164,776,-3,545,165,776,-3,
+552,158,776,-3,166,776,-2,559,167,635,-2,168,
+776,-2,566,169,635,-2,170,171,3,573,142,172,
+-1,173,706,-3,577,174,635,-2,585,143,-1,144,
+-1,175,692,-1,589,176,692,-1,595,177,692,-1,
+612,-1,601,178,622,179,692,-1,607,180,756,-1,
+692,-1,611,181,692,-1,0,617,148,3,152,182,
+621,183,3,184,0,628,3,-2,148,3,-2,631,
+635,-2,634,640,-2,0,639,1,7,-1,0,644,
+3,61,3,646,776,0,651,1,95,654,653,654,
+0,656,185,658,144,660,186,662,187,664,188,666,
+189,668,190,670,191,672,182,676,40,4,41,678,
+2,682,683,761,-1,0,685,156,689,1,95,156,
+691,1,0,700,706,-2,716,-1,168,776,-2,705,
+706,-2,716,-1,0,708,5,710,337,0,713,5,
+715,4,0,719,192,3,0,724,40,3,41,726,
+2,730,1,7,-1,0,734,42,42,736,47,738,
+42,740,45,742,43,744,38,746,33,749,33,33,
+752,60,60,755,62,62,0,760,40,3,41,0,
+769,91,4,93,40,4,-2,41,775,6,40,4,
+-2,41,0,778,5,780,2,0
+%CONSTBYTEINTEGERARRAY KWORD(1:359) = 8,
+67,79,78,84,73,78,85,69,5,76,79,67,
+65,76,5,69,77,80,84,89,5,65,82,82,
+65,89,2,73,70,6,85,78,76,69,83,83,
+4,84,72,69,78,2,65,84,6,82,69,84,
+85,82,78,6,70,73,78,73,83,72,4,83,
+84,79,80,4,69,88,73,84,6,82,69,83,
+85,76,84,5,80,82,73,78,84,4,76,79,
+78,71,4,82,69,65,76,4,69,76,83,69,
+5,85,78,84,73,76,5,87,72,73,76,69,
+3,70,79,82,3,82,72,83,3,76,72,83,
+2,79,70,2,84,72,7,82,79,85,84,73,
+78,69,8,70,85,78,67,84,73,79,78,5,
+86,65,76,85,69,4,78,65,77,69,2,70,
+78,5,76,65,66,69,76,3,65,78,68,2,
+79,82,7,77,65,84,67,72,69,83,8,67,
+79,78,84,65,73,78,83,2,68,79,5,87,
+82,73,84,69,5,69,82,65,83,69,2,65,
+83,4,67,79,80,89,4,73,78,84,79,4,
+82,69,65,68,4,70,82,79,77,4,70,73,
+76,69,2,78,79,7,82,69,83,85,76,84,
+83,4,69,86,65,76,8,83,73,77,80,76,
+73,70,89,7,68,73,83,84,82,73,66,6,
+69,88,80,65,78,68,4,83,85,66,83,2,
+73,78,4,68,73,70,70,6,65,68,68,83,
+85,77,4,84,69,82,77,2,84,79,5,84,
+69,82,77,83,7,73,78,84,69,71,69,82,
+8,82,65,84,73,79,78,65,76,9,65,76,
+71,69,66,82,65,73,67,3,79,80,68,7,
+78,85,77,69,82,73,67,3,65,78,89,6,
+70,65,67,84,79,82,3,87,82,84
+%CONSTSHORTINTEGERARRAY KNOS(129:192) = 1,
+10,16,22,28,31,38,43,46,53,60,65,70,
+77,83,88,93,98,104,110,114,118,122,125,128,
+136,145,151,156,159,165,169,172,180,189,192,198,
+204,207,212,217,222,227,232,235,243,248,257,265,
+272,277,280,285,292,297,300,306,314,323,333,337,
+345,349,356
+%EXTERNALROUTINE FLT(%INTEGER I)
+    %INTEGER J
+    %SWITCH F(100:153)
+    %ROUTINE PRINT(%STRING(70) S)
+        PRINTSTRING(S);NEWLINE
+            *BC_15,88(12,0)
+        %END
+    J=1
+    ->F(I)
+    F(100):        PRINT( 'SYNTAX')
+    F(101):        PRINT( 'NAME NOT A ROUTINE')
+    F(102):        PRINT( '''%LOCAL'' DECLARATION OUTSIDE ROUTINE')
+    F(103):  PRINT( '%RHS/%LHS SELECTION FROM EXPRESSION')
+    F(104):   PRINT( 'SELECTION FAILS')
+    F(105):  PRINT( 'ILLEGAL ''%WRT''')
+    F(106):        PRINT( '''%RETURN'' OUT OF CONTEXT')
+    F(107):        PRINT( 'WRONG NO OF PARAMETERS')
+    F(108):        PRINT( 'ACTUAL PARAMETER FAULT')
+    F(109):        PRINT( 'ARRAY SUBSCRIPT FAULT')
+    F(110):        PRINT( 'LABEL NOT SET')
+    F(111):        PRINT( 'LISTS UNEQUAL LENGTH')
+    F(112):   PRINT( 'FILE NUMBER TOO LARGE')
+    F(113):        PRINT( 'ILLEGAL SELECTOR')
+    F(114):       PRINT( 'UNASSIGNED VARIABLE')
+    F(115):        PRINT( '''%RESULT'' MISSING')
+    F(116):   PRINT( 'STORAGE TREE OVERFLOW')
+    F(117):  PRINT('POWER*POWER NOT PERMITTED')
+    F(118):        PRINT( 'ROUTINE NAME IN EXPRESSION')
+    F(119):        PRINT('UNKNOWN OPERATION WITH INFINITY')
+    F(121):        PRINT( '''%RESULT'' OUT OF CONTEXT')
+    F(123):        PRINT( 'TOO MANY NAMES')
+    F(124):        PRINT( 'STATEMENT TOO LONG')
+    F(127):        PRINT( 'WRONG TYPE IN EXPRESSION')
+    F(129):        PRINT( 'TOO MANY STATEMENTS')
+    F(130):   PRINT( 'CANNOT SELECT FROM EQUATION')
+    F(131):        PRINT( 'OVERFLOW')
+    F(132): PRINT( 'ILLEGAL ABBREVIATED LABEL')
+    F(133): PRINT( 'ARRAY BOUNDS EXCEEDED')
+    F(134):  PRINT('TOO MANY EXTRACTORS')
+    F(135):         PRINT( 'ILLEGAL EQUATION IN LIST')
+    F(136):        PRINT( 'STATEMENT MISSING')
+    F(137):   PRINT('IMPLICIT ARGUMENT FOR FIRST COMMAND')
+    F(138):  PRINT('LOGICAL OPERATOR FAULT')
+    F(139):        PRINT( 'TOO MANY ROUTINE LEVELS')
+    F(140):        PRINT( 'ILLEGAL LABEL EXPRESSION')
+    F(141):        PRINT( 'INVALID CONDITION')
+    F(143):        PRINT( 'IMPOSSIBLE DIFFERENTIATION')
+    F(145):  PRINT('NAME NOT AN EXTRACTOR')
+    F(146):        PRINT('INTERMEDIATE OVERFLOW')
+                   %END
+%EXTERNALROUTINE COPY(%BYTEINTEGERARRAYNAME P,R, %INTEGER I,%C
+J %INTEGERNAME R1)
+        %INTEGER K
+        %CYCLE K = I,1,J
+            R(R1) = P(K);  R1 = R1+1
+        %REPEAT
+    %END
+%EXTERNALINTEGERFN NUMLTH(%INTEGER I)
+        %RESULT = 2 %IF I = 0
+        %RESULT = 5 %IF I < 3
+        FLT(100) %IF I > 4
+        %RESULT = 9
+    %END
+%EXTERNALINTEGERFN SKIP(%BYTEINTEGERARRAYNAME P, %INTEGER I,PT)
+        %INTEGER A,N,PP
+        PP = PT
+    1:  A = P(I)
+        %IF A = '-' %THEN %START
+            I = I+1;  A = P(I)
+        %FINISH
+        FLT(138) %IF A = 'L' %OR A = 'R'
+        ->2 %IF 6 < A < 40
+        %IF A = 5 %OR A = 0 %THEN %START
+            I = I+1;  ->2
+        %FINISH
+        %IF 2 < A < 5 %THEN %START
+            I = I+8;  ->2
+        %FINISH
+        %IF 0 < A < 3 %THEN %START
+            I = I+4;  ->2
+        %FINISH
+        %IF A = 6 %THEN %START
+            %IF P(I+2) = 255 %THEN %START
+                N = P(I+3)<<8!P(I+4)
+                I = N+I+5
+            %FINISH %ELSE I = I+3
+            I = I+(P(I)<<8!P(I+1))+1
+            ->2
+        %FINISH
+        %IF A = '*' %OR A = '+' %THEN %START
+            I = (P(I+1)&X'3F')<<8!P(I+2)+I+2;  ->2
+        %FINISH
+        %UNLESS A = '/' %OR A = 'E'  %THENSTART
+            %PRINTTEXT 'FAULT IN ''SKIP'''; WRITE(A,3); NEWLINE
+           *BC_15,88(12,0)
+        %FINISH
+        I = I+1; N=SKIP(P,I,PP)
+        %RESULT = SKIP(P,N+1,PP)
+    2:  %IF PT = 1 %THEN %START
+            I = I+1;  PT = 0;  ->1
+        %FINISH
+        %RESULT = I
+    %END
+%EXTERNALROUTINE COPYN(%BYTEINTEGERARRAYNAME P,Q, %INTEGERNAME I)
+        %INTEGER J,K
+        J = P(1);  K = 1
+    1:  Q(I) = P(K)
+        I = I+1;  K = K+1
+        %RETURNIF K = 3 %AND J = 0
+        %RETURNIF K = 6 %AND J < 3
+        %RETURNIF K = 10
+        ->1
+    %END
+%EXTERNALINTEGERFN CONVERT(%BYTEINTEGERARRAYNAME A, %INTEGERNAME I,J)
+        %INTEGER K,L
+        L = A(1);  I = 0;  J = 0
+        %IF L = 0 %THEN %START
+            %IF A(2) = 0 %THEN I = -1 %ELSE I = 1
+            %RESULT = 0
+        %FINISH
+        %CYCLE K = 2,1,5
+            I = I<<8!A(K)
+        %REPEAT
+        %RESULT = L %IF L < 3
+        %CYCLE K = 6,1,9
+            J = J<<8!A(K)
+        %REPEAT
+        %RESULT = L
+    %END
+%EXTERNALROUTINE CSTR(%BYTEINTEGERARRAYNAME A, %INTEGER I,J,CODE)
+        %INTEGER K
+        A(1) = CODE
+        %IF CODE = 0 %THEN %START
+            %IF I = -1 %THEN A(2) = 0 %ELSE A(2) = 1
+            %RETURN
+        %FINISH
+        %CYCLE K = 2,1,5
+            A(K) = I>>(8*(5-K))&255
+        %REPEAT
+        %RETURNIF CODE < 3
+        %CYCLE K = 6,1,9
+            A(K) = J>>(8*(9-K))&255
+        %REPEAT
+    %END
+%INTEGERFN GCD(%INTEGER I,J)
+        %INTEGER K
+        I = !I!;  J = !J!
+        %RESULT = 1 %IF I < 2 %OR J < 2
+    1:  %IF I < J %THEN %START
+            K = I;  I = J;  J = K
+        %FINISH
+        K = I-(I//J)*J
+        %RESULT = J %IF K = 0
+        I = K;  ->1
+    %END
+%EXTERNALINTEGER RRL,LONG
+%EXTERNALROUTINE NUMEVAL(%BYTEINTEGERARRAYNAME S,T,R, %INTEGER OP)
+        %REAL X,Y;  %LONGREAL XL,YL
+        %INTEGER A,B,G,MI,MJ,K,I,J,M,N,P,Q
+        %INTEGERFNSPEC SEARCH(%INTEGER M,Q)
+        %INTEGER INFA,INFB,SGNA,SGNB
+        %INTEGERFNSPEC SIGN(%INTEGER A,M, %REALNAME X, %LONGREALNAME XL)
+        %OWNSHORTINTEGERARRAY TABLE(2:81) = 4,
+        9,16,25,36,49,64,81,100,8,27,
+        64,125,216,343,512,729,1000,16,81,256,
+        725,1296,2401,4096,6561,10000,32,243,1024,3625,
+        7776,16807,32768,59349,-1,64,729,4096,16125,46656,
+        -1,-1,-1,-1,128,2187,16384,-1,-1,-1,
+        -1,-1,-1,256,6561,16384,-1,-1,-1,-1,
+        -1,-1,512,19783,-1,-1,-1,-1,-1,-1,
+        1024,59349,-1(7)
+        OP = 1 %IF OP = 'E'
+        OP = 2 %IF OP = '/'
+        OP = 9 %IF OP = 'L'
+        OP = 10 %IF OP = 'R'
+        A = CONVERT(S,M,N)
+        B = CONVERT(T,P,Q)
+        X = REAL(ADDR(M)) %IF A = 2
+        XL = LONGREAL(ADDR(M)) %IF A = 4
+        Y = REAL(ADDR(P)) %IF B = 2
+        YL = LONGREAL(ADDR(P)) %IF B = 4
+        LONG = 1 %IF A = 4 %OR B = 4
+        INFA = 0;  INFB = 0;  SGNA = 0;  SGNB = 0
+        %IF A = 0 %THEN INFA = M %ELSE SGNA = SIGN(A,M,X,XL)
+        %IF B = 0 %THEN INFB = P %ELSE SGNB = SIGN(B,P,Y,YL)
+        %IF INFA = 1 %THEN %START
+            %IF INFB = 1 %THEN %START
+                %IF OP = 3 %OR OP = 5 %THEN %START
+    FONE:           I = 1;  J = 0
+    F1:             CSTR(R,I,0,J);  %RETURN
+                %FINISH
+            FLT(119)
+        %FINISH
+            %IF INFB = -1 %THEN %START
+                ->FONE %IF OP = 4
+                %IF OP = 3 %THEN %START
+    FMINUS:         I = -1;  J = 0;  ->F1
+                %FINISH
+                FLT(119)
+            %FINISH
+            ->FONE %IF OP > 3 %OR SGNB = 1
+            ->FMINUS %IF OP # 1 %AND SGNB = -1
+            %IF SGNB # 0 %THEN %START
+    FZERO:      I = 0;  J = 1;  ->F1
+            %FINISH
+            FLT(119)
+        %FINISH
+        %IF INFA = -1 %THEN %START
+            %IF INFB = 1 %THEN %START
+                ->FMINUS %IF OP = 3 %OR OP = 4
+                FLT(119)
+            %FINISH
+            %IF INFB = -1 %THEN %START
+                ->FONE %IF OP = 3
+                ->FMINUS %IF OP = 5
+                FLT(119)
+            %FINISH
+            ->FMINUS %IF OP > 3 %OR SGNB = 1
+            ->FONE %UNLESS SGNB = 0 %OR OP = 1
+            ->FZERO %UNLESS SGNB = 0
+            FLT(119)
+        %FINISH
+        %IF INFB = 1 %THEN %START
+            ->FMINUS %IF OP = 4 %OR (OP = 3 %AND SGNA = -1)
+            ->FONE %IF OP = 5 %OR (SGNA # 0 %AND OP # 2)
+            ->FZERO %IF OP = 2 %AND SGNA # 0
+            FLT(119)
+        %FINISH
+        %IF INFB = -1 %THEN %START
+            ->FONE %IF OP = 4 %OR (OP = 3 %AND SGNA = -1)
+            ->FMINUS %IF OP = 5 %OR (OP = 3 %AND SGNA = 1)
+            ->FZERO %UNLESS SGNA = 0
+            FLT(119)
+        %FINISH
+        ->1 %UNLESS B = 1
+        ->2 %UNLESS A = 1
+        %IF OP > 5 %THEN %START
+            M = M&P %IF OP = 6
+            M = M!P %IF OP = 7
+            M = M!!P %IF OP = 8
+            M = M<<P %IF OP = 9
+            M = M>>P %IF OP = 10
+            ->3
+        %FINISH
+        %IF OP = 1 %THEN %START
+            %IF P = 0 %THEN %START
+                M = 1;  ->3
+            %FINISH
+            K = !P!
+            %IF K # 1 %AND M # 1 %THEN %START
+                M = M**K
+            %FINISH
+            ->3 %IF P >= 0
+            %IF RRL = 1 %THEN %START
+                %IF LONG = 1 %THEN XL = 1/M %ELSE X = 1/M
+                ->21
+            %FINISH
+            %IF M < 0 %THEN %START
+                M = !M!;  J = 2
+            %FINISH %ELSE J = 1
+            CSTR(R,J,M,3);  %RETURN
+        %FINISH
+        %IF OP = 2 %THEN %START
+    IN:     G = GCD(M,P);  M = M/G;  P = P/G
+            ->3 %IF M = 0 %OR P = 1
+            %IF RRL = 1 %THEN %START
+                %IF LONG = 1 %THEN XL = M/P %ELSE X = M/P
+                ->21
+            %FINISH
+            MI = !M!;  MJ = !P!
+            MI = -MI %UNLESS (P > 0 %AND M > 0) %OR (M < 0 %AND P < 0)
+            CSTR(R,MI,MJ,3);  %RETURN
+        %FINISH
+        %IF OP = 3 %THEN M = M*P %ELSE %START
+            P = -P %IF OP = 4;  M = M+P
+        %FINISH
+    3:  CSTR(R,M,0,1);  %RETURN
+    2:  FLT(138) %IF OP > 5
+        %IF OP = 1 %THEN %START
+            %IF A = 2 %OR A = 4 %THEN %START
+                %IF LONG = 1 %THEN XL = XL**P %ELSE X = X**P
+                ->21
+            %FINISH
+            K = !P!
+            %IF K # 1 %THEN %START
+                M = M**K;  N = N**K
+            %FINISH
+            %IF P < 0 %THEN %START
+                P = M;  M = N
+            %FINISH %ELSE P = N
+            ->IN
+        %FINISH %ELSE Q = 1
+        ->23 %IF A = 2 %OR A = 4
+    RN: ->20 %IF RRL = 1
+        %IF OP = 5 %OR OP = 4 %THEN %START
+            M = M*Q;  P = N*P;  P = -P %IF OP = 4
+            M = M+P;  P = N*Q;  ->IN
+        %FINISH
+        %IF OP = 2 %THEN %START
+            G = P;  P = Q;  Q = G
+        %FINISH
+        G = GCD(M,Q);  M = M/G;  Q = Q/G
+        G = GCD(N,P);  N = N/G;  P = P/G
+        M = M*P;  P = N*Q;  ->IN
+    1:  FLT(138) %IF OP > 5
+        ->24 %IF B = 2 %OR B = 4
+        %IF A = 1 %THEN N = 1 %ELSE %START
+            %IF A = 2 %OR A = 4 %THEN %START
+                %IF LONG = 1 %THEN YL = P/Q %ELSE Y = P/Q
+                ->RL
+            %FINISH
+        %FINISH
+        %IF OP = 1 %THEN %START
+            M = SEARCH(M,Q);  J = SEARCH(N,Q)
+            %IF M = -1 %OR J = -1 %THEN %START
+                R(1) = 128;  %RETURN
+            %FINISH
+            M = M**P;  P = J**P;  ->IN
+        %FINISH
+        ->RN
+    20: %IF LONG = 1 %THEN YL = P/Q %ELSE Y = P/Q
+    26: %IF LONG = 1 %THEN XL = M/N %ELSE X = M/N
+    RL: %IF LONG = 1 %THEN %START
+            %IF OP = 1 %THEN %START
+                %IF YL # 1 %THEN %START
+                    %IF YL = 0 %THEN XL = 1 %ELSE %START
+                        %IF INTPT(YL) = YL %THEN %START
+                            I = INTPT(YL);  XL = XL**I
+                        %FINISH %ELSE %START
+                            R(1) = 0;  %RETURN
+                        %FINISH
+                    %FINISH
+                %FINISH
+            %FINISH
+            %IF OP = 2 %THEN XL = XL/YL
+            %IF OP = 3 %THEN XL = XL*YL
+            %IF OP = 4 %THEN XL = XL-YL
+            %IF OP = 5 %THEN XL = XL+YL
+    22:     %IF INTPT(XL) = XL %THEN %START
+                I = INTPT(XL);  CSTR(R,I,0,1);  %RETURN
+            %FINISH
+            LONGREAL(ADDR(I)) = XL
+            CSTR(R,I,J,4);  %RETURN
+        %FINISH
+        %IF OP = 1 %THEN %START
+            %IF Y # 1 %THEN %START
+                %IF Y = 0 %THEN X = 1 %ELSE %START
+                    %IF INTPT(Y) = Y %THEN %START
+                        I = INTPT(Y);  X = X**I
+                    %FINISH %ELSE %START
+                        R(1) = 0;  %RETURN
+                    %FINISH
+                %FINISH
+            %FINISH
+        %FINISH
+        %IF OP = 2 %THEN X = X/Y
+        %IF OP = 3 %THEN X = X*Y
+        %IF OP = 4 %THEN X = X-Y
+        %IF OP = 5 %THEN X = X+Y
+    21: ->22 %IF LONG = 1
+        %IF X = INTPT(X) %THEN %START
+            I = INTPT(X);  CSTR(R,I,0,1);  %RETURN
+        %FINISH
+        REAL(ADDR(I)) = X
+        CSTR(R,I,0,2);  %RETURN
+    23: %IF LONG = 1 %THEN YL = P %ELSE Y = P;  ->RL
+    24: %IF A = 1 %THEN %START
+            %IF LONG = 1 %THEN XL = M %ELSE X = M;  ->RL
+        %FINISH
+        ->RL %IF A = 2 %OR A = 4;  ->26
+        %INTEGERFN SEARCH(%INTEGER M,Q)
+                %INTEGER K
+                %RESULT = 1 %IF M = 1
+                Q = (Q-2)*9
+                %CYCLE K = 2,1,10
+                    %RESULT = K %IF TABLE(Q+K) = M
+                %REPEAT
+                %RESULT = -1
+            %END
+        %INTEGERFN SIGN(%INTEGER A,M, %REALNAME X, %LONGREALNAME XL)
+                %RESULT = 0 %IF A = 1 %OR M = 0
+                %RESULT = M/!M! %IF A = 1 %OR A = 3
+                %IF A = 2 %THEN %START
+                    %RESULT = 1 %IF X > 0;  %RESULT = -1
+                %FINISH
+                %RESULT = 1 %IF XL > 0;  %RESULT = -1
+            %END
+    %END
+%EXTERNALROUTINE ADDSIGN(%BYTEINTEGERARRAYNAME R, %INTEGERNAMEC
+R1 %INTEGER K,OP,J)
+        %INTEGER I,P
+        %RETURNIF R1 < K
+        ->1 %IF (OP = '+' %OR OP = '*') %AND R(K) = OP
+        I = SKIP(R,K,0)
+        %RETURNIF I = R1
+        %IF OP = '+' %OR OP = '*' %THEN P = 3 %ELSE P = 1
+        %CYCLE I = R1,-1,K
+            R(I+P) = R(I)
+        %REPEAT
+        R1 = R1+P
+        R(K) = OP
+        %RETURNIF P = 1
+    1:  I = R1-K-2;  R(K+1) = J<<6!I>>8;  R(K+2) = I&255
+    %END
+%EXTERNALROUTINE MINUS(%BYTEINTEGERARRAYNAME A)
+        %INTEGER J,K,I
+        %REAL X;  %LONGREAL XL
+        I = CONVERT(A,J,K)
+        %IF I = 1 %OR I = 3 %THEN %START
+            CSTR(A,-J,K,I);  %RETURN
+        %FINISH
+        %IF I = 2 %THEN %START
+            INTEGER(ADDR(X)) = J
+            REAL(ADDR(J)) = -X
+            CSTR(A,J,0,2);  %RETURN
+        %FINISH
+        INTEGER(ADDR(XL)) = J
+        LONGREAL(ADDR(J)) = -XL
+        CSTR(A,J,K,4)
+    %END
+%EXTERNALINTEGERFN NUM(%BYTEINTEGERARRAYNAME P,C, %INTEGER I,J)
+        %INTEGER L,K
+        L = P(I)
+        C(1) = 0
+        %RESULT = 0 %UNLESS 0 <= L < 5
+        %IF L = 0 %THEN L = 1 %ELSE %START
+            %IF L < 3 %THEN L = 4 %ELSE L = 8
+        %FINISH
+        %RESULT = 0 %UNLESS I+L = J
+        %CYCLE K = 0,1,L
+            C(K+1) = P(K+I)
+        %REPEAT
+        %RESULT = 1
+    %END
+%EXTERNALROUTINE ARMOVE(%BYTEINTEGERARRAYNAME R, %INTEGER I,%C
+R2 %INTEGERNAME R1)
+        %INTEGER K
+        %IF I > 0 %THEN %START
+            %CYCLE K = R1,-1,R2
+                R(K+I) = R(K)
+            %REPEAT
+        %FINISH %ELSE %START
+            %CYCLE K = R2,1,R1+I
+                R(K) = R(K-I)
+            %REPEAT
+        %FINISH
+        R1 = R1+I
+    %END
+%EXTRINSICSHORTINTEGERARRAY STACK(1:5000)
+%EXTRINSICINTEGER IPTR
+%EXTERNALSHORTINTEGERARRAY ARNI(1:500)
+%EXTERNALBYTEINTEGERARRAY ALG(1:20000)=254(20000)
+%EXTERNALINTEGER APTR=1
+%EXTERNALSHORTINTEGERARRAY ARNJ(1:500)
+%EXTERNALINTEGERFN GET(%INTEGER LTH)
+        %INTEGERFN ALGCOLLECT
+                %SHORTINTEGERARRAY PNT(1:500)
+                %INTEGER J,L,K,LTH,P,I,R
+                %ROUTINESPEC SORT(%INTEGER I,J)
+                P = 0
+                %CYCLE I = 1,1,500
+                    %IF ARNI(I) # 0 %THEN %START
+                        P = P+1;  PNT(P) = I
+                    %FINISH
+                %REPEAT
+                SORT(1,P);  LTH = 0
+                %CYCLE I = 1,1,P
+                    J = PNT(I)
+                    K = ARNI(J);  L = ARNJ(J)
+                    %IF ALG(K) = 255 %THEN %START
+                        LTH = LTH+L
+                        ALG(K) = 254
+                        ARNI(J) = 0
+                    %FINISH %ELSE %START
+                        %IF LTH > 0 %THEN %START
+                            ARNI(J) = K-LTH
+                            %IF ARNI(J) = 0 %THEN %START
+        FLT:                    %PRINTTEXT 'ALG COLLECT FAILS'
+                                %STOP
+                            %FINISH
+                            %CYCLE R = K,1,L+K
+                                ALG(R-LTH) = ALG(R)
+                            %REPEAT
+                        %FINISH
+                    %FINISH
+                %REPEAT
+                %RESULT=0 %IF LTH = 0
+                APTR = APTR-LTH
+                ->FLT %IF APTR = 0
+                %RESULT=1
+                %ROUTINE SORT(%INTEGER I,J)
+                        %INTEGER L,U,D,DP
+                        %RETURNIF I >= J
+                        DP = PNT(J)
+                        L = I;  U = J;  D = ARNI(DP)
+            F:          %IF ARNI(PNT(L)) > D %THEN %START
+                            PNT(U) = PNT(L)
+            D:              U = U-1
+                            ->Q %IF L = U
+                            ->D %UNLESS ARNI(PNT(U)) < D
+                            PNT(L) = PNT(U)
+                        %FINISH
+                        L = L+1
+                        ->F %UNLESS L = U
+            Q:          PNT(U) = DP
+                        SORT(I,L-1)
+                        SORT(U+1,J)
+                    %END
+            %END
+    %OWNINTEGER ARNP=0
+        %BYTEINTEGERARRAY FLAG(1:500)
+        %INTEGER I,J,K,L,SAVE
+        I=1
+        I=ALGCOLLECT %IF APTR+LTH > 20000
+        %IF I=0 %OR LTH+APTR > 20000 %THEN %START
+            %PRINTTEXT 'ALGEBRAIC STACK OVERFLOW
+    ';  SAVE = 1
+        %CYCLE I=1,1,500
+            FLAG(I)=0
+        %REPEAT
+        I=3
+    F1: K=STACK(I)
+        %IF K=5 %THENSTART
+            L=STACK(I+1)
+            FLAG(L)=1
+            I=I+5; ->F2
+        %FINISH
+        %IF I=6 %THENSTART
+            L=STACK(K+2); I=I+3
+            %CYCLE J=0,5,L
+                FLAG(STACK(I+J+1))=1 %IF STACK(I+J)=5
+            %REPEAT
+            I=J+1; ->F2
+        %FINISH
+        %IF K<5 %OR K=15 %THEN I=I+5 %ELSE I=I+3+STACK(I+2)<<1
+    F2: ->F1 %IF I<IPTR
+        %CYCLE I=1,1,500
+            ALG(ARNI(I))=255 %IF FLAG(I)=0
+        %REPEAT
+            I=ALG COLLECT
+            *BC_15,88(12,0)
+        %FINISH
+        SAVE = ARNP
+    1:  ARNP = ARNP+1;  ARNP = 1 %IF ARNP > 500
+        %IF ARNI(ARNP) > 0 %THEN %START
+            FLT(0) %IF ARNP = SAVE;  ->1
+        %FINISH
+        ALG(APTR) = 254
+        ARNI(ARNP) = APTR;  APTR = APTR+LTH
+        ARNJ(ARNP) = LTH-1
+        %RESULT = ARNP
+    %END
+%EXTERNALINTEGERFN ANALYSE(%BYTEINTEGERARRAYNAME AR,PAR, %INTEGER I,M,%C
+N %INTEGERNAME PTR)
+        %INTEGERFNSPEC ANAL(%INTEGER I,M,N, %INTEGERNAME PTR)
+        %INTEGER J,P
+        %INTEGER C,K,P1
+        P1 = PTR;  PTR = PTR+1;  C = 1
+        P = 1
+        %IF I < 7 %THEN J = I %ELSE J = LINE(I)
+    3:  %CYCLE K = M,1,N
+            ->1 %UNLESS AR(K) = ';'
+            %RESULT = 0 %UNLESS I = 17
+            K = K-1;  ->2
+    1:  %REPEAT
+    2:  P = M;  %RESULT = 0 %IF ANAL(J,M,K,PTR) = 0
+        %IF K < N %THEN %START
+            %RESULT = 0 %UNLESS P = K+1
+            M = K+2;  C = C+1;  ->3;  %FINISH
+        %RESULT = 0 %UNLESS P = N+1
+        PAR(P1) = C
+        %RESULT = 1
+        %INTEGERFN ANAL(%INTEGER NME,M,N, %INTEGERNAME PTR)
+                %INTEGER ALT,END,COUNT,R1,M2,M1,J1,K,L,C,S,C1
+                %INTEGER I,J,N1,R2,SP
+                %INTEGER SL
+                %SWITCH SW(1:8)
+                M2 = M;  SP = P
+                ->S6 %IF NME = 6
+                %RESULT = 0 %IF M > N
+                ->SW(NME) %IF 0 < NME < 256
+                END = SYN(NME)
+                %IF SYN(END) = 0 %THEN COUNT = 0 %ELSE COUNT = 1
+                R1 = PTR+1+COUNT
+                ALT = NME+1
+        3:      %CYCLE S = ALT,1,END-1
+                    ->4 %IF 10 < SYN(S) < 256
+        1:      %REPEAT
+                S = 0;  N1 = N
+        Z2:     I = ALT
+        Z5:     J = SYN(I);  K = SYN(I+1)
+                %IF K < -1 %THEN %START
+                    R2 = R1;  R1 = R1+2;  %FINISH
+                C = 1
+        Z1:     %IF M > N1 %AND J # 6 %THEN %START
+                    ->7 %UNLESS K = -1 %OR K = -3;  R1 = R2 %IF K = -3
+                    ->Z7
+                %FINISH
+                L = ANAL(J,M,N1,R1)
+                %IF K < -1 %THEN %START
+                    %IF L = 0 %THEN %START
+                        %IF K = -2 %THEN %START
+                            ->7 %IF C = 1
+                            C = C-1;  P = M-1;  ->Z6
+                        %FINISH
+                        PAR(R2) = 0;  R1 = R1-1
+                    %FINISH %ELSE %START
+                        %IF P < N %AND AR(P) = ',' %THEN %START
+                            K = -2
+                            C = C+1;  M = P+1;  P = M;  ->Z1
+                        %FINISH
+        Z6:             PAR(R2) = R1-R2-1;  PAR(R2+1) = C
+                    %FINISH
+                    I = I+2
+                %FINISH %ELSE %START
+                    %IF L = 0 %THEN %START
+                        ->7 %UNLESS K = -1
+        Z7:             PAR(R1) = 0;  R1 = R1+1
+                        I = I+2
+                    %FINISH %ELSE %START
+                        %IF K = -1 %THEN I = I+2 %ELSE I = I+1
+                    %FINISH
+                %FINISH
+            %IF (S > 0 %AND I < S) %OR (I < END %AND S = 0) %THEN %START
+                    M = P;  ->Z5
+                %FINISH
+                %IF S > 0 %THEN %START
+        Z3:         ->7 %UNLESS N1 = P-1
+                    P = J1+1;  ALT = SL
+                    M = P
+                    ->3 %UNLESS ALT > END-1
+                %FINISH
+                C = R1-PTR-1;  FLT(124) %IF C > 255
+                PAR(PTR) = C
+                PAR(PTR+1) = COUNT %UNLESS COUNT = 0
+                PTR = R1;  %RESULT = 1
+        7:      %IF S > 0 %THEN %START
+                    M = J1+1
+                    %IF M <= N %THEN %START
+                        %IF COUNT = 0 %THEN R1 = PTR+1 %ELSE R1 = PTR+2
+                        ->9;  %FINISH
+                %FINISH
+        6:      ALT = END+1;  END = SYN(END)
+                P = SP
+                ->1 %IF ALT = END
+                %RESULT = 0 %IF END = 0
+                R1 = PTR+2
+                M = M2
+                COUNT = COUNT+1;  ->3
+        4:      M1 = M
+                C1 = SYN(S)
+        9:      %CYCLE N1 = M,1,N
+                    ->5 %IF AR(N1) = C1 %AND (N1 = M %OR AR(N1-1) # '%')
+                %REPEAT
+                ->6 %UNLESS SYN(S+1) = -1
+                PAR(R1) = 0;  R1 = R1+1
+                ALT = S+2;  ->3
+        5:      J1 = N1;  SL = S+1
+                %IF SYN(SL) = -1 %THEN %START
+                    PAR(R1) = 1;  R1 = R1+1;  SL = SL+1
+                %FINISH
+                N1 = N1-1
+                M = M1
+                ->Z2 %IF S > ALT
+                ->6 %UNLESS N1 = M-1
+                ->Z3
+        SW(1):                                             ! NAME
+                %RESULT = 0 %UNLESS AR(M) = '%' %AND M < N
+                PAR(PTR) = AR(M+1);  P = M+2;  PTR = PTR+1
+                %RESULT = 1
+        SW(2):                                             ! CONST
+                S = AR(M)
+                %RESULT = 0 %UNLESS 0 <= S < 5
+             %IF S = 0 %THEN %START
+               PAR(PTR) = 0; PAR(PTR+1) = AR(M+1)
+               M = M+2; PTR = PTR+2
+             %FINISH %ELSE %START
+                COPY(AR,PAR,M,M+4,PTR)
+                M = M+5
+             %FINISH
+             P = M
+                %RESULT = 1
+        SW(7):                                             ! LIST
+                %RESULT = 0 %UNLESS AR(M) = '('
+                C = 1
+                %CYCLE I = M+1,1,N
+                    C = C+1 %IF AR(I) = '(' %AND AR(I-1) # 37
+                    %IF AR(I) = ')' %AND AR(I-1) # 37 %THEN %START
+                        C = C-1;  ->L1 %IF C = 0
+                        %RESULT = 0 %IF C < 0
+                    %FINISH
+                %REPEAT
+                %RESULT = 0
+        L1:     R1 = PTR+2;  C = 0
+        L3:     %IF ANAL(LINE(12),M+1,I-1,R1) = 0 %THEN %START
+                    %RESULT = 0 %IF C = 0
+        L4:         %RESULT = 0 %IF P # I
+                    P = P+1
+                    PAR(PTR+1) = C;  C = R1-PTR-1
+                    FLT(124) %IF C > 255
+                    PAR(PTR) = C;  PTR = R1;  %RESULT = 1
+                %FINISH
+                C = C+1
+                ->L4 %IF P >= I %OR AR(P) # ','
+                M = P;  ->L3
+        S6:                                                ! PRIMES
+                C = 0
+        206:    ->205 %UNLESS AR(M) = 39
+                C = C+1;  M = M+1;  ->206
+        205:    PAR(PTR) = C;  P = M;  PTR = PTR+1;  %RESULT = 1
+        SW(3):SW(4):
+                J = LINE(NME+11)
+                R1 = PTR+2
+                C = 1
+                %IF AR(M) = '-' %THEN %START
+                    M = M+1;  PAR(R1) = 0
+                %FINISH %ELSE %START
+                    %IF AR(M) = '\' %THEN %START
+                        AR(R1) = 2;  M = M+1
+                    %FINISH %ELSE %START
+                        PAR(R1) = 1;  M = M+1 %IF AR(M) = '+'
+                    %FINISH
+                %FINISH;  R1 = R1+1
+        33:     ->35 %IF NME = 4 %OR AR(M) # '('
+                %IF M = 1 %OR AR(M-1) # 37 %THEN %START
+                    C1 = 1
+                    %CYCLE L = M+1,1,N
+                        C1 = C1+1 %IF AR(L) = '(' %AND AR(L-1) # 37
+                        %IF AR(L) = ')' %AND AR(L-1) # 37 %THEN %START
+                            C1 = C1-1;  ->L2 %IF C1 = 0
+                            %RESULT = 0 %IF C1 < 0
+                        %FINISH
+                    %REPEAT
+                    %RESULT = 0
+        L2:         R2 = R1+2;  K = ANAL(LINE(19),M+1,L-1,R2)
+                                                           ! SELECTOR
+                    %IF K = 0 %THEN %START
+                        M = M+1;  PAR(R2) = 0;  R2 = R2+1
+                    %FINISH %ELSE M = P
+                    %RESULT = 0 %IF ANAL(LINE(20),M,L-1,R2) = 0
+                    PAR(R1) = R2-R1-1;  PAR(R1+1) = 4;  R1 = R2
+                    P = L+1
+                %FINISH %ELSE %START
+        35:         %RESULT = 0 %IF ANAL(J,M,N,R1) = 0
+                %FINISH
+                ->34 %IF P = N+1
+                M = P;  ->34 %UNLESS ANAL(LINE(18),M,N,R1) = 1
+                C = C+1;  M = P;  ->33
+        34:     J = R1-PTR-1;  FLT(124) %IF J > 255
+                PAR(PTR) = J
+                PAR(PTR+1) = C;  PTR = R1;  %RESULT = 1
+        SW(5):                                             ! LB
+                R1 = PTR+2;  C = 1
+                %IF AR(M) = ':' %THEN %START
+                    K = 0;  M = M+1;  %FINISH %ELSE K = 1
+                PAR(R1) = K;  R1 = R1+1
+        42:     %RESULT = 0 %IF ANAL(LINE(16),M,N,R1) = 0
+                %IF P > N %OR AR(P) # ':' %THEN %START
+                    %RESULT = 0 %IF C = 1 %AND K = 1
+                    ->34
+                %FINISH
+                P = P+1
+                M = P;  C = C+1;  ->42
+        SW(8):                                             ! TEXT
+                %RESULT = 0 %UNLESS AR(M) = ''''
+                %CYCLE J = M+1,1,N
+                    %IF AR(J) = '''' %THEN %START
+                        ->OUT %UNLESS AR(J+1) = ''''
+                    %FINISH
+                %REPEAT
+                %RESULT = 0
+        OUT:    I = GET(J-M-1);  P = J+1
+                PAR(PTR) = I>>8;  PAR(PTR+1) = I&255;  PTR = PTR+2
+                I = ARNI(I)
+                COPY(AR,ALG,M+1,N-1,I)
+                %RESULT = 1
+            %END
+    %END
+%EXTRINSICINTEGER NOPRINT,SLCT
+%EXTERNALINTEGER STOPFILE
+%EXTERNALROUTINESPEC WRITEINTEGER(%INTEGER I)
+%EXTERNALROUTINE READORPRINT(%BYTEINTEGERARRAYNAME AR,PL %INTEGERNAMEC
+I,J, %INTEGER R)
+        %INTEGER K,N,CODE,L,M,P,T,A,B
+        %CONSTINTEGER TEN6 = 1000000
+        %REAL X;  %LONGREAL XL
+        %BYTEINTEGERARRAY DUMP(1:25)
+        %OWNINTEGER NPTR = 142
+        %OWNBYTEINTEGERARRAY NAME(1:1000) = 3,'L','O','G',
+        3,'S','I','N',
+        3,'C','O','S',
+        3,'T','A','N',
+        3,'S','E','C',
+        5,'C','O','S','E','C',
+        3,'C','O','T',
+        3,'E','X','P',
+        5,'P','O','W','E','R',
+        5,'W','R','I','T','E',
+        5,'I','N','T','P','T',
+        6,'F','R','A','C','P','T',
+        7,'N','E','W','L','I','N','E',
+        3,'M','O','D',
+        5,'S','I','G','M','A',
+        3,'I','N','F',
+        5,'S','P','A','C','E',
+        7,'G','E','T','F','I','L','E',
+        9,'S','T','O','R','E','F','I','L','E',
+        7,'C','O','L','L','E','C','T',
+        6,'S','P','A','C','E','S',
+        8,'N','E','W','L','I','N','E','S',
+        2,'P','I',
+        4,'I','M','A','G',
+        0(863)
+        %OWNSHORTINTEGERARRAY ALPHA(0:255) = 0(13),
+        106,0(14),130,47,0(3),1,0(6),5,21,0(4),
+        88,0(24),41,0(10),72,0(47),78,0(5),17,0(6),68,
+        0(4),53,0(2),96,133,0(27),35,31,0(7),60,121,0(25),
+        13,82,114,0(4),9,0(4),27,0(27)
+        %ROUTINE READSYM(%INTEGERNAME T)
+                %OWNBYTEINTEGERARRAY L(0:6) = 1(7)
+                %IF R&STOPFILE = 1 %THEN %START
+                    T = PL(J*72+L(J))
+                    %IF T = 10 %THEN L(J) = 1 %ELSE L(J) = L(J)+1
+                    PRINTSYMBOL(T) %UNLESS NOPRINT = 0 %OR T = '&'
+                    %RETURN
+                %FINISH
+                READSYMBOL(T)
+               PRINTSYMBOL(T) %IF SLCT # 0 %AND T # '&' %AND NOPRINT > 0
+            %END
+        A = 0
+        %IF R=2 %OR R=4 %THEN %START;                        ! PRINT
+    3:      %CYCLE K = I,1,J
+                L = AR(K)
+                %IF L = '%' %THEN %START
+                    L = ALPHA(AR(K+1))
+                    M = NAME(L)
+                    %CYCLE P = 1,1,M
+                        PRINTSYMBOL(NAME(L+P))
+                    %REPEAT
+                    I = K+2;  ->RTN %IF I > J;  ->3
+                %FINISH
+                %IF L > 128 %THEN %START
+                    SPACE;  PRINTSYMBOL(37)
+                    M = KNOS(L)
+                    %CYCLE N = 1,1,KWORD(M)
+                        PRINTSYMBOL(KWORD(M+N))
+                    %REPEAT;  SPACE
+                %FINISH %ELSE %START
+                    %IF 0 < L < 5 %THEN %START
+                        M = 0
+                        %CYCLE P = 1,1,4
+                            M = M<<8!AR(K+P)
+                        %REPEAT
+                        N = 0
+                        %IF L > 2 %THEN %START
+                            K = K+4
+                            %CYCLE P = 1,1,4
+                                N = N<<8!AR(K+P)
+                            %REPEAT
+                        %FINISH
+                        %IF L = 1 %THEN WRITEINTEGER(M) %ELSE %START
+                            %IF L = 3 %THEN %START
+                                WRITEINTEGER(M);  PRINTSYMBOL('/')
+                                WRITEINTEGER(N)
+                            %FINISH %ELSE %START
+                                %IF L = 2 %THEN %START
+                                    X = REAL(ADDR(M));  A = INTPT(X)
+                                    WRITEINTEGER(A);  PRINTSYMBOL('.')
+                                    WRITEINTEGER(INTPT((X-A)*TEN6))
+                                %FINISH %ELSE %START
+                                  XL = LONGREAL(ADDR(M));  A = INTPT(XL)
+                                    WRITEINTEGER(A);  PRINTSYMBOL('.')
+                                    XL = (XL-A)*TEN6;  A = INTPT(XL)
+                                    WRITEINTEGER(A)
+                                    WRITEINTEGER(INTPT((XL-A)*TEN6))
+                                %FINISH
+                            %FINISH
+                        %FINISH
+                        I = K+5;  ->RTN %IF I > J;  ->3
+                    %FINISH
+                    %IF L = 0 %THEN %START
+                        PRINTSYMBOL('-') %IF AR(K+1) = 0
+                      %PRINTTEXT 'INF';  I = K+2;  ->RTN %IF I > J;  ->3
+                    %FINISH
+                  %IF L = '+' %OR (L = '-' %AND AR(K+1)>4)  %THEN %START
+                        SPACE;  PRINTSYMBOL(L);  SPACE
+                %FINISHELSESTART
+                    %IF L=39 %AND AR(K+1)=39 %THENSTART
+                        PRINTSYMBOL(39); I=K+1
+                        ->RTN %IF I>J; ->3
+                    %FINISH %ELSE PRINTSYMBOL(L)
+                %FINISH
+                %FINISH
+            %REPEAT
+    RTN:    NEWLINE
+            %RETURN
+        %FINISH
+        P = 0;  I = 1;  J = 0 %IF R # 1
+    2:  READSYM(B)
+        %IF B = '&' %THEN %START
+            SLCT = SLCT>>3;  I = SLCT&7
+            SELECTINPUT(I);  R = 0
+            NOPRINT = 1;  %RETURN
+        %FINISH
+        %IF B = '!' %THEN %START
+            %RETURNIF R = 1; I=0
+    COM:    READSYM(B)
+            ->COM %UNLESS B = 10
+            NEWLINE; %RETURN
+        %FINISH
+        %IF R # 1 %AND '0' <= B <= '9' %THEN %START
+            B = B-'0';  PL(1) = 1
+    N3:     J = 2
+    12:     READSYM(T)
+            %IF '0' <= T <= '9' %THEN %START
+                B = B*10+T-'0';  ->12
+            %FINISH
+            PL(J) = B;  B = 0
+            %IF T = ':' %THEN %START
+                J = J+1;  ->12
+            %FINISH
+            %IF T # 32 %THEN %START
+                %PRINTTEXT 'INCORRECT LABEL';  NEWLINE
+    ERR:        READSYM(T)
+                ->ERR %UNLESS T = 10
+                *BC_15,88(12,0)
+            %FINISH
+            ->8
+        %FINISH
+        T = B
+        ->2 %IF T = 32 %OR T = NL
+        %IF T = ':' %AND R # 1 %THEN %START
+            B = 0;  PL(1) = 0;  ->N3
+        %FINISH
+    11: %IF T = 37 %THEN %START
+            P = 1
+    4:      READSYM(T)
+            %IF 'A' <= T <= 'Z' %THEN %START
+                DUMP(P) = T;  P = P+1;  ->4
+            %FINISH
+            %IF P = 1 %THEN %START
+                %PRINTTEXT 'SYNTAX';  NEWLINE;  ->ERR
+            %FINISH
+            %CYCLE M = 129,1,192
+                K = KNOS(M)
+                %IF K > 0 %AND KWORD(K) = P-1 %THEN %START
+                    %CYCLE L = 1,1,P-1
+                        ->5 %UNLESS KWORD(K+L) = DUMP(L)
+                    %REPEAT
+                    AR(I) = M;  I = I+1;  ->10
+                %FINISH
+    5:      %REPEAT
+            %PRINTTEXT 'KEY WORD NOT RECOGNISED';  NEWLINE;  ->ERR
+        %FINISH
+        %IF 'A' <= T <= 'Z' %THEN %START
+            P = 1;  K = 0
+    7:      DUMP(P) = T;  K = K<<8!T %IF P < 5
+    N2:     READSYM(T)
+            ->N2 %IF T = 32 %AND R # 1
+            %IF 'A' <= T <= 'Z' %OR '0' <= T <= '9' %THEN %START
+                P = P+1;  ->7
+            %FINISH
+            K = K<<(32-8*P) %IF P < 4
+            K = K-(K//251)*251
+            M = K
+    21:     A = ALPHA(K)
+            %IF A = 0 %THEN %START
+                %CYCLE L = 1,1,P
+                    NAME(NPTR+L+1) = DUMP(L)
+                %REPEAT
+                ALPHA(K) = NPTR+1
+                NAME(NPTR+1) = P
+                NPTR = NPTR+P+1
+            %FINISH %ELSE %START
+                %IF NAME(A) = P %THEN %START
+                    %CYCLE L = 1,1,P
+                        ->20 %UNLESS NAME(A+L) = DUMP(L)
+                    %REPEAT
+                %FINISH %ELSE %START
+    20:             K = K+1;  K = 1 %IF K > 255
+                    FLT(123) %IF K = M
+                    ->21
+                %FINISH
+            %FINISH
+            AR(I) = 37;  AR(I+1) = K;  I = I+2
+            A = 0
+        %FINISH
+    10: ->N4 %IF T = NL
+        %IF R = 1 %AND T = 32 %THEN %START
+           %IF STOPFILE = 0 %THEN STOPFILE = 1 %ELSE STOPFILE = 3;  ->N1
+        %FINISH
+        ->8 %IF T = 32
+        ->11 %IF T = 37
+        %IF '0' <= T <= '9' %THEN %START
+            P = 1;  K = T-'0';  B = -1
+            M = 1;  L = 0
+    26:     READSYM(T)
+            %IF '0' <= T <= '9' %THEN %START
+                K = 10*K+T-'0';  M = M+1;  ->26
+            %FINISH
+            %IF T = '.' %THEN %START
+               FLT(100) %IF P > 1;  P = 3;  B = K;  K = 0;  M = 1;  ->26
+            %FINISH
+            %IF T = '@' %THEN %START
+               FLT(100) %IF P = 4;  L = K;  K = 0;  A = M %UNLESS B = -1
+                M = 1;  ->26
+            %FINISH
+            %IF P > 2 %THEN %START
+                %IF P = 3 %THEN %START
+                    L = K;  A = M
+                %FINISH
+                %IF B = -1 %THEN X = L %ELSE X = B+L/10**A
+                X = X*10**K %UNLESS P = 3
+                REAL(ADDR(B)) = X
+                CODE = 2
+            %FINISH %ELSE %START
+                CODE = 1;  B = K;  K = 0
+            %FINISH
+            AR(I) = CODE;  I = I+1
+            %CYCLE L = 3,-1,0
+                AR(I) = B>>(8*L)&255
+                I = I+1
+            %REPEAT
+            A = 0;  ->11
+        %FINISH
+        %IF T = ':' %THEN %START
+            READSYM(A)
+            %IF A = NL %THEN %START
+                A = 0;  ->8
+            %FINISH
+        %FINISH %ELSE A = 0
+        AR(I) = T;  I = I+1
+    8:  %IF A = 0 %THEN READSYM(T) %ELSE T = A
+        A = 0
+        ->11 %UNLESS T = NL
+    N4: STOPFILE = 0 %IF R = 1
+    N1: I = I-1
+    %END
+%EXTERNALBYTEINTEGERARRAY OPR(1:15)
+%EXTERNALBYTEINTEGERARRAY EXTR(1:15)
+%EXTERNALSHORTINTEGERARRAY PTR1(1:15)
+%EXTERNALSHORTINTEGERARRAY PTR2(1:15)
+%ROUTINE PATSIGN(%BYTEINTEGERARRAYNAME R,%INTEGERNAME R1 %C
+%INTEGER J,OP)
+    %INTEGER I
+        I=SKIP(R,J,1)
+        %RETURN %IF I=R1
+        %CYCLE I=R1,-1,J
+           R(I+4)=R(I)
+        %REPEAT
+        R1=R1+4;I=R1-J-3
+        R(J)=7;R(J+1)=OP;R(J+2)=I>>8;R(J+3)=I&255
+    %END
+%EXTERNALROUTINE TOPATT(%BYTEINTEGERARRAYNAME AR,G,%INTEGER M %C
+%INTEGERNAME G1)
+    %INTEGER N,DP,DR,DQ,Q1,I,A,OP,OP1
+    %INTEGER K,N1,M1
+    %INTEGER SG,S1
+    %BYTEINTEGERARRAY P,Q,S,R(1:500)
+        OP1=5
+        SG=G1
+        N=AR(M);M=M+2
+        DP=1;DR=1
+        %CYCLE I=1,1,N
+           M1=M+AR(M)+2
+           %IF I=N %THEN OP=5 %ELSE OP=AR(M1)
+           M=M+1;A=AR(M)
+           %IF A=2 %THEN P(DP)=7 %ELSESTART
+              M=M+1;P(DP)=5;DP=DP+1;P(DP)=AR(M)
+           %FINISH
+           DP=DP+1;M=M+2;A=AR(M)
+           %IF A=10 %THENSTART
+              DQ=1;TOPATT(AR,Q,M+2,DQ)
+              TO:%IF Q(1)=7 %THEN Q1=2 %ELSE Q1=1
+              COPY(Q,P,Q1,DQ,DP)
+              DP=DP-1
+           %FINISHELSESTART
+              %IF A=11 %THENSTART
+              Q1=NUMLTH(AR(M+1))
+              COPY(AR,P,M+1,M+Q1,DP)
+              DP=DP-1
+              %FINISHELSESTART
+              %IF A=12 %THENSTART
+              M=M+2;A=AR(M)
+              %IF A=3 %THENSTART
+              P(DP+1)=AR(M+1);M=M+2;DP=DP+2
+              %IF AR(M)=0 %THEN P(DP-2)=5 %ELSESTART
+                  P(DP-2)=6
+                  M=M+1
+                  LIST:%IF AR(M)=2 %THENSTART
+                  P(DP)=AR(M+1);M=M+3
+                  %FINISHELSESTART
+                  P(DP)=255;DP=DP+1
+                  TOPATT(AR,P,M+2,DP)
+                  M=M+AR(M+1)+3
+              %FINISH
+              N1=AR(M);DP=DP+1
+              M=M+1;Q1=DP;DP=DP+2
+              %CYCLE K=1,1,N1
+              TOPATT(AR,P,M+1,DP)
+              DP=DP+1;M=M+AR(M)+1
+              %REPEAT
+              K=DP-Q1-2
+              P(Q1)=K>>8;P(Q1+1)=K&255
+              %FINISH
+              %FINISHELSESTART
+              %IF A=1 %THEN P(DP)=7 %ELSESTART
+              P(DP)=0;P(DP+1)=AR(M+1);DP=DP+1
+              %FINISH
+              M=M+2;FLT(100) %IF AR(M)=0;->LIST
+              %FINISH
+              DP=DP-1
+              %FINISHELSE P(DP)=A+6
+               %FINISH
+               %FINISH
+           %IF 0<OP<3 %THENSTART
+               ARMOVE(P,2,1,DP)
+               P(1)=7
+               %IF OP=1 %THEN P(2)='E' %ELSE P(2)='/'
+               DP=DP+1
+               %FINISHELSESTART
+               %IF OP=OP1 %THENSTART
+               %IF OP=3 %THEN COPY(P,R,1,DP,DR) %ELSE %C
+               COPY(P,G,1,DP,G1)
+               %FINISHELSESTART
+               %IF OP=5 %THENSTART
+               COPY(P,R,1,DP,DR)
+               DR=DR-1;PATSIGN(R,DR,1,'*')
+               COPY(R,G,1,DR,G1)
+               DR=1
+               %FINISHELSESTART
+               COPY(P,R,1,DP,DR)
+               %FINISH
+               OP1=OP
+               %FINISH
+               DP=1
+           %FINISH
+           M=M1+1
+        %REPEAT
+        COPY(R,G,1,DR-1,G1) %UNLESS DR=1
+        G1=G1-1;PATSIGN(G,G1,SG,'+')
+    %END
+%EXTERNALINTEGERFN MATCHQ(%BYTEINTEGERARRAYNAME F,P,%INTEGER F1,F2,P1%C
+,P2,OP,%INTEGERNAME BEG,END)
+    %INTEGER E2,TBEG,TEND
+    %INTEGER S1,E,A,B,I,J,K,Q1,G1,J1
+    %INTEGER SAVE,G2,Q2,ANY
+    %BYTEINTEGERARRAY C(1:9)
+        END=BEG
+        SAVE=0;Q2=0;ANY=0
+        S1=F1
+        %IF P(P1)=7 %THEN E=0 %ELSESTART
+        P1=P1+1
+        FLT(134) %IF END>15;E=END;END=END+1
+        EXTR(E)=P(P1)
+        %FINISH
+        P1=P1+1;A=F(F1);B=P(P1)
+        %IF B=15 %THENSTART
+        ->3 %UNLESS A='+';%RESULT=0
+        %FINISH
+        %IF B=14 %THENSTART
+        ->3 %UNLESS A='+' %OR A='*'
+        %RESULT=0
+        %FINISH
+        %IF B=13 %THENSTART
+        PTR1(E)=S1 %IF E>0
+        %RESULT=E+2
+        %FINISH
+        %IF A=5 %OR A=6 %THENSTART
+        %IF B=10 %OR B=11 %THENSTART
+        3:               %RESULT=1 %IF E=0
+        PTR1(E)=S1;PTR2(E)=F2
+        OPR(E)=OP
+        %RESULT=1
+        %FINISH
+        %IF B=7 %THENSTART
+        %RESULT=0 %IF A=5;P1=P1-1
+        ->LIST
+        %FINISH
+        %IF B=0 %THENSTART
+        %RESULT=0 %IF A=5
+        FLT(134) %IF END>15;E2=END
+        END=END+1;EXTR(E2)=P(P1+1)
+        PTR1(E2)=F1;PTR2(E2)=F1+1;->LIST
+        %FINISH
+        %IF B=5 %OR B=6 %THENSTART
+        %RESULT=0 %UNLESS A=B %AND F(F1+1)=P(P1+1)
+        ->3 %IF B=5
+        LIST:          I=F(F1+3)<<8!F(F1+4)+F1+4
+        F1=F1+5
+        J=P(P1+3)<<8!P(P1+4)+P1+4
+        P1=P1+5
+        5:             K=SKIP(F,F1,0);J1=SKIP(P,P1,1)
+        TBEG=END
+        G1=MATCHQ(F,P,F1,K,P1,J1,0,TBEG,TEND)
+        %RESULT=0 %IF G1=0
+        END=TEND
+        %IF G1>2 %THENSTART
+           G1=G1-2;PTR2(G1)=K
+        %FINISH
+        %IF K<I %AND J1<J %THENSTART
+        F1=K+1;P1=J1+1;->5
+        %FINISH
+        %RESULT=0 %UNLESS K=I %AND J1=J
+        ->3
+        %FINISH
+        %FINISH
+        %IF NUM(F,C,F1,F2)=1 %THENSTART
+        ->3 %IF B=12 %OR B=11 %OR B=A+6 %OR (B=8 %AND A=4)
+        %IF A=B %THENSTART
+        %CYCLE B=1,1,NUMLTH(A)-1
+        %RESULT=0 %UNLESS F(F1+B)=P(P1+B)
+        %REPEAT
+        %RESULT=1
+        %FINISH
+        %RESULT=0
+        %FINISH
+        %RESULT=0 %UNLESS B=A
+        J=0
+        %IF B='+' %OR B='*' %THEN K=3 %ELSE K=1
+        B=0 %IF K=1
+        P1=P1+K;F1=F1+K
+        1:             Q1=SKIP(P,P1,1)
+        %IF P(P1)=5 %AND P(P1+2)=B %THENSTART
+        FLT(134) %IF END>15
+        EXTR(END)=P(P1+1);SAVE=END;END=END+1
+        G2=F1;P1=P1+5;Q2=Q1
+        Q1=SKIP(P,P1,1)
+        %FINISH
+    2:  G1=SKIP(F,F1,0)
+        TBEG=END
+        I=MATCHQ(F,P,F1,G1,P1,Q1,B,TBEG,TEND)
+        END=TEND %IF I>0
+        %IF Q1=Q2 %THENSTART
+           PTR1(SAVE)=G2;PTR2(SAVE)=G1
+           OPR(SAVE)=B;SAVE=0;Q2=0
+        %FINISH
+        %IF I>1 %THENSTART
+        ANY=1
+        %IF Q1>=P2 %THENSTART
+        %IF I>2 %THENSTART
+        I=I-2;PTR2(I)=F2;OPR(I)=OP
+        %FINISH
+        %IF J>0 %THENSTART
+        PTR2(J)=F1-1;OPR(J)=B
+        %FINISH
+        ->3
+        %FINISH
+        %RESULT=0 %IF G1>=F2
+        J=I-2;PTR1(J)=F1 %IF J>0;J1=F1;P1=Q1+1;F1=G1+1;->1
+        %FINISH
+        %IF I=1 %THENSTART
+        %IF J>0 %THENSTART
+        PTR2(J)=F1-1;OPR(J)=OP
+        %FINISH
+        ANY=0
+        J=0;->3 %IF G1>=F2 %AND Q1>=P2
+        %RESULT=0 %IF G1>=F2 %OR Q1>=P2
+        P1=Q1+1;F1=G1+1;->1
+        %FINISH
+        %RESULT=0 %IF ANY=0 %OR G1>=F2
+        F1=G1+1;->2
+    %END
+%EXTERNALINTEGERFN CONTAINS(%BYTEINTEGERARRAYNAME F,P,%INTEGER F1,F2,%C
+P1,P2,%INTEGERNAME BEG,END)
+    %INTEGER A,B,E,Q1,G1,I,H1,H2,TBEG,TEND
+    %INTEGER P3,ANY,SE
+    %INTEGER P4,Q4,E2
+    %INTEGER G2,Q2,SAVE,AD
+        ANY=0
+        END=BEG;Q2=0;P3=P1
+        %IF P(P1)=5 %THEN AD=2 %ELSE AD=1
+        P1=AD+P1;B=F(F1);A=P(P1);E=0
+        %IF A='+' %OR A='*' %THENSTART
+        P1=P1+3
+        %IF A=B %THENSTART
+        F1=F1+3
+        Q1=SKIP(P,P1,1)
+        %IF AD=2 %AND P(P1+2)=B %THENSTART
+        FLT(134) %IF END>15
+        EXTR(END)=P(P1+1);SAVE=END;END=END+1
+        G2=F1;P1=P1+5;Q2=Q1
+        Q1=SKIP(P,P1,1)
+        %FINISH
+    1:  G1=SKIP(F,F1,0)
+        TBEG=END
+        I=CONTAINS(F,P,F1,G1,P3,P2,TBEG,TEND)
+        %IF I>0 %THENSTART
+    RET:   BEG=TBEG; END=TEND
+           %RESULT=I
+        %FINISH
+        %IF AD=2 %THENSTART
+        FLT(134) %IF END>15
+        E2=END;END=END+1;EXTR(E2)=P(P3+1)
+        %FINISH
+    8:  TBEG=END
+        I=MATCHQ(F,P,F1,G1,P1,Q1,A,TBEG,TEND)
+        %IF I=0 %OR 0<Q2<Q1 %THENSTART
+           %RESULT=0 %IF G1>=F2
+           F1=G1+1;->1
+        %FINISH
+        END=TEND
+        %IF Q1=Q2 %THENSTART
+        PTR1(SAVE)=G2;PTR2(SAVE)=G1;OPR(SAVE)=B
+        SAVE=0;Q2=0
+        %FINISH
+        %IF I>=2 %THENSTART
+        ANY=1
+        %IF Q1>=P2 %THENSTART
+        %IF I>2 %THENSTART
+        PTR2(I-2)=F2;OPR(I-2)=A
+        %FINISH
+        %IF AD=2 %THENSTART
+        PTR2(E2)=F2;OPR(E2)=A
+        %FINISH
+        %RESULT=1
+        %FINISH
+        %RESULT=0 %IF G1>=F2;E=I-2
+        %FINISH
+        Q4=Q1
+        PTR1(E2)=F1 %IF AD=2
+    2:  %IF Q4>=P2 %THENSTART
+            %IF AD=2 %THEN PTR2(E2)=G1 %AND OPR(E2)=A
+            %IF E>0 %THEN PTR2(E)=G1 %AND OPR(E)=A
+        %RESULT=1
+        %FINISH
+        %RESULT=0 %IF G1>=F2
+        P4=Q4+1;F1=G1+1
+        Q4=SKIP(P,P4,1)
+        %IF P(P4)=5 %AND P(P4+2)=B %THENSTART
+        FLT(134) %IF END>15
+        EXTR(END)=P(P4+1);SAVE=END;END=END+1
+        G2=F1;P4=P4+5;Q2=Q4
+        Q4=SKIP(P,Q4,1)
+        %FINISH
+        6:             G1=SKIP(F,F1,0)
+        TBEG=END
+        I=CONTAINS(F,P,F1,G1,P3,P2,TBEG,TEND);->RET %IF I>0
+        I=MATCHQ(F,P,F1,G1,P4,Q4,A,TBEG,TEND)
+        END=TEND %IF I>0
+        %IF Q2=Q4 %THENSTART
+        PTR1(SAVE)=G2;PTR2(SAVE)=G1;OPR(SAVE)=B
+        SAVE=0;Q2=0
+        %FINISH
+        %IF I>=2 %THENSTART
+        ANY=1
+        PTR2(E)=F1-1 %IF E>0
+        E=I-2;->2
+        %FINISH
+        %IF I=0 %THENSTART
+        %IF ANY=0 %THENSTART
+        END=SE;->8
+        %FINISH
+        %RESULT=0 %IF G1>=F2
+        F1=G1+1;->6
+        %FINISH
+        ANY=0
+        ->2 %IF E=0
+        PTR2(E)=F1-1
+        E=0;->2
+        %FINISH; ! A=B
+        %IF B='+' %OR B='*' %THENSTART
+        F1=F1+3
+        3:             G1=SKIP(F,F1,0)
+        TBEG=END
+        I=CONTAINS(F,P,F1,G1,P3,P2,TBEG,TEND);->RET %IF I>0
+        %RESULT=0 %IF G1>=F2
+        F1=G1+1;->3
+        %FINISH
+        %FINISH; !A=+ OR *
+        %IF B='-' %THENSTART
+        F1=F1+1
+        %IF A='-' %THENSTART
+        P1=P1+1; A=P(P1)
+        %FINISH
+        %FINISH
+        F1=F1+3 %IF B='+'
+        5:             G1=SKIP(F,F1,0)
+        %RESULT=1 %IF A=15
+        %IF F(F1)='-' %THENSTART
+        F1=F1+1
+        %IF A='-' %THENSTART
+        P1=P1+1; A=P(P1)
+        %FINISH
+        %FINISH
+        F1=F1+3 %IF F(F1)='*'
+        4:             H1=SKIP(F,F1,0)
+        %RESULT=1 %IF A=14
+        %IF F(F1)='E' %OR F(F1)='/' %THENSTART
+        F1=F1+1;H2=SKIP(F,F1,0)
+        TBEG=END
+        I=CONTAINS(F,P,F1,H2,P3,P2,TBEG,TEND);->RET %IF I>0
+        TBEG=END
+        I=CONTAINS(F,P,H2+1,H1,P3,P2,TBEG,TEND);->RET %IF I>0
+        F1=F1-1
+        %FINISH
+        TBEG=END
+        I=MATCHQ(F,P,F1,H1,P3,P2,0,TBEG,TEND)
+        END=TEND %IF I=0
+        %IF I>2 %THENSTART
+           PTR1(I-2)=F2;OPR(I-2)=A
+        %FINISH
+        %IF I>0 %THEN %RESULT=1
+        F1=H1+1;->4 %UNLESS F1>=G1
+        F1=G1+1; ->5 %UNLESS F1>=F2
+        %RESULT=0
+    %END
+%EXTERNALINTEGERFN LESSQ(%BYTEINTEGERARRAYNAME I,J)
+        %INTEGER P,Q,S,T,A,B
+        %REAL X,Y
+        %LONGREAL XL,YL
+        A = CONVERT(I,P,Q)
+        B = CONVERT(J,S,T)
+        %IF A = 0 %THEN %START
+            %IF B = 0 %THEN %START
+                %RESULT = 1 %IF P < S
+                %RESULT = 0
+            %FINISH
+            %RESULT = 1 %IF P = -1
+            %RESULT = 0
+        %FINISH
+        %IF B = 0 %THEN %START
+            %RESULT = 1 %IF S = 1
+            %RESULT = 0
+        %FINISH
+        X = P %IF A = 1
+        Y = S %IF B = 1
+        X = P/Q %IF A = 3
+        Y = S/T %IF B = 3
+        X = REAL(ADDR(P)) %IF A = 2
+        Y = REAL(ADDR(S)) %IF B = 2
+        %IF A = 4 %THEN INTEGER(ADDR(XL)) = P %ELSE XL = X
+        %IF B = 4 %THEN INTEGER(ADDR(YL)) = S %ELSE YL = Y
+        %RESULT = 1 %IF XL < YL
+        %RESULT = 0
+    %END
+%ENDOFFILE

@@ -4,7 +4,7 @@ import { commandStart } from './linkage.js?v=6017a8cf6066';
 // slot, 12–13 hold the requested page count, 15 holds the type, 16 the page count and 20 the backing address.
 // Two read-only backing extents above SYSGEN staging and below MINPERM.
 // Late command code above the resident command cache, below SYSGEN staging.
-export const interactiveAt = 12 * 65536;
+export const interactiveAt = 9 * 65536;
 export const lateAt = 15 * 65536;
 export const impiAt = 1617920;
 // Local read-only command module in the gap before the BCI at 2000000.

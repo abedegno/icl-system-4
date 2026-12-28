@@ -1,4 +1,4 @@
-import { interactiveAt } from './terminal-layout.js?v=db23afdf8ff2';
+import { interactiveAt } from './terminal-layout.js?v=8fbb20de937b';
 import { loader, commandStart } from './linkage.js?v=6017a8cf6066';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
 // Job 1 uses segment 37 for the queue. Sections grow

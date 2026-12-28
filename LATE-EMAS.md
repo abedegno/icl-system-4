@@ -151,7 +151,13 @@ handle signed decimal input, truncation, fractional parts and ordinary
 fixed-point output. Exponent input, large magnitudes, exceptional
 arithmetic and exact original field formatting remain unverified.
 The tests check example answers at the calculator's displayed precision.
-The original TESTINT polling service is still absent.
+The January 1977 [CONVS listing][conv] supplies NINT, TOR, DTOR and
+the powers of ten. Run `node verify-convs.mjs DIRECTORY/savssl_conv.txt`
+to test these on the standalone CPU with local declarations and traps
+for error paths. The probe gets 300 for 3@2 and zero for @-99. For
+−12.5 followed by a comma the hexadecimal result is C1C7FFFFFFFFFFFF,
+one last-place unit short in magnitude. This discrepancy remains open.
+These conversions are separate from the calculator's READ service.
 
 ### Five listings from 29 May 1974
 
@@ -171,22 +177,91 @@ are independent checks.
 OLDALGS declares ZX as a constant short integer. All 26 diagnostics are
 FAULT 29 on aliases to ZX. Changing only CONST to OWN in memory gives
 2,334 statements and 40,928 bytes. This changes the storage semantics.
-The experiment stays outside the guest. The standalone DSKCLCS used
+The standalone DSKCLCS used
 by the terminal produces 16,808 code bytes with OPT, a further reason
 to distinguish the two copies.
 
-### ECCE, LAYOUT and the PDP-11
+### Algebra at the terminal
 
-The [29 June 1978 ECCES][ecces] compiles to 798 statements. Its own
-header says V2.02. The terminal retains the March 1977 EDSRC21.
+Enter these lines separately at the late terminal.
+
+```
+AML
+A=3*X+2*X
+%SIMPLIFY A
+WRITE(A)
+B=X*X
+%DIFF B %WRT X
+WRITE(B)
+%FINISH
+```
+
+The first calculation gives `5*X`. J. M. Officer uses this simplification
+in [*The Design and Implementation of a Language for Manipulating Algebraic Formulae*](https://era.ed.ac.uk/server/api/core/bitstreams/a654739d-0281-45c4-8e1d-804e6dc0dd46/content#page=120),
+University of Edinburgh PhD thesis, 1971, chapter V, §5.13.2. The
+second gives `2*X`. A fresh invocation forgets both assignments.
+
+The [four extracts](archive/late-emas/) match the JOANNEL listing rows.
+Each also matches its standalone ECSC03 file after removing whitespace
+and NULs. That comparison confirms the spelling of the suspect tests
+and declarations. It cannot tell us which objects Edinburgh linked.
+
+The [build](make-aml.mjs) applies the following changes in memory.
+
+* OLDALGS uses OWN for ZX. A six-line test reproduces fault 29 for
+  `X==ZX` with or without OPT on 9/18. The 8/9 listing accepted the
+  original declaration. We have yet to locate that compiler.
+* OLDAML5S exports FORM for OLDALGS and imports PTR1 and PTR2 as short
+  integer arrays to match their definitions in OLDAML4S.
+* INFIX masks the top two flag bits of the formula length, following
+  SKIP. For `2*X` it was reading a length of 0x8007 instead of seven
+  and running past the formula.
+* The OLDAMLS main loop now diagnoses zero from ANALYSE. The archived
+  condition rejected one, the success value returned by OLDAML4S.
+  The build also removes listing indentation inside the opening banner.
+
+These are experimental repairs. The local linker resolves shared data
+and array bounds before boot. The guest runs the IMP code. A fault can
+return to the command interpreter through P22, losing the AML session.
+The original fault recovery remains incomplete.
+
+### June 1978 editor
+
+The [29 June 1978 ECCES][ecces] identifies itself as V2.02. Its 798
+statements compile unchanged. The local name `E78` leaves `E` bound to
+the March 1977 source. Try `E78(SUM/COPY)`, `I/HELLO/`, then `%C`.
+Use `PEEP(COPY)`, `P`, `%C` to see the first line and leave without
+saving. For a new file, use `E78(NEWONE)`, `G`, a line of text and
+`%C`. As with E, `%CHECK` can save even after errors.
+
 The [SERVS listing][serv] defines MESSAGE, CONN, NEWNAME, GET INFO and
 OBEYINT at lines 80, 94, 156, 175 and 951. [IOS][io] defines CREATE
-and TRIM at lines 718 and 825. The matching names alone cannot
-satisfy the linkage. GET INFO reads the user from SSINFO, OBEYINT
-requests queued interrupts through Director 220 with A = −2, and the
-editor connects SS#ETEMP before renaming or copying it. Partitioned
-files require NEWPDFILE and COPY FILE. RECAP needs INITRECALL and
-SSFMESSAGE. Treating these calls as successful would risk losing edits.
+and TRIM at lines 718 and 825. The [adapter](examples/editor78.imp)
+implements a subset. The editor connects SS#ETEMP, updates its header,
+trims it and requests a rename. The temporary file lives in a private
+buffer. Only the completed output reaches the guest catalogue.
+Inputs are local text files up to 65,531 bytes. Empty results cannot
+be published. Cross-user copies and partition members are rejected.
+SERVS calls CONMEMBER and NEWPDFILE, but the surviving declarations
+do not establish the member layout or replacement procedure.
+
+The [OBEYINT extract](archive/late-emas/obeyint.imp) comes from SERVS
+lines 951–981. The browser can queue identifiers while waiting for a
+line. The reconstructed [Director 220](src/terminal-boot.ts) handles
+a single console, eight records and a fixed transfer buffer for A = −2.
+OBEYINT polls before requesting the next editor command. To abandon
+an edit, press Esc, submit STOP and enter `P` to reach the next poll.
+OBEY instead requests an action. STOP works there too. The nested RR
+command loader is unavailable. In DSKCLC, store `1 WRITE(123)` and
+try `%DO 1` before and after queuing HLT. The original EXECUTE calls
+TESTINT before running the stored line.
+
+`RECAP` and bare `PEEP` use the June viewer. The local SS#WRK contains
+the first 16 KiB of supplement output since login, excluding the viewers.
+Logoff clears the length and pending identifiers. This is only a partial
+console record.
+
+### LAYOUT and the PDP-11
 
 The [DMPHILP2 document][docum] tests LAYOUT across the old 64 KiB
 boundary. The guest processes 74,985 bytes, starting at page 71 and
@@ -204,15 +279,41 @@ DUMPBIN merely prints a diagnostic, also present in the combined May
 source. These probes establish which pieces compile. They produce no
 verified PDP-11 executable.
 
+A second [DUMP BIN in ERCM09](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercm09/emas-2900/iprogsou_ass11.txt)
+has the same parameter list as SK11V. Lines 8–28 write little-endian
+words and a checksum on stream 3, then select stream 2. Run
+`node verify-dumpbin.mjs DIRECTORY/iprogsou_ass11.txt` to compare the
+extract and execute it with SHORTINTEGER on the standalone 4/75.
+The test captures 01000a0000013412ffffb0 and 010006000002f7.
+Negative START simply returns. The match is evidence for the calling
+convention. We cannot identify this as the exact 1978 companion.
+
+The shared data checks exposed a four-byte discrepancy. SK11V declares
+the source text as T(1:300), while DBIN6 imports T(0:300). The combined
+[May source][pdp] has an active OWN array at line 9 and comments out
+the one-based declaration at line 1122. Using the May bounds in a
+separate 9/18 build gives the expected 1,204 bytes. That resolves the
+only size mismatch. It does not verify array addressing at run time.
+DBIN and CREADF are dynamic references. The five objects still need
+S#IOCP, I#PERM, DATE, TIME, CLOSESTR, SETMARGI, DEFINE and CLEAR.
+
+CREADF6 branches past code explicitly marked for System 4 and reports
+that real numbers are unavailable on the 2900. The two assignments
+returning the halves of the result are commented out. Run
+`node verify-creadf.mjs DIRECTORY/creadf6.imp` to bypass that branch
+and reinstate the assignments in memory. On the 4/75 the surviving
+conversion produces 40C0 0000 for 1.5. This tests one constant only.
+The source rejects exponent notation.
+
 ### Repeating the comparisons
 
 After `npm run build`, put these public files in one directory, preserving
 their bytes and filenames. Run `node verify-late.mjs DIRECTORY --layout`.
 Omit the last option to skip the full document run.
 
-* [ECSC03][dir] supplies conferl.txt, joannel.txt, ecces.txt, savssl_serv.txt and savssl_io.txt.
+* [ECSC03][dir] supplies conferl.txt, joannel.txt, ecces.txt, savssl_serv.txt savssl_io.txt, oldalgs.txt, oldaml4s.txt, oldaml5s.txt and oldamls.txt.
 * [ERCC07][arout] supplies arout33s.txt. [ERCM09][docum] supplies docum_dmphilp2.txt.
-* [DEIMOS][pdp] supplies sk11v.imp, rune.imp, dbin6.imp and dumpbin.imp.
+* [DEIMOS][pdp] supplies sk11v.imp, may2imp11.imp, creadf6.imp, rune.imp, dbin6.imp and dumpbin.imp.
 
 ## Sources and reconstruction
 

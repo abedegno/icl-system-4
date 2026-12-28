@@ -1,13 +1,13 @@
-import { Basefiles } from './basefiles.js?v=8e1cbe77d6fa';
+import { Basefiles } from './basefiles.js?v=a9530d977823';
 import { reportTo } from './compiler-port.js?v=f4119880595d';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { activityBase, loginSize } from './core.js?v=02516c7b6982';
 import { impiDirector } from './impi-runtime.js?v=d9dac6e4b67a';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=e16dd6729e40';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=db23afdf8ff2';
-import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=db23afdf8ff2';
-import { volume } from './terminal-volume.js?v=352861ae4566';
+import { TimeShare } from './timeshare.js?v=3946a466f090';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=8fbb20de937b';
+import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=8fbb20de937b';
+import { volume } from './terminal-volume.js?v=b0d1690ec25d';
 export const sourceLimit = 7 * segment - 5;
 const words = [
     'HELP',
@@ -178,7 +178,7 @@ export class Director {
             space.set(bytes, at);
         }
         space.set(system.activityDirector ?? impiDirector.bytes, activityBase + segment);
-        const services = pages ? pages.slice(4096, 4096 + 1706) : unpack(volume.services);
+        const services = pages ? pages.slice(4096, 4096 + unpack(volume.services).length) : unpack(volume.services);
         // Populate this process's Director table before its first entry to MAIN.
         if (names) {
             if (names.length !== 8 || !/^[A-Z0-9]{6}$/.test(names[0]))
@@ -442,6 +442,30 @@ export class Director {
             input: action === 'RUN' || action === 'EXTERNAL' ? tail(view.getUint32(8)) : '',
             flag: service.getUint16(0) ? service.getUint32(12) : 0,
         };
+    }
+    // Only the terminal key arrives from the browser. Director 220 owns
+    // matching, consuming and returning the queue in the guest.
+    get acceptsIdentifiers() {
+        return this.awaitingLine && [5, 7, 8, 9].includes(this.get(1985024 + 7, 1)[0]);
+    }
+    queueIdentifier(name) {
+        if (!this.acceptsIdentifiers)
+            throw Error("No active interrupt poll");
+        if (!/^[ -~]{2,15}$/.test(name))
+            throw Error('Use 2 to 15 printable characters');
+        const list = this.get(1987624, 160);
+        let free = -1;
+        for (let i = 0; i < 160; i += 20) {
+            if (!list[i + 3]) {
+                if (free < 0)
+                    free = i;
+            }
+            else if (text.decode(list.slice(i + 5, i + 5 + list[i + 4])) === name)
+                return;
+        }
+        if (free < 0)
+            throw Error('Eight console interrupts pending');
+        this.put(1987624 + free, Uint8Array.of(0, 0, 0, 1, name.length, ...ascii.encode(name)));
     }
     continueInput(line) {
         if (!this.awaitingLine)

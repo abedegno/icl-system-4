@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=2a5f6fc69bda';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=a7edb00950ce';
 import { verifySkimp } from './skimp.js?v=70c960ce72d1';
-import { guestEdinburgh } from './logo-guest.js?v=3928747ebd6e';
-import { openImpi } from './imp8.js?v=4836efbe0422';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=90680a3f6ea0';
-import { TimeShare, outcomes } from './timeshare.js?v=e16dd6729e40';
+import { guestEdinburgh } from './logo-guest.js?v=8f852986e5e4';
+import { openImpi } from './imp8.js?v=362a2380dbb6';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=22d1e3dad171';
+import { TimeShare, outcomes } from './timeshare.js?v=3946a466f090';
 import { unpack } from './imp-object.js?v=13a143d520dd';
 import { checkCompilerSource } from './imp-self.js?v=64e1f853d82d';
-import { bciSource } from './bci.js?v=3548e8a5473b';
+import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
 import { prepareSource } from './compiler-port.js?v=f4119880595d';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=90c33ba30b49';
+import { buildSource } from './build-program.js?v=77cb7b78ffd2';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -52,6 +52,10 @@ E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
 CHECK(in/out)          Check IMP. Omit /out for terminal diagnostics
 SOAP(in/out)           Format IMP. Use /.TT to preview
 LAYOUT(in/out)         Set a document ending in a line containing $E
+E78(old/new)           June 1978 ECCE. %C saves
+PEEP(file)             Inspect text with P. %C returns
+RECAP                  Inspect recent supplement output
+AML                    Try WRITE(2+3) then %FINISH
 CONFER                 Enter grammar and dictionary. E exits at >
 DSKCLC                 DESK-CALC. Try WRITE(SQRT(2)) then %FINISH
 .ECCE in,out,deck      Feed a command file to E
@@ -526,10 +530,16 @@ export class Terminal {
         }
     }
     get canInterrupt() {
+        if (this.phase === 'ecce')
+            return this.director.acceptsIdentifiers;
         return !!this.interpreter && ['IMPI', 'IMPIP'].includes(this.interpreter.job.name) &&
             (this.phase === 'impi' || this.active === this.interpreter.job);
     }
     async interrupt(identifier) {
+        if (this.phase === 'ecce') {
+            this.director.queueIdentifier(identifier.toUpperCase());
+            return '';
+        }
         if (!this.canInterrupt)
             throw Error('No active IMPI console');
         const wake = this.interpreter.interrupt(identifier.toUpperCase());

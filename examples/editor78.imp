@@ -1,0 +1,155 @@
+! Adapter for the 29 June 1978 editor. Input copies live at 46 and 47.
+%constinteger state=1985024,temp=2555892,log=884736
+%externalinteger currsize
+%externalstring(6) owner
+%recordformat finf(%integer conad,filesize,%byteinteger rup,%c
+ eep,mode,cons,arch,%string(6) tran,%shortinteger filetype,%c
+ numiperms,%integer datastart,dataend,plistptr)
+%systemroutinespec connect(%string(15) s,%integer a,m,p,%c
+ %recordname r,%integername f)
+%systemroutinespec newgen(%string(15) s,t,%integername f)
+%systemroutinespec rename(%string(15) s,t,%integername f)
+%externalroutinespec move(%integer n,a,b)
+%routine abort
+ %integer v
+ v=state
+ *L_1,V
+ *LM_11,15,2240(1)
+ *BCR_15,15
+%end
+%externalroutine message(%string(255) s,%string(8) mon)
+ printstring(s)
+ newline
+ abort %if mon="STOP"
+%end
+%externalroutine getinfo
+ owner=""
+%end
+%externalroutine copyfile(%string(63) s)
+ message("Copy unavailable","STOP")
+%end
+%externalroutine newpdfil(%string(8) s)
+ message("Partitioned files unavailable","STOP")
+%end
+%externalroutine create(%string(8) s)
+ abort %unless s="SS#ETEMP" %and 16384<=currsize<=81915
+ integer(temp)=16
+ integer(temp+4)=16
+ integer(temp+8)=currsize+16
+%end
+%externalroutine trim(%string(8) s)
+ abort %unless s="SS#ETEMP" %and 16<=integer(temp)<=integer(temp+8)
+ integer(temp+8)=integer(temp)
+%end
+%externalroutine newname(%string(255) s)
+ %integer f
+ %string(255) a,b
+ abort %unless s->a.("/").b
+ abort %unless a="SS#ETEMP" %and 1<=length(b)<=8
+ newgen(a,b,f)
+ rename(a,b,f) %if f=11
+ message("Cannot save output","STOP") %if f#0
+%end
+%externalroutine conn(%string(24) s,%integer m,%recordname r,%c
+ %string(255) fmess,%string(4) mon)
+ %recordspec r(finf)
+ %integer f,i,j,offset
+ %if s="SS#ETEMP" %start
+  r_conad=temp
+  r_datastart=16
+  r_filetype=3
+  %return
+ %finish
+ %if s="SS#WRK" %and integer(state+4)>=8 %start
+  r_conad=log+4
+  r_datastart=0
+  r_dataend=integer(log)
+  r_filetype=3
+  %return
+ %finish
+ message("Simple local names only","STOP") %unless 1<=length(s)<=8
+ %cycle i=1,1,length(s)
+  j=charno(s,i)
+  message("Simple local names only","STOP") %unless %c
+   'A'<=j<='Z' %or '0'<=j<='9'
+ %repeat
+ offset=integer(state+8)
+ connect(s,0,0,0,r,f)
+ integer(state+8)=offset %if m#0
+ %if f#0 %start
+  message("Cannot read ".s,"STOP") %if f#1
+  r_conad=-3
+  message(s." unavailable",mon) %if mon#""
+ %finish %else %start
+  message("Text files only","STOP") %unless r_filetype=3
+ %finish
+%end
+%externalroutine recall78(%integername f)
+ f=-1
+ f=0 %if 0<integer(log)<=16384
+%end
+%recordformat svcf(%shortinteger dsno,v,w,x,y,z,%integer a,b,c,d,e)
+%externalroutinespec prompt(%string(15) s)
+%routine svc(%recordname p)
+ %recordspec p(svcf)
+ abort %unless p_dsno=220 %and p_a=-2
+ integer(1048)=p_a
+ integer(1052)=state+2800
+ byteinteger(1037)=220
+ *BAL_15,256
+ p_a=integer(1048)
+ abort %unless 0<=p_a<=8
+ move(p_a*20,state+2800,p_b) %if p_a>0
+%end
+%integerfn instream
+ %result=0
+%end
+%integerfn outstream
+ %result=0
+%end
+%integerfn comreg(%integer n)
+ abort %unless n=50
+ %result=state+16
+%end
+%routine rr(%string(63) proc,%string(255) arg,%integername flag)
+ ! No external command loader inside a suspended editor.
+ flag=1
+%end
+%routine readproc(%stringname proc,arg)
+ %integer c
+ proc=""
+ arg=""
+ %cycle
+  readsymbol(c)
+  %return %if c=10
+  %if c#32 %and length(proc)<15 %then proc=proc.tostring(c)
+ %repeat
+%end
+! OBEYINT
+%externalroutine lateedit(%string(63) s)
+ %externalroutinespec e(%string(63) s)
+ %externalroutinespec peep(%string(49) s)
+ %externalroutinespec recap
+ %integer k,i,j
+ %integer n,comma,slash
+ k=integer(state+4)
+ n=0; comma=0; slash=0
+ %if s#"" %start
+  %cycle i=1,1,length(s)
+   j=charno(s,i)
+   %if j=',' %or j='/' %start
+    message("Invalid parameters","STOP") %if slash#0 %or %c
+     (j=',' %and comma#0) %or n=0
+    %if j=',' %then comma=1 %else slash=1
+    n=0
+   %finish %else %start
+    n=n+1
+    message("Simple local names only","STOP") %unless n<=8 %and %c
+     ('A'<=j<='Z' %or '0'<=j<='9' %or (j='.' %and n=1))
+   %finish
+  %repeat
+ %finish
+ %if k=7 %then e(s) %and %return
+ %if k=8 %then peep(s) %else recap
+%end
+%endoffile

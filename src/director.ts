@@ -191,7 +191,7 @@ export class Director {
       space.set(bytes, at);
     }
     space.set(system.activityDirector ?? impiDirector.bytes, activityBase + segment);
-    const services = pages ? pages.slice(4096, 4096+1706) : unpack(volume.services);
+    const services = pages ? pages.slice(4096, 4096+unpack(volume.services).length) : unpack(volume.services);
     // Populate this process's Director table before its first entry to MAIN.
     if (names) {
       if (names.length !== 8 || !/^[A-Z0-9]{6}$/.test(names[0])) throw Error('Invalid account');
@@ -436,6 +436,23 @@ export class Director {
       input: action === 'RUN' || action === 'EXTERNAL' ? tail(view.getUint32(8)) : '',
       flag: service.getUint16(0) ? service.getUint32(12) : 0,
     };
+  }
+  // Only the terminal key arrives from the browser. Director 220 owns
+  // matching, consuming and returning the queue in the guest.
+  get acceptsIdentifiers() {
+    return this.awaitingLine && [5, 7, 8, 9].includes(this.get(1985024 + 7, 1)[0]);
+  }
+  queueIdentifier(name: string) {
+    if (!this.acceptsIdentifiers) throw Error("No active interrupt poll");
+    if (!/^[ -~]{2,15}$/.test(name)) throw Error('Use 2 to 15 printable characters');
+    const list = this.get(1987624,160);
+    let free = -1;
+    for (let i=0; i<160; i+=20) {
+      if (!list[i+3]) { if (free<0) free=i; }
+      else if (text.decode(list.slice(i+5,i+5+list[i+4]))===name) return;
+    }
+    if (free<0) throw Error('Eight console interrupts pending');
+    this.put(1987624+free,Uint8Array.of(0,0,0,1,name.length,...ascii.encode(name)));
   }
   continueInput(line: string) {
     if (!this.awaitingLine) throw Error('No terminal input requested');

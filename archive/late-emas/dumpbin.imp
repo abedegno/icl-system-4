@@ -1,0 +1,21 @@
+      %ROUTINE DUMP BIN(%HALFINTEGERARRAYNAME CODE, %C
+        %INTEGER START, FINISH, %STRINGNAME T, %INTEGERNAME FLAG)
+         %INTEGER CHECK, J
+         %ROUTINE PUT(%INTEGER N)
+            %INTEGER M
+            M = N>>8&255
+            N = N&255
+            PRINTCH(N);  PRINTCH(M)
+            CHECK = CHECK+(N+M)
+         %END
+         %RETURN %IF START < 0;                     !?????
+         SELECT OUTPUT(3)
+         CHECK = 0
+         PUT(1)
+         PUT((FINISH-START+1)*2+4)
+         %CYCLE J = START, 1, FINISH
+            PUT(CODE(J))
+         %REPEAT
+         PRINTCH( (-CHECK)&255 )
+         SELECT OUTPUT(2)
+      %END

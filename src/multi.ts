@@ -224,7 +224,7 @@ REGS DC F'${mainCode}'
  DC F'${dir + 8184}'`,
     );
     // F1.1 service mask. Positions and permission policy are local.
-    for (const service of [160, 161, 162, 163, 164, 169, 170, 172, 173, 240, 241, 242, 243])
+    for (const service of [160, 161, 162, 163, 164, 169, 170, 172, 173, 220, 240, 241, 242, 243])
       services[3200 + service] = 1;
     services[2044] = 1 + this.jobs.length;
     services[sy.SYSNAMES - sy.SUPERV + 6] = 49 + this.jobs.length;

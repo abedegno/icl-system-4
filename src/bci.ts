@@ -217,6 +217,10 @@ integer(vector+4)=2 %if word="SOAP"
 integer(vector+4)=3 %if word="LAYOUT"
 integer(vector+4)=4 %if word="CONFER"
 integer(vector+4)=5 %if word="DSKCLC" %or word="DESKCALC"
+integer(vector+4)=6 %if word="AML"
+integer(vector+4)=7 %if word="E78"
+integer(vector+4)=8 %if word="PEEP"
+integer(vector+4)=9 %if word="RECAP"
 k=21 %and ->found %if word="E" %or integer(vector+4)#0
 k=lookup(baselib)
 %if k#0 %then k=integer(k+24) %and ->found
@@ -227,6 +231,12 @@ k=12
 string(parm)=word
 found:
 integer(result)=k
+%if k=10 %and byteinteger(1024)=2 %start
+ integer(884736)=0
+ %cycle n=1987624,20,1987764
+  integer(n)=0
+ %repeat
+%finish
 c=byteinteger(p)
 ->syntax %unless c=0 %or c=32 %or c=9 %or c=40
 spaces
@@ -246,7 +256,9 @@ last=last+1 %while byteinteger(last)#0
 %finish
 %if k=21 %then %start
  ->done %unless byteinteger(1024)=2
- ->syntax %if integer(vector+4)>=4 %and last#p
+ ->syntax %if 4<=integer(vector+4)<=6 %and last#p
+ ->syntax %if integer(vector+4)=9 %and last#p
+ ->syntax %if integer(vector+4)=8 %and last-p>49
  ->syntax %if last-p>63
  hasharg=""
  %while p<last %cycle

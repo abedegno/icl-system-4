@@ -139,6 +139,8 @@ The [late EMAS-A supplement](LATE-EMAS.md) also runs `CHECK(SMALL)` on uppercase
 
 Try [CONFER and DESK-CALC](LATE-EMAS.md#confer-and-desk-calc) in the same terminal. Enter `DSKCLC`, then `WRITE(SQRT(2))` and `%FINISH`. The unmodified calculator calls six functions adapted from a later Edinburgh IMP library. The original System 4 maths library is still missing.
 
+The [experimental AML build](LATE-EMAS.md#algebra-at-the-terminal) uses four Edinburgh listings from 1974. Enter `AML`, `A=3*X+2*X` and `%SIMPLIFY A` to get `5*X`. Leave with `%FINISH`. The [June 1978 editor](LATE-EMAS.md#june-1978-editor) runs as `E78` alongside the March 1977 `E`. Try `PEEP(SMALL)` followed by `P` to read the first line and `%C` to leave.
+
 To save a compiler listing, enter `IMP SUM,SUMY,SUML` and then `LIST SUML`. Use a fresh listing name. For assembly output, put `%CONTROL X'10000000'` before `%BEGIN` in your source. The [listing and ECCE notes](ECSC03.md) include a complete example, the March 1977 editor and comparisons with surviving Edinburgh printouts.
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). At [cold boot](EMAS.md#booting-the-terminal), System 4 Usercode reads MINPERM, the command caller and the interpreter from the system volume. The interpreter runs before the terminal first waits for input. The browser mounts the files and emulates the machine. The offline build assembles the fixed Usercode and uses IMP 9/18 to compile the interpreter.

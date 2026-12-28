@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="terminal-panel.js?v=9d159cfe670b"></script>
+  <script type="module" src="terminal-panel.js?v=7b522bb396d4"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -124,6 +124,20 @@ E(SMALL/COPY)
             End TEXT with <code>$E</code> on a line of its own.</p>
             <p>Try <code>DSKCLC</code>, then <code>WRITE(SQRT(2))</code> and <code>%FINISH</code>.
             The mathematical routines come from a later Edinburgh port.</p>
+            <p>The experimental AML build uses four Edinburgh listings with
+            compatibility changes. Try this algebra session.</p>
+            <pre>AML
+A=3*X+2*X
+%SIMPLIFY A
+B=X*X
+%DIFF B %WRT X
+%FINISH</pre>
+            <p>Expect <code>5*X</code> and <code>2*X</code>.</p>
+            <p>Try the June 1978 editor with <code>E78(SMALL/SECOND)</code>.
+            Save with <code>%C</code>. Use <code>PEEP(SECOND)</code> to inspect it
+            or <code>RECAP</code> to inspect recent utility output.
+            In either viewer, <code>P</code> prints a line and <code>%C</code> exits.
+            The viewers discard edits.</p>
             <p>In <code>CONFER</code>, enter these lines to parse a sentence.</p>
             <pre>G
 S -&gt; N V

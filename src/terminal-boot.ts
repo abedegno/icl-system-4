@@ -511,7 +511,7 @@ REL EQU *
  B SUBMIT
 RUNTEST LA 12,241
  CR 11,12
- BC 7,FILE
+ BC 7,CHECK220
 SUBMIT ST 11,JOB
  B OK
 FILE LA 12,160
@@ -939,7 +939,65 @@ WARM BC 15,${loader.symbols.get('MAIN')}(10)
 CACHED DS F
 NEWCMD DS F`);
 // The bootstrap and the separately mapped Director are assembled together.
-export const code = assemble(directorSource, undefined, 8192);
+// Keep the resident multi-user entrance at +1728..1767 free.
+// Z3.4.2 plus the later SERVS OBEYINT bulk request. Only the private
+// late terminal's fixed output buffer may receive the eight records.
+export const interrupts220 = `
+ ORG 5680
+CHECK220 LA 12,220
+ CR 11,12
+ BNE FILE
+ L 1,INTBASE
+ LA 2,8
+ L 3,PARAM
+ SR 4,4
+ C 3,BULK
+ BE INTALL
+ CLI PARAM+4,15
+ BH INVALID
+ CLI PARAM+4,0
+ BNE INTLOOP
+ BCTR 4,0
+INTLOOP L 5,0(1)
+ LTR 5,5
+ BE INTNEXT
+ LTR 3,3
+ BE MATCH220
+ CR 3,5
+ BNE INTNEXT
+MATCH220 CLI PARAM+4,0
+ BE CLEAR220
+ SR 5,5
+ IC 5,PARAM+4
+ EX 5,CMP220
+ BNE INTNEXT
+ L 4,0(1)
+ XC 0(20,1),0(1)
+ B REPLY
+CLEAR220 XC 0(20,1),0(1)
+INTNEXT LA 1,20(1)
+ BCT 2,INTLOOP
+ B REPLY
+CMP220 CLC 4(1,1),PARAM+4
+INTALL L 3,PARAM+4
+ C 3,INTDEST
+ BNE INVALID
+MORE220 L 5,0(1)
+ LTR 5,5
+ BE SKIP220
+ MVC 0(20,3),0(1)
+ XC 0(20,1),0(1)
+ LA 3,20(3)
+ LA 4,1(4)
+SKIP220 LA 1,20(1)
+ BCT 2,MORE220
+ B REPLY
+ DS 0F
+INTBASE DC F'1987624'
+INTDEST DC F'1987824'
+BULK DC F'-2'
+`;
+export const code = assemble(directorSource + interrupts220, undefined, 8192);
 
 // RUN low-page port. R1/R2 carry the length and continuation flag on
 // return. The command's private buffer is never mapped into the parent.

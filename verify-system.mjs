@@ -95,7 +95,7 @@ assert.ok(t.system.systemPages);
 const resident = Buffer.alloc(4096);
 old.transfer(old.jobs[0],1100016,resident);
 assert.ok(Buffer.from(t.system.systemPages.subarray(0,4096)).equals(resident));
-assert.ok(Buffer.from(t.system.systemPages.subarray(4096,4096+1706)).equals(Buffer.from(volume.services,'base64')));
+assert.ok(Buffer.from(t.system.systemPages.subarray(4096,4096+Buffer.from(volume.services,'base64').length)).equals(Buffer.from(volume.services,'base64')));
 for (const [at, raw] of volume.blocks) {
   if (at === 0 || at === volume.bciAt) continue;
   const expected = Buffer.from(raw, 'base64');

@@ -128,8 +128,9 @@ Each input and deck is limited to 65,531 bytes. Use ASCII lines ending
 in LF. EDINNER discards an unterminated final line. The line port accepts
 767 characters and the display retains the first 8,000 bytes between
 input requests. The catalogue adapter cannot publish an empty result.
-Partitioned files, RECAP and operator interruption are unavailable.
-TESTINT returns zero. [CHECK and %CHECK](LATE-EMAS.md) use the same
+The March editor has no partitioned file support or interrupt button.
+[RECAP and operator interruption](LATE-EMAS.md#june-1978-editor) are
+available with the separate June 1978 editor. [CHECK and %CHECK](LATE-EMAS.md) use the same
 surviving CHECKINNER. The editor continues to its save path after a
 diagnostic. Use `E(OLD/.N)` to discard the output.
 

@@ -95,7 +95,18 @@ PUT L 6,STATE
  BR 3
 LIMIT MVI 2215(6),1
  BR 3
-PAPER L 14,1328
+* Retain the first 16K of late utility output for RECAP. Exclude the
+* viewers themselves. Neither password nor terminal input passes here.
+PAPER CLI 7(6),8
+ BNL NOLOG
+ L 6,LOGBASE
+ L 14,0(6)
+ C 14,LOGLIM
+ BNL NOLOG
+ STC 4,4(14,6)
+ LA 14,1(14)
+ ST 14,0(6)
+NOLOG L 14,1328
  C 14,MAX
  BNL FULL
  A 14,1336
@@ -151,6 +162,8 @@ GET SR 1,1
 KEEP ST 3,44(6)
  B DONE
 STATE DC F'1985024'
+LOGBASE DC F'884736'
+LOGLIM DC F'16384'
 MAX DC F'8000'
 FILEMAX DC F'458747'
 * R1 is the BCI vector. Save the outer return before entering TOOLS.

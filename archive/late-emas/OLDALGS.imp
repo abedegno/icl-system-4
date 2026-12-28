@@ -1,0 +1,1736 @@
+%CONTROL 0
+%CONSTSHORTINTEGER ZX
+%EXTERNALINTEGERFNSPEC NUMLTH(%INTEGER I)
+%EXTERNALROUTINESPEC FLT(%INTEGER I)
+%EXTERNALROUTINESPEC CSTR(%BYTEINTEGERARRAYNAME P, %INTEGER I,J,K)
+%EXTERNALINTEGERFNSPEC CONVERT(%BYTEINTEGERARRAYNAME A, %INTEGERNAMEC
+I,J)
+%EXTERNALROUTINESPEC TESTFN (%SHORTINTEGERNAME P,R,%INTEGER I,J,%C
+K %INTEGERNAME RF)
+%ROUTINESPEC MULTEVAL(%SHORTINTEGERNAME P,X,%INTEGER I,J %C
+%INTEGERNAME K)
+%OWNINTEGER DIVP = 1
+%OWNSHORTINTEGERARRAY DIVB(1:150)
+%OWNSHORTINTEGERARRAY DIVE(1:150)
+%EXTERNALROUTINESPEC NUMEVAL(%BYTEINTEGERARRAYNAME P,B,R, %INTEGER I)
+%EXTERNALINTEGER TERMS
+%CONSTBYTEINTEGERARRAY ZERO(1:9) = 1,0(8)
+%CONSTBYTEINTEGERARRAY ONE(1:9) = 1,0(3),1,0(4)
+%CONSTBYTEINTEGERARRAY MINUSONE(1:9) = 1,255(4),0(4)
+%EXTERNALROUTINESPEC COPY(%BYTEINTEGERARRAYNAME P,B, %INTEGER I,J,%C
+%INTEGERNAME R1)
+%EXTERNALINTEGERFNSPEC SKIP(%BYTEINTEGERARRAYNAME P, %INTEGER I,J)
+%EXTERNALROUTINESPEC COPYN(%BYTEINTEGERARRAYNAME P,B, %INTEGERNAME R1)
+%EXTERNALROUTINESPEC ADDSIGN(%BYTEINTEGERARRAYNAME P, %INTEGERNAME B,%C
+%INTEGER I,J,K)
+%EXTERNALINTEGERFNSPEC NUM(%BYTEINTEGERARRAYNAME P,B, %INTEGER I,J)
+%EXTERNALINTEGERFNSPEC GET(%INTEGER L)
+%EXTERNALROUTINESPEC ARMOVE(%BYTEINTEGERARRAYNAME P, %INTEGER I,%C
+J %INTEGERNAME R1)
+%EXTERNALROUTINESPEC MINUS(%BYTEINTEGERARRAYNAME P)
+%EXTRINSICSHORTINTEGERARRAY FORM(1:15)
+%EXTRINSICSHORTINTEGERARRAY ARNI(1:500)
+%EXTRINSICSHORTINTEGERARRAY ARNJ(1:500)
+%EXTRINSICBYTEINTEGERARRAY ALG(1:20000)
+!>1
+%INTEGERFN EQUAL(%BYTEINTEGERARRAYNAME A,B)
+        %INTEGER I,J
+        J = NUMLTH(A(1))
+        %CYCLE I = 1,1,J
+            %RESULT = 0 %UNLESS A(I) = B(I)
+        %REPEAT
+        %RESULT = 1
+    %END
+%ROUTINE INFRONT (%SHORTINTEGERNAME R,%BYTEINTEGERARRAYNAME S,%C
+%INTEGERNAME R1 %INTEGER J)
+        %INTEGER K,I
+        K = NUMLTH(S(1))
+        ->1 %IF R1 < J
+        %CYCLE I = R1+R,-1,J+R
+            ALG(I+K) = ALG(I)
+        %REPEAT
+    1:  %CYCLE I = 1,1,K
+            ALG(R+I+J-1) = S(I)
+        %REPEAT
+        R1 = R1+K
+    %END
+%INTEGERFN COMPARE (%SHORTINTEGERNAME G,P,%INTEGER A,G1,LG,P1,LP)
+        %INTEGER I,N,X1,Y1,X2,Y2,Z1,LZ
+        %INTEGER LTH,PR
+        %SHORTINTEGERNAME Z
+        Z == ZX
+        %RESULT = 0 %UNLESS LG-G1 = LP-P1
+        LTH = LG-G1+1
+        G1 = G1+G;  P1 = P1+P
+        %CYCLE I = 0,1,LTH-1
+            ->1 %UNLESS ALG(I+G1) = ALG(I+P1)
+        %REPEAT
+        %RESULT = 1
+    1:  %IF A = 0 %THEN %START
+            A = ALG(G1)
+            %RESULT = 0 %IF A < 6
+            %RESULT = 0 %UNLESS A = ALG(P1)
+            %IF A = 6 %THEN %START
+                PR = ALG(P1+2)
+                %RESULT = 0 %UNLESS ALG(P1+1) = ALG(G1+1) %ANDC
+                PR = ALG(G1+2)
+    PR1:        N = ALG(P1+3)<<8!ALG(P1+4)
+                P1 = P1+4;  G1 = G1+4
+                X2 = P1+1;  Y2 = G1+1
+    5:          X1 = SKIP(ALG,X2,0);  Y1 = SKIP(ALG,Y2,0)
+                %RESULT = 0 %IF COMPARE(P,G,0,X2-P,X1-P,Y2-G,Y1-G) = 0
+                X2 = X1+1;  Y2 = Y1+1
+                ->5 %UNLESS X2 = P1+N+1 %OR Y2 = G1+N+1
+                %RESULT = 0 %UNLESS X2 = P1+N+1 %AND Y2 = G1+N+1
+                %IF PR = 255 %THEN %START
+                    P1 = X2-4;  PR = 0;  G1 = Y2-4
+                    ->PR1
+                %FINISH
+                %RESULT = 1
+            %FINISH
+            %IF A = '/' %OR A = 'E' %THEN %START
+                P1 = P1+1;  G1 = G1+1
+                %CYCLE N = 1,1,2
+                    X1 = SKIP(ALG,P1,0);  Y1 = SKIP(ALG,G1,0)
+                  %RESULT = 0 %IF COMPARE(P,G,0,P1-P,X1-P,G1-G,Y1-G) = 0
+                    P1 = X1+1;  G1 = Y1+1
+                %REPEAT
+                %RESULT = 1
+            %FINISH
+            %RESULT = 0 %UNLESS ALG(P1+1) = ALG(G1+1) %AND ALG(P1+2)%C
+            = ALG(G1+2)
+            P1 = P1+3;  G1 = G1+3
+        %FINISH
+        P1 = P1-P;  G1 = G1-G
+        Z == ARNI(GET(LTH));  Z1 = 0;  LZ = Z
+        COPY(ALG,ALG,G+G1,G+LG,LZ);  LZ = LZ-1-Z
+        %IF A = '+' %THEN A = '*' %ELSE A = 0
+    4:  X1 = SKIP(ALG,P+P1,0)-P
+    3:  Y1 = SKIP(ALG,Z+Z1,0)-Z
+        %IF COMPARE(P,Z,A,P1,X1,Z1,Y1) = 0 %THEN %START
+            ->END %IF Y1 = LZ
+            Z1 = Y1+1;  ->3
+        %FINISH
+        %IF X1 = LP %THEN %START
+            ALG(Z) = 255
+            %RESULT = 1 %IF Y1 = LZ
+            %RESULT = 0
+        %FINISH
+        Z1=Z1+Z
+        COPY(ALG,ALG,Z+Y1+1,Z+LZ,Z1) %IF Y1 < LZ
+        LZ = Z1-1-Z
+        ->END %IF LZ = 0
+        Z1 = 0
+        P1 = X1+1;  ->4
+    END:ALG(Z) = 255
+        %RESULT = 0
+    %END
+%INTEGERFN FN(%INTEGER I,J)
+        %INTEGER K
+        K = J-I+1
+        %RESULT = K+(K//5+1)*9
+    %END
+%ROUTINE DIVTOMULT(%SHORTINTEGERNAME P,S, %INTEGER P1,LP, %INTEGERNAMEC
+LS)
+        %BYTEINTEGERARRAY C(1:9)
+        %INTEGER S1,DIV,J,B1,B2,B3,B4,I,BB
+        %SHORTINTEGERNAME B
+        B == ZX
+        S1 = LS;  DIV = 0
+    1:  I = ALG(P+P1)
+        %IF I = '*' %THEN %START
+            %IF ALG(P+P1+1)>>6 = 1 %THEN %START
+                LS=LS+S;COPY(ALG,ALG,P+P1,P+LP,LS);  LS = LS-1-S
+                %RETURN
+            %FINISH
+            P1 = P1+3;  I = ALG(P1+P)
+        %FINISH
+        %IF I = '/' %THEN %START
+            P1 = P1+1;  I = ALG(P+P1)
+            DIV = DIV+1;  ->1
+        %FINISH
+        %IF DIV = 0 %THEN %START
+            J = SKIP(ALG,P+P1,0)-P
+            %IF I = '*' %OR I = '+' %OR I = 'E' %THEN %START
+                ALG(S+S1) = I;  S1 = S1+1
+                %IF I = 'E' %THEN P1 = P1+1 %ELSE %START
+                    B1 = S1;  P1 = P1+3;  S1 = S1+2
+                %FINISH
+    5:          B2 = SKIP(ALG,P+P1,0)-P
+                DIVTOMULT(P,S,P1,B2,S1);  S1 = S1+1
+                %IF B2 < J %THEN %START
+                    P1 = B2+1;  ->5
+                %FINISH
+                %IF I # 'E' %THEN %START
+                 B2 = S1-B1-2;  ALG(S+B1) = B2>>8;  ALG(S+B1+1) = B2&255
+                %FINISH
+            %FINISH %ELSESTART
+                S1=S1+S;  COPY(ALG,ALG,P+P1,P+J,S1); S1=S1-S
+            %FINISH
+            P1 = J+1
+    2:      ->1 %UNLESS P1 > LP
+            S1 = S1-1+S;  ADDSIGN(ALG,S1,LS+S,'*',1);  LS = S1-S
+            %RETURN
+        %FINISH
+        B1 = SKIP(ALG,P+P1,0)
+        S1=S1+S; COPY(ALG,ALG,P+P1,B1,S1);  P1 = B1+1-P; S1=S1-S
+        BB=GET(FN(P1,LP))
+        B == ARNI(BB)
+        %CYCLE J = 1,1,DIV
+            B2 = SKIP(ALG,P+P1,0)-P;  B1 = 0
+            DIVTOMULT(P,B,P1,B2,B1)
+            FLT(146) %IF B1>ARNJ(BB)
+            P1 = B2+1
+            %IF ALG(B) = '*' %THEN B2 = 3 %ELSE B2 = 0
+    4:      B3 = SKIP(ALG,B+B2,0)-B
+            %IF ALG(B2+B) = 'E' %THEN %START
+                B4 = SKIP(ALG,B+B2+1,0)-B
+                I = NUM(ALG,C,B4+1,B3+B)
+                %IF I = 1 %AND EQUAL(C,MINUSONE) = 1 %THEN %START
+                    S1=S1+S; COPY(ALG,ALG,B+B2+1,B+B4,S1);S1=S1-S;   ->3
+                %FINISH
+            %FINISH
+         S1=S1+S; ALG(S1) = 'E';  S1 = S1+1;  COPY(ALG,ALG,B+B2,B+B3,S1)
+            COPYN(MINUSONE,ALG,S1); S1=S1-S
+    3:      %IF B3 < B1 %THEN %START
+                B2 = B3+1;  ->4
+            %FINISH
+        %REPEAT
+        ALG(B) = 255
+        DIV = 0;  ->2
+    %END
+%ROUTINE ADDEVAL(%SHORTINTEGERNAME Q,R %INTEGER P1,P2,%C
+MULT %INTEGERNAME R1)
+        %INTEGER SGN,SR
+        %BYTEINTEGERARRAY FACT,CONST,C(1:9)
+        %INTEGERARRAY SGNP(0:15)
+    %SHORTINTEGERNAME B,F,X,P
+        %INTEGER I,J,B1,X1,F1,BB,FF,XX
+    %INTEGERFNSPEC SPLITP(%SHORTINTEGERNAME F,%BYTEINTEGERARRAYNAME C,%C
+        %INTEGERNAME F1)
+        %IF ALG(Q+P1) = '+' %AND ALG(Q+P1+1) > 127 %THEN %START
+            R1=R1+R; COPY(ALG,ALG,Q+P1,Q+P2,R1);  R1 = R1-1-R;  %RETURN
+        %FINISH
+        I = FN(P1,P2); P==Q
+        BB = GET(I); FF=GET(I); XX=GET(I)
+        B == ARNI(BB);  F == ARNI(FF);  X == ARNI(XX)
+        I = 1;  COPYN(ZERO,FACT,I)
+        SR = R1
+        SGNP(0) = -1
+        SGN = 0
+    2:  J = SPLITP(F,CONST,F1)
+        FLT(146) %IF F1>ARNJ(FF)
+        %IF J = 1 %THEN %START;  B1 = 0
+            %IF P1 < P2 %THEN %START
+    1:          I = SPLITP(X,C,X1)
+            FLT(146) %IF X1>ARNJ(XX)
+                %IF I = 1 %THEN %START
+                    %IF COMPARE(F,X,'*',0,F1,0,X1) = 1 %THENC
+                    NUMEVAL(CONST,C,CONST,5) %ELSE %START
+                        INFRONT(X,C,X1,0) %UNLESS EQUAL(C,ONE) = 1
+                        X1=X1+X; ADDSIGN(ALG,X1,X,'*',2)
+                        B1=B1+B; COPY(ALG,ALG,X,X1,B1); B1=B1-B
+                    FLT(146) %IF B1>ARNJ(BB)
+                    %FINISH
+                %FINISH
+                ->1 %UNLESS P1 >= P2
+                P1 = 0; P==B; P2=B1-1
+            %FINISH
+            ->3 %IF EQUAL(CONST,ZERO) = 1
+            %IF EQUAL(CONST,MINUSONE) = 1 %THEN %START
+                F1=F1+F; ARMOVE(ALG,1,F,F1);F1=F1-F;  ALG(F) = 45
+            %FINISH %ELSE %START
+                %IF EQUAL(CONST,ONE) = 0 %THEN INFRONT(F,CONST,F1,0)
+            %FINISH
+            F1=F1+F;ADDSIGN(ALG,F1,F,'*',2)
+            R1=R1+R; COPY(ALG,ALG,F,F1,R1); R1=R1-R
+        %FINISH
+    3:  MULT = 0 %IF J = 1
+        ->2 %UNLESS P1 >= P2
+        R1 = R1-1
+        INFRONT(R,FACT,R1,SR) %UNLESS EQUAL(FACT,ZERO) = 1 %AND R1 >= SR
+        R1=R1+R; ADDSIGN(ALG,R1,SR+R,'+',2); R1=R1-R
+        ALG(B) = 255;  ALG(F) = 255;  ALG(X) = 255
+        %INTEGERFN SPLITP(%SHORTINTEGERNAME F,%BYTEINTEGERARRAYNAME C,%C
+        %INTEGERNAME F1)
+                %INTEGER I,LTH,P2,X3,Y1,YY
+                %SHORTINTEGERNAME BY
+                %BYTEINTEGERARRAY K(1:9)
+                BY == ZX; F1=0
+        1:      P1 = P1+3 %IF ALG(P+P1) = '+'
+                %IF ALG(P+P1) = 45 %THEN %START
+                    P1 = P1+1;  SGN = SGN+1
+                    SGNP(SGN) = SKIP(ALG,P+P1,0)-P;  ->1
+                %FINISH
+                P2 = SKIP(ALG,P+P1,0)-P
+                %IF NUM(ALG,K,P1+P,P2+P) = 1 %THEN %START
+                    P1 = P2+1
+        NUM:        MINUS(K) %UNLESS SGN&1 = 0
+                    NUMEVAL(FACT,K,FACT,5)
+                    SGN = SGN-1 %IF P2 = SGNP(SGN)
+                    %RESULT = 0
+                %FINISH
+                I = ALG(P+P1)
+        %IF MULT = 1 %AND (I = '*' %OR I = 'E' %OR I = '/') %THEN %START
+                    LTH = FN(P1,P2)
+                    YY=GET(LTH)
+                    BY == ARNI(YY);  Y1 = 0;  DIVTOMULT(P,BY,P1,P2,Y1)
+                    FLT(146) %IF Y1>ARNJ(YY)
+                    MULTEVAL(BY,F,0,Y1,F1)
+                    F1=F1+F; ALG(BY) = 255
+                %FINISH %ELSE %START
+                    F1=F1+F;COPY(ALG,ALG,P+P1,P+P2,F1)
+                    F1 = F1-1
+                %FINISH
+                ARMOVE(ALG,-3,F,F1) %IF ALG(F) = '*'
+                %IF ALG(F)=45 %THENSTART
+                    ARMOVE(ALG,-1,F,F1)
+                    SGN=SGN+1; SGNP(SGN)=P2
+                %FINISH
+                X3 = SKIP(ALG,F,0)-F
+                F1=F1-F
+                %IF NUM(ALG,K,F,X3+F) = 1 %THEN %START
+                    P1 = P2+1
+                    ->NUM %IF X3 = F1
+                    I = 1;  COPYN(K,C,I)
+                    I = NUMLTH(K(1))
+                    F1=F1+F;ARMOVE(ALG,-I,F,F1); F1=F1-F
+                    MINUS(C) %UNLESS SGN&1 = 0
+                %FINISH %ELSE %START
+                    I = 1;  P1 = P2+1
+                    %IF SGN&1 # 0 %THEN COPYN(MINUSONE,C,I) %ELSEC
+                    COPYN(ONE,C,I)
+                %FINISH
+                SGN = SGN-1 %IF P2 = SGNP(SGN)
+                %RESULT = 1
+            %END
+    %END
+%INTEGERFN EXPN(%SHORTINTEGERNAME P,R, %INTEGERNAME P1,BA,LA,LR)
+        %INTEGER I,J,SR,B1,X1,BB
+        %SHORTINTEGERNAME B
+        %BYTEINTEGERARRAY C,K(1:9)
+        B == ZX
+        I = 1;  SR = LR
+    1:  %IF ALG(P+P1) = 'E' %THEN %START
+            I = I+1;  P1 = P1+1;  ->1
+        %FINISH
+        LA = SKIP(ALG,P+P1,0)-P
+    %MONITORSTOP %IF LA>255
+        BA = P1;  P1 = LA+1
+        %IF I = 1 %THENSTART
+            J = 1; LR = 0
+        %FINISH  %ELSE %START
+            BB=GET(1000)
+            B == ARNI(BB)
+            B1 = 0
+            %CYCLE J = 1,1,I-1
+                X1 = SKIP(ALG,P+P1,0)-P
+                %IF ALG(P+P1) = '+' %THEN %START
+                    ADDEVAL(P,B,P1,X1,1,B1)
+                    B1 = B1+1
+                %FINISH %ELSE %START
+                    P1 = P1+3 %IF ALG(P+P1) = '*'
+                    B1=B1+B;COPY(ALG,ALG,P+P1,P+X1,B1); B1=B1-B
+                %FINISH
+                FLT(146) %IF B1>ARNJ(BB)
+                P1 = X1+1
+            %REPEAT
+            MULTEVAL(B,R,0,B1-1,LR)
+            ALG(B) = 255
+            J = NUM(ALG,K,SR+R,LR+R)
+    %FINISH
+    B1 = NUM(ALG,C,BA+P,LA+P)
+    %IF J=0 %THENSTART
+    %RESULT = 1 %IF B1=0
+    ->3 %IF EQUAL(C,ZERO)=1 %OR EQUAL(C,ONE)=1
+    %RESULT=0
+    %FINISH
+        %IF B1 = 1 %THEN %START
+            NUMEVAL(C,K,C,1) %UNLESS I = 1
+            %RESULT = 1 %IF C(1) = 0
+    3:      LR = SR+R;  COPYN(C,ALG,LR);LR=LR-R-1
+            %RESULT = 0
+        %FINISH
+        %RESULT = 1 %IF LR = 0
+        %IF EQUAL(K,ZERO) = 1 %THEN %START
+            I = 1;  COPYN(ONE,C,I);  ->3
+        %FINISH
+        LR = 0 %IF EQUAL(K,ONE) = 1;  %RESULT = 1
+    %END
+%ROUTINE MULTEVAL(%SHORTINTEGERNAME P,X, %INTEGER P1,P2, %INTEGERNAMEC
+X1)
+        %INTEGER N,T1,Y1,L,SX,PR,SR,I,SA,PA,J,Z1,A,K
+    %INTEGER RR,YY,TT,ZZ
+        %BYTEINTEGERARRAY FACT,C(1:9)
+    %SHORTINTEGERNAME R,Y,Z,T,AA,BB
+        AA == ZX;  BB == ZX;  Y == ZX;  Z == ZX
+        %IF ALG(P+P1) = '*' %AND ALG(P+P1+1) > 127 %THEN %START
+            X1=X1+X;COPY(ALG,ALG,P+P1,P+P2,X1);  X1 = X1-1-X;  %RETURN
+        %FINISH
+        Y1 = P1;  J = 1
+        TT=GET(FN(P1,P2))
+        T == ARNI(TT);  T1 = 1
+        RR = GET(1000)
+        R == ARNI(RR)
+        %IF ALG(P+P1) = '-' %THEN %START
+            P1 = P1+1;  COPYN(MINUSONE,FACT,J)
+        %FINISH %ELSE COPYN(ONE,FACT,J)
+        PR = 0
+        N = DIVP;  SX = X1
+    1:  P1 = P1+3 %IF ALG(P+P1) = '*'
+        %IF ALG(P+P1) = 45 %THEN %START
+            P1 = P1+1;  MINUS(FACT)
+        %FINISH
+        SR = PR
+        I = EXPN(P,R,P1,SA,PA,PR)
+        FLT(146) %IF PR>ARNJ(RR)
+        %IF I = 0 %THEN %START
+            J = NUM(ALG,C,SR+R,PR+R)
+            NUMEVAL(FACT,C,FACT,3);  PR = SR
+        %FINISH %ELSE %START
+            %IF ALG(P+SA) = '+' %AND ALG(P+SA+1) <= 127 %THEN %START
+                DIVB(DIVP) = -T1;  ADDEVAL(P,T,SA,PA,0,T1)
+                FLT(146) %IF T1>ARNJ(TT)
+                DIVE(DIVP) = T1;  T1 = T1+1
+            %FINISH %ELSE %START
+                DIVB(DIVP) = SA;  DIVE(DIVP) = PA
+            %FINISH
+            DIVB(DIVP+1) = SR;  DIVE(DIVP+1) = PR
+            DIVP = DIVP+2
+            %IF PR = 0 %THEN PR = SR %ELSE PR = PR+1
+        %FINISH
+        ->1 %IF P1 < P2
+        %IF N = DIVP %THEN %START
+    RET:    X1=X1+X;COPYN(FACT,ALG,X1); X1=X1-X-1
+            ALG(R) = 255; ALG(T)=255
+            %RETURN
+        %FINISH
+        ->RET %IF EQUAL(FACT,ZERO) = 1
+        YY=GET(FN(Y1,P2))
+        Y == ARNI(YY)
+        %CYCLE I = N,2,DIVP-2
+            L = 0
+            ->3 %IF DIVE(I) = -1
+            Y1 = 0
+            SA = DIVB(I+1);  PA = DIVE(I+1)
+            Y1=Y1+Y
+            %IF PA = 0 %THEN COPYN(ONE,ALG,Y1) %ELSESTART
+               SA=SA+3 %IF ALG(R+SA)=43; COPY(ALG,ALG,R+SA,R+PA,Y1)
+            %FINISH
+            Y1=Y1-Y; FLT(146) %IF Y1>ARNJ(YY)
+             SR = DIVB(I);  PR = DIVE(I)
+            %IF SR < 0 %THEN AA == T %ELSE AA == P
+            ->5 %IF I = DIVP-2
+            %CYCLE J = I+2,2,DIVP-2
+                ->2 %IF DIVE(J) = -1
+                %IF DIVB(J) < 0 %THEN BB == T %ELSE BB == P
+               %IF COMPARE(AA,BB,0,!SR!,PR,!DIVB(J)!,DIVE(J)) = 1 %THENC
+                %START
+                    L = 1;  SA = DIVB(J+1);  PA = DIVE(J+1)
+                    Y1=Y1+Y
+                    %IF PA = 0 %THEN COPYN(ONE,ALG,Y1) %ELSESTART
+                     SA=SA+3 %IF ALG(R+SA)=43;COPY(ALG,ALG,R+SA,R+PA,Y1)
+                %FINISH
+                    Y1=Y1-Y;DIVE(J) = -1
+                %FINISH
+    2:      %REPEAT
+    5:      ZZ=GET(FN(0,Y1))
+            Z == ARNI(ZZ)
+            Z1 = 0
+            Y1 = Y1-1
+            %IF L = 0 %THEN %START
+                Z1=Z1+Z; COPY(ALG,ALG,Y,Y+Y1,Z1);  Z1 = Z1-1-Z
+            %FINISH %ELSE ADDEVAL(Y,Z,0,Y1,0,Z1)
+            Z1=Z1+Z; ADDSIGN(ALG,Z1,Z,'+',0); Z1=Z1-Z
+            FLT(146) %IF Z1>ARNJ(ZZ)
+            J = NUM(ALG,C,Z,Z+Z1)
+            %IF J = 1 %AND ALG(AA+!SR!) = 5 %AND ALG(AA+!SR!+1) = 152%C
+            %THEN %START
+                K = CONVERT(C,L,A)
+                ->S %UNLESS K = 1
+                ALG(Z) = 255
+                K = L&3
+                X1=X1+X
+                %IF K = 2 %THEN COPYN(MINUSONE,ALG,X1) %ELSE %START
+                    %IF K = 1 %THEN COPYN(ONE,ALG,X1) %ELSE %START
+                        %IF K = 3 %THEN %START
+                            ALG(X1) = '-';  X1 = X1+1
+                        %FINISH
+                        ALG(X1) = 5;  ALG(X1+1) = 152;  X1 = X1+2
+                    %FINISH
+                %FINISH
+                X1=X1-X; ->3
+            %FINISH
+            X1=X1+X
+            %IF J = 1 %AND EQUAL(C,ONE) = 1 %THENC
+             COPY(ALG,ALG,AA+!SR!,AA+PR,X1) %ELSE %START
+    S:          %IF J = 0 %OR EQUAL(C,ZERO) = 0 %THEN %START
+                    ALG(X1) = 'E';  X1 = X1+1
+                    COPY(ALG,ALG,AA+!SR!,AA+PR,X1)
+                    COPY(ALG,ALG,Z,Z+Z1,X1)
+                %FINISH
+            %FINISH
+            X1=X1-X; ALG(Z) = 255
+    3:  %REPEAT
+        X1 = X1-1
+        %IF X1 >= SX %AND EQUAL(FACT,MINUSONE) = 1 %THEN %START
+    SX=SX+X; X1=X1+X; ARMOVE(ALG,1,SX,X1);  ALG(SX) = '-'
+            SX=SX-X; X1=X1-X
+        %FINISH %ELSE %START
+         INFRONT(X,FACT,X1,SX) %UNLESS EQUAL(FACT,ONE) = 1 %AND X1 >= SX
+        %FINISH
+        X1=X1+X;ADDSIGN(ALG,X1,X+SX,'*',0); X1=X1-X
+        ALG(Y) = 255;  ALG(R) = 255; ALG(T)=255
+        DIVP = N
+    %END
+%ROUTINE COLLECT(%SHORTINTEGERNAME S,P,TERMS,G, %INTEGER S1,S2,P1,P2,%C
+%INTEGERNAME LT,LG)
+        %INTEGER R1,R2,R3,MP,NP,CP,PP,SP,BA,B,CC,DD,TT,RR,RM
+        %INTEGER D1,T1,I,J,M,N,LRM,K,L,PC,V
+    %SHORTINTEGERNAME C,D,T,R,REM
+        %INTEGERFNSPEC CONTB(%INTEGERNAME I,J)
+        %ROUTINESPEC SPLIT(%SHORTINTEGERNAME P, %INTEGER P1,P2,%C
+        %INTEGERNAME N,M)
+        R == ZX
+        I = FN(P1,P2)
+        RM=GET(I); DD=GET(I); TT=GET(I); CC=GET(I)
+        REM == ARNI(RM)
+        D == ARNI(DD);  T == ARNI(TT)
+        C == ARNI(CC);  R1 = 0
+        D1 = 0;  T1 = 0;  PC = 0
+        SPLIT(P,P1,P2,M,MP)
+        SPLIT(S,S1,S2,N,NP)
+        CP = DIVP;  PP = MP
+        %CYCLE I = 1,1,M
+            SP = NP
+            %CYCLE J = 1,1,N
+                %IF CONTB(PP,SP) = 1 %THEN %START
+                    %IF R1 = -1 %THEN V = 0
+                    %IF R1 > 0 %THEN %START
+                        R3 = 0;  V = 0
+    3:                  R2 = SKIP(ALG,R+R3,0)-R
+                        B = NP
+                        %CYCLE L = 1,1,N
+                            BA = DIVB(B+1);  B = B+DIVB(B)+1
+                            %IF COMPARE(S,R,0,BA,DIVE(B-1),R3,R2)%C
+                            = 1 %THEN %START
+                                V = V!1<<(L-1);  ->2
+                            %FINISH
+                        %REPEAT
+    2:                  %IF R2 < R1 %THEN %START
+                            R3 = R2+1;  ->3
+                        %FINISH
+                        ALG(R) = 255
+                    %FINISH
+                    %IF CP < DIVP %THEN %START
+                        %CYCLE L = CP,2,DIVP-2
+                          %IF COMPARE(REM,C,'*',0,LRM,DIVB(L),DIVE(L))%C
+                            = 1 %THEN %START
+                                %IF R1 = 0 %THEN DIVB(L+1) = DIVB(L+1)%C
+                       !1<<(J-1) %ELSE DIVB(L+1) = \V&(1<<N-1)!DIVB(L+1)
+                                DIVE(L+1) = DIVE(L+1)!1<<(I-1)
+                                ->1
+                            %FINISH
+                        %REPEAT
+                    %FINISH
+                    DIVB(DIVP) = PC
+                    PC=PC+C; COPY(ALG,ALG,REM,REM+LRM,PC); PC=PC-C
+                    FLT(146) %IF PC>ARNJ(CC)
+                    DIVE(DIVP) = PC-1
+                    %IF R1 = 0 %THEN DIVB(DIVP+1) = 1<<(J-1) %ELSEC
+                    DIVB(DIVP+1) = \V&(1<<N-1)
+                    DIVE(DIVP+1) = 1<<(I-1)
+                    DIVP = DIVP+2
+                    ->1
+                %FINISH
+            %REPEAT
+            L = DIVB(PP+1);  PP = DIVB(PP)+PP+1
+            D1=D1+D; K = D1
+            COPY(ALG,ALG,P+L,P+DIVE(PP-1),D1)
+            D1 = D1-1;  ADDSIGN(ALG,D1,K,'*',0);  D1 = D1+1-D
+            FLT(146) %IF D1>ARNJ(DD)
+    1:      R1=0
+        %REPEAT
+        L = 1<<N-1
+        %IF CP < DIVP %THEN %START
+            %CYCLE I = CP,2,DIVP-2
+                %IF DIVB(I+1) = L %THEN %START
+                  T1=T1+T; K = T1;  COPY(ALG,ALG,C+DIVB(I),C+DIVE(I),T1)
+                    T1 = T1-1
+                    ADDSIGN(ALG,T1,K,'*',0);  T1 = T1+1-T
+                    FLT(146) %IF T1>ARNJ(TT)
+                %FINISH %ELSE %START
+                    V = DIVE(I+1)
+                    PP = MP
+                    %CYCLE J = 1,1,M
+                        BA = DIVB(PP+1);  PP = PP+DIVB(PP)+1
+                        %IF V&1<<(J-1) # 0 %THEN %START
+                            D1=D1+D; K = D1
+                            COPY(ALG,ALG,P+BA,P+DIVE(PP-1),D1)
+                            D1 = D1-1
+                            ADDSIGN(ALG,D1,K,'*',0);  D1 = D1+1-D
+                            FLT(146) %IF D1>ARNJ(DD)
+                        %FINISH
+                    %REPEAT
+                %FINISH
+            %REPEAT
+        %FINISH
+        %IF T1 = 0 %THEN LT = 0 %ELSE ADDEVAL(T,TERMS,0,T1-1,0,LT)
+        %IF D1 = 0 %THEN LG = 0 %ELSE ADDEVAL(D,G,0,D1-1,0,LG)
+        ALG(C) = 255;  ALG(D) = 255;  ALG(T) = 255;  ALG(REM) = 255
+        DIVP = MP
+       %ROUTINE SPLIT(%SHORTINTEGERNAME P, %INTEGER P1,P2, %INTEGERNAMEC
+        M,MP)
+                %INTEGER K,X1,I
+                MP = DIVP
+                M = 1;  P1 = P1+3 %IF ALG(P+P1) = '+'
+        2:      K = SKIP(ALG,P+P1,0)-P
+                I = DIVP;  DIVP = DIVP+1
+                P1 = P1+3 %IF ALG(P+P1) = '*'
+        1:      X1 = SKIP(ALG,P+P1,0)-P
+                DIVB(DIVP) = P1;  DIVE(DIVP) = X1
+                DIVP = DIVP+1
+                %IF X1 < K %THEN %START
+                    P1 = X1+1;  ->1
+                %FINISH
+                DIVB(I) = DIVP-I-1
+                %RETURNUNLESS K < P2
+                M = M+1;  P1 = K+1;  ->2
+            %END
+        %INTEGERFN CONTB(%INTEGERNAME I,J)
+                %BYTEINTEGERARRAY H(1:5)
+                %INTEGER H1
+                %SHORTINTEGERNAME F;  %INTEGER F1
+                %INTEGER TAG,K,L,BI,LI,FF
+                LRM = 0;  TAG = 0
+                %CYCLE K = 1,1,DIVB(I)
+                    BI = DIVB(I+K);  LI = DIVE(I+K)
+                    %IF ALG(P+BI) = '+' %THEN %START
+                        FF=GET(S2-S1); RR=GET(S2-S1)
+                        F == ARNI(FF);  F1 = 0
+                        R == ARNI(RR)
+                        COLLECT(P,S,F,R,BI,LI,S1,S2,F1,R1)
+                        FLT(146) %IF R1>ARNJ(RR) %OR F1>ARNJ(FF)
+                        H1 = 1;  COPY(ALG,H,F,F+4,H1)
+                        %IF R1 > 0 %THEN %START
+                        %FINISH
+                        ALG(F) = 255
+                        %IF R1 = 0 %THEN %START
+                            R1 = -1;  ALG(R) = 255
+                        %FINISH
+                        ->2 %IF EQUAL(H,ONE) = 0
+                        TAG = DIVB(J)
+                        TAG = 1<<TAG
+                        TAG = TAG-1
+                        ->1
+                    %FINISH
+        2:          %CYCLE L = 1,1,DIVB(J)
+                  %IF COMPARE(P,S,0,BI,LI,DIVB(J+L),DIVE(J+L)) = 1 %ANDC
+                        TAG&1<<(L-1) = 0 %THEN %START
+                            TAG = TAG!1<<(L-1);  ->1
+                        %FINISH
+                    %REPEAT
+                    LRM=LRM+REM; COPY(ALG,ALG,P+BI,P+LI,LRM);LRM=LRM-REM
+                FLT(146) %IF LRM>ARNJ(RM)
+        1:      %REPEAT
+                    LRM=LRM+REM
+                %IF LRM = REM %THEN COPYN(ONE,ALG,LRM)
+                LRM = LRM-1-REM
+                L = DIVB(J)
+                L = 1<<L
+                L = L-1
+                %IF TAG = L %THEN L = 1 %ELSE L = 0
+                I = I+DIVB(I)+1 %IF L = 1
+                J = J+DIVB(J)+1
+                %RESULT = L
+            %END
+    %END;                                              ! COLLECT
+%ROUTINE DIST(%SHORTINTEGERNAME P,X, %INTEGER P1,P2 %INTEGERNAME X1)
+        %INTEGER SW,SX1,I,M,S1,K,B1,F1,LB,BA,LA,BB,TT,RR
+        %INTEGER SX,T1,D,YP,SIGN,PNT,START,G,R1
+        %ROUTINESPEC FILLX(%INTEGER I,J)
+    %SHORTINTEGERNAME B,T,AA,R
+        %BYTEINTEGERARRAY C,Y(1:9)
+        %ROUTINE SPLIT(%INTEGER SIGN, %INTEGERNAME P1,M)
+                %INTEGER I,A,N
+                B1 = SKIP(ALG,P+P1,0)-P
+                I = DIVP;  DIVP = DIVP+1
+                P1 = P1+3
+                M = M+1;  N = 1
+        1:      F1 = SKIP(ALG,P+P1,0)-P
+        A = ALG(P+P1)
+        SW=DIVP;DIVP=DIVP+1
+        %IF A='E' %OR A='*' %THENSTART
+        A=T1; A=A+3 %IF ALG(T+A)='*'
+            DIVB(SW)=-A
+        DIST(P,T,P1,F1,T1);DIVE(SW)=T1
+                FLT(146) %IF T1>ARNJ(TT); T1=T1+1
+        %FINISHELSESTART
+                DIVB(SW) = P1;  DIVE(SW) = F1
+        %FINISH
+                %IF F1 < B1 %THEN %START
+                    P1 = F1+1;  N = N+1;  ->1
+                %FINISH
+                DIVB(I) = N*SIGN;  P1 = B1+1
+            %END
+        %ROUTINE COPYTO(%SHORTINTEGERNAME R, %INTEGERNAME R1)
+                %IF ALG(P+BA) = '*' %THEN %START
+                    BA = BA+3
+        2:          F1 = SKIP(ALG,P+BA,0)-P
+                   %IF NUM(ALG,C,BA+P,F1+P) = 1 %AND YP = 1 %THEN %START
+                        NUMEVAL(C,Y,C,1)
+                        %IF C(1) > 0 %THEN %START
+                            R1=R1+R;COPYN(C,ALG,R1);R1=R1-R ;  ->4
+                        %FINISH
+                    %FINISH
+                    R1=R1+R; ALG(R1) = 'E';  R1 = R1+1
+                    COPY(ALG,ALG,P+BA,P+F1,R1)
+                    COPY(ALG,ALG,B,B+LB,R1); R1=R1-R
+                    FLT(146) %IF R1>ARNJ(RR)
+        4:          %IF F1 < LA %THEN %START
+                        BA = F1+1;  ->2
+                    %FINISH
+                %FINISH %ELSE %START
+                    R1=R1+R; ALG(R1) = 'E';  R1 = R1+1
+                    COPY(ALG,ALG,P+BA,P+LA,R1)
+                    %IF YP = 1 %THEN COPYN(Y,ALG,R1) %ELSEC
+                   COPY(ALG,ALG,B,R+LB,R1)
+                    R1=R1-R; FLT(146) %IF R1>ARNJ(RR)
+                %FINISH
+            %END
+        AA == ZX;  B == ZX
+        TT=GET(500); RR=GET(1000)
+        T == ARNI(TT);T1=1
+        R == ARNI(RR)
+        START = DIVP;  G = 0;  R1 = 0
+        I = 1;  M = 0;  S1 = 0
+    5:  P1 = P1+3 %IF ALG(P+P1) = '*'
+    3:  K = ALG(P+P1)
+        %IF K = '-' %THEN %START
+            R1=R1+R; COPYN(MINUSONE,ALG,R1);R1=R1-R;   P1 = P1+1;  ->5
+        %FINISH
+        %IF K = '+' %THEN SPLIT(1,P1,M) %ELSE %START
+            BB = GET(P2-P1)
+            B == ARNI(BB)
+            LB = 0;  K = EXPN(P,B,P1,BA,LA,LB)
+            FLT(146) %IF LB>ARNJ(BB)
+            %IF K = 1 %AND LB # 0 %THEN %START
+                YP = NUM(ALG,Y,B,LB+B)
+               %IF YP = 1 %AND EQUAL(Y,MINUSONE) = 1 %AND ALG(P+BA) = %C
+                '+' %THEN SPLIT(-1,BA,G) %ELSE COPYTO(R,R1)
+            %FINISH %ELSE %START
+            R1=R1+R
+             %IF K = 0 %THEN COPY(ALG,ALG,B,B+LB,R1) %ELSEC
+              COPY(ALG,ALG,P+BA,P+LA,R1)
+            R1=R1-R; FLT(146) %IF R1>ARNJ(RR)
+            %FINISH
+            ALG(B) = 255
+        %FINISH
+        ->3 %IF P1 < P2
+        SX = X1
+        %IF M = 0 %THEN %START
+            MULTEVAL(R,X,0,R1-1,X1) %UNLESS R1 = 0
+        %FINISH %ELSE %START
+            D = 0;  SIGN = 1;  PNT = START
+            FILLX(1,1)
+    X1=X1-1;    %FINISH
+        X1=X1+X; SX=SX+X
+        ADDSIGN(ALG,X1,SX,'+',0) %IF X1 > SX
+        X1=X1-X; SX=SX-X
+        ->1 %IF G = 0
+       X1 = X1+1 %UNLESS R1 = 0;  ALG(X+X1) = 'E';  X1 = X1+1;  SX1 = X1
+        D = 0;  R1 = 0;  M = G
+        SIGN = -1;  PNT = START
+        FILLX(1,1)
+    X1=X1-1+X
+        ADDSIGN(ALG,X1,SX1+X,'+',0)
+        X1 = X1+1;  COPYN(MINUSONE,ALG,X1)
+        X1 = X1-1;  ADDSIGN(ALG,X1,SX+X,'*',0)
+        X1=X1-X
+    1:  DIVP = START
+        ALG(T) = 255
+        ALG(R) = 255
+        %ROUTINE FILLX(%INTEGER I,J)
+                %INTEGER R2,SD,K,V,SPNT
+        1:      V = DIVB(PNT)
+                %IF V*SIGN < 0 %THEN %START
+                    PNT = PNT+!V!+1;  ->1
+                %FINISH
+        K = DIVB(PNT+J)
+        %IF K < 0 %THENSTART
+        AA == T;  K = !K!
+        %FINISHELSE AA == P
+           R2 = R1;R1=R1+R;COPY(ALG,ALG,AA+K,AA+DIVE(PNT+J),R1); R1=R1-R
+            FLT(146) %IF R1>ARNJ(RR)
+            SD =D ;  D=1 %IF ALG(AA+K)=43
+                SPNT = PNT;  PNT = PNT+!V!+1
+                %IF I = M %THEN %START
+        %IF D=1 %THEN DIST(R,X,0,R1-1,X1) %ELSESTART
+        X1=X1+X; K=X1; COPY(ALG,ALG,R,R+R1-1,X1)
+        X1=X1-1;ADDSIGN(ALG,X1,K,'*',0); X1=X1-X
+        %FINISH
+        X1 = X1+1
+                %FINISH %ELSE FILLX(I+1,1)
+        D = SD;        PNT = SPNT;  R1 = R2
+                FILLX(I,J+1) %UNLESS J = !V!
+                SPNT = PNT;  R1 = R2
+            %END
+    %END;                                              ! DIST
+%ROUTINE EXPD(%SHORTINTEGERNAME G,R, %BYTEINTEGERARRAYNAME N, %INTEGERC
+G1,G2,M %INTEGERNAME R1)
+        %INTEGER K,XX,AA,PP
+        %INTEGER SR,L,I,J,G3,P1,F1,X1,A1
+        %BYTEINTEGERARRAY S,T,FACT(1:9)
+    %SHORTINTEGERNAME X,F,B,A,P
+        A1 = 0;  SR = R1;  I = 1;  COPYN(N,FACT,I)
+        X == ZX;  F == ZX;  B == ZX;  A == ZX;  P == ZX
+        TERMS = M %IF M > TERMS
+        %IF EQUAL(N,ONE) = 1 %THEN %START
+    1:      R1=R1+R
+     %IF M < 2 %THEN COPY(ALG,ALG,G+G1,G+G2,R1) %ELSE COPYN(ZERO,ALG,R1)
+            R1 = R1-1-R;  %RETURN
+        %FINISH
+        G1 = G1+3 %IF ALG(G+G1) = '+'
+        L = CONVERT(N,I,J)
+        FLT(127) %IF L = 2 %OR L = 4
+        G3 = SKIP(ALG,G+G1,0)-G
+        %IF NUM(ALG,S,G1+G,G3+G) = 1 %AND EQUAL(S,ONE) = 1 %THEN %START
+            ->1 %IF G3 = G2
+            F1 = 0;  X1 = 0
+            PP=GET(G2-G3)
+            P == ARNI(PP); P1=P
+            COPY(ALG,ALG,G+G3+1,G+G2,P1)
+            P1 = P1-1
+            ADDSIGN(ALG,P1,P,'+',0); P1=P1-P
+            %IF M<2 %THENSTART
+                R1=R1+R;COPYN(ONE,ALG,R1) %IF M < 2; R1=R1-R
+            %FINISH
+            ->2 %IF L = 1 %AND I > 0
+            I = TERMS;  L = TERMS
+        %FINISH %ELSE %START
+            X == ARNI(GET(G3-G1+9))
+            ALG(X) = 'E';  X1 = X+1;  COPY(ALG,ALG,G+G1,G+G3,X1)
+            X1 = X1-1;  ADDSIGN(ALG,X1,X+1,'+',0)
+            X1 = X1+1
+            COPYN(N,ALG,X1); X1=X1-X
+            %IF M = 1 %OR G2 = G3 %THEN %START
+    4:          DIST(X,R,0,X1-1,R1);  ALG(X) = 255
+                %RETURN
+            %FINISH
+            %IF L = 1 %AND I > 0 %THEN %START
+                P == ARNI(GET(G2-G3+5))
+                P1 = P;  COPY(ALG,ALG,G+G3+1,G+G2,P1)
+                P1 = P1-1;  ADDSIGN(ALG,P1,P,'+',0); P1=P1-P
+                F == ARNI(GET(G3-G1+3))
+                F1 = F;  COPY(ALG,ALG,G+G1,G+G3,F1); F1=F1-F
+                %IF M < 2 %THEN %START
+                    DIST(X,R,0,X1-1,R1)
+                    R1 = R1+1
+                %FINISH
+                X1 = 0
+    2:          %IF I > TERMS %THEN L = TERMS %ELSE L = I
+            %FINISH %ELSE %START
+                AA=GET(1000)
+                A == ARNI(AA)
+                A1 = 0;  DIST(X,A,0,X1-1,A1)
+                FLT(146) %IF A1>ARNJ(AA)
+                ALG(X) = 255; XX=GET(A1)
+                X == ARNI(XX)
+                X1 = X;  COPY(ALG,ALG,A,A+A1,X1); X1=X1-X
+                ALG(A) = 255
+                %IF M<2 %THENSTART
+                R1=R1+R; COPYN(ONE,ALG,R1); R1=R1-R
+                %FINISH
+                F == ARNI(GET(G3-G1+9))
+                F1 = F;  COPY(ALG,ALG,G+G3+1,G+G2,F1)
+                ALG(F1) = 'E';  F1 = F1+1
+                COPY(ALG,ALG,G+G1,G+G3,F1)
+                COPYN(MINUSONE,ALG,F1); F1=F1-F
+                PP=GET(1000)
+                P == ARNI(PP)
+                P1 = 0;  DIST(F,P,0,F1-1,P1)
+                FLT(146) %IF P1>ARNJ(PP)
+                I = TERMS;  L = TERMS
+                ALG(F) = 255;  F1 = 0
+            %FINISH
+        %FINISH
+        %IF M = 1 %THEN %START
+            ALG(P) = 255;  ALG(F) = 255 %UNLESS F1 = 0
+            ALG(X) = 255 %UNLESS X1 = 0
+            %RETURN
+        %FINISH
+        K = 1;  COPYN(ONE,T,K)
+        AA=GET(1000)
+        A == ARNI(AA)
+        %CYCLE K = 1,1,L
+            ->5 %UNLESS M = 0 %OR K = M-1
+            CSTR(S,I-K,0,1)
+            %IF K = I %THEN A1 = 0 %ELSE %START
+                %IF F1 = 0 %THEN A1 = 0 %ELSE %START
+                    ALG(A) = 'E';  A1 = A+1;  COPY(ALG,ALG,F,F+F1-1,A1)
+                    COPYN(S,ALG,A1); A1=A1-A
+                %FINISH
+            %FINISH
+            EXPD(P,A,T,0,P1,0,A1)
+        FLT(146) %IF A1>ARNJ(AA)
+            INFRONT(A,FACT,A1,0)
+            J = R1;  DIST(A,R,0,A1,R1)
+            R1=R1+R;ADDSIGN(ALG,R1,J+R,'*',0)
+            R1 = R1+1-R
+            ->3 %UNLESS M = 0
+    5:      NUMEVAL(N,T,S,4)
+            CSTR(T,K+1,0,1)
+            NUMEVAL(S,T,S,2)
+            NUMEVAL(FACT,S,FACT,3)
+        %REPEAT
+    3:  R1 = R1-1+R
+        ADDSIGN(ALG,R1,SR+R,'+',0); R1=R1-R
+        ALG(A) = 255;  ALG(F) = 255 %UNLESS F1 = 0;  ALG(P) = 255
+        %RETURNIF X1 = 0
+        X1=X1+X;COPY(ALG,ALG,R+SR,R+R1,X1); X1=X1-X
+        R1 = SR;  ->4
+    %END
+%ROUTINE SPLITSIG(%SHORTINTEGERNAME P, %INTEGER I,SW, %INTEGERNAME P1,%C
+P2,XF,RF, %BYTEINTEGERARRAYNAME MF,NF)
+        %INTEGER J,K,L
+        %IF SW = 180 %THEN %START
+            P1 = I+5+P;  P2 = SKIP(ALG,P1,0)
+            FLT(0) %IF ALG(P2+1) # 5
+            XF = ALG(P2+2)
+            FLT(0) %IF ALG(P2+3) # 5
+            RF = ALG(P2+4)
+            J = P2+5-P; P1=P1-P
+        %FINISH %ELSE J = P2+1
+        K = SKIP(ALG,P+J,0)-P
+        FLT(0) %UNLESS NUM(ALG,MF,P+J,P+K) = 1 %AND MF(1) < 2
+        L = SKIP(ALG,P+K+1,0)-P
+        FLT(0) %UNLESS NUM(ALG,NF,P+K+1,P+L) = 1 %AND NF(1) < 2
+    %END
+%EXTERNALINTEGERFNSPEC LESSQ(%BYTEINTEGERARRAYNAME I,J)
+%ROUTINE CSTRSIG(%SHORTINTEGERNAME P,R, %INTEGERNAME LR, %INTEGER P1,%C
+P2,XF,RF, %BYTEINTEGERARRAYNAME MF,NF)
+        %INTEGER I,J,SR
+        SR = LR
+        %RETURNIF LESSQ(NF,MF) = 1
+        LR=LR+R
+        %IF EQUAL(MF,NF) = 1 %THEN %START
+            COPY(ALG,ALG,P+P1,P+P2,LR)
+            ALG(LR) = 'E';  LR = LR+1
+            ALG(LR) = 5;  ALG(LR+1) = XF
+            LR = LR+2;  COPYN(MF,ALG,LR)
+            LR = LR-1;  ADDSIGN(ALG,LR,SR+R,'*',0)
+            LR = LR+1-R
+            %RETURN
+        %FINISH
+        ALG(LR) = 6
+        %IF XF > 0 %THEN ALG(LR+1) = 180 %ELSE ALG(LR+1) = 82
+        ALG(LR+2) = 0
+        I = LR+3;  LR = LR+5
+        COPY(ALG,ALG,P+P1,P+P2,LR)
+        ALG(LR) = 5;  ALG(LR+1) = XF
+        ALG(LR+2) = 5
+        ALG(LR+3) = RF
+        LR = LR+4;  COPYN(MF,ALG,LR)
+        COPYN(NF,ALG,LR)
+        J = LR-I-2
+        ALG(I) = J>>8;  ALG(I+1) = J&255; LR=LR-R
+    %END
+%ROUTINE SUBST(%BYTEINTEGERARRAYNAME P,B,%SHORTINTEGERNAME R ,%C
+A %INTEGER P1,P2,B1,B2,R1,R2, %INTEGERNAME LA)
+        %BYTEINTEGERARRAY MF,NF,C(1:9)
+        %INTEGER SIGFLAG,I,RVAR
+        %INTEGERFNSPEC SUB(%SHORTINTEGERNAME A, %INTEGER R1,%C
+        R2 %INTEGERNAME LA)
+        SIGFLAG = 0;  RVAR = 0
+        I = SUB(A,R1,R2,LA)
+        %INTEGERFN EQ(%BYTEINTEGERARRAYNAME B,%SHORTINTEGERNAME R ,%C
+        %INTEGER B1,B2,R1,R2)
+                %INTEGER I,J
+                J = B2-B1
+                R1 = R+R1
+                ->NOTEQ %UNLESS R2-R1+R = J
+                %CYCLE I = 0,1,J
+                    ->NOTEQ %UNLESS B(B1+I) = ALG(R1+I)
+                %REPEAT
+                %RESULT = 1
+        NOTEQ:  %RESULT = 0 %UNLESS SIGFLAG = 1 %AND ALG(R1) = 5 %ANDC
+                ALG(R1+1) = RVAR
+                J = C(1)
+                %IF J # 128 %THEN %START
+                    J = NUMLTH(J)
+                    %CYCLE I = 0,1,J
+                        %RESULT = 0 %UNLESS ALG(B1+I) = C(1+I)
+                    %REPEAT
+                    %RESULT = 1
+                %FINISH
+               %RESULT = 0 %UNLESS NUM(B,C,B1,B2) = 1 %AND LESSQ(NF,C)%C
+                = 0 %AND LESSQ(C,MF) = 0
+                %RESULT = 1
+            %END
+    %INTEGERFN SUB(%SHORTINTEGERNAME A, %INTEGER R1,R2, %INTEGERNAME LA)
+                %INTEGERFNSPEC FIRSTMATCH
+                %INTEGERFNSPEC COMPAREREST
+                %INTEGER SA,B3,OB,OR,FLAG,RE,BE,YES,P3,RM
+                %ROUTINESPEC POWER
+                B3 = B1;  YES = 0
+                %IF EQ(B,R,B3,B2,R1,R2) = 1 %THEN %START
+                    LA = LA+A;  COPY(P,ALG,P1,P2,LA);  LA = LA-1-A
+                    %RESULT = 1
+                %FINISH
+                SA = LA;  OB = B(B3);  OR = ALG(R+R1)
+                ->TYPE2 %UNLESS OR = '+' %OR OR = '*'
+                R1 = R1+3
+                %IF OB = OR %THEN %START
+                    %IF P(P1) = OB %THEN P3 = P1+3 %ELSE P3 = P1
+                    B3 = B3+3
+                    BE = SKIP(B,B3,0)
+        AGAIN:      RM = FIRSTMATCH
+                    ->FAILED %IF RM > R1
+        REST:       RM = SKIP(ALG,R+RM,0)+1-R
+                    RE = COMPAREREST
+                    LA = LA+A
+                    %IF FLAG = 1 %THEN %START
+                        YES = 1
+                        COPY(P,ALG,P3,P2,LA)
+                    %FINISH %ELSE COPY(B,ALG,B3,BE,LA)
+                    LA = LA-A
+                    %IF RE < R2 %THEN %START
+                        R1 = RE;  ->AGAIN
+                    %FINISH
+        END:        LA = LA-1+A;  ADDSIGN(ALG,LA,SA+A,OR,0)
+                    LA=LA-A; %RESULT = YES
+                %FINISH;                                   ! OB=OR
+                RM = R2
+        FAILED: RE = SKIP(ALG,R+R1,0)-R
+                YES = SUB(A,R1,RE,LA)!YES
+                LA = LA+1
+                ->END %IF RE = R2
+                ->REST %IF RE = RM-1
+                R1 = RE+1;  ->FAILED
+        TYPE2:  %IF OR = 'E' %THEN %START
+                    ALG(LA+A) = 'E';  LA = LA+1
+                    R1 = R1+1;  RE = SKIP(ALG,R+R1,0)-R
+                    YES = SUB(A,R1,RE,LA)
+                    LA = LA+1
+                    YES = SUB(A,RE+1,R2,LA)!YES
+                    %RESULT = YES
+                %FINISH
+                %IF OR = 6 %THEN %START
+                    RM = ALG(R+R1+1)
+                    %IF RM = 180 %OR RM = 82 %THEN POWER %ELSE %START
+                        ALG(A+LA) = 6;  ALG(A+LA+1) = RM
+                        ALG(A+LA+2) = ALG(R+R1+2)
+                        R1 = R1+5;  RM = LA+3;  LA = RM+2
+        REPT:           RE = SKIP(ALG,R+R1,0)-R
+                        YES = SUB(A,R1,RE,LA)!YES
+                        LA = LA+1
+                        %IF RE < R2 %THEN %START
+                            R1 = RE+1;  ->REPT
+                        %FINISH
+                        RE = LA-RM-2
+                        ALG(A+RM) = RE>>8;  ALG(A+RM+1) = RE&255
+                        LA = LA-1
+                    %FINISH
+                    %RESULT = YES
+                %FINISH;                                   ! OR=6
+                LA=LA+A;COPY(ALG,ALG,R+R1,R+R2,LA);  LA = LA-1-A
+                %RESULT = 0
+                %INTEGERFN FIRSTMATCH
+                        %INTEGER RM,RR
+                        RR = R1
+            AGAIN:      RM = SKIP(ALG,R+RR,0)-R
+                        %RESULT = RR %IF EQ(B,R,B3,BE,RR,RM) = 1
+                        %RESULT = R2 %IF RM = R2
+                        RR = RM+1;  ->AGAIN
+                    %END
+                %INTEGERFN COMPAREREST
+                        %INTEGER BR,BB,RR,RE,RB
+                        BR = BE+1;  RR = RM;  FLAG = 0
+            AGAIN:      BB = SKIP(B,BR,0)
+                        RE = SKIP(ALG,R+RR,0)-R
+                        RB = RE %IF RR = RM
+                        %RESULT = RM %IF EQ(B,R,BR,BB,RR,RE) = 0
+                        %IF BB < B2 %THEN %START
+                            BR = BB+1;  ->AGAIN
+                        %FINISH
+                        FLAG = 1
+                        %RESULT = RE+1
+                    %END
+                %ROUTINE POWER
+                        %BYTEINTEGERARRAY D(1:9)
+                        %INTEGER RE,YES,T1,I,X,TT
+                        %SHORTINTEGERNAME T
+                        R1 = R1+5
+                        RE = SKIP(ALG,R+R1,0)-R
+                TT=GET(1000)
+                        T == ARNI(TT)
+                        T1 = 0;  YES = SUB(T,R1,RE,T1)
+                FLT(146) %IF T1>ARNJ(TT)
+                        %IF YES = 1 %THEN %START
+            COPY:           LA=LA+A; ALG(LA) = 6;  ALG(LA+1) = RM
+                            ALG(LA+2) = ALG(R+R1-3);  I = LA+3
+                            LA = I+2;  COPY(ALG,ALG,T,T+T1,LA)
+                            COPY(ALG,ALG,R+RE+1,R+R2,LA)
+                            LA = LA-1;  T1 = LA-I-1
+                            ALG(I) = T1>>8;  ALG(I+1) = T1&255
+                            LA=LA-A; ALG(T) = 255;  %RETURN
+                        %FINISH
+                        SPLITSIG(R,R1-5,RM,R1,RE,X,RVAR,MF,NF)
+                        SIGFLAG = 1;  T1 = 0
+                        YES = SUB(T,R1,RE,T1)
+                        ->COPY %IF YES = 0
+                        %IF RM = 180 %THEN %START
+                            T1 = T1+1+T;  ALG(T1) = 'E'
+                            ALG(T1+1) = 5
+                            ALG(T1+2) = X;  T1 = T1+3
+                            ALG(T1) = 5;  ALG(T1+1) = RVAR
+                            T1 = T1+1;  ADDSIGN(ALG,T1,T,'*',0); T1=T1-T
+                        %FINISH
+                        I = NUMLTH(C(1))
+                        D(1) = ALG(R+RE+3);  D(2) = ALG(R+RE+4)
+                        SUBST(C,D,T,A,1,I,1,2,0,T1,LA)
+                        LA = LA+1
+                        NUMEVAL(C,ONE,D,4)
+                        NUMEVAL(C,ONE,C,5)
+                        CSTRSIG(R,A,LA,R1,RE,X,RVAR,MF,D)
+                        CSTRSIG(R,A,LA,R1,RE,X,RVAR,C,NF)
+                       LA = LA-1+A;  ADDSIGN(ALG,LA,SA+A,'+',0); LA=LA-A
+                        NF(1) = 128;  MF(1) = 128
+                        ALG(T) = 255
+                        %RETURN
+                    %END
+            %END
+    %END
+%ROUTINE ADDINF(%SHORTINTEGERNAME S,G, %INTEGER S1,S2 %INTEGERNAME G1)
+        %INTEGER SW,CC,AA,YY,R2
+        %INTEGER Y1,Z1,GR
+    %SHORTINTEGERNAME A,Y,Z
+        %INTEGER I,P1,XI,A1,M1,J,K,L,RI,AB,AL,A2,A3,AI
+        %BYTEINTEGERARRAY X,R(1:50),M,N(1:50,1:9),C(1:9)
+        %SHORTINTEGERARRAY BA,LA(1:50)
+        %INTEGER LM,LN
+        %ROUTINESPEC TESTSUB(%INTEGER I)
+        %INTEGERFN EQ(%BYTEINTEGERARRAYNAME A,B, %INTEGER I,J)
+                %INTEGER P
+                %CYCLE P = 1,1,9
+                    %RESULT = 0 %UNLESS A(I,P) = B(J,P)
+                %REPEAT
+                %RESULT = 1
+            %END
+        %INTEGERFN LESS(%BYTEINTEGERARRAYNAME A,B, %INTEGER A1,B1)
+                %INTEGER I,J,K,L,P,R
+                %BYTEINTEGERARRAY C,D(1:9)
+                %CYCLE L = 1,1,9
+                    C(L) = A(A1,L);  D(L) = B(B1,L)
+                %REPEAT
+                P = CONVERT(C,I,J)
+                R = CONVERT(D,K,L)
+                %IF P = 0 %THEN %START
+                    %IF R = 0 %THEN %START
+                        %IF I < K %THEN %RESULT = 1;  %RESULT = 0
+                    %FINISH
+                    %RESULT = 1 %IF I = 0;  %RESULT = 0
+                %FINISH
+                %IF R = 0 %THEN %START
+                    %RESULT = 1 %IF K = 1;  %RESULT = 0
+                %FINISH
+                FLT(108) %UNLESS P = 1 %AND R = 1
+                %RESULT = 1 %IF I < K
+                %RESULT = 0
+            %END
+        %ROUTINE TEST(%INTEGER V,J,K)
+                %BYTEINTEGERARRAY Y,C(1:9)
+                %INTEGER L
+                %CYCLE L = 1,1,9
+                    Y(L) = M(K,L);  M(AI,L) = Y(L)
+                %REPEAT
+                %IF V # 1 %THEN %START
+                    %CYCLE L = 1,1,9
+                        C(L) = N(J,L);  N(AI,L) = C(L)
+                    %REPEAT
+                %FINISH %ELSE %START
+                    I = I+1;  X(I) = XI;  R(I) = RI
+                   BA(I) = A1;A1=A1+A;  COPY(ALG,ALG,A+BA(J),A+LA(J),A1)
+                    A1=A1-A;  LA(I) = A1-1
+                    %CYCLE L = 1,1,9
+                        N(I,L) = N(J,L)
+                        C(L) = N(K,L);  N(AI,L) = C(L)
+                    %REPEAT
+                    NUMEVAL(C,ONE,C,5)
+                    %CYCLE L = 1,1,9
+                        M(I,L) = C(L)
+                    %REPEAT
+                    TESTSUB(I)
+                %FINISH
+                TESTSUB(AI)
+                %IF V # 2 %THEN %START
+                    NUMEVAL(Y,ONE,Y,4)
+                    %CYCLE L = 1,1,9
+                        N(J,L) = Y(L)
+                    %REPEAT
+                    TESTSUB(J)
+                    %IF V # 0 %THEN %START
+                        BA(K) = -1;  %RETURN
+                    %FINISH
+                %FINISH
+                NUMEVAL(C,ONE,C,5)
+                %CYCLE L = 1,1,9
+                    M(K,L) = C(L)
+                %REPEAT
+                TESTSUB(K)
+                BA(J) = -1 %UNLESS V = 0
+            %END
+        GR = G1
+        Y == ZX;  Z == ZX
+        AA=GET(FN(S1,S2))
+        A == ARNI(AA)
+        A1 = 0
+        S1=S1+S; S1 = S1+3 %IF ALG(S1) = '+';  I = 0
+    1:  P1 = SKIP(ALG,S1,0)
+        SW = ALG(S1+1)
+        %IF ALG(S1) = 6 %AND (SW = 180 %OR SW = 82) %THEN %START
+            S1 = S1+5;  XI = SKIP(ALG,S1,0)
+            I = I+1
+            BA(I) = A1; A1=A1+A
+            COPY(ALG,ALG,S1,XI,A1); A1=A1-A;  LA(I) = A1-1
+            FLT(146) %IF A1>ARNJ(AA)
+            XI = XI+1
+            %IF SW = 180 %THEN %START
+                ->FAULT %UNLESS ALG(XI) = 5
+                X(I) = ALG(XI+1);  XI = XI+2
+                ->FAULT %UNLESS ALG(XI) = 5;  R(I) = ALG(XI+1)
+                XI = XI+2
+            %FINISH %ELSE %START
+                X(I) = 0;  R(I) = 0
+            %FINISH
+            S1 = SKIP(ALG,XI,0)
+            K = NUMLTH(ALG(XI))
+            %CYCLE J = 1,1,K
+                M(I,J) = ALG(XI+J-1)
+            %REPEAT
+            K = NUMLTH(ALG(S1+1))
+            %CYCLE J = 1,1,K
+                N(I,J) = ALG(S1+J)
+            %REPEAT
+        %FINISH %ELSESTART
+            G1=G1+G;  COPY(ALG,ALG,S1,P1,G1)
+            G1=G1-G
+        %FINISH
+        S1 = P1+1;  ->1 %UNLESS S1 > S2+S
+        ->6 %IF I = 0
+        ->5 %IF I = 1
+        K = 1
+    4:  L = I;  XI = X(K);  RI = R(K)
+        AB = BA(K);  AL = LA(K)
+        ->5 %IF AB < 0
+        %CYCLE J = K+1,1,L
+            ->2 %IF BA(J) < 0 %OR X(J) # XI %OR BA(K) < 0
+            A2 = BA(J);  A3 = LA(J)
+            %IF R(J) # RI %AND RI > 0 %THEN %START
+                R2 = R(J)
+                %CYCLE P1 = A2+A,1,A3+A
+                    %IF ALG(P1) = 5 %THEN %START
+                        ALG(P1+1) = RI %IF ALG(P1+1) = R2
+                    %FINISH
+                %REPEAT
+            %FINISH
+            %IF LESS(N,M,J,K) = 0 %AND LESS(N,M,K,J) = 0 %THEN %START
+                YY=GET(FN(AB,AL)+FN(A2,A3))
+                I = I+1;  AI = I;  Y == ARNI(YY)
+                Y1 = Y
+                COPY(ALG,ALG,A+AB,A+AL,Y1)
+                COPY(ALG,ALG,A+A2,A+A3,Y1); Y1=Y1-Y
+                FLT(146) %IF Y1>ARNJ(YY)
+                BA(AI) = A1;  ADDEVAL(Y,A,0,Y1-1,1,A1)
+                FLT(146) %IF A1>ARNJ(AA)
+                LA(AI) = A1;  A1 = A1+1
+                ALG(Y) = 255
+               %IF EQ(N,N,J,K) = 1 %THEN LN = 2 %ELSE LN = LESS(N,N,J,K)
+               %IF EQ(M,M,J,K) = 1 %THEN LM = 2 %ELSE LM = LESS(M,M,J,K)
+                %IF LM = 2 %THEN %START
+                    %IF LN = 2 %THEN %START
+                        %CYCLE CC = 1,1,9
+                            M(AI,CC) = M(J,CC);  N(AI,CC) = N(J,CC)
+                        %REPEAT
+                        BA(J) = -1;  BA(K) = -1;  TESTSUB(AI)
+                    %FINISH %ELSE %START
+                        %IF LN = 1 %THEN TEST(2,J,K) %ELSE TEST(2,K,J)
+                    %FINISH
+                %FINISH %ELSE %START
+                    %IF LN = 2 %THEN %START
+                        %IF LM = 1 %THEN TEST(3,J,K) %ELSE TEST(3,K,J)
+                    %FINISH %ELSE %START
+                      %IF LM = 0 %THEN TEST(LN,K,J) %ELSE TEST(1-LN,J,K)
+                    %FINISH
+                %FINISH
+                X(AI) = XI;  R(AI) = RI
+                ->5 %IF BA(K) < 0
+            %FINISH
+    2:  %REPEAT
+    5:  K = K+1;  ->4 %UNLESS K >= I
+        %CYCLE J = 1,1,I
+            ->3 %IF BA(J) = -1
+            G1=G1+G;ALG(G1) = 6
+            %IF X(J) = 0 %THEN ALG(G1+1) = 82 %ELSE ALG(G1+1) = 180
+            G1 = G1+2;  ALG(G1) = 0
+            R2 = G1+1;  G1 = R2+2
+            COPY(ALG,ALG,A+BA(J),A+LA(J),G1)
+            %IF X(J) > 0 %THEN %START
+                ALG(G1) = 5;  ALG(G1+1) = X(J)
+                G1 = G1+2;  ALG(G1) = 5;  ALG(G1+1) = R(J)
+                G1 = G1+2
+            %FINISH
+            K = NUMLTH(M(J,1))
+            %CYCLE M1 = 1,1,K
+                ALG(G1+M1-1) = M(J,M1)
+            %REPEAT
+            G1 = G1+K-1
+            K = NUMLTH(N(J,1))
+            %CYCLE M1 = 1,1,K
+                ALG(G1+M1) = N(J,M1)
+            %REPEAT
+            G1 = G1+K+1
+            P1 = G1-R2-2; G1=G1-G
+            ALG(R2) = P1>>8;  ALG(R2+1) = P1&255
+    3:  %REPEAT
+    6:  G1 = G1-1+G;  ADDSIGN(ALG,G1,GR+G,'+',0);G1=G1-G;  ALG(A) = 255
+        %RETURN
+    FAULT:
+        ALG(A) = 255;  FLT(108)
+        %ROUTINE TESTSUB(%INTEGER I)
+                %BYTEINTEGERARRAY P(1:9)
+                %INTEGER L
+                %RETURNUNLESS EQ(M,N,I,I) = 1
+                Z == ARNI(GET(LA(I)-BA(I)+22))
+                Z1 = Z
+                COPY(ALG,ALG,A+BA(I),A+LA(I),Z1)
+                %IF XI > 0 %THEN %START
+                    ALG(Z1) = 'E';  ALG(Z1+1) = 5;  Z1 = Z1+2
+                    ALG(Z1) = XI;  ALG(Z1+1) = 5;  Z1 = Z1+2
+                    ALG(Z1) = RI
+                    ADDSIGN(ALG,Z1,Z,'*',0)
+                %FINISH
+                %CYCLE L = 1,1,9
+                    C(L) = M(I,L)
+                %REPEAT
+                P(1) = 5;  P(2) = RI
+                L = C(1)
+                %IF L = 0 %THEN L = 2 %ELSE L = 5
+                Z1 = Z1-Z; YY=GET(FN(0,Z1))
+                  Y == ARNI(YY)
+                Y1 = 0;  SUBST(C,P,Z,Y,1,L,1,2,0,Z1,Y1)
+                FLT(146) %IF Y1>ARNJ(YY)
+                DIST(Y,G,0,Y1,G1)
+                ALG(Y) = 255;  ALG(Z) = 255
+                G1 = G1+1
+                BA(I) = -1
+            %END
+    %END
+%ROUTINE DIFF(%SHORTINTEGERNAME F,R, %INTEGER F1,F2,DX %INTEGERNAME R1)
+    %SHORTINTEGERNAME BY,Z,X,B
+        %BYTEINTEGERARRAY C(1:9)
+        %INTEGER MM,ZZ,XX
+        %INTEGER Z1,Y1,SR,P2,P1,A1,K,X1,K1,G1
+        %INTEGER C1,F3
+        %INTEGERFNSPEC HASDX(%SHORTINTEGERNAME F, %INTEGER F1,F2,%C
+        %INTEGERNAME H2)
+        %ROUTINESPEC TRIGWRITE(%INTEGER I,P1,P2, %INTEGERNAME X1)
+        %INTEGER I,B1
+        ZZ=GET(1000); XX=GET(1000)
+        Z == ARNI(ZZ)
+        BY == ZX;  B == ZX
+        X == ARNI(XX)
+        MM = 0;  G1 = 0
+        Z1 = 0;  SR = R1;  X1 = 0
+        F1 = F1+3 %IF ALG(F+F1) = '+'
+    4:  %IF ALG(F+F1) = '-' %THEN %START
+            X1=X1+X; COPYN(MINUSONE,ALG,X1); X1=X1-X;  F1 = F1+1
+            MM = 1
+        %FINISH %ELSE MM = 0
+        P2 = SKIP(ALG,F+F1,0)-F
+        F1 = F1+3 %IF ALG(F+F1) = '*'
+        G1 = F1
+        %IF ALG(F+F1) = '-' %THEN %START
+            X1=X1+X;COPYN(MINUSONE,ALG,X1); X1=X1-X;  F1 = F1+1
+        %FINISH
+        FLT(146) %IF X1>ARNJ(XX)
+    5:  P1 = SKIP(ALG,F+F1,0)-F
+        %IF ALG(F+F1) = 'E' %THEN %START
+            F3 = F1+1;  A1 = SKIP(ALG,F+F3,0)-F
+            K = HASDX(F,F3,A1,Y1)
+            %IF K = 0 %THEN %START
+                K = HASDX(F,A1+1,P1,Y1)
+                ->2 %IF K = 0
+                X1=X1+X; COPY(ALG,ALG,F+F1,F+P1,X1)
+                TRIGWRITE(33,F3+F,A1+F,X1);  X1 = X1-X
+                FLT(146) %IF X1>ARNJ(XX)
+                ->1
+            %FINISH
+        B=BY
+            K1 = HASDX(F,A1+1,P1,B1)
+            %UNLESS K1 = 0 %THEN %START
+                ALG(Z) = 255;  ALG(X) = 255;  ALG(B) = 255 %IF K > 1
+                FLT(125)
+            %FINISH
+        BY=B
+            B == ARNI(GET(P1-A1+5))
+            B1 = B;  COPY(ALG,ALG,F+A1+1,F+P1,B1)
+            COPYN(MINUSONE,ALG,B1); B1=B1-B
+            X1=X1+X; COPY(ALG,ALG,F+A1+1,F+P1,X1)
+            C1 = X1-X;  ALG(X1) = 'E';  X1 = X1+1
+            COPY(ALG,ALG,F+F3,F+A1,X1); X1=X1-X
+            K1 = X1
+        FLT(146) %IF X1>ARNJ(XX)
+            ADDEVAL(B,X,0,B1-1,0,X1)
+            FLT(146) %IF X1>ARNJ(XX)
+         %IF NUM(ALG,C,X+K1,X+X1) = 1 %AND EQUAL(C,ONE) = 1 %THEN %START
+                X1 = K1+X-1
+                ARMOVE(ALG,-1,C1+X,X1); X1=X1-X
+            %FINISH
+            ALG(B) = 255;  X1 = X1+1
+            ->1
+        %FINISH
+        K = HASDX(F,F1,P1,Y1)
+        %IF K = 0 %THEN %START
+    2:      %IF P1 = P2 %THEN %START
+                %IF Z1 > 0 %THEN %START
+                    Z1=Z1+Z;COPY(ALG,ALG,F+F1,F+P1,Z1); Z1=Z1-Z
+    3:              R1 = R1+1 %UNLESS R1 = SR
+                    MULTEVAL(Z,R,0,Z1-1,R1)
+                %FINISH
+    6:          X1 = 0
+                %IF P2 < F2 %THEN %START
+                    Z1 = 0
+                    F1 = P2+1;  ->4
+                %FINISH
+                %IF R1 = SR %THEN R1 = 0 %ELSE %START
+                    R1=R1+R;ADDSIGN(ALG,R1,SR+R,'+',0); R1=R1-R
+                %FINISH
+                ALG(X) = 255;  ALG(Z) = 255
+                %RETURN
+            %FINISH
+            X1=X1+X;COPY(ALG,ALG,F+F1,F+P1,X1); X1=X1-X
+        FLT(146) %IF X1>ARNJ(XX)
+            Z1=Z1+Z
+            %IF Z1 > Z %THEN COPY(ALG,ALG,F+F1,F+P1,Z1); Z1=Z1-Z
+            FLT(146) %IF Z1>ARNJ(ZZ)
+            F1 = P1+1;  ->5
+        %FINISH
+    1:  %IF K > 1 %THEN %START
+            X1=X1+X;COPY(ALG,ALG,BY,BY+Y1,X1); X1=X1-X
+            FLT(146) %IF X1>ARNJ(XX)
+            ALG(BY) = 255
+        %FINISH
+        %IF Z1 = 0 %THEN %START
+            %IF P1 = P2 %THEN %START
+                R1 = R1+1 %UNLESS R1 = SR
+                %IF X1 = 0 %THEN %START
+                    R1=R1+R;COPYN(ONE,ALG,R1);  R1 = R1-1-R
+                %FINISH %ELSE MULTEVAL(X,R,0,X1-1,R1)
+                ->6
+            %FINISH
+            %IF X1 = 0 %THEN %START
+                Z1=Z1+Z;COPYN(ONE,ALG,Z1);  Z1 = Z1-1-Z
+            %FINISH %ELSE MULTEVAL(X,Z,0,X1-1,Z1)
+            Z1 = Z1+1
+            FLT(146) %IF Z1>ARNJ(ZZ)
+    7:      X1 = 0;  F1 = P1+1
+            ->5
+        %FINISH
+        B == ARNI(GET(5+Z1-F1+P1))
+        B1 = B;  COPY(ALG,ALG,F+F1,F+P1,B1)
+        COPY(ALG,ALG,Z,Z+Z1-1,B1); B1=B1-B
+        Z1 = 0;  MULTEVAL(B,Z,0,B1-1,Z1)
+            FLT(146) %IF Z1>ARNJ(ZZ)
+        ALG(B) = 255;  B == ARNI(GET(F1-G1+X1+9))
+        B1 = B
+      %IF X1 > 0 %THEN COPY(ALG,ALG,X,X+X1-1,B1) %ELSE COPYN(ONE,ALG,B1)
+        COPYN(MINUSONE,ALG,B1) %IF MM = 1
+        COPY(ALG,ALG,F+G1,F+F1-1,B1); B1=B1-B
+        X1 = 0;  MULTEVAL(B,X,0,B1-1,X1)
+        FLT(146) %IF X1>ARNJ(XX)
+        ALG(B) = 255;  X1 = X1+1+X
+        COPY(ALG,ALG,Z,Z+Z1,X1);X1=X1-X
+        FLT(146) %IF X1>ARNJ(XX)
+        Z1 = 0;  ADDEVAL(X,Z,0,X1-1,0,Z1)
+        FLT(146) %IF Z1>ARNJ(ZZ)
+        Z1 = Z1+1
+        ->7 %UNLESS P1 = P2
+        ->3
+        %ROUTINE TRIGWRITE(%INTEGER I,P1,P2 %INTEGERNAME X1)
+                %INTEGER L
+                ALG(X1) = 6;  X1 = X1+1
+                ALG(X1) = I;  X1 = X1+1
+                ALG(X1) = 0;  X1 = X1+1
+                L = P2-P1+1
+                ALG(X1) = L>>8;  ALG(X1+1) = L&255
+                X1 = X1+2;  COPY(ALG,ALG,P1,P2,X1)
+            %END
+        %INTEGERFN HASDX(%SHORTINTEGERNAME P, %INTEGER P1,P2,%C
+        %INTEGERNAME Y1)
+                %CONSTBYTEINTEGERARRAY T(1:8) = 33,40,223,216,136,
+                41,228,181
+                %SWITCH SW(1:8)
+        %SHORTINTEGERNAME G,V
+                %INTEGER K1,V1,RF,XF,G1,GG,VV,YY
+                %INTEGER K,KK,M,T1,T2,L,X1
+        %OWNBYTEINTEGERARRAY D(1:10) = 43,0,7,5,0,
+        1,0,0,0,1
+                %BYTEINTEGERARRAY NF,MF,C(1:9)
+            V == ZX; G == ZX
+            Y1=0
+                BY == ZX; KK = ALG(P+P1)
+                K1 = ALG(P+P1+1)
+                %RESULT = 0 %IF KK < 5
+                %IF KK = 5 %THEN %START
+                    %RESULT = 1 %IF K1 = DX
+                    %RESULT = 0
+                %FINISH
+                %IF KK = 6 %THEN %START
+                    %RESULT = 1 %IF K1 = DX
+                    %IF K1 = 180 %OR K1 = 82 %THEN %START
+                        Y1 = 0
+                        SPLITSIG(P,P1,K1,T1,T2,XF,RF,MF,NF)
+                        %IF XF = DX %THEN %START
+                           VV=GET(FN(T1,T2)+5)
+                            V == ARNI(VV)
+                            V1 = 0;C(1)=5; C(2)=RF;D(5)=RF
+        SUBST(D,C,P,V,1,10,1,2,T1,T2,V1)
+                        FLT(146) %IF V1>ARNJ(VV)
+                          V=V+V1;ALG(V1+1) = 5
+                            ALG(V1+2) = RF;  V1 = V1+2
+          ADDSIGN(ALG,V1,V,'*',0)
+                            NUMEVAL(MF,ONE,MF,4)
+                            NUMEVAL(NF,ONE,NF,4)
+                        GG=GET(FN(0,V1))
+                        G==ARNI(GG);G1=0
+        ADDEVAL(V,G,0,V1,1,G1)
+                        FLT(146) %IF G1>ARNJ(GG)
+                            YY=GET(1000); BY=ARNI(YY)
+                            CSTRSIG(G,BY,Y1,0,G1,XF,RF,MF,NF)
+                            Y1 = Y1-1; FLT(146) %IF Y1>ARNJ(YY)
+                            ALG(G) = 255
+                            %RESULT = 3
+                        %FINISH
+                        GG=GET(1000)
+                        G == ARNI(GG)
+                        G1 = 0;  DIFF(P,G,T1,T2,DX,G1)
+                        FLT(146) %IF G1>ARNJ(GG)
+                        %IF G1 = 0 %THEN K = 0 %ELSE %START
+                            YY=GET(1000); BY=ARNI(YY)
+                            CSTRSIG(G,BY,Y1,0,G1,XF,RF,MF,NF)
+                            Y1 = Y1-1; FLT(146) %IF Y1>ARNJ(YY)
+                            K = 3
+                        %FINISH
+                        ALG(G) = 255
+                        %RESULT = K
+                    %FINISH
+                    L = 0;  T2 = P1+P+2
+             %IF ALG(T2)=255 %THEN T2=T2+ALG(T2+1)<<8!ALG(T2+2)+5 %ELSEC
+                T2=T2+3
+        2:          T1 = SKIP(ALG,T2,0)-P
+                T2=T2-P
+                    Y1 = 0; YY=GET(1000); BY==ARNI(YY)
+                    DIFF(P,BY,T2,T1,DX,Y1)
+                    %IF Y1 = 0 %THEN %START
+                        ALG(BY)=255
+                        %IF T1 < P2 %THEN %START
+                            L = 1;  T2 = T1+1;  ->2
+                        %FINISH
+                        %RESULT = 0
+                    %FINISH
+                    FLT(146) %IF Y1>ARNJ(YY)
+                %IF NUM(ALG,C,BY,Y1+BY) = 1 %AND EQUAL(C,ONE) = 1 %THENC
+                    %START
+                        Y1 = 0;  K = 2
+                    %FINISH %ELSE %START
+                        K = 3;  Y1 = Y1+1
+                    %FINISH
+                    P1 = P1+P;  P2 = P2+P
+                    Y1 = Y1+BY
+                    %CYCLE M = 1,1,8
+                        %IF K1 = T(M) %THEN %START
+                            %UNLESS L = 0 %THEN %START
+                                ALG(BY) = 255;  FLT(107)
+                            %FINISH
+                            T2 = T2+P
+                            ->SW(M)
+                        %FINISH
+                    %REPEAT
+                    COPY(ALG,ALG,P1,P1+1,Y1)
+                    P1=P1+2
+                    %IF ALG(P1) = 255 %THEN %START
+                        L = ALG(P1+1)<<8!ALG(P1+2)-1
+                        G == ARNI(GET(L+6))
+                        G1 = G;  P1 = P1+3
+                        COPY(ALG,ALG,P1,P1+L,G1)
+                        COPYN(ONE,ALG,G1); G1=G1-G
+                       P1=P1-P+L; P2=P2-P
+                ALG(Y1)=255; Y1=Y1+1
+                Y1=Y1-BY; X1=Y1;Y1=Y1+2
+                        ADDEVAL(G,BY,0,G1-1,0,Y1)
+                L=Y1-X1-1; X1=X1+BY; ALG(X1)=L>>8
+                ALG(X1+1)=L&255; Y1=Y1+BY
+                        P1=P1+P; P2=P2+P
+                        ALG(G) = 255
+                    %FINISH %ELSE ALG(Y1) = ALG(P1)+1
+                    Y1 = Y1+1
+                    COPY(ALG,ALG,P1+1,P2,Y1)
+        1:          Y1 = Y1-1-BY; FLT(146) %IF Y1>ARNJ(YY)
+                    %RESULT = K
+                %FINISH
+                Y1 = 0; YY=GET(1000); BY==ARNI(YY)
+                DIFF(P,BY,P1,P2,DX,Y1)
+                FLT(146) %IF Y1>ARNJ(YY)
+                %RESULT = 4 %IF Y1 > 0
+                ALG(BY)=255
+                %RESULT = 0
+        SW(1):  ALG(Y1) = 'E';  Y1 = Y1+1
+                COPY(ALG,ALG,T2,P2,Y1)
+                COPYN(MINUSONE,ALG,Y1)
+                ->1
+        SW(2):  TRIGWRITE(223,T2,P2,Y1);  ->1
+        SW(3):  COPYN(MINUSONE,ALG,Y1)
+                TRIGWRITE(40,T2,P2,Y1);  ->1
+        SW(4):  M = 136
+        8:      ALG(Y1) = 'E';  Y1 = Y1+1
+                TRIGWRITE(M,T2,P2,Y1)
+                CSTR(C,2,0,1)
+                COPYN(C,ALG,Y1)
+                ->1
+        SW(5):  M = 216
+        9:      TRIGWRITE(M,T2,P2,Y1)
+        SW(8):  COPY(ALG,ALG,P1,P2,Y1)
+                ->1
+        SW(6):  M = 228;  COPYN(MINUSONE,ALG,Y1)
+                ->9
+        SW(7):  M = 41;  COPYN(MINUSONE,ALG,Y1);  ->8
+            %END
+    %END;                                              ! DIFF
+%EXTERNALROUTINE MANIP(%BYTEINTEGERARRAYNAME S,Y,%INTEGER K,CM,SA,S1,Y1)
+        %INTEGER V1,V2,R1,F1,F2,F3,T1,A,SS,S2
+    %SHORTINTEGERNAME F,V,B,R,T
+        %BYTEINTEGERARRAY AA(1:9)
+    %INTEGER B1,M,EB,VV,BB,RR,TT
+        EB = 0
+        M = FORM(K)
+        V == ZX;  B == ZX;  T == ZX
+        F == ARNI(M);  F2 = 0;  F1 = ARNJ(M)
+        RR=GET(1000)
+        R == ARNI(RR);  R1 = 0
+        %IF ALG(F) = '=' %THEN %START
+            F2 = 1;  EB = 1;  F1 = SKIP(ALG,F2+1,0)-F
+            ALG(R) = '=';  R1 = 1
+        %FINISH
+    5:  %IF CM = 12 %THEN %START
+            SUBST(S,Y,F,R,1,S1,1,Y1,F2,F1,R1);  ->50
+        %FINISH
+        %IF CM = 14 %THEN %START;                      ! ADDSUM
+            ADDINF(F,R,F2,F1,R1);  ->50
+        %FINISH
+        %IF CM = 13 %THEN %START;                      ! DIFF
+            BB=GET(FN(F2,F1))
+            B == ARNI(BB)
+            B1 = 0; DIVTOMULT(F,B,F2,F1,B1)
+            FLT(146) %IF B1>ARNJ(BB)
+    6:      SS = R1; DIFF(B,R,0,B1,Y1,R1)
+            %IF R1 = 0 %THEN %START
+                R1=SS+R; COPYN(ZERO,ALG,R1); R1=R1-1-R
+            %FINISH %ELSE %START
+                %IF S1 > 1 %THEN %START
+                    B1 = B;  COPY(ALG,ALG,SS+R,R1+R,B1)
+                    B1 = B1-1-B; R1=SS
+                    S1 = S1-1;  ->6
+                %FINISH
+            %FINISH
+            ALG(B) = 255;  ->50
+        %FINISH
+        %IF CM = 10 %THEN %START;                      ! DISTRIB
+            BB=GET(1000)
+            B == ARNI(BB)
+    1:      F2 = F2+3 %IF ALG(F+F2) = '+'
+            F3 = SKIP(ALG,F2+F,0)-F
+            B1 = 0; DIVTOMULT(F,B,F2,F3,B1)
+            FLT(146) %IF B1>ARNJ(BB)
+            DIST(B,R,0,B1,R1)
+            R1=R1+R;ADDSIGN(ALG,R1,R,'+',0); R1=R1-R
+            %IF F3 = F1 %THEN %START
+                ALG(B) = 255;  ->50
+            %FINISH
+            F2 = F3+1;  R1 = R1+1;  ->1
+        %FINISH
+        %IF CM = 11 %THEN %START;                      ! EXPAND
+            VV=GET(FN(F2,F1))
+            V == ARNI(VV)
+            V1 = 0; DIVTOMULT(F,V,F2,F1,V1)
+            FLT(146) %IF V1>ARNJ(VV)
+            V2 = 0;  TERMS = S1
+            BB=GET(1000)
+            B == ARNI(BB)
+    4:      V2 = V2+3 %IF ALG(V+V2) = '+'
+            F3 = SKIP(ALG,V+V2,0)-V
+            B1 = 0
+            V2 = V2+3 %IF ALG(V+V2) = '*'
+    3:      S1 = SKIP(ALG,V+V2,0)-V
+            TT = GET(FN(V2,S1))
+            T == ARNI(TT)
+            T1 =0; A = EXPN(V,T,V2,SS,S2,T1)
+            FLT(146) %IF T1>ARNJ(TT)
+            %IF A = 0 %THEN %START
+                B1=B1+B;COPY(ALG,ALG,T,T1+T,B1); B1=B1-B
+                FLT(146) %IF B1>ARNJ(BB); ->2
+            %FINISH
+            %IF T1 > 0 %THEN %START
+                SS = SS+3 %IF ALG(V+SS) = '+'
+                %IF NUM(ALG,AA,T,T+T1) = 1 %THEN %START
+                    EXPD(V,B,AA,SS,S2,Y1,B1)
+                    FLT(146) %IF B1>ARNJ(BB)
+                    B1 = B1+1;  ->2
+                %FINISH
+            %FINISH
+            B1=B1+B; COPY(ALG,ALG,SS+V,S2+V,B1); B1=B1-B
+            FLT(146) %IF B1>ARNJ(BB)
+    2:      ALG(T) = 255
+            %IF S1 < F3 %THEN %START
+                V2 = S1+1
+                ->3
+            %FINISH
+            B1 = B1-1+B;  ADDSIGN(ALG,B1,B,'*',0)
+            R1=R1+R
+         %IF B1 > B %THEN COPY(ALG,ALG,B,B1,R1) %ELSE COPYN(ZERO,ALG,R1)
+            %IF V1 = F3 %THEN %START
+                R1 = R1-1;  ADDSIGN(ALG,R1,R,'+',0); R1=R1-R
+                ALG(B) = 255;  ALG(V) = 255;  ->50
+            %FINISHELSE R1=R1-R
+            V2 = F3+1;  ->4
+        %FINISH
+        BB=GET(FN(F2,F1)); B==ARNI(BB)
+        B1=0;DIVTOMULT(F,B,F2,F1,B1)
+        FLT(146) %IF B1>ARNJ(BB)
+        ADDEVAL(B,R,0,B1,1,R1)
+        ->50 %IF CM = 9;                               ! SIMPLIFY
+        T == ARNI(GET(R1));  B == ARNI(GET(R1))
+        V == ARNI(GET(S1-SA+1))
+        V1 = V;  COPY(S,ALG,SA,S1,V1);  V1 = V1-1-V
+        T1 = 0;  B1 = 0;  COLLECT(V,R,T,B,0,V1,0,R1,T1,B1)
+        ! **** R -> V*T + B ****
+        %IF T1=0 %THEN SS = GET(5) %ELSE SS = GET(T1)
+        FORM(1) = SS;  K = ARNI(SS)
+        %IF T1 = 0 %THEN COPYN(ZERO,ALG,K) %ELSE COPY(ALG,ALG,T,T+T1,K)
+        ALG(T) = 255;  %IF B1=0 %THEN SS=GET(5) %ELSE SS = GET(B1)
+        FORM(2) = SS;  K = ARNI(SS)
+        %IF B1 = 0 %THEN COPYN(ZERO,ALG,K) %ELSE COPY(ALG,ALG,B,B+B1,K)
+        ALG(B) = 255;  ALG(V) = 255;  ALG(R) = 255
+        ALG(F) = 255
+        %RETURN
+    50: FLT(146) %IF R1>ARNJ(RR)
+        %IF EB = 1 %THEN %START
+            R1 = R1+1;  F2 = F1+1;  F1 = SKIP(ALG,F+F2,0)-F;  EB = 0
+            ->5
+        %FINISH
+        ALG(F) = 255;  SS = GET(R1+1)
+        FORM(K) = SS;  K = ARNI(SS)
+        COPY(ALG,ALG,R,R1+R,K)
+        ALG(R) = 255
+    %END
+%ENDOFFILE

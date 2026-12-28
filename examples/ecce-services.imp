@@ -15,7 +15,10 @@
  string(state+16)=s
 %end
 %externalintegerfn testint(%integer c,%string(15) s)
- %result=0
+ integer(parm)=c
+ string(parm+4)=s
+ service(220)
+ %result=integer(parm)
 %end
 %externalroutine move(%integer n,a,b)
  integer(1480)=a
@@ -46,6 +49,7 @@
  byteinteger(parm+19)=2
  service(169)
  %return %unless integer(parm)=0
+ f=2 %if integer(state+4)>=7
  kind=byteinteger(parm+9)
  n=integer(window)-1
  key(s)
@@ -56,6 +60,7 @@
  f=0
  %return %unless kind=83
  f=1
+ f=2 %if integer(state+4)>=7
  %return %unless 0<=n<=65531 %or (integer(state+4)=3 %and n<=131072)
  b=3014656+integer(state+8)
  integer(state+8)=65536
@@ -194,6 +199,7 @@
 %end
 %externalroutine tools(%string(63) s)
  %externalintegerfnspec tty(%string(15) file)
+ %externalroutinespec lateedit(%string(63) s)
  %externalroutinespec e(%string(63) p)
  %externalroutinespec check(%string(63) p)
  %externalroutinespec soap(%string(128) p)
@@ -208,11 +214,23 @@
  %cycle i=state+2304,12,state+2328
   move(integer(i),integer(i+4),integer(i+8))
  %repeat
+ %if k>=7 %start
+  %cycle i=state+2500,12,state+2512
+   move(integer(i),integer(i+4),integer(i+8))
+  %repeat
+  lateedit(s)
+  %return
+ %finish
  %if k>=4 %start
   ! Give each invocation fresh stack storage, including local arrays.
   %cycle i=3014656,4,3145596
    integer(i)=0
   %repeat
+  %if k=6 %start
+   %cycle i=state+2456,12,state+2480
+    move(integer(i),integer(i+4),integer(i+8))
+   %repeat
+  %finish
   i=state+2360+28*(k-4)
   move(integer(i),integer(i+4),integer(i+8))
   *L_1,I

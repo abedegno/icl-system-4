@@ -1,6 +1,6 @@
 // A separate resident profile. The normal volume and 1969 reconstruction
 // keep their own Director. These offsets and manager calls are local.
-import { directorSource } from './terminal-boot.js';
+import { directorSource, interrupts220 } from './terminal-boot.js';
 import { base, frame } from './imp-object.js';
 import { q } from './runq.js';
 import { assemble } from './usercode.js';
@@ -163,7 +163,7 @@ NEXTBUF DC F'2035744'
 CONSOLENO DS F
 PENDING DS F
 REPORTS DS 1024C
-`, undefined, 8192);
+` + interrupts220.replace('ORG 5680','ORG 7680'), undefined, 8192);
 
 
 // Local P2 channel request for the shared profile only. Enter after

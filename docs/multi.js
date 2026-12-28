@@ -1,12 +1,12 @@
-import { count, index } from './terminal-layout.js?v=db23afdf8ff2';
-import { TimeShare } from './timeshare.js?v=e16dd6729e40';
+import { count, index } from './terminal-layout.js?v=8fbb20de937b';
+import { TimeShare } from './timeshare.js?v=3946a466f090';
 import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js?v=75545e127977';
 import { compile918 } from './imp-self.js?v=64e1f853d82d';
 import { supervisor } from './paged-imp.js?v=9e32e9e6a807';
 import { timePage } from './core.js?v=02516c7b6982';
 import { q } from './runq.js?v=4a0aa1ff6f0d';
-import { volume } from './terminal-volume.js?v=352861ae4566';
-import { Terminal } from './terminal.js?v=9681ef371c7b';
+import { volume } from './terminal-volume.js?v=b0d1690ec25d';
+import { Terminal } from './terminal.js?v=6f4639020e6e';
 const area = 0x30000, dir = 0x35000, gate = 0x2f000;
 const { k } = supervisor;
 export function compileSystem(main, files) {
@@ -194,7 +194,7 @@ REGS DC F'${mainCode}'
  DC F'${entry + 2}'
  DC F'${dir + 8184}'`);
         // F1.1 service mask. Positions and permission policy are local.
-        for (const service of [160, 161, 162, 163, 164, 169, 170, 172, 173, 240, 241, 242, 243])
+        for (const service of [160, 161, 162, 163, 164, 169, 170, 172, 173, 220, 240, 241, 242, 243])
             services[3200 + service] = 1;
         services[2044] = 1 + this.jobs.length;
         services[sy.SYSNAMES - sy.SUPERV + 6] = 49 + this.jobs.length;

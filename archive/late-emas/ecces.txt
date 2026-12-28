@@ -1,0 +1,847 @@
+
+
+!
+!
+!  29-6-78  12.43   ECCES
+! E C C E   F O R   E M A S :  V 2 . 02
+!  GIVES E(), PEEP() AND RECAP. ALSO GIVES RECAP FACILITY
+!  BY CALL OF "PEEP" WITH NO PARAMETER.
+!  ACCEPTS L, R, V AND |  IN SECONDARY INPUT STATE>
+!  USES OBEYINT.
+!  MODIFIED TO ACCEPT FILE-PARTITIONS AS INPUT AND OUTPUTS.
+!  IT TREATS NON-EXISTENT INPUT FILES AS NULL, BUT REPORTS THEM.
+!  IT CREATES A NEW PARTITIONED DATA FILE FOR OUTPUT IF NECESSARY.
+!  IT ALWAYS USES THE PRIMARY INPUT FILE AS THE DEFAULT FOR OUTPUT
+!  AND FOR INPUT %IF CALLED VIA E() OR PEEP()
+!  COPY FILE IS USED TO PUT OUTPUT INTO THE APPROPRIATE FILE IF IT IS
+!  A SUB-FILE OF A PARTITIONED DATA-FILE OR BELONGS TO ANOTHER USER.
+!
+!
+%CONTROL 0
+%EXTERNALSTRINGFNSPEC OBEYINT
+%EXTERNALROUTINESPEC MESSAGE(%STRING(255) S,%STRING(8) MON)
+%EXTERNALROUTINESPEC NEWNAME(%STRING(255) S)
+%EXTERNALROUTINESPEC PROMPT(%STRING(15) P)
+%EXTERNALINTEGERFNSPEC TESTINT(%INTEGER C %STRING(15) S)
+!%EXTERNALROUTINESPEC MOVE(%INTEGER L,F,T)
+%EXTERNALROUTINESPEC CHECKINNER(%INTEGER FSTART,FSIZE %INTEGERNAME PARM)
+
+
+%EXTERNALROUTINE EDINNER(%INTEGER INTOP,INSIZE,SINTOP,SINSIZE,TOP %C
+%INTEGERNAME SIZE,%STRING(15) PROMP)
+%CONSTINTEGER STOPPER=-5000;            !LOOP STOP
+%INTEGER MON;                           !MONITOR INDIC
+%INTEGER PRINT1,PRINT2;                 !PRINT INDICS
+%INTEGER CMAX;                          !COMMAND CELL MAX
+%STRING(15) PROM;                       !COMMAND PROMPT
+%INTEGER CI;                            !COMMAND INDEX
+%INTEGER TI;                            !TEXT INDEX
+%INTEGER CODE;                          !COMMAND CODE
+%INTEGER SNUM;                          !SEARCH LIMIT NUMBER
+%INTEGER CODESNUM;                      !SNUM/CODE
+%INTEGER TEXT;                          !TEXT STRING POINTER
+%INTEGER NUM;                           !REPETITION NUMBER
+%INTEGER LEN;                           !TEXT LENGTH (-1)
+%INTEGER LBEG;                          !LINE START (AD)
+%INTEGER LEND;                          !LINE END (AD)
+%REGISTER FP(5);                        !FILE POINTER (AD)
+%REGISTER PP(6);                        !PREVIOUS FILE POINTER
+%INTEGER FEND;                          !END OF FILE (AD)
+%INTEGER MS;                            !MATCH START (AD)
+%INTEGER ML;                            !MATCH LIMIT (AD)
+%INTEGER SIN;                           !SECONDARY INPUT IND
+%INTEGER MARKER
+%INTEGER MFP,SFP,MEND,SEND
+%INTEGER CBASE;                         !COMMAND BASE (CONST AD)
+%INTEGER TBASE;                         !TEXT BASE (CONST AD)
+%INTEGERARRAY CC(1:164);                !COMMAND SEQUENCE (4*41)
+%BYTEINTEGERARRAY TT(1:80);             !TEXT STRINGS
+%INTEGER TRTLIM;                        !LIM AD FOR TRT
+%BYTEINTEGERARRAY TTAB(0:255);          !TRANSLATION TABLE
+%INTEGER TYPE,CTYPE,PEND,CHAIN;         !COMMAND INPUT VARS
+%INTEGER I,J,FP1,SYM
+%BYTEINTEGER K
+!
+!SYMBOL TYPES:- 0:NUM, 1:TERMIN, 2:ILLEGAL, 3:QUOTE, 4:FIND, ....
+!HIGH ORDER 4 BITS RELEVANT FOLLOWING PERCENT
+%CONSTBYTEINTEGERARRAY SYMTYPE(33:95)=%C
+ 64, 3, 3, 3, 2, 3, 3,75,73,64, 3,76, 2, 3, 3,
+   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 3, 3,64,
+   3,202,10,18, 5, 8,116,10, 2, 6,10,10,74,120,202, 2,
+  74,50,74,38,69, 5, 70, 2, 2, 2, 2, 3,74, 3, 3, 3
+!     !     #  $  %  &  '  (  )  *  +  ,  -  .  /
+!  0  1  2  3  4  5  6  7  8  9  :     < = >  ?
+!  @  A  B  C  D  E  F  G  H  I  J  K  L  M  N  O
+!  P  Q  R  S  T  U  V  W  X  Y  Z  [  \  ]  ^  _
+%ROUTINE READ ITEM
+%SHORTROUTINE
+ TYPE=1
+ %IF PEND=0 %THEN READCH(SYM) %ELSE SYM=PEND %AND PEND=0
+ READCH(SYM) %WHILE SYM=' '
+ %IF SYM > 32 %START
+  SYM=SYM-32 %IF SYM>=96;      !ENSURE UPPER CASE
+  TYPE=SYMTYPE(SYM)
+  %IF TYPE&15=0 %START
+   %IF TYPE=0 %START
+    NUM=SYM-'0'
+    %CYCLE
+     READCH(PEND)
+     %EXIT %UNLESS '0'<=PEND<='9'
+     NUM=10*NUM+PEND-'0'
+    %REPEAT
+   %FINISH %ELSE %START
+    TYPE=0;  NUM=0
+    NUM=STOPPER+1 %IF SYM='?'
+    NUM=STOPPER %IF SYM='!'
+   %FINISH
+  %FINISH
+ %FINISH
+%END
+
+%ROUTINE UNCHAIN
+%SHORTROUTINE
+L1: TEXT=CHAIN
+%IF TEXT # 0 %START
+   CHAIN=INTEGER(TEXT+4)
+   INTEGER(TEXT+4)=CI
+   ->L1 %IF INTEGER(TEXT) # 'X'
+%FINISH
+%END
+
+%ROUTINE PRINT LINE
+%SHORTROUTINE
+%CONSTINTEGER MARKER=94
+%INTEGER P,Q
+PRINT1=LEND;  PRINT2=PP+FP
+%IF SIN # 0 %START
+   P=SFP;  Q=FP
+%FINISH %ELSE %START
+   P=LBEG;  Q=PP
+%FINISH
+P=FP %IF P=Q
+%WHILE P # LEND %CYCLE
+   PRINT SYMBOL(BYTEINTEGER(P))
+   P=P+1
+   %IF P=Q %START
+      PRINT SYMBOL(MARKER) %IF NUM=1
+      P=FP
+   %FINISH
+%REPEAT
+PRINT STRING("**END**") %IF P > FEND
+NEWLINE
+%END
+
+%SWITCH C(0:12)
+%SWITCH S('A':92)
+!INITIALISE
+MON=0;  PRINT1=0;  PRINT2=0
+CMAX=0;  MS=0;  ML=0
+SIN=0;  MARKER=0
+%CYCLE I=0,1,255
+   TTAB(I)=0
+%REPEAT
+TTAB(NL)=2
+TBASE=ADDR(TT(1));  CBASE=ADDR(CC(1))
+PP=TOP;  LBEG=PP
+MEND=PP+SIZE-64;  FP=MEND-INSIZE+1
+*L_1,INSIZE;  *L_2,INTOP;  *LR_3,5
+*BAL_15,<MOV>;                      !MOVE(INSIZE,INTOP,FP)
+MEND=MEND-1 %WHILE MEND>=FP %AND BYTEINTEGER(MEND) # NL
+FEND=MEND
+SEND=SINTOP+SINSIZE-1
+SEND=SEND-1 %WHILE SEND>=SINTOP %AND BYTEINTEGER(SEND) # NL
+SFP=SINTOP
+SYM=NEXT CH;  PROM=PROMP;  !FORCE OUT INITIAL PROMPT
+!FIND END OF CURRENT LINE
+SET:TRTLIM=FEND-255
+LEND=FP
+LEND=LEND+1 %WHILE LEND<FEND %AND BYTEINTEGER(LEND)#NL
+!MONITOR CURRENT LINE
+C0: ->C1 %IF SYM # NL
+->C1 %UNLESS (MON>=0 %AND PRINT1#LEND) %OR (MON>0 %AND PRINT2#PP+FP)
+NUM=1;  PRINT LINE
+!READ COMMAND LINE
+C1: PROMPT(PROM)
+CI=CBASE;  TI=TBASE;  PEND=0;  CHAIN=0
+ %STOP %IF OBEYINT="STOP"
+READ ITEM %UNTIL TYPE # 1;  !(IGNORE NLS)
+%IF TYPE=0 %AND CMAX # 0 %START;  !REPETITION
+   INTEGER(CMAX+8)=NUM
+   READ ITEM;  ->ER1 %IF TYPE # 1
+   ->GO
+%FINISH
+%IF SYM='%' %START
+   READ ITEM;  CTYPE=TYPE>>4&3
+   CODE=SYM
+   ->C(CTYPE)
+%FINISH
+C2: CTYPE=TYPE&15;  ->ER2 %IF CTYPE < 4
+->ER0 %IF (\SIN!!TYPE)&192=0;  !(WORKS)
+CODE=SYM;  !COMMAND LETTER
+TEXT=0;  NUM=1;  LEN=0;  !DEFAULT VALUES
+READ ITEM
+->C(CTYPE)
+C(4):                                   !FIND
+NUM=0 %UNLESS TYPE=0
+C(5):                                   !+DEL,TRAV,UNCOVER
+CODE=NUM<<7+CODE;  NUM=1
+READ ITEM %IF TYPE=0
+C(6):                                   !+INSERT,SUBST,VERIFY
+->ER4 %IF TYPE # 3
+TEXT=TI
+C61:READCH(PEND)
+%IF PEND # NL %START
+   %IF PEND # SYM %START
+  ->ER6 %IF TI-TBASE > 78
+  BYTEINTEGER(TI)=PEND;  TI=TI+1
+  ->C61
+   %FINISH
+   PEND=0
+   ->C66 %UNLESS TI=TEXT
+%FINISH
+->ER4 %UNLESS CODE='I' %OR CODE='S'
+C66:LEN=TI-TEXT-1;                    !LENGTH - 1
+BYTEINTEGER(TI)=0;  TI=TI+1
+->C81
+C(8):                                   !MOVE,ERASE
+->C90 %UNLESS SYM='-'
+CODE=CODE+10;      !'E' TO 'O', 'M' TO 'W'
+C81:READ ITEM
+->C91
+C(9):                                   !CLOSE BRACKET
+UNCHAIN;  ->ER3 %IF TEXT=0
+CODE='Z';  INTEGER(TEXT+8)=NUM
+C(10):                                  !GET, KILL, ETC.
+C90:->ER1 %IF TYPE=3
+C91:READ ITEM %IF TYPE=0
+->PUT
+C(11):                                  !OPEN BRACKET
+CODE='X'
+->C95
+C(12):                                  !COMMA
+CODE='Y'
+READ ITEM %IF TYPE=1;             !IGNORE FOLLOWING NL
+C95:TEXT=CHAIN;  CHAIN=CI
+NUM=0
+PUT:INTEGER(CI)=CODE;  INTEGER(CI+4)=TEXT
+INTEGER(CI+8)=NUM;  INTEGER(CI+12)=LEN
+CI=CI+16;  ->ER6 %IF CI-CBASE > 640
+->C2 %UNLESS TYPE=1
+UNCHAIN;  ->ER3 %IF TEXT # 0
+CMAX=CI
+INTEGER(CI)='Z';  INTEGER(CI+4)=CBASE-16
+INTEGER(CI+8)=1;  INTEGER(CI+12)=0
+->GO
+ER0:PRINT STRING(" SIN")
+->ER2
+ER1:SPACE;  PRINT CH(CODE)
+ER2:CODE=SYM
+->ER5
+ER3:PRINT STRING(" BRACKETS")
+->ERQ
+ER4:PRINT STRING(" TEXT FOR")
+C(0):
+ER5:SPACE;  PRINT CH(CODE&127)
+->ERQ
+ER6:PRINT STRING(" SIZE")
+ERQ:PRINT CH('?')
+NEWLINE;  CMAX=0 %IF CI # CBASE
+SYM=PEND %IF PEND # 0
+SKP:->C1 %IF SYM=NL;  READCH(SYM)
+->SKP
+!EXECUTE COMMAND LINE
+GO: CI=CBASE-16
+GET:CI=CI+16
+CODESNUM=INTEGER(CI);  TEXT=INTEGER(CI+4)
+NUM=INTEGER(CI+8);  LEN=INTEGER(CI+12)
+CODE=CODESNUM&127
+->S(CODE)
+!*I* IMP LOCATE LINE END
+!LOK:LEND=FP
+!    ->OK %IF FP > FEND %OR BYTEINTEGER(FP)=NL
+!    %UNTIL BYTEINTEGER(LEND)=NL %CYCLE
+!       LEND=LEND+1
+!    %REPEAT
+!*M* MCODE LOCATE LINE END
+LOK:*L_15,TTAB;                         !R15=BASE OF TTAB
+*LR_1,5;                            !R1=FP
+*C_1,TRTLIM;                        !R1<=TRTLIM
+*BC_12,<LK1>;                       !YES ->
+*L_2,FEND;                          !R2=FEND-R1
+*SR_2,1
+*BC_12,<LK2>;                       !<=0 ->
+*EX_2,<TRT>;                        !LOCATE NL
+*BC_15,<LK2>
+TRT:*TRT_0(0,1),0(15);                  !FOR LOCATE & FIND
+LK1:*TRT_0(256,1),0(15);                !LOCATE NL
+*BC_8,<ABDN>;                       !NOT FOUND ->
+LK2:*ST_1,LEND;                         !LEND=R1
+!*E* LOCATE
+OK: NUM=NUM-1
+->GET %IF NUM=0 %OR NUM=STOPPER
+->S(CODE)
+ABDN:
+PRINT STRING("LINE OR FILE TOO BIG")
+NEWLINE
+C(1):                                   !%C: CLOSE
+FP=MFP %IF SIN # 0
+J=MEND-FP+1
+*L_1,J;  *LR_2,5;  *LR_3,6
+*BAL_15,<MOV>;                      !MOVE(J,FP,PP)
+SIZE=PP-TOP+J
+%RETURN
+S(92):                                  !INVERT
+NO: ->GET %IF NUM<=0
+CI=CI+16
+->GET %IF INTEGER(CI)=92
+%WHILE INTEGER(CI)&127<='X' %CYCLE
+   CI=INTEGER(CI+4) %IF INTEGER(CI)='X'
+   CI=CI+16
+%REPEAT
+NUM=INTEGER(CI+8)
+->NO %UNLESS CI=CMAX
+->C0 %IF NUM<=0
+!EXECUTION ERROR
+PRINT STRING("FAILURE: ")
+%IF CODE='O' %OR CODE='W' %START
+   PRINT CH(CODE-10);  CODE='-'
+%FINISH
+PRINT CH(CODE)
+%IF TEXT # 0 %START
+   PRINT CH('''')
+   %WHILE LEN>=0 %CYCLE
+  PRINT CH(BYTEINTEGER(TEXT))
+  TEXT=TEXT+1;  LEN=LEN-1
+   %REPEAT
+   PRINT CH('''')
+%FINISH
+NEWLINE
+PRINT1=0
+READCH(SYM) %WHILE SYM # NL
+->C0
+!INDIVIDUAL COMMANDS
+S('X'):                                 !OPEN BRACKET
+INTEGER(TEXT+8)=NUM
+->GET
+S('Z'):                                 !CLOSE BRACKET
+NUM=NUM-1
+%IF NUM=0 %OR NUM=STOPPER %START
+   ->GET %UNLESS CI=CMAX
+   ->C0
+%FINISH
+INTEGER(CI+8)=NUM
+CI=TEXT
+->GET
+S('Y'):                                 !COMMA
+CI=TEXT-16
+->GET
+S('R'):                                 !RIGHT-SHIFT
+->NO %IF FP=LEND
+BYTEINTEGER(PP)=BYTEINTEGER(FP)
+PP=PP+1;  FP=FP+1
+->OK
+S('L'):                                 !LEFT-SHIFT
+->NO %IF PP=LBEG
+FP=FP-1;  PP=PP-1
+BYTEINTEGER(FP)=BYTEINTEGER(PP)
+MS=0
+->OK
+S('E'):                                 !ERASE
+->NO %IF FP=LEND
+FP=FP+1
+->OK
+S('O'):                                 !ERASE BACK
+->NO %IF PP=LBEG
+PP=PP-1
+->OK
+S('V'):                                 !VERIFY
+!*I* VERIFY
+!    ->NO %IF BYTEINTEGER(FP) # BYTEINTEGER(TEXT)
+!    I=FP
+!    J=TEXT
+!    %UNTIL BYTEINTEGER(I) # BYTEINTEGER(J) %CYCLE
+!       I=I+1
+!       J=J+1
+!    %REPEAT
+!    ->NO %IF BYTEINTEGER(J) # 0
+!    MS=FP
+!    ML=I
+!    ->GET
+!*M* VERIFY
+*L_3,TEXT;                          !R3=TEXT
+*L_1,LEN;                           !R1=LENGTH (-1)
+*EX_1,<VC>;                         !COMPARE
+*BC_7,<NO>;                         !NO MATCH ->
+*ST_5,MS;                           !MS=FP
+*LA_1,1(1,5);                       !R1=FP+R1+1 (AD)
+*ST_1,ML;                           !ML=R1
+->GET
+VC: *CLC_0(0,5),0(3);                   !CLC FOR VERIFY
+!*E* VERIFY
+S('D'):                                 !DELETE
+S('T'):                                 !+TRAVERSE
+J=0
+->F0
+S('F'):                                 !FIND
+S('U'):                                 !+UNCOVER
+J=MS
+F0: SNUM=CODESNUM>>7;  K=BYTEINTEGER(TEXT)
+FP1=FP
+!*I* FIND
+!    FP0=FP
+!    FP=FP+1 %IF FP=J
+!    ->F2 %IF FP > FEND
+!F1: %WHILE BYTEINTEGER(FP) # NL %CYCLE
+!       %IF BYTEINTEGER(FP)=K %START
+!          I=FP
+!          J=TEXT
+!          I=I+1 %AND J=J+1 %UNTIL BYTEINTEGER(I)#BYTEINTEGER(J)
+!          ->F5 %IF BYTEINTEGER(J)=0
+!       %FINISH
+!       FP=FP+1
+!    %REPEAT
+!    SNUM=SNUM-1
+!    ->F2 %IF SNUM=0
+!    FP=FP+1
+!    FP1=FP
+!    SFP=FP %IF SIN # 0
+!    ->F1 %UNLESS FP > FEND
+!F2: LEND=FP
+!    FP=FP1
+!    ->NO %IF SIN # 0 %OR CODE='U'
+!    J=FP1-FP0
+!    K=0
+!    ->F6
+!F5: MS=FP
+!    ML=I
+!    FP=ML %IF CODE='T'
+!    ->F7 %IF SIN # 0 %OR CODE='U'
+!    J=FP-FP0
+!F6: LBEG=PP+FP1-FP0 %IF FP1 # FP0
+!    MOVE(J,FP0,PP)
+!    PP=PP+J
+!    ->NO %IF K=0
+!    FP=ML %IF CODE='D'
+!F7: ->OK %IF FP1=FP0
+!    ->LOK
+!*M* FIND
+I=ADDR(TTAB(K));                  !SET SLOT IN TRANS TABLE
+BYTEINTEGER(I)=1
+*L_0,SNUM;                          !R0=SNUM
+*LR_1,5;                            !R1=FP
+*SLR_2,2;                           !R2=0 (FOR TRT)
+*L_3,TEXT;                          !R3=TEXT
+*L_15,TTAB;                         !R15=BASE OF TTAB
+*C_1,J;                             !R1=MS?
+*BC_7,<F2>;                         !NO ->
+F1: *LA_1,1(0,1);                       !R1=R1+1 (AD)
+F2: *C_1,TRTLIM;                        !R1 > TRTLIM?
+*BC_2,<F21>;                        !YES ->
+*TRT_0(256,1),0(15);                !LOCATE K OR NL
+*BC_7,<F3>;                         !FOUND ->
+*LA_1,256(0,1);                     !R1=R1+256 (AD)
+*BC_15,<F2>
+FC: *CLC_0(0,1),0(3);                   !CLC FOR FIND
+F21:*L_2,FEND;                          !R2=FEND-R1
+*SR_2,1
+*BC_4,<F7>;                         !< 0 ->
+*EX_2,<TRT>;                        !(MUST FIND)
+F3: *BCT_2,<F5>;                        !R2-1 # 0 (NL) ->
+*L_2,LEN;                           !R2=LENGTH (-1)
+*EX_2,<FC>;                         !COMPARE
+*BC_7,<F1>;                         !NO MATCH ->
+*ST_1,MS;                           !MS=R1
+*LA_2,1(2,1);                       !R2=R1+R2+1 (AD)
+*ST_2,ML;                           !UPDATE ML
+*LA_0,84(0,0);                      !CODE='T'?
+*C_0,CODE
+*BC_7,<F4>;                         !NO ->
+*LR_1,2;                            !R1=ML
+F4: *BAL_15,<FMV>;                      !MOVE
+FP=ML %IF CODE='D'
+->OK %IF FP1=0
+->LOK
+F5: *SR_0,2;                            !DEC R0 (R2=1)
+*BC_8,<F7>;                         !ZERO ->
+*AR_1,2;                            !R1=R1+1 (R2=1)
+*ST_1,FP1;                          !FP1=R1
+*BC_15,<F2>
+F7: *ST_1,LEND;                         !LEND=R1
+*L_1,FP1;                           !R1=FP1
+*BAL_15,<FMV>;                      !MOVE
+->NO
+!*** MCODE BULK MOVE SUBROUTINE
+!*** CALL: BAL 15,<FMV> -- FOR FIND
+!*** R1:NEW FP
+!*** CALL: BAL 15,<MOV>
+!*** R1:LENGTH  R2:SOURCE  R3:DEST
+FMV:*SLR_0,0;                           !R0=0
+*L_3,I;                             !R3=I
+*STC_0,0(0,3);                      !CLEAR TTAB SLOT
+*LR_2,5;                            !R2=OLD FP
+*LR_5,1;                            !FP=R1
+*L_3,FP1;                           !R3=FP1 - OLD FP
+*SR_3,2
+*ST_3,FP1;                          !STORE AS INDIC
+*C_0,SIN;                           !SIN # 0?
+*BC_8,<MV0>;                        !NO ->
+*LTR_3,3;                           !FP1 CHANGED?
+*BCR_8,15;                          !NO =>
+*AR_3,2
+*ST_3,SFP;                          !UPDATE SFP
+*BCR_15,15
+MV0:*LA_0,85(0,0);                      !CODE='U'?
+*C_0,CODE
+*BCR_8,15;                          !YES =>
+*LTR_3,3;                           !TEST FP1 - OLD FP
+*BC_8,<MV1>;                        !ZERO ->
+*AR_3,6;                            !UPDATE LBEG
+*ST_3,LBEG
+MV1:*SR_1,2;                            !NEW FP - OLD FP (LENGTH)
+*LR_3,6;                            !R3=OLD PP (DEST)
+*AR_6,1;                            !UPDATE PP
+MOV:*LA_0,256(0,0);                     !R0=256
+MV2:*CR_1,0;                            !R1<=256?
+*BC_12,<MV3>;                       !YES ->
+*MVC_0(256,3),0(2);                 !MOVE 256
+*AR_2,0;                            !R2=R2+256
+*AR_3,0;                            !R3=R3+256
+*SR_1,0;                            !R1=R1-256
+*BC_15,<MV2>
+MV3:*LTR_1,1
+*BCR_8,15;                          !ZERO =>
+*BCTR_1,0;                          !R1=R1-1
+*EX_1,<MV>;                         !MOVE REST
+*BCR_15,15;                         !EXIT
+MV: *MVC_0(0,3),0(2)
+!*E* FIND
+S('S'):                                 !SUBSTITUTE
+->NO %IF FP # MS
+FP=ML
+S('I'):                                 !+INSERT
+->OK %IF LEN < 0
+->NO %IF PP-LBEG > 160 %OR FP > FEND
+!*I* INSERT
+!    J=TEXT
+!    %UNTIL BYTEINTEGER(J)=0 %CYCLE
+!       BYTEINTEGER(PP)=BYTEINTEGER(J)
+!       PP=PP+1
+!       J=J+1
+!    %REPEAT
+!I1: ->OK %UNLESS PP+256>=FP
+!    ->ABDN
+!*M* INSERT
+*L_3,TEXT;                          !R3=TEXT
+*L_1,LEN;                           !R1=LENGTH (-1)
+*EX_1,<IM>;                         !MOVE
+*LA_6,1(1,6);                       !UPDATE PP (AD)
+I1: ->OK %UNLESS PP+256>=FP
+->ABDN
+IM: *MVC_0(0,6),0(3);                   !MVC FOR INSERT
+!*E* INSERT
+S('G'):                                 !GET (LINE FROM TT)
+PROMPT(":")
+READCH(K)
+->NO %IF K=':'
+%WHILE PP # LBEG %CYCLE
+   FP=FP-1;  PP=PP-1
+   BYTEINTEGER(FP)=BYTEINTEGER(PP)
+%REPEAT
+%WHILE K # NL %CYCLE
+   BYTEINTEGER(PP)=K;  PP=PP+1
+   READCH(K)
+%REPEAT
+S('B'):                                 !+BREAK
+BYTEINTEGER(PP)=NL;  PP=PP+1
+LBEG=PP
+->I1
+S('P'):                                 !PRINT
+PRINT LINE
+->C1 %IF TESTINT(0,"ENOUGH") # 0
+->OK %IF NUM=1
+S('M'):                                 !MOVE
+->NO %IF FP > FEND
+->M5 %IF SIN # 0
+!*I* MOVE
+!    J=LEND-FP+1
+!    MOVE(J,FP,PP)
+!    PP=PP+J
+!    LBEG=PP
+!    FP=LEND+1
+!    ->LOK
+!*M* MOVE
+*L_1,LEND;                          !R1=LEND-FP
+*SR_1,5
+*LA_0,256(0,0);                     !R0=256
+*CR_1,0;                            !R1>=R0?
+*BC_10,<NO>;                        !YES ->
+*EX_1,<MM>;                         !MOVE (+1)
+*LA_6,1(1,6);                       !UPDATE PP,LBEG
+*ST_6,LBEG
+*LA_5,1(1,5);                       !UPDATE FP
+->LOK
+MM: *MVC_0(0,6),0(5)
+!*E* MOVE
+M5: FP=LEND+1
+SFP=FP
+->LOK
+S('K'):                                 !KILL
+->NO %IF FP > FEND
+PP=LBEG
+K1: FP=LEND+1
+->LOK
+S('J'):                                 !JOIN
+->NO %IF LEND>=FEND
+%WHILE FP # LEND %CYCLE
+   BYTEINTEGER(PP)=BYTEINTEGER(FP)
+   PP=PP+1;  FP=FP+1
+%REPEAT
+->NO %IF PP-LBEG > 120
+->K1
+S('W'):                                 !MOVE BACK
+MS=0
+->W10 %IF SIN # 0
+!*I* MOVE BACK
+!    ->NO %IF LBEG=TOP
+!    PRINT1=0
+!    LEND=FP-PP+LBEG-1
+!    %UNTIL LBEG=TOP %OR BYTEINTEGER(LBEG-1)=NL %CYCLE
+!       LBEG=LBEG-1
+!    %REPEAT
+!    J=PP-LBEG
+!    FP=FP-J
+!    PP=LBEG
+!    MOVE(J,PP,FP)
+!    ->OK
+!*M* MOVE BACK
+*L_2,LBEG;                          !R2=LBEG
+*L_1,TOP;                           !R1=TOP
+*CR_2,1;                            !EQUAL?
+*BC_8,<NO>;                         !YES ->
+*SLR_0,0;                           !R0=0
+*ST_0,PRINT1
+*C_0,NUM;                           !NUM=0?
+*BC_8,<W5>;                         !YES ->
+*BCTR_0,0;                          !R0=-1
+*AR_1,0;                            !R1=TOP-1
+*AR_2,0;                            !R2=R2-1
+*LR_3,5;                            !LEND=FP-PP+LBEG-1
+*SR_3,6
+*AR_3,2
+*ST_3,LEND
+*CNOP_0,4;                          !WORD BOUNDARY
+W1: *BXLE_2,0,<W2>;                     !DEC R2
+*CLI_0(2),10;                       !BYTE(R2)=NL?
+*BC_7,<W1>;                         !NO ->
+W2: *SR_2,0;                            !R2=R2+1
+*LR_1,6;                            !R1=LENGTH
+*SR_1,2
+*LR_6,2;                            !UPDATE PP
+*SR_5,1;                            !UPDATE FP
+*LR_3,5;                            !R3=FP (DEST)
+*BAL_15,<MOV>;                      !MOVE
+LBEG=PP
+->OK
+W5: *LA_0,256(0,0);                     !R0=256
+*LR_2,6;                            !R2=PP-TOP
+*SR_2,1
+W6: *CR_2,0;                            !R2<=256
+*BC_12,<W7>;                        !YES ->
+*SR_6,0;                            !PP=PP-256
+*SR_5,0;                            !FP=FP-256
+*MVC_0(256,5),0(6);                 !MOVE DOWN 256
+*SR_2,0;                            !R2=R2-256
+*BC_7,<W6>;                         !NON-ZERO ->
+*BC_15,<W8>
+W7: *SR_6,2;                            !PP=PP-R2
+*SR_5,2;                            !FP=FP-R2
+*BCTR_2,0;                          !R2=R2-1
+*EX_2,<WM>;                         !MOVE DOWN REST
+W8: LBEG=PP
+->LOK
+WM: *MVC_0(0,5),0(6);                   !MVC FOR MOVE BACK
+!*E* MOVE BACK
+W10:->NO %IF SFP=SINTOP;              !SECONDARY INPUT
+   FP=SFP;  LEND=FP-1
+%UNTIL FP=SINTOP %OR BYTEINTEGER(FP-1)=NL %CYCLE
+   FP=FP-1
+%REPEAT
+SFP=FP
+->OK
+S('N'):                                 !NOTE
+MARKER=FP
+->OK
+S('A'):                                 !ABSTRACT
+->NO %UNLESS SINTOP<=MARKER<=SFP
+J=SFP-MARKER
+->ABDN %IF PP+J+256>=MFP
+*L_1,J;  *L_2,MARKER;  *LR_3,6
+*BAL_15,<MOV>;                      !MOVE(J,MARKER,PP)
+PP=PP+J;  LBEG=PP
+->OK
+!SPECIAL COMMANDS
+C(3): !%F, %M, %Q
+MON='M'-CODE
+->C1
+C(2):                                   !%S: SWITCH INPUTS
+%IF SIN=0 %START
+   MFP=FP;  FP=SFP;  FEND=SEND
+   SIN=-1;  PROM=">>"
+%FINISH %ELSE %START
+   FP=MFP;  FEND=MEND
+   SIN=0;  PROM=PROMP
+%FINISH
+SYM=NEXT CH
+->SET
+%END
+
+%ROUTINE EDOUTER(%STRING(63) IN,%STRING(15) PRMPT,PROMP)
+%EXTRINSICINTEGER CURRSIZE
+%EXTRINSICSTRING(6) OWNER
+%EXTERNALROUTINESPEC GET INFO
+%EXTERNALROUTINESPEC COPY FILE(%STRING(63) S)
+%EXTERNALROUTINESPEC NEWPDFILE(%STRING(8) S)
+%EXTERNALROUTINESPEC CREATE(%STRING(8) S)
+%EXTERNALROUTINESPEC TRIM(%STRING(8) S)
+%EXTERNALROUTINESPEC CONN(%STRING(24) F,%INTEGER M,%RECORDNAME CD, %C
+%STRING(255) FMESS,%STRING(4) MON)
+%RECORDFORMAT FINF(%INTEGER CONAD,FILESIZE,%BYTEINTEGER RUP, %C
+EEP,MODE,CONS,ARCH, %STRING(6) TRAN,%SHORTINTEGER TYPE,NUMIPERMS, %C
+%INTEGER DSTART,DEND,PLISTPTR)
+%RECORD R(FINF)
+%INTEGER INSTART,SECSTART,OUTSTART,OW,PD,OWN,EXISTS
+%INTEGER INSIZE,SECSIZE,TEMPSIZE,OUTSIZE
+%STRING(63) SEC,OUT,OUTX,MEMB,FMESS,MON
+%INTEGER I,J,F,OUTHEAD
+%ROUTINE CONNECT INPUT(%STRING(24) FILE,%INTEGERNAME START,SIZE, %C
+%STRING(255) FMESS,%STRING(4) MON)
+%SHORTROUTINE
+ %IF ".N"#FILE#".NULL" %THENSTART
+  CONN(FILE,0,R,FMESS,MON)
+! ANY MODE,ANY SIZE,NO PROTECT.
+!  A NON-EXISTENT FILE IS REPORTED AND TREATED AS A NULL FILE.
+  MESSAGE(FILE." IS NOT A TEXT-FILE","STOP") %IF R_CONAD>0 %C
+  %AND R_TYPE#3
+  START=0 %AND SIZE=0 %AND %RETURN %IF R_CONAD<=0
+  START=R_CONAD+R_DSTART
+  SIZE=R_DEND-R_DSTART
+ %FINISHELSE START=0 %AND SIZE=0
+%END
+
+!  START: DECOMPOSE AND VET PARAMS
+ OUT="" %UNLESS IN->IN.("/").OUT
+ SEC=".N" %UNLESS IN->IN.(",").SEC
+ MESSAGE("A FILE NAME IS TOO LONG","STOP") %IF LENGTH(IN)>24 %C
+ %OR LENGTH(OUT)>24 %OR LENGTH(SEC)>24
+!  NOTE THAT THE INPUT FILE WILL BE OVERWRITTEN.
+ %IF ".N"#SEC#".NULL" %AND OUT="" %THEN OW='Y' %ELSE OW='N'
+ OUT=IN %IF OUT=""
+ MESSAGE("A FILE NAME IS MISSING","STOP") %IF LENGTH(IN)<1 %C
+ %OR LENGTH(OUT)<1 %OR LENGTH(SEC)<1
+!  NOTE WHETHER THIS USER OWNS THE OUTPUT FILE.
+ %IF OUT->OUTX.(".").FMESS %THENSTART
+  GET INFO
+  %IF OUTX=OWNER %THEN OWNER="" %AND OWN='Y' %ELSE OWN='N'
+ %FINISHELSE OWNER="" %AND OWN='Y'
+!  NOTE WHETHER OUTPUT IS TO A SUB-FILE.
+ %IF OUT->OUTX.("_").MEMB %THEN PD='Y' %ELSESTART
+  PD='N'
+  OUTX=OUT
+  MEMB=""
+ %FINISH
+ MESSAGE("FAULTY NAME FOR PARTITION","STOP") %IF PD='Y' %AND MEMB=""
+!  CHECK THAT THIS USER MAY WRITE TO OUTPUT FILE.
+!  A NEW FILE WILL BE CREATED LATER IF THE OUTPUT FILE IS NON-EXISTENT
+ %IF ".N"#OUTX#".NULL" %THENSTART
+  CONN(OUTX,3,R,"","")
+  %IF R_CONAD<0 %THENSTART
+   CONN(OUTX,7,R,"","")
+   %IF R_CONAD<0 %THENSTART
+    MESSAGE("CANNOT CONNECT ".OUTX." FOR WRITING","STOP") %C
+    %IF OWN='N' %OR R_CONAD#-3
+    EXISTS='N'
+   %FINISHELSE EXISTS='Y'
+  %FINISHELSE EXISTS='Y'
+ %FINISH
+ MESSAGE(OUTX." IS NOT A PARTITIONED FILE","STOP") %C
+ %IF PD='Y' %AND R_CONAD>0 %AND R_TYPE#6
+!  SETUP FILES
+ %IF IN=OUT %THEN FMESS="" %AND MON="" %C
+ %ELSE FMESS="ECCE" %AND MON="STOP"
+ CONNECT INPUT(IN,INSTART,INSIZE,FMESS,MON)
+ %IF INSTART=0 %AND IN=OUT %THENSTART
+  MESSAGE(IN." DOES NOT EXIST. A NEW FILE WILL BE CREATED.","")
+  OW='N'
+  SECSTART=0; SECSIZE=0
+ %FINISHELSESTART
+  CONNECT INPUT(SEC,SECSTART,SECSIZE,"ECCE FOR SECONDARY INPUT","STOP")
+ %FINISH
+ MESSAGE(IN." WILL BE OVERWRITTEN BY THIS EDIT","") %IF OW='Y'
+ TEMPSIZE=INSIZE+16384; CURRSIZE=TEMPSIZE;                 !PREDICTED
+ CREATE("SS#ETEMP")
+ CONN("SS#ETEMP",0,R,"ECCE","STOP")
+ OUTHEAD=R_CONAD; OUTSTART=R_CONAD+R_DSTART
+ TEMPSIZE=INTEGER(OUTHEAD+8)-R_DSTART; OUTSIZE=TEMPSIZE
+ PROMPT(PRMPT)
+ EDINNER(INSTART,INSIZE,SECSTART,SECSIZE,OUTSTART,OUTSIZE,PROMP)
+ J=0
+ %CYCLE
+  READCH(I)
+  %EXIT %IF I=NL
+  J=J<<8+I
+ %REPEAT
+ %IF J=M'HECK' %THENSTART
+  F=0
+  CHECKINNER(OUTSTART,OUTSIZE,F)
+  PRINT STRING(" NO FAULTS") %AND NEWLINE %IF F>=0
+ %FINISH
+ OUTSIZE=OUTSIZE+R_DSTART; INTEGER(OUTHEAD)=OUTSIZE
+ %RETURN %IF OUT=".N" %OR OUT=".NULL"
+ TRIM("SS#ETEMP")
+ NEWPDFILE(OUTX) %IF EXISTS='N' %AND PD='Y'
+ %IF OWN='Y' %THEN NEWNAME("SS#ETEMP/".OUT) %ELSE %C
+ COPY FILE("SS#ETEMP,".OUT)
+!  IF OUTPUT IS TO SOMEONE ELSE'S FILE, USE COPY FILE.
+!  NEWNAME COPIES THE FILE IF OUTPUT IS TO A SUB-FILE.
+!  NEWNAME USES NEWGEN IF THE FILE IS CONNECTED IN A CONFLICTING MODE.
+%END
+
+%EXTERNALROUTINE E(%STRING(63) S)
+%SHORTROUTINE
+%STRING(63) T,U
+ U="" %UNLESS S->S.("/").U
+ T=S %UNLESS S->S.(",").T
+ U=S %IF U=""
+ S=S.",".T."/".U
+ EDOUTER(S,"EDIT".TOSTRING(13).TOSTRING(NL).">",">")
+%END
+
+%EXTERNALROUTINE RECAP
+%SHORTROUTINE
+%INTEGER FLAG
+%SYSTEMROUTINESPEC INITRECALL(%INTEGERNAME F)
+%EXTERNALSTRINGFNSPEC SSFMESSAGE
+ INITRECALL(FLAG)
+ %IF FLAG=0 %THENSTART
+  MESSAGE("RECAPITULATION OF CONSOLE LOG","")
+  EDOUTER("SS#WRK/.N","RECAP".TOSTRING(13).TOSTRING(NL).">","RECAP>")
+ %FINISHELSESTART
+  %IF FLAG > 0 %THEN PRINTSTRING(SSFMESSAGE) %ELSE %START
+   PRINTSTRING("RECALL NOT IN FORCE");  NEWLINE
+  %FINISH
+ %FINISH
+%END
+
+%EXTERNALROUTINE PEEP(%STRING(49) S)
+%SHORTROUTINE
+%STRING(24) A,B
+ %IF S#"" %THENSTART
+  MESSAGE("NO OUTPUT NAME ALLOWED IN PARAMETER IN 'PEEP'","STOP") %C
+  %IF S->A.("/").B
+  A=S %AND B=S %UNLESS S->A.(",").B
+  EDOUTER(A.",".B."/.N","PEEP".TOSTRING(13).TOSTRING(NL).">","PEEP>")
+ %FINISHELSE RECAP
+%END
+
+
+%ENDOFFILE

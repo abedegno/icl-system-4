@@ -1,7 +1,7 @@
 import { placeIMP, mainCode, put, protectMain } from './resident.js?v=75545e127977';
 import { timePage } from './core.js?v=02516c7b6982';
 import { q } from './runq.js?v=4a0aa1ff6f0d';
-import { TimeShare } from './timeshare.js?v=e16dd6729e40';
+import { TimeShare } from './timeshare.js?v=3946a466f090';
 import { compile918 } from './imp-self.js?v=64e1f853d82d';
 import { assemble } from './usercode.js?v=838c9f9ba41c';
 import { supervisor } from './paged-imp.js?v=9e32e9e6a807';

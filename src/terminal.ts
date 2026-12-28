@@ -54,6 +54,10 @@ E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
 CHECK(in/out)          Check IMP. Omit /out for terminal diagnostics
 SOAP(in/out)           Format IMP. Use /.TT to preview
 LAYOUT(in/out)         Set a document ending in a line containing $E
+E78(old/new)           June 1978 ECCE. %C saves
+PEEP(file)             Inspect text with P. %C returns
+RECAP                  Inspect recent supplement output
+AML                    Try WRITE(2+3) then %FINISH
 CONFER                 Enter grammar and dictionary. E exits at >
 DSKCLC                 DESK-CALC. Try WRITE(SQRT(2)) then %FINISH
 .ECCE in,out,deck      Feed a command file to E
@@ -504,10 +508,15 @@ export class Terminal {
     }
   }
   get canInterrupt() {
+    if (this.phase==='ecce') return this.director.acceptsIdentifiers;
     return !!this.interpreter && ['IMPI', 'IMPIP'].includes(this.interpreter.job.name) &&
       (this.phase === 'impi' || this.active === this.interpreter.job);
   }
   async interrupt(identifier: string) {
+    if (this.phase==='ecce') {
+      this.director.queueIdentifier(identifier.toUpperCase());
+      return '';
+    }
     if (!this.canInterrupt) throw Error('No active IMPI console');
     const wake = this.interpreter!.interrupt(identifier.toUpperCase());
     if (wake && this.phase === 'impi') return this.converse('');

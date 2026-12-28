@@ -93,6 +93,7 @@ export function editorBlock(at) {
       }
     }
   }
+  const interactive=interactiveBlock(editor,names,cpu);
   for (const [pos,name] of imports) words(pos,names.get(name));
   const [code,gla,entry] = names.get('TOOLS');
   words(32,[code,gla,at + port.symbols.get('ENTER')],editor);
@@ -103,5 +104,5 @@ export function editorBlock(at) {
     next += n;
   }
   assert.ok(next <= store.length);
-  return {editor, interactive:interactiveBlock(editor,names,cpu), supplement:[lateAt, store.subarray(0,next).toString('base64')]};
+  return {editor, interactive, supplement:[lateAt, store.subarray(0,next).toString('base64')]};
 }

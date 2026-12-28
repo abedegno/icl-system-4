@@ -223,3 +223,101 @@ test('4/75 floating loads preserve the characteristic, sign of zero and unused s
     assert.equal(cpu.cc,cc);
   }
 });
+
+test('AML shares formula storage across modules and resets between calls', async () => {
+  const t = await login();
+  assert.match(await t.line('AML'), /11\/1\/73/);
+  assert.equal(t.canInterrupt, false);
+  await t.line('A=3*X+2*X');
+  assert.equal(await t.line('%SIMPLIFY A'), '5*X\n\n');
+  assert.equal(await t.line('WRITE(A)'), '5*X\n\n');
+  await t.line('B=X*X');
+  assert.equal(await t.line('%DIFF B %WRT X'), '2*X\n\n');
+  await t.line('%FINISH');
+  await t.line('AML');
+  assert.equal(await t.line('WRITE(A)'), 'A\n\n');
+  await t.line('%FINISH');
+  assert.equal(t.phase, 'command');
+});
+
+test('June ECCE, read-only PEEP and session recall', async () => {
+  const t = await login();
+  assert.match(await t.line('RECAP'), /RECALL NOT IN FORCE/);
+  const original = await t.line('LIST SUM');
+  await t.line('E78(SUM/COPY)');
+  await t.line('I/HELLO/');
+  assert.equal(await t.line('%C'), 'COPY saved');
+  await t.line('PEEP(COPY)');
+  assert.equal(await t.line('P'), 'HELLO%begin\n');
+  await t.line('I/IGNORE/');
+  await t.line('%C');
+  assert.equal(await t.line('LIST COPY'), 'HELLO'+original);
+  assert.equal(await t.line('LIST SUM'), original);
+  assert.match(await t.line('RECAP'), /RECAPITULATION/);
+  assert.match(await t.line('P'), /^HELLO/);
+  await t.line('%C');
+  assert.match(await t.line('E78(SUM/TEST_X)'), /Simple local names/);
+
+  await t.line('LOGOFF');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  assert.match(await t.line('RECAP'), /RECALL NOT IN FORCE/);
+});
+
+test('OBEYINT takes pending identifiers through 220 and can abandon an edit', async () => {
+  const t = await login();
+  await create(t,'TEST','%BEGIN','%ENDOFPROGRAM');
+  const original = await t.line('LIST TEST');
+  for (const id of ['STOP','OBEY']) {
+    await t.line('E78(TEST)');
+    assert.equal(t.canInterrupt,true);
+    await t.line('I/BAD/');
+    await t.interrupt(id);
+    await t.line('P');
+    if (id==='OBEY') {
+      assert.match(t.prompt,/ACTION/);
+      await t.line('STOP');
+    }
+    assert.equal(t.phase,'command');
+    assert.equal(await t.line('LIST TEST'),original);
+  }
+  await t.line('E78(TEST/NEWTEST)');
+  assert.match(await t.line('%CHECK'),/NO FAULTS[\s\S]*NEWTEST saved/);
+  assert.equal(await t.line('LIST NEWTEST'),original);
+});
+
+test('1978 editor creates a file with G and replaces it on the next edit', async () => {
+  const t = await login();
+  assert.match(await t.line('E78(NEWONE)'), /NEW FILE/);
+  await t.line('G');
+  await t.line('FIRST');
+  assert.equal(await t.line('%C'), 'NEWONE saved');
+  await t.line('E78(NEWONE)');
+  await t.line('I/SECOND/');
+  assert.equal(await t.line('%C'), 'NEWONE saved');
+  assert.equal(await t.line('LIST NEWONE'), 'SECONDFIRST\n');
+});
+
+test('stored DESK-CALC lines call TESTINT and consume HLT exactly once', async () => {
+  const t = await login();
+  await t.line('DSKCLC');
+  await t.line('1 WRITE(123)');
+  assert.equal(await t.line('%DO 1'), '    123\n');
+  await t.interrupt('HLT');
+  await t.interrupt('HLT');
+  assert.equal(await t.line('%DO 1'), '');
+  assert.equal(t.phase,'command');
+  await t.line('DSKCLC');
+  await t.line('1 WRITE(456)');
+  assert.equal(await t.line('%DO 1'), '    456\n');
+  await t.line('%FINISH');
+});
+
+test('E78 distinguishes an oversized source from a missing file', async () => {
+  const t = await login();
+  const source = 'X'.repeat(65531)+'\n';
+  t.director.saveSource('HUGE',source);
+  assert.match(await t.line('E78(HUGE)'),/Cannot read HUGE/);
+  assert.equal(t.phase,'command');
+  assert.equal(t.director.read('HUGE').slice(1),source);
+});

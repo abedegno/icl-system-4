@@ -12,6 +12,9 @@ I found the instructions for producing that report, but no surviving
 output for MANAGR.BASELIB or build map assigning any of the three names
 to a System 4 source file.
 
+The [ERCC06 tape investigation](ERCC06.md) traces the transfer names and
+identifies four source modules in a surviving 2900 build.
+
 ## Where to look
 
 * The [1974 subsystem paper, Fig. 5 and accompanying text][paper]

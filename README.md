@@ -54,6 +54,8 @@ To [save procedures with `$SENDTO`](IMP8.md#saving-procedures-with-sendto), open
 
 For the [March 1978 build of IMPI 8.5](IMP85.md), open [the separate terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8.5) and enter `IMPI`. Graham Toal located the seven source members. The recovered interpreter runs without borrowed 8e modules. The original diagnostic monitor is missing. Run `npm run verify:march` to rebuild and test it.
 
+The search for the missing system library led to a [January 1980 EMAS 2900 base object](BASEOBJECT.md). We recovered 32 of 58 pages and compared the machine code with the surviving IMP source. The [fragments and extraction tools](https://abedegno.github.io/icl-system-4/BASEOBJECT-1980.zip) are for offline study.
+
 The [1977 interpreter experiment](IMP85.md) runs a surviving 8.5 listing with two omitted sections supplied from 8e. Run `npm run verify:imp85` to see where the unmodified listing fails and test the reconstruction in a disposable terminal.
 
 Run `node examples/imp8-trace.mjs` to see the [routine trace recorded by INTPERMS](IMP8.md#tracing-through-intperms-and-meter). After IMPI exits, the original [VAGRANCY analyser](IMP8.md#running-the-original-vagrancy-analyser) opens II#DATA and reports calls, exits, estimated CPU time and page turns. In the terminal, run the [trace example](examples/imp8-trace.in) inside IMPI and type `VAGRANCY` after `#CLOSE`. To [save the report](IMP8.md#saving-a-vagrancy-report), use `VAGRANCY(PROFILE)` and read it with `LIST PROFILE`.

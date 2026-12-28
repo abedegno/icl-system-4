@@ -7,18 +7,96 @@ R loads a main program by file name. RR finds an external routine by
 entry name. Both call the loaded code and give the level returned by
 LOAD back to UNLOAD.
 
-This is an offline reconstruction. The original 4/75 loader is still
-missing. The experiment leaves EMAS 729, the 1969 reconstruction and
-the [March 1978 terminal](IMP85.md#load) unchanged.
+The original 4/75 loader is still missing. The reconstruction runs in a
+separate paged terminal and in a smaller offline test. The standard
+terminal, EMAS 729, the 1969 reconstruction and the [March 1978
+interpreter](IMP85.md#load) retain their existing loaders.
+
+## Try the paged terminal
+
+Open the [loader experiment](https://abedegno.github.io/icl-system-4/terminal.html?loader=475)
+and choose **Run example session**. For a local build, serve the
+`docs` directory and open `terminal.html?loader=475`. A fresh account
+contains the IMP sources GREET and TEST. To run the example by hand,
+log in as GUEST1 with password DEMO and enter
+
+```text
+IMP GREET,GOBJ1
+IMP TEST,TOBJ1
+USERLIB(LIB1)
+INSERTFILE(GOBJ1)
+RR(SAY)
+R(TOBJ1)
+```
+
+RR prints `HELLO`. R prints `BEFORE HELLOHELLO`. TEST declares SAY as
+dynamic. Its first call connects GOBJ1 and patches the reference. The
+second call uses the new address directly. The browser stores this
+catalogue and private command interpreter separately. The ordinary
+RUN command still starts a child job.
+
+### What runs in the guest
+
+The [build](make-load475.mjs) checks the two archived source digests,
+extracts R and RR verbatim and compiles them with the loader using IMP
+9/18, OPT and NOTRACE. This local option choice fits the private
+interpreter into the existing 180-block limit. The bootstrap linker
+uses private names for the system entries. JavaScript prepares this
+interpreter and supplies the initial source files. The terminal's IMP
+command creates both user objects in the guest catalogue.
+
+The [catalogue adapter](src/load475-catalogue.imp) uses the existing
+guest LIBRARY walk for the selected USERLIB and its appended indexes.
+R opens the named object directly. RR and external references require
+an indexed entry. Director 169 connects the file for reading. The
+guest [UNPACK routine](src/program-file.ts) checks its linkage lists
+and the adapter copies sections and records into process storage
+before Director 170 disconnects it. The guest does this on demand,
+including during execution. There is one connection window, so the
+program runs from a private copy. Edinburgh described code remaining
+connected read-shared. That distinction still matters for memory use
+and simultaneous users.
+
+The [command adapter](src/load475-command.imp) supplies a local COMREG,
+saves the MINPERM resolution vectors during R and uses COMREG(36) to
+return from the main program. The [output routines](src/load475-port.uc)
+support PRINTSYMBOL, PRINTSTRING and PRINTTEXT. The local R and RR
+command syntax accepts one name of up to eight characters. RR passes
+an empty string. Full stream selection, input and monitor recovery are
+missing. A missing static procedure produces a warning. Calling a
+missing procedure returns an error to the command interpreter. The
+adapter reports only the first warning and replaces buffered output
+on failure. Object files produced by this terminal's PACKOBJ cannot
+represent external data definitions or references. The offline test
+covers those using the raw compiler records.
+
+The private build uses scratch space above UNPACK's occupancy map.
+The control area starts at 2457600, the private PERM at 2461696, the
+GLA at 2490368 and the staged code at 2621440. Staging stops at
+3145728. These addresses, the 131072-byte GLA limit and the return
+gates are local choices. Commands run inside the terminal process.
+Use small, trusted programs. An unhandled processor fault or an
+endless loop can stop the terminal.
+
+## Reproduce the checks
 
 Run `npm run verify:load475` with Node, Python 3 and the project
-dependencies installed. The [test](verify-load475.mjs) compiles the
-loader and test programs with IMP 9/18, assembles the
-[first-call sequence](src/load475.uc) and runs the resulting machine
-code. The host provides a resident PERM, a register image, a tree of
-already connected files and the initial calls. The guest searches for
-entries, copies and relocates the globals, follows dependencies, patches
-calls and releases storage. No JavaScript lookup runs at a call site.
+dependencies installed. The [paged test](verify-load475-paged.mjs)
+boots the same volume as the browser. It checks the two library
+connections, main file connection, program entry, one dynamic bind
+and one provider connection in that order. It checks the GLA boundary
+after the archived UNLOAD call, before the adapter clears its own
+entries. A competing job makes progress while the terminal incurs
+page faults. No child is created for R. The test also boots a saved
+catalogue, replaces GREET and recompiles GOBJ1. The unchanged TEST
+object then prints `BEFORE NEWNEW`.
+
+The [offline test](verify-load475.mjs) compiles the loader and test
+programs with IMP 9/18, assembles the [first-call sequence](src/load475.uc)
+and runs the resulting machine code. The host provides a resident PERM,
+a register image, a tree of already connected files and the initial
+calls. The guest searches for entries, copies and relocates the globals,
+follows dependencies, patches calls and releases storage.
 
 ## What the callers establish
 
@@ -34,7 +112,7 @@ last three parameters in IO and SERVB are particularly useful because
 | E | RR places the argument at R11 + 64 and calls through R12–R14. | ECHO receives `EDINBURGH`. Its GLA is released while the caller stays loaded. |
 | D | [March SINT](archive/impi85/impis_sint.txt#L6458) supplies the address of one integer. | The March wrapper obtains BUMP and VALUE. BUMP changes the integer at that address from 41 to 42. |
 
-The test extracts the routine bodies verbatim. It supplies surrounding
+The offline test extracts the routine bodies verbatim. It supplies surrounding
 declarations, empty stream operations, error stops and a local COMREG
 map. A local P6 exit returns through the saved frame. The surviving
 [MINPERMS](docs/minperms.txt) stops at TOJCL. P28 and P29 use the
@@ -47,8 +125,8 @@ and loader, leaving the full command and stream environments untested.
 code and a private copy of the general linkage area pattern (GLAP).
 The loader leaves the source bytes in place. It uses the project's
 staged IMP 9/18 sections and 24-byte LPUT records, so it can work
-directly with compiler output. It does not parse Edinburgh's original
-on-disc linkage lists or request Director connections.
+directly with compiler output. The paged adapter translates the local PACKOBJ files into that same
+representation. Edinburgh's original on-disc layout remains uncertain.
 
 LOADENTRY checks existing entries first. The test indexes model the
 paper's recursive search in append order. A child of the first library
@@ -88,8 +166,8 @@ do not establish that final convention.
 A missing initial request fails. A missing static dependency allows
 the program to run until it tries the call. The test checks both paths,
 then runs the original CREATE DUMMY REFS and checks its three writes
-and clearing of COMREG(7). The test uses a stop at the missing entry.
-The guide's printed warning and MONITORSTOP diagnostic are still missing.
+and clearing of COMREG(7). The offline test uses a stop at the missing entry. The paged test
+returns to the command interpreter. Neither reproduces MONITORSTOP.
 
 ## What a load level means
 

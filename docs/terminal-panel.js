@@ -6,10 +6,12 @@ import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const line = el('line'), editor = el('editor'), paper = el('paper');
-const choice = new URLSearchParams(location.search).get('imp');
+const params = new URLSearchParams(location.search);
+const choice = params.get('imp');
+const loader475 = params.get('loader') === '475' && !choice;
 const sints = choice === '8.5' || choice === '8e' ? choice : '8d';
 const systemCommands = sints === '8.5' ? [] : buildCommands(sints);
-const key = 'system4.terminal.guest1.v1' + (sints === '8d' ? '' : '.' + sints);
+const key = 'system4.terminal.guest1.v1' + (loader475 ? '.loader475' : sints === '8d' ? '' : '.' + sints);
 let saved, canSave = true, busy = false;
 try {
     saved = localStorage.getItem(key) ?? undefined;
@@ -17,10 +19,21 @@ try {
 catch {
     canSave = false;
 }
+// Bootstrap only a fresh experimental account. Leave saved volumes and
+// the conflict check against localStorage untouched.
+let initial = saved;
+if (loader475 && initial === undefined) {
+    const response = await fetch('load475.json', { cache: 'no-cache' });
+    if (!response.ok) {
+        paper.textContent = 'Could not load the experimental #BCI volume.';
+        throw Error(paper.textContent);
+    }
+    initial = await response.text();
+}
 let term;
 let rescued = location.hash === '#rescue';
 try {
-    term = new Terminal(saved, rescued, undefined, 'GUEST1', sints);
+    term = new Terminal(initial, rescued, undefined, 'GUEST1', sints);
 }
 catch {
     try {
@@ -99,7 +112,7 @@ function render() {
     button('bci-compile').disabled = button('bci-build').disabled = !ready || pairs.some(([source]) => !names.includes(source));
     button('bci-restore').disabled = !ready || !term.customInterpreter;
     el('bci-state').textContent = term.customInterpreter
-        ? 'Guest-built #BCI active'
+        ? (loader475 ? 'Private #BCI active' : 'Guest-built #BCI active')
         : 'Packaged #BCI active';
     button('sys-source').disabled = sints === '8.5' ||
         !ready ||
@@ -470,6 +483,14 @@ button('bci-restore').onclick = () => maintenance(() => {
 });
 button('demo').onclick = () => {
     const names = directory.map((s) => s.slice(0, 8).trim());
+    if (loader475 && term.customInterpreter && names.includes('GREET') && names.includes('TEST')) {
+        let n = 1;
+        while (['GOBJ', 'TOBJ', 'LIB'].some(prefix => names.includes(prefix + n)))
+            n++;
+        void submit(['GUEST1', 'DEMO', 'IMP GREET,GOBJ' + n, 'IMP TEST,TOBJ' + n,
+            'USERLIB(LIB' + n + ')', 'INSERTFILE(GOBJ' + n + ')', 'RR(SAY)', 'R(TOBJ' + n + ')']);
+        return;
+    }
     let i = 1;
     while (names.includes('DEMO' + i) || names.includes('OBJ' + i))
         i++;
@@ -483,6 +504,12 @@ button('demo').onclick = () => {
         'RUN OBJ' + i,
     ]);
 };
+if (loader475) {
+    document.title = 'System 4/75 · Loader experiment';
+    print('EMAS-A loader experiment · separate catalogue');
+    if (term.customInterpreter)
+        print('R(object) runs a main program. RR(entry) searches USERLIB. Try Run example session.');
+}
 print(banner);
 if (rescued)
     print('Recovery boot with packaged #BCI. The next save will keep this interpreter.');

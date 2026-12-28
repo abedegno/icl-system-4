@@ -131,6 +131,8 @@ UTILIT supplies FAULTS and PAGE. This PAGE defines the printer as
 stream service accepts that name, saves the printer cursor on return
 and restores terminal output.
 
+The [system library investigation](IMPI85-LIBRARY.md) traces both paths into MDIAG and tests a surviving 1980 GET INFO with the March launcher.
+
 The archive lacks MDIAG and VAGRANCY. A fault reports
 `MDIAG unavailable` and returns through the saved context. There is no
 variable dump. Some external entries, including mathematical functions,

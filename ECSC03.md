@@ -189,7 +189,7 @@ or executable in the indexes checked.
   cannot settle their dispatch numbers in August 1972.
 * IOS lines 993–999 preload ECSC98.PUBSYSO on machine A and
   ECSC03.PUBSYSO otherwise. The [ECSC98 directory][directory] lists
-  PUBSYSL. Its contents and relationship to that object remain open.
+  PUBSYSL. Its six listings [match the March 1980 SYSL2 archive](IMPI85-LIBRARY.md). The installed object remains missing.
 * Both launcher listings implement IIGEN by calling OUTFILE at lines
   249–252. They use the same name for the default object, PUBIMPIO.
   The 1977 variant chooses ECSC98 or ECSC03. The 1980 variant selects

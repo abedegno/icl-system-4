@@ -34,3 +34,4 @@ docs/imp11/sum.lst -text whitespace=-trailing-space,-blank-at-eof
 docs/imp11/*.bin binary
 archive/imp11/deimos/*.bin binary
 archive/impi85/* -text whitespace=-trailing-space,-blank-at-eof
+archive/ecsc98-1980/* -text whitespace=-trailing-space,-blank-at-eof

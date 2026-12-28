@@ -276,8 +276,9 @@ dynamic DBIN. Replacing HALFINTEGER by SHORTINTEGER in a separate probe
 gives 4,713 statements. Signedness matters for PDP-11 words above
 32767. RUNE supplies SETS and the IMP11 driver. DBIN6 supplies DBIN.
 DUMPBIN merely prints a diagnostic, also present in the combined May
-source. These probes establish which pieces compile. They produce no
-verified PDP-11 executable.
+source. The [standalone IMP11S job](IMP11.md) now combines these modules
+with the ASS11 writer and a test trap handler. Its absolute tape ran
+on a simulated PDP-11/45.
 
 A second [DUMP BIN in ERCM09](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercm09/emas-2900/iprogsou_ass11.txt)
 has the same parameter list as SK11V. Lines 8–28 write little-endian
@@ -293,9 +294,11 @@ the source text as T(1:300), while DBIN6 imports T(0:300). The combined
 [May source][pdp] has an active OWN array at line 9 and comments out
 the one-based declaration at line 1122. Using the May bounds in a
 separate 9/18 build gives the expected 1,204 bytes. That resolves the
-only size mismatch. It does not verify array addressing at run time.
-DBIN and CREADF are dynamic references. The five objects still need
-S#IOCP, I#PERM, DATE, TIME, CLOSESTR, SETMARGI, DEFINE and CLEAR.
+only size mismatch. Execution exposed a problem with that change.
+DBIN6 starts at M1−1, so matching the bounds broke inline directives.
+The running job keeps the April declarations, binds DBIN and CREADF
+at load time and supplies the remaining services through MINPERM and
+a fixed stream adapter.
 
 CREADF6 branches past code explicitly marked for System 4 and reports
 that real numbers are unavailable on the 2900. The two assignments

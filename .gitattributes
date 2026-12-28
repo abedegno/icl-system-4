@@ -25,3 +25,10 @@ docs/utilits.txt -text whitespace=-trailing-space,-blank-at-eof
 
 # Empty final columns in the DVD comparison are significant.
 dvd-paths.tsv whitespace=-blank-at-eol
+
+# Preserve the DEIMOS archive line endings, control characters and listing.
+archive/imp11/*.imp -text whitespace=-trailing-space,-blank-at-eof
+examples/imp11/sum.lst -text whitespace=-trailing-space,-blank-at-eof
+examples/imp11/*.bin binary
+docs/imp11/sum.lst -text whitespace=-trailing-space,-blank-at-eof
+docs/imp11/*.bin binary

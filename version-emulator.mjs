@@ -32,3 +32,8 @@ version('edinburgh.html');
 version('skimp.html');
 version('skimp-mk2.html');
 version('basefiles.html');
+version('imp11.html');
+for (const file of ['sum.imp','sum.bin','sum.lst']) {
+  const from = new URL('examples/imp11/' + file, import.meta.url);
+  writeFileSync(new URL('docs/imp11/' + file, import.meta.url), readFileSync(from));
+}

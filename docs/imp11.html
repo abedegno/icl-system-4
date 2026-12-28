@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'" />
+  <title>System 4/75 · IMP-11</title>
+  <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
+  <header>
+    <a href="./">ICL System 4</a><span>EDINBURGH / APRIL 1978</span>
+    <a href="https://github.com/abedegno/icl-system-4/blob/main/IMP11.md">Source notes ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>IMP-11 <em>/</em> PDP-11</h1>
+      <nav aria-label="Emulator mode">
+        <a href="./">IMP &amp; MINPERM</a><a href="skimp.html">SKIMP</a>
+        <a href="skimp-mk2.html">Mk II</a><a href="imp11.html" aria-current="page">IMP-11</a>
+      </nav>
+    </div>
+    <p>Edinburgh’s IMP-11 compiler 7.10 ran on the emulated ICL 4/75 and produced a
+      165-byte absolute tape. A simulated PDP-11/45 loaded it and summed 1 through 10.</p>
+    <p><a href="imp11/sum.bin" download>Download the PDP-11 tape</a> ·
+      <a href="imp11/sum.imp" download>Source deck</a> ·
+      <a href="imp11/sum.lst" download>Compiler listing</a></p>
+    <div class="grid">
+      <section>
+        <h2>IMP program</h2>
+        <pre>%CONTROL 4
+%BEGIN
+%INTEGER I,J
+J=0
+%CYCLE I=1,1,10
+J=J+I
+%REPEAT
+%ENDOFPROGRAM</pre>
+        <p>The full deck starts with a small trap handler written for this experiment.
+          The matching Edinburgh runtime is still missing.</p>
+      </section>
+      <section>
+        <h2>Run the tape in SIMH</h2>
+        <p>Start <code>pdp11</code> in the download directory and enter these commands.</p>
+        <pre>set cpu 11/45
+load sum.bin
+ex pc
+step 5000
+ex 176-200</pre>
+        <p>The loader sets PC to 001110. After HALT, location 200 holds 000067 in octal,
+          or <strong>55</strong> in decimal.</p>
+      </section>
+    </div>
+    <p>The cross-compiler runs locally with Node.js.
+      <a href="https://github.com/abedegno/icl-system-4/blob/main/IMP11.md#repeat-the-experiment">Rebuild the tape and compare the bytes ↗</a></p>
+  </main>
+</html>

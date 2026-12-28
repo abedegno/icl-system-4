@@ -10,6 +10,10 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
+## Cross-compile IMP for the PDP-11
+
+The [April 1978 IMP-11 experiment](https://abedegno.github.io/icl-system-4/imp11.html) runs Edinburgh’s compiler on the emulated 4/75. It produced a [165-byte absolute tape](examples/imp11/sum.bin) that ran on a simulated PDP-11/45 and summed 1 through 10. The [source deck](examples/imp11/sum.imp) includes a small test trap handler. The matching Edinburgh runtime remains missing. [Rebuild the tape](IMP11.md) with Node.js.
+
 ## Run SKIMP
 
 [Open SKIMP Mk II](https://abedegno.github.io/icl-system-4/skimp-mk2.html) to compile and run Rees’s Towers of Hanoi. The five ECSC04 modules produce the assembly listing. A port of the 1979 SKIMPAI listing assembles and interprets it. Choose **Run TEST** to reproduce the trace and stack dump from Appendix 3. The [source notes](SKIMP.md#recovering-skimpai) document five differences between the scan and the online transcription.

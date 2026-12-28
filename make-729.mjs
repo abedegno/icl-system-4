@@ -1,3 +1,7 @@
+import { systemCode } from './docs/system-code.js';
+import { compilerExit } from './docs/compiler-port.js';
+import { skimpai918 } from './docs/skimp-mk2.js';
+import { installAssembler } from './729-assembly.mjs';
 import { writeCategories } from './729-categories.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assemble } from './docs/usercode.js';
@@ -22,35 +26,13 @@ const budget = resident.reduce((n, [code, data]) => n + code + data, 0);
 if (budget > 224 * 1024) throw Error('Resident budget');
 const page = 4096,
   offset = 0x21000,
-  disk = new Uint8Array(offset + 1056 * page);
+  disk = new Uint8Array(offset + 1376 * page);
 const memory = new Uint8Array(0x220000),
   words = new DataView(memory.buffer);
 const source = (name) => readFileSync('docs/729' + name, 'utf8');
 const put = (addr, code) => memory.set(assemble(code).bytes, addr);
 const boot = new DataView(disk.buffer);
-boot.setUint32(0, 0x2400);
-boot.setUint32(8, 0xa5002400);
-boot.setUint32(12, 256);
-disk.set(
-  assemble(` BALR 11,0
-BASE EQU *
- USING BASE,11
- LA 12,CHAIN
- ST 12,72
- SDV 288,0
- BC 7,FAIL
- L 12,ENTRY
- BCR 15,12
-FAIL IDL 0,0
-ENTRY DC F'16384'
- ORG 80
-CHAIN DC X'0500260040000018'
- DC X'A500262040000100'
- DC X'A500400040000000'
- DC X'A501400040000000'
- DC X'A502400000000000'`).bytes,
-  24,
-);
+disk.set(assemble(source('ipl.uc')).bytes);
 put(0x4000, source('control.uc'));
 put(0x4600, source('dump.uc'));
 function compile(name) {
@@ -65,6 +47,7 @@ function compile(name) {
 placeIMP(memory, compile('main'), 0x6000);
 const gate = (address, name) => {
   const code = assemble(source(name + '.uc')).bytes;
+  memory.fill(0, address + 2300, address + page);
   memory.set(code.subarray(2300), address + 2300);
 };
 gate(0x9000, 'main');
@@ -75,16 +58,18 @@ for (const [name, code] of [
   ['pager', 0x24000],
   ['result', 0x28000],
   ['console', 0x2c000],
+  ['link', 0x33000],
 ]) {
   const obj = compile(name);
   // Build the resident overlays separately from the P1 virtual image.
-  const temp = new Uint8Array(0x30000);
+  const temp = new Uint8Array(0x37000);
   placeIMP(temp, obj, code);
   const tail = assemble(source('dispatch.uc')).bytes;
+  temp.fill(0, code + 12288 + 2300, code + 16384);
   temp.set(tail.subarray(2300), code + 12288 + 2300);
   disk.set(
     temp.subarray(code, code + 16384),
-    code >= 0x24000 ? offset + 150 * page + code - 0x24000 : 280 + code - 0x4000,
+    code === 0x33000 ? offset + 166 * page : code >= 0x24000 ? offset + 150 * page + code - 0x24000 : 280 + code - 0x4000,
   );
 }
 for (let seg = 1; seg <= 191; seg++) words.setUint32(0x1c000 + 4 * seg, 0x19000 + 64 * seg);
@@ -92,6 +77,20 @@ words.setUint32(0x19040, 0x80000038);
 words.setUint32(0x19044, 0x80001061);
 words.setUint32(0x19048, 0x80002062);
 const data = (site) => disk.subarray(offset + site * page, offset + (site + 1) * page);
+installAssembler(data);
+// The existing reconstructed SKIMP batch streams. P1 resolves the entries
+// from a small export table and links both compiler objects itself.
+const streams = systemCode('skimpIO');
+if (streams.bytes.length > 3900) throw Error('SKIMP services overlap exports');
+data(188).set(streams.bytes);
+for (const [i, key] of ['DEFINE','IOCP','READ','DECKEND','DATAEND','FAIL'].entries()) {
+  const entry = streams.symbols.get(key);
+  if (entry === undefined) throw Error('Missing stream entry ' + key);
+  boot.setUint32(offset + 188*page + 3900 + 4*i, 0x80000 + entry);
+}
+const grammar = readFileSync('docs/skimp/skimpps.txt');
+data(189).set(grammar);
+boot.setUint32(offset + 188*page + 3924,grammar.length);
 let slots = 0;
 function backing(site, writable = false) {
   const slot = ++slots;
@@ -201,6 +200,10 @@ function index(uid, name, files) {
 // Prelink the surviving IMP 9/18 and terminal I/O gates offline.
 const linked = compilerTask().memory;
 const cv = new DataView(linked.buffer);
+// The local exit packs AI2LOG72's 173,304 bytes of sections plus links.
+// Raise its section limit within the existing report buffer. P2 enforces
+// the actual destination length separately for each command.
+cv.setUint32(compilerExit.symbols.get('MAXBODY'), 48 * page);
 cv.setUint32(27648 + 46 * 4, 3000000);
 cv.setUint32(27648 + 27 * 4, 0x81007c);
 linked.set(assemble(' LA 0,2\n SVC 2').bytes, 1750000 + 1500);
@@ -209,6 +212,7 @@ for (const [n, p] of [0, 6, ...Array.from({ length: 27 }, (_, i) => 488 + i)].en
 for (const p of [427, 428]) data(732 + p - 427).set(linked.subarray(p * page, (p + 1) * page));
 const app = new Uint8Array(0x110000);
 placeIMP(app, compile('loader'), 0x100000);
+app.fill(0, 0x103000 + 2600, 0x104000);
 app.set(assemble(source('loader.uc')).bytes.subarray(2600), 0x103000 + 2600);
 for (let i = 0; i < 4; i++)
   data(772 + i).set(app.subarray(0x100000 + page * i, 0x100000 + page * (i + 1)));
@@ -247,7 +251,7 @@ disk.set(archive, start + 24);
 // Use the same file header and input alignment as IMP918S. Keep the
 // cold build source beside the executable on the 729 volume.
 const sources = ['main','schedule','storage','pager','result','console',
-  'user','demons','director','bci','index','loader'].map((unit,i) => {
+  'user','demons','director','bci','index','loader','link'].map((unit,i) => {
   const name = unit.slice(0,7).toUpperCase() + 'S';
   const bytes = sourceBytes(source(unit + 's.txt'));
   const site = 964 + 3*i;
@@ -259,7 +263,31 @@ const sources = ['main','schedule','storage','pager','result','console',
   disk.set(bytes,start+24);
   return [name,site,pages,8];
 });
+// Archival inputs. Only AI918 uses the separate dialect transcription. The same file header as IMP918S precedes each.
+let nextSite = 1152;
+const applications = [
+  ['SKIMPS', 'skimp/skimps.txt'],
+  ['SKIMPAIS', 'skimp/skimpais.txt'],
+  ['POP2V11S', 'ecmi05/pop2v11s.txt'],
+  ['AI2LOG72', 'ecmi05/ai2log72.txt'],
+  ['SINTS', 'sints-8e.txt'],
+  ...Array.from('abcde', c => ['SKIMP'+c.toUpperCase()+'S','skimp/skimp'+c+'s.txt']),
+  ['AI918', 'skimp/mk2/skimpai.imp'],
+].map(([name, path]) => {
+  const input = readFileSync('docs/' + path);
+  const bytes = name === 'AI918' ? Buffer.from(skimpai918(input.toString())) : input;
+  const pages = Math.ceil((1752 + bytes.length) / page);
+  const site = nextSite;
+  nextSite += pages;
+  if (offset + nextSite * page > disk.length) throw Error('Archive overflow');
+  const start = offset + site * page + 1728;
+  boot.setUint32(start, bytes.length + 24);
+  boot.setUint32(start + 4, 24);
+  disk.set(bytes, start + 24);
+  return [name, site, pages, 8];
+});
 index(2, 'SYSTEM', [
+  ...applications,
   ...sources,
   ['IMP918S', 800, 97, 8],
   ['LOADER', 772, 5, 8],
@@ -272,6 +300,7 @@ index(2, 'SYSTEM', [
   ['IMP918', 740, 29, 8],
 ]);
 index(3, 'GUEST1', [
+  ['ARCHOBJ', 1056, 48],
   ['NEWIMP', 900, 32],
   ['USERDATA', 724, 2],
   ['NOTE', 729],
@@ -279,6 +308,7 @@ index(3, 'GUEST1', [
   ['SS#LIST', 770],
 ]);
 index(4, 'GUEST2', [
+  ['ARCHOBJ', 1104, 48],
   ['NEWIMP', 932, 32],
   ['USERDATA', 734, 2],
   ['NOTE', 736],

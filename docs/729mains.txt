@@ -176,14 +176,16 @@ kick(50,0)
    integer(2064)=58128
    integer(2068)=58000
    integer(2068)=58500 %if integer(frames+604)=2 %or %c
-    integer(frames+604)=4
+    integer(frames+604)=4 %or integer(frames+604)=7
    *BAL_15,2500(12)
    ->again
   %finish
-  %if integer(2312)&255=2 %and integer(2316)=1 %start
+  %if (integer(2312)&255=2 %or integer(2312)&255=255) %and %c
+   integer(2316)=1 %start
    integer(2064)=58256
    integer(2068)=58128
    *BAL_15,2850(12)
+   integer(2360)=2 %if integer(2312)&255=255
    store(102,0)
   %finish %else %start
    %if 201<=integer(request)>>16<=217 %and process>0 %start
@@ -273,6 +275,10 @@ readline:*BAL_15,2460(12)
   kick(50,0)
  %finish
  %if s=128 %then fail(4)
+ %if s=38 %and a=7 %start
+  *BAL_15,3000(12)
+  ->again
+ %finish
  %if s=38 %and a>=5 %start
   integer(2048)=integer(frames+608)
   integer(2052)=393216+4096*process

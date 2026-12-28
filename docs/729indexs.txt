@@ -49,6 +49,48 @@
 uid=integer(b+96)
 index=270336+4096*uid
 s=integer(b)>>16
+%if s=2 %start
+ ! The archival sources and the private object use consecutive extents.
+ integer(b+44)=1
+ %cycle d=270464,24,273512
+  %if string(d)=string(b+12) %start
+   ->done %unless byteinteger(d+10)&8#0
+   n=byteinteger(d+18)<<8!byteinteger(d+19)
+   p=byteinteger(d+22)<<8!byteinteger(d+23)
+   ->done %unless 1<=n<=97
+   k=p
+   %if n>16 %start
+    ->done %unless 3200<=p<=4092
+    k=byteinteger(270336+p)<<8!byteinteger(270337+p)
+    %cycle f=0,16,n-1
+     ->done %unless 3200<=p<=4092
+     ->done %unless (byteinteger(270336+p)<<8!byteinteger(270337+p))=k+f
+     p=byteinteger(270338+p)<<8!byteinteger(270339+p)
+    %repeat
+   %finish
+   ->done %unless 1152<=k<=1376-n
+   integer(b+884)=k
+   integer(b+888)=n
+   ->output
+  %finish
+ %repeat
+ ->done
+output:p=1056+48*(uid-1)
+ %cycle d=index+128,24,index+3176
+  %if string(d)="ARCHOBJ" %start
+   ->done %unless byteinteger(d+9)&1#0 %and byteinteger(d+12)=0
+   ->done %unless byteinteger(d+18)=0 %and byteinteger(d+19)=48
+   k=byteinteger(d+22)<<8!byteinteger(d+23)
+   %cycle f=0,16,32
+    ->done %unless 3200<=k<=4092
+    ->done %unless (byteinteger(index+k)<<8!byteinteger(index+k+1))=p+f
+    k=byteinteger(index+k+2)<<8!byteinteger(index+k+3)
+   %repeat
+   ->ready
+  %finish
+ %repeat
+ ->done
+%finish
 %if s=1 %start
  ! Compile one of the system source extents to the private SYSOBJ.
  integer(b+44)=1
@@ -57,7 +99,7 @@ s=integer(b)>>16
    ->done %unless byteinteger(d+10)&8#0
    n=byteinteger(d+18)<<8!byteinteger(d+19)
    k=byteinteger(d+22)<<8!byteinteger(d+23)
-   ->done %unless 964<=k<=997 %and 1<=n<=3
+   ->done %unless 964<=k<=1000 %and 1<=n<=3
    integer(b+884)=k
    integer(b+888)=n
    ->found

@@ -66,20 +66,27 @@ integer(cmap+4*slot)=p
 %finish
 site=0
 site=integer(b+116)+p-427 %if 427<=p<=428
-%if mode=2 %or mode=4 %start
- site=integer(b+112) %if mode=4 %and p=0
- site=integer(b+628)+p-64 %if mode=4 %and 64<=p<=95
+%if mode=2 %or mode=4 %or mode=7 %start
+ site=integer(b+112) %if (mode=4 %or mode=7) %and p=0
+ site=integer(b+628)+p-64 %if (mode=4 %or mode=7) %and 64<=p<=95
  site=776 %if mode=2 %and p=0
  site=772+p-256 %if 256<=p<=259
  site=integer(b+124) %if mode=2 %and p=64
- site=integer(b+616) %if mode=2 %and p=96
+ %if mode=2 %and integer(b+616)=-1 %start
+  site=integer(b+124)+p-64 %if 64<=p<=79
+  site=188 %if p=128
+  site=189 %if p=129
+  site=integer(b+892) %if p=132
+ %finish %else %start
+  site=integer(b+616) %if mode=2 %and p=96
+ %finish
 %finish %else %start
  site=integer(b+112) %if p=0
  site=integer(b+112)+1 %if p=6
  site=integer(b+112)+p-486 %if 488<=p<=514
- site=integer(b+884)+p-732 %if mode=5 %and 732<=p<732+integer(b+888)
  site=800+p-732 %if mode=3 %and 732<=p<=828
 %finish
+site=integer(b+884)+p-732 %if mode>=5 %and 732<=p<732+integer(b+888)
 %if site#0 %start
  integer(2048)=site
  meter(38)
@@ -91,10 +98,11 @@ site=integer(b+116)+p-427 %if 427<=p<=428
 %finish
 %if mode=2 %start
  %if p=0 %and integer(b+616)#0 %then integer(addr+3488)=1
+ integer(addr+3488)=3 %if p=0 %and integer(b+616)=-1
  ->map
 %finish
-integer(addr+3488)=2 %if mode=4 %and p=0
-%if mode=3 %or mode=5 %start
+integer(addr+3488)=2 %if (mode=4 %or mode=7) %and p=0
+%if mode=3 %or mode>=5 %start
  integer(addr+3404)=8000000 %if p=0
  integer(addr+3180)=X'81007E' %if p=6 %and mode=3
  ->map

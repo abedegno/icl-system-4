@@ -1,7 +1,8 @@
-import { System729 } from './emas729.js?v=c29961ae0c5f';
+import { System729 } from './emas729.js?v=e26411c7e126';
 const get = (id) => document.getElementById(id);
 const line = get('line');
 const enter = get('enter');
+const mount = get('mount');
 const paper = get('paper');
 const port = get('port');
 const selected = () => (port.value === '2' ? 2 : 1);
@@ -21,7 +22,7 @@ let machine, disc;
 function error(e) {
     get('state').textContent = 'Stopped';
     paper.textContent += '\n' + String(e);
-    enter.disabled = line.disabled = true;
+    mount.disabled = enter.disabled = line.disabled = true;
 }
 function send(...input) {
     try {
@@ -47,7 +48,10 @@ async function submit(value) {
                 return;
             }
             if (performance.now() - last > 70) {
-                get('state').textContent = 'Running';
+                get('state').textContent =
+                    value.startsWith('GENERATE') && port === 1
+                        ? 'Building disc · ' + (machine.output.at(-1) || '')
+                        : 'Running';
                 get('metrics').textContent =
                     r.value.toLocaleString('en-GB') +
                         ' instructions · ' +
@@ -65,6 +69,7 @@ async function submit(value) {
 }
 function finish(lines) {
     try {
+        mount.disabled = new DataView(machine.spare.buffer).getUint32(0) !== 0x2400;
         collect(selected(), lines);
         display();
         get('state').textContent = 'Waiting for input';
@@ -113,6 +118,7 @@ function finish(lines) {
         ]
             .map((label) => label.padEnd(21) + String(v.getUint32(40960 + 4 * parseInt(label))).padStart(5))
             .join('\n');
+        get('services').textContent += '\nChannel 1 interrupts ' + v.getUint32(2592);
         line.focus();
     }
     catch (e) {
@@ -160,6 +166,12 @@ document.querySelector('form').onsubmit = (e) => {
     if (line.type !== 'password')
         logs[selected()] += value + '\n';
     void submit(value);
+};
+mount.onclick = () => {
+    disc = machine.spare;
+    load();
+    if (!line.disabled)
+        get('dump').textContent = 'Generated disc mounted · fresh IPL';
 };
 get('load').onclick = () => load();
 get('crash').onclick = () => load(true);

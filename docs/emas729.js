@@ -17,7 +17,7 @@ export class FileStore729 {
             throw Error('Disc-file address');
         const cylinder = 2 * Math.floor(site / 80) + quadrant;
         const key = 80 * cylinder + (site % 80);
-        if (!device && !quadrant && site < 1056) {
+        if (!device && !quadrant && site < 1376) {
             const offset = 0x21000 + site * 4096;
             if (offset + 4096 > this.packed.length)
                 throw Error('Missing disc page ' + site);
@@ -56,8 +56,11 @@ export class System729 {
     transfers = [];
     waiting = false;
     view = new DataView(this.cpu.memory.buffer);
+    // Second removable volume. The guest writes its own load records.
+    spare;
     constructor(disc) {
         this.disc = disc;
+        this.spare = new Uint8Array(disc.length);
         this.files = new FileStore729(disc);
         const cpu = this.cpu;
         const records = [
@@ -66,6 +69,7 @@ export class System729 {
             disc.subarray(280, 65816),
             disc.subarray(65816, 131352),
             disc.subarray(0x21000 + 150 * 4096, 0x21000 + 166 * 4096),
+            disc.subarray(0x21000 + 166 * 4096, 0x21000 + 170 * 4096),
         ];
         for (const event of initialLoad(cpu, records, 288))
             void event;
@@ -112,6 +116,21 @@ export class System729 {
                 dma = undefined;
                 return error ? 3 : 0;
             }
+            // Local raw volume channel. Offset and count are supplied by P2.
+            if (selector >= 304 && selector <= 305) {
+                if (dma)
+                    return 2;
+                const medium = selector === 304 ? disc : this.spare;
+                const at = this.view.getUint32(2048), size = this.view.getUint32(2580);
+                if (!size || size > 4096 || at + size > medium.length)
+                    return 3;
+                dma = cpu.store.issue({
+                    selector, address: this.view.getUint32(2052),
+                    direction: selector === 305 ? 'out' : 'in',
+                    data: medium.subarray(at, at + size),
+                });
+                return 0;
+            }
             if ([289, 290, 294, 295, 300, 301].includes(selector)) {
                 if (dma)
                     return 2;
@@ -137,7 +156,7 @@ export class System729 {
                     address: this.view.getUint32(2052),
                     direction: read ? 'in' : 'out',
                     data: medium.subarray(at, at + 4096),
-                }, false);
+                });
                 return 0;
             }
             if (selector === 291) {
@@ -153,9 +172,8 @@ export class System729 {
                     throw Error('Line too long');
                 data[0] = bytes.length;
                 data.set(bytes, 1);
-                return cpu.store.transfer({ selector, address: 0x37000, data, direction: 'in' }).error
-                    ? 3
-                    : 0;
+                dma = cpu.store.issue({ selector, address: 0x37000, data, direction: 'in' });
+                return 0;
             }
             if (selector === 302) {
                 const input = this.received[this.view.getUint32(2304) - 1];

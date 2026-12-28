@@ -10,7 +10,7 @@ This is a reading of the labelled functions on printed page 338 and the grouping
 
 | Printed service or group | Evidence in this build | Outstanding |
 | --- | --- | --- |
-| 3 operator, 4 slow device, 6 drum, 7 replaceable disc, 8 disc file and 9 multiplexer interrupts | Processor interrupts are available. P2 polls the simulated controllers. | Original completion paths for all six |
+| 3 operator, 4 slow device, 6 drum, 7 replaceable disc, 8 disc file and 9 multiplexer interrupts | Guest P3 handles channel 1 completions for input lines, drums, disc pages and the two generation packs. P2 waits for its completion byte. | Original completion paths for all six |
 | 26 slow device, 126–127 at the foot of the table | 26 prints a spooled line | Other slow devices and alternate entries |
 | 27–28 device load-up and reply | IPL uses a local record chain | Device request queue, load-up protocol and replies |
 | 29 drum | [Storage](docs/729storages.txt) and [child pager](docs/729pagers.txt) move pages to and from two drums | Drum scheduling and timing |
@@ -26,7 +26,7 @@ This is a reading of the labelled functions on printed page 338 and the grouping
 | 73 ACTIVEGIVE, 77 ACTIVETAKE, 79 FROMACTIVE and reply numbers | Private master pages and backing transfers | Independent FROMACTIVE and alternate reply paths |
 | Time of day | Demonstration time is fixed | Clock service |
 | 97 process startup | New, detached and background sessions | Arbitrary users and multiple consoles per process |
-| 100–115 communications including 106 and console buffer allocation | DEMONS uses 106. The new P2 console routine handles user requests directly. | Original CEDRIC dispatch, line interrupts and dynamic buffers |
+| 100–115 communications including 106 and console buffer allocation | DEMONS uses 106. The new P2 console routine handles user requests directly. | Original CEDRIC dispatch, character recognition, line interrupts and dynamic buffers |
 | 128 monitor output | Local failure stop | Historical monitoring and operator diagnostics |
 
 Unlabelled low rows, the additional scheduler and reply rows, and faint numbers near the end of the printout need a clearer listing or a dispatch table. The range summaries above do not imply that every intervening number was allocated. The [1969 EMAP assessment](EMAP-INDEX.md) measures a different design.

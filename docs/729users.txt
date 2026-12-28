@@ -29,6 +29,103 @@
  call(217,b+832)
  service(128,1) %unless integer(b+832)&65535=action
 %end
+%routine generate
+ %conststring(8)%array names(1:13)="MAINS","SCHEDULS","STORAGES",%c
+  "PAGERS","RESULTS","CONSOLES","USERS","DEMONSS","DIRECTOS",%c
+  "BCIS","INDEXS","LOADERS","LINKS"
+ %conststring(8)%array decks(14:20)="CONTROL","DUMP","MAIN",%c
+  "DISPATCH","PERM","LOADER","IPL"
+ %integer unit,rebuild
+ rebuild=0
+ rebuild=1 %if string(in)="GENERATE(NEWIMP)"
+ %unless integer(b+96)=1 %start
+  say("USE CONSOLE 1")
+  %return
+ %finish
+ integer(b+40)=7
+ *BAL_15,2400(12)
+ ->bad %unless integer(b+44)=0
+ %if rebuild=1 %start
+  integer(b+40)=9
+  *BAL_15,2400(12)
+  ->bad %if integer(b+44)#0
+ %finish
+ %cycle unit=0,1,20
+  %if unit>0 %start
+   %if unit<=13 %start
+   say(names(unit))
+   integer(b)=1<<16
+   string(b+12)=names(unit)
+   *BAL_15,3000(12)
+   ->bad %if integer(b+44)#0
+   %finish %else %start
+    say(decks(unit))
+    integer(b+112)=170
+    integer(b+884)=180+unit-14
+    integer(b+888)=1
+   %finish
+   integer(b+604)=5
+   integer(b+604)=7 %if unit<=13 %and rebuild=1
+   *SVC_253
+   integer(b+604)=0
+   ->bad %unless integer(b+120)>0
+  %finish
+  integer(b+864)=unit
+  service(38,7)
+  ->bad %unless integer(b+868)=0
+ %repeat
+ say("SYSTEM DISC READY")
+ %return
+bad:say("GENERATION FAILED")
+%end
+%routine skimp
+ %integer part,base,i,ch,p
+ %string(80) line
+ integer(b+40)=7
+ *BAL_15,2400(12)
+ ->bad %unless integer(b+44)=0
+ integer(b)=0
+ string(b+12)="SKIMPI"
+ integer(b+24)=8
+ *BAL_15,3000(12)
+ integer(b+892)=integer(b+12)
+ ->bad %if integer(b+892)=0
+ %cycle part=0,1,1
+  integer(b)=2<<16
+  string(b+12)="SKIMPS"
+  string(b+12)="SKIMPAIS" %if part=1
+  *BAL_15,3000(12)
+  ->bad %if integer(b+44)#0
+  base=integer(b+124)
+  integer(b+124)=base+8*part
+  integer(b+604)=8
+  *SVC_253
+  integer(b+604)=0
+  ->bad %unless 0<integer(b+120)<=32768
+ %repeat
+ integer(b+124)=base
+ integer(b+616)=-1
+ integer(b+604)=2
+ *SVC_253
+ integer(b+604)=0
+ integer(b+616)=0
+ ->bad %if integer(b+120)=0
+ p=b+4096*integer(b+96)
+ line=""
+ %if integer(p)>0 %start
+  %cycle i=1,1,integer(p)
+   ch=byteinteger(p+3+i)
+   %if ch=10 %or length(line)=80 %start
+    say(line)
+    line=""
+   %finish
+   line=line.tostring(ch) %if ch>=32
+  %repeat
+ %finish
+ say(line) %unless line=""
+ %return
+bad:say("SKIMP JOB FAILED")
+%end
 receive(1)
 integer(b+68)=integer(b+844)
 integer(b+72)=integer(b+848)
@@ -56,6 +153,14 @@ prompt:string(b+16)=":"
   integer(b+12)=0
   *BAL_15,2300(12)
   %exit %if string(in)="LOGOUT" %or string(in)="STOP"
+  %if string(in)="GENERATE" %or string(in)="GENERATE(NEWIMP)" %start
+   generate
+   ->prompt
+  %finish
+  %if string(in)="SKIMP" %start
+   skimp
+   ->prompt
+  %finish
   %if string(in)="WORK" %start
    x=0
    %cycle i=1,1,60000

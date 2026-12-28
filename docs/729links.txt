@@ -1,0 +1,198 @@
+! Local system link pass. Addresses are for the experimental RDU only.
+! SYSOBJ is the 9/18 LPUT capture, not an Edinburgh boot file.
+%begin
+%constinteger b=229376,obj=655360,text=663552,data=667648
+%constinteger disk=135168
+%constintegerarray code(1:13)=24576,131072,65536,147456,163840,%c
+ 180224,2097152,2097152,196608,204800,208896,1048576,208896
+%constintegerarray position(1:13)=8472,114968,49432,749568,%c
+ 765952,782336,723,720,726,132,133,772,815104
+%integer u,j,k,x,c,g,s,d,pc,gp,stack,perm,len,links,p,a,base,at,sz
+%routine io(%integer selector,offset,buffer,size)
+ integer(2048)=offset
+ integer(2052)=buffer
+ integer(2580)=size
+ %if selector=0 %start
+  *BAL_15,3400(12)
+ %finish %else %start
+  *BAL_15,3420(12)
+ %finish
+%end
+%routine put(%integer offset,buffer,size)
+ io(1,offset,buffer,size)
+%end
+%routine copy(%integer src,dst,n)
+ %integer i
+ %return %if n=0
+ %cycle i=0,4,n-4
+  integer(dst+i)=integer(src+i)
+ %repeat
+%end
+! Carry over only the fixed tables, bootstrap tools, PERM prefixes,
+! file store and sources. Clear old code and globals even on pack reuse.
+%routine seed(%integer start,n)
+ %if n>0 %then io(0,start,obj,n)
+ %if n>0 %then put(start,obj,n)
+ %if n<4096 %then put(start+n,text,4096-n)
+%end
+u=integer(b+864)
+integer(b+868)=1
+->done %unless integer(2140)=1
+%if u=0 %start
+ ! Invalid first record until the final pass. The source is read only.
+ integer(2584)=0
+ ->done %if integer(2328)#0 %or integer(2344)#0
+ %cycle j=0,4,4092
+  integer(text+j)=0
+ %repeat
+ put(0,text,280)
+ %cycle j=0,1,31
+  k=4096
+  k=0 %if j=0 %or 2<=j<=3 %or 12<=j<=13 %or 28<=j<=29
+  k=2300 %if j=5 %or j=15 %or j=31
+  seed(280+j*4096,k)
+ %repeat
+ io(0,131352,obj,3816)
+ put(131352,obj,3816)
+ %cycle j=0,1,1375
+  k=4096
+  %if 100<=j<=129 %start
+   x=j-10*(j//10)
+   k=0 %if x=4 %or x=7
+  %finish
+  k=0 %if j=132 %or j=133
+  %if 150<=j<=161 %or 166<=j<=169 %start
+   x=(j-150)&3
+   k=0 %if x<2
+   k=2300 %if x=3
+  %finish
+  k=0 %if 720<=j<=721 %or 723<=j<=724 %or j=726 %or j=734
+  k=0 %if j=772 %or j=773
+  k=2300 %if j=727
+  k=2600 %if j=775
+  seed(disk+j*4096,k)
+ %repeat
+ ->ok
+%finish
+->done %unless u=integer(2584)
+->done %unless 1<=u<=20
+->done %unless integer(b+124)=1030
+%cycle j=0,4096,4096
+ io(0,4354048+j,obj+j,4096)
+%repeat
+len=integer(obj+12)
+->done %unless 48<len<=8192 %and integer(b+120)=len
+c=integer(obj+16)
+%if u>13 %start
+ ! ASSS supplies aligned code with no GLA. Skip each ORG gap.
+ ->done %unless 0<c<=4096 %and len=48+c %and c&7=0
+ a=obj+48
+ %if u=14 %start
+  ->done %if c>1536
+  put(280,a,c)
+ %finish
+ %if u=15 %start
+  ->done %if c>2560
+  put(1816,a,c)
+ %finish
+ %if 16<=u<=19 %start
+  x=2300
+  x=2600 %if u=19
+  ->done %if c<=x
+  %if u=16 %then put(2300+20760,a+x,c-x)
+  %if u=17 %start
+   %cycle j=2,1,6
+    put(position(j)+12288+x,a+x,c-x)
+   %repeat
+   put(position(13)+12288+x,a+x,c-x)
+  %finish
+  %if u=18 %then put(disk+727*4096+x,a+x,c-x)
+  %if u=19 %then put(disk+775*4096+x,a+x,c-x)
+ %finish
+ %if u=20 %start
+  ->done %unless 104<=c<=280 %and integer(a)=9216
+  put(24,a+24,c-24)
+  put(0,a,24)
+ %finish
+ ->ok
+%finish
+g=integer(obj+20)
+s=integer(obj+28)
+d=integer(obj+32)
+links=integer(obj+36)
+->done %unless 0<c<=4096 %and 0<g<=4096
+->done %unless 0<=s<=4096-c %and 0<=d<=4096-g
+->done %unless integer(obj+24)=0 %and (c!g!s!d)&3=0
+->done %unless integer(obj+8)=c+g+s+d %and integer(obj+40)=1
+->done %unless 0<links<=339 %and len=48+c+g+s+d+24*links
+pc=code(u)
+gp=pc+4096
+stack=pc+8192
+perm=pc+12288
+at=position(u)
+sz=4096
+%if 7<=u<=12 %then at=disk+4096*at
+%if 7<=u<=11 %start
+ perm=200704
+ gp=2162688
+ stack=2166784
+ %if u=9 %or u=11 %start
+  gp=147456
+  gp=gp+2048 %if u=11
+  sz=2048
+  stack=151552
+ %finish
+ %if u=10 %start
+  gp=159744
+  stack=163840
+ %finish
+%finish
+->done %if g+d>sz
+%cycle j=0,4,8188
+ integer(text+j)=0
+%repeat
+copy(obj+48,text,c)
+copy(obj+48+c,data,g)
+copy(obj+48+c+g,text+c,s)
+copy(obj+48+c+g+s,data+g,d)
+p=obj+48+c+g+s+d
+%cycle j=1,1,links
+ k=integer(p)
+ x=integer(p+8)
+ ->done %unless 0<=x<=g-4 %and x&3=0
+ a=data+x
+ %if k=12 %start
+  ->done %unless x+12<=g %and byteinteger(p+12)=6
+  ->done %unless string(p+12)="I#PERM"
+  integer(a)=perm
+  integer(a+4)=gp
+  integer(a+8)=perm
+ %finish %else %start
+  %if k=16 %start
+   ->done %if x+8>g
+   integer(a)=1
+   integer(a+4)=stack+4096
+  %finish %else %start
+   ->done %unless 18<=k<=21
+   base=pc+c %if k=18
+   base=gp+g %if k=19
+   base=pc %if k=20
+   base=gp %if k=21
+   integer(a)=integer(a)+base
+  %finish
+ %finish
+ p=p+24
+%repeat
+put(at,text,4096)
+%if 9<=u<=11 %start
+ %cycle j=104,10,124
+  put(disk+j*4096+gp-147456,data,sz)
+ %repeat
+%finish %else %start
+ put(at+4096,data,4096)
+ put(disk+734*4096,data,4096) %if u=7
+%finish
+ok:integer(2584)=u+1
+integer(b+868)=0
+done:*BAL_15,2700(12)
+%endofprogram

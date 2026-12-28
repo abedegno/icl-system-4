@@ -3,7 +3,8 @@
 %begin
 %constinteger perm=1750000,root=262144,library=393216
 %constinteger code=2000000,gla=24576,sym=500000
-%integer n,stack
+%constinteger io=524288,exports=528188,source=540672
+%integer n,stack,i,count,endpos
 %routine fail(%integer why)
  integer(3496)=why
  *LA_0,2
@@ -39,7 +40,8 @@
  fail(3) %unless integer(obj+24)=0 %and c+g+s+d=total
  fail(3) %unless (c!g!s!d)&3=0 %and 0<links<=4096
  fail(3) %if integer(obj+12)>131072
- fail(3) %if integer(3488)#2 %and integer(obj+12)>4096
+ fail(3) %if integer(3488)<2 %and integer(obj+12)>4096
+ fail(3) %if integer(3488)=3 %and integer(obj+12)>32768
  fail(3) %if 48+total+24*links#integer(obj+12)
  %if stage=1 %start
   move(obj+48,pc,c)
@@ -111,7 +113,28 @@ n=0
 define("S#LPUT",perm,gla,perm+1400)
 define("S#RECODE",perm,gla,perm+1500)
 define("I#PERM",perm,gla,perm)
-define("S#IOCP",perm,gla,perm+1512)
+%if integer(3488)=3 %start
+ ! Batch stream definitions for SKIMPS and SKIMPAIS only.
+ define("DEFINE",io,gla,integer(exports))
+ define("S#IOCP",io,gla,integer(exports+4))
+ define("S#READ",io,gla,integer(exports+8))
+ fail(3) %unless integer(root+32768+40)=1
+ link(root+32768,2200000,327680,1)
+ link(root+32768,2200000,327680,2)
+ count=integer(source)-24
+ fail(3) %unless integer(source+4)=24 %and 0<count<=2300
+ endpos=integer(exports+24)
+ fail(3) %unless 0<endpos<=4096
+ move(io+4096,3000000,(endpos+3)&(-4))
+ %cycle i=0,1,count-1
+  byteinteger(3000000+endpos+i)=byteinteger(source+24+i)
+ %repeat
+ integer(integer(exports+12))=3000000+endpos+count
+ integer(integer(exports+16))=5000000
+ integer(perm+24)=X'47F00ED8'
+ integer(3796)=io
+ *BAL_15,2944(12)
+%finish %else define("S#IOCP",perm,gla,perm+1512)
 define("S#COMREG",perm,gla,perm+1320)
 fail(3) %unless integer(root+40)=1
 link(root,code,gla,1)

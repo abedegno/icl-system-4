@@ -138,15 +138,17 @@ parse:
  integer(b+604)=3
  ->launch
 %finish
-%if cmd="IMP" %and obj="SYSOBJ" %start
+%if cmd="IMP" %and (obj="SYSOBJ" %or obj="ARCHOBJ") %start
  integer(b+40)=7
  *BAL_15,2400(12)
  ->bad %if integer(b+44)#0
  integer(b)=1<<16
+ integer(b)=2<<16 %if obj="ARCHOBJ"
  string(b+12)=file
  *BAL_15,3000(12)
  ->bad %if integer(b+44)#0
  integer(b+604)=5
+ integer(b+604)=6 %if obj="ARCHOBJ"
  ->launch
 %finish
 %if cmd="FILEANAL" %and op=1 %start

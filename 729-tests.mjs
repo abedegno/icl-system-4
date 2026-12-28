@@ -89,7 +89,7 @@ test('729 restart clears stale connections and recounts user pages', () => {
   m.disc[site(3) + 19] = 99;
   m.run(...login, 'READ');
   assert.equal(m.disc[d + 11] + m.disc[d + 12], 0);
-  assert.equal(m.disc[site(3) + 19], 37);
+  assert.equal(m.disc[site(3) + 19], 85);
 });
 for (const damage of ['owner', 'overlap', 'extent', 'reserved']) {
   test('729 refuses damaged ' + damage + ' before login', () => {
@@ -384,6 +384,12 @@ test('729 rebuilds IMP from disc under replacement pressure and loads it after I
     pos += 24;
   }
   assert.equal(pos, b.readUInt32BE(12));
+  m.transfers.length = 0;
+  assert.ok(m.run('GENERATE(NEWIMP)').includes('SYSTEM DISC READY'));
+  assert.ok(m.transfers.includes(900));
+  assert.ok(!m.transfers.some(n => n >= 741 && n <= 768));
+  assert.equal(image.compare(m.spare, 0, site(2), 0, site(2)), 0);
+  assert.ok(new System729(m.spare).run(...login,'READ').includes('EMPTY'));
   // Remove the seed's code and globals. Only the shared low-page gates remain.
   m.disc.fill(0, site(741), site(769));
   const boot = new System729(m.disc);
@@ -414,7 +420,7 @@ test('729 rebuilds each guest IMP unit from its on-disc source with matching sec
   const m = fresh();
   m.run(...login);
   for (const unit of ['console','index','user','bci','director','demons','main','pager',
-    'result','storage','schedule','loader']) {
+    'result','storage','schedule','loader','link']) {
     const source = unit.slice(0,7).toUpperCase() + 'S';
     const expected = compile918(readFileSync('docs/729'+unit+'s.txt','utf8'));
     assert.deepEqual(m.run('IMP('+source+',SYSOBJ)'), ['COMPILATION SUCCESSFUL',':'],unit);
@@ -597,4 +603,110 @@ poff`);
   assert.equal(word(m,2140),0);
   assert.equal(word(m,0x38000+728),0x38000+832);
   assert.ok(m.console(2,'').includes('NAME:'));
+});
+
+test('729 P3 takes the input and page channel interrupts before P2 checks status', () => {
+  const m = fresh();
+  m.run();
+  const start = word(m, 2592);
+  const device = m.cpu.startDevice;
+  let lines = 0, pages = 0, replies = 0;
+  m.cpu.startDevice = (selector) => {
+    const status = device(selector);
+    if (status === 0 && selector === 291) lines++;
+    if (status === 0 && [289,290,294,295,300,301].includes(selector)) pages++;
+    if (selector === 296) {
+      assert.equal(status, 0);
+      assert.equal(word(m,2592), start + ++replies);
+    }
+    return status;
+  };
+  m.run(...login, 'READ');
+  assert.equal(lines, 4);
+  assert.ok(pages > 0);
+  assert.equal(replies, lines + pages);
+  assert.equal(m.cpu.store.flags, 0);
+});
+
+test('729 a failed build invalidates the target and leaves the source usable', () => {
+  const m = fresh();
+  m.spare.set(image);
+  m.disc[descriptor(m.disc,2,'MAINS')+10] = 0;
+  assert.ok(m.run(...login,'GENERATE').includes('GENERATION FAILED'));
+  assert.equal(new DataView(m.spare.buffer).getUint32(0), 0);
+  assert.deepEqual(m.run('READ'), ['EMPTY',':']);
+  assert.deepEqual(new System729(m.disc).run(...login,'READ').slice(-2), ['EMPTY',':']);
+});
+
+test('729 guest builds two generations from disc and boots edited IMP and Usercode', () => {
+  const m = fresh();
+  m.run(...login);
+  const first = m.run('GENERATE');
+  assert.deepEqual(first.slice(-2), ['SYSTEM DISC READY',':']);
+  assert.equal(word(m,2584),21);
+  const check = (a,b) => assert.equal(image.compare(m.spare,a,b,a,b),0,'offset '+a);
+  check(0,site(2));
+  check(site(100),site(187));
+  check(site(720),site(729));
+  check(site(734),site(735));
+  check(site(772),site(776));
+  const second = new System729(m.spare);
+  assert.ok(second.run(...login).includes('PROCESS STARTED 24/08/72 12.00'));
+  const bytes = Buffer.from(second.disc.buffer);
+  const at = bytes.indexOf('PROCESS STARTED',site(982));
+  assert.ok(at >= site(982) && at < site(985));
+  bytes.write('REBUILT STARTED',at);
+  // The unused tail of the IPL record makes a visible assembly marker.
+  const deck = site(186);
+  const end = bytes.indexOf('LIMIT DS 0D',deck);
+  assert.ok(end > deck && end < deck+4096);
+  const insert = Buffer.from(" DC X'12345678'\n");
+  bytes.copyWithin(end+insert.length,end,deck+4096-insert.length);
+  insert.copy(bytes,end);
+  bytes.writeUInt32BE(bytes.readUInt32BE(deck+1728)+insert.length,deck+1728);
+  assert.ok(second.run('GENERATE').includes('SYSTEM DISC READY'));
+  assert.equal(Buffer.from(second.spare).readUInt32BE(128),0x12345678);
+  assert.equal(bytes.readUInt32BE(128),0);
+  const cold = new System729(second.spare);
+  const result = cold.run(...login,...hello,'IMP(TEST,TESTOBJ)','RUN(TESTOBJ)');
+  assert.ok(result.includes('REBUILT STARTED 24/08/72 12.00'));
+  assert.ok(result.includes('HELLO'));
+  assert.ok(cold.console(2,'','GUEST2','EMAS','READ').includes('EMPTY'));
+  assert.ok(cold.run('GENERATE').includes('GENERATION FAILED'));
+});
+
+test('729 SKIMP compiles both archived programs, links them and runs the edited deck', () => {
+  const m = fresh();
+  assert.ok(m.run(...login,'SKIMP').includes('SKIMP JOB FAILED'));
+  const deck = readFileSync('docs/skimp/answer.in','ascii').trimEnd().split('\n');
+  const out = m.run(...edit('SKIMPI',...deck),'SKIMP');
+  assert.ok(out.includes(' 42'));
+  assert.ok(out.includes('STOPPED AT   13'));
+  for (const page of [1056,1064]) {
+    assert.ok(m.transfers.includes(-page));
+    assert.ok(m.transfers.includes(page));
+  }
+  assert.ok(m.run('READ').includes('EMPTY'));
+});
+
+test('729 rejects an empty NEWIMP and an unknown link type before publishing IPL', () => {
+  const m = fresh();
+  assert.ok(m.run(...login,'GENERATE(NEWIMP)').includes('GENERATION FAILED'));
+  assert.equal(new DataView(m.spare.buffer).getUint32(0), 0);
+  const start = m.cpu.startDevice;
+  let injected = false;
+  m.cpu.startDevice = (s) => {
+    if (!injected && s === 304 && word(m,2048) === site(1030) && word(m,2584) === 1) {
+      const object = new DataView(m.disc.buffer,site(1030),8192);
+      const first = 48 + object.getUint32(8);
+      assert.equal(object.getUint32(first),20);
+      object.setUint32(first,99);
+      injected = true;
+    }
+    return start(s);
+  };
+  assert.deepEqual(m.run('GENERATE'),['MAINS','GENERATION FAILED',':']);
+  assert.ok(injected);
+  assert.equal(new DataView(m.spare.buffer).getUint32(0),0);
+  assert.deepEqual(m.run('READ'),['EMPTY',':']);
 });

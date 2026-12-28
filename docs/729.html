@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS 729 reconstruction</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="729-panel.js?v=46b57868a798"></script>
+  <script type="module" src="729-panel.js?v=32ac93505e0f"></script>
   <header>
     <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
@@ -46,6 +46,7 @@
           <button id="imp" disabled>Run IMP example</button>
           <button id="demo" disabled>Run example</button>
           <button id="pair" disabled>Run two users</button>
+          <button id="mount" disabled>Load generated disc</button>
           <button id="crash" disabled>Dump and reload</button>
         </div>
         <div id="metrics"></div>
@@ -66,6 +67,12 @@
             it after a dump and reload. Refreshing the page resets the disc.
           </p>
           <p>
+            To rebuild, log in as <b>GUEST1</b> with console 2 unused. If it has a session, end it with <code>STOP</code>. Type
+            <code>GENERATE</code>. This replaces SYSOBJ. After SYSTEM DISC READY,
+            select <b>Load generated disc</b> and press Enter. LOAD or a reload
+            before mounting discards the spare. Refresh restores the original image.
+          </p>
+          <p>
             <b>Run two users</b> reloads the machine and queues two CPU jobs together.
             <b>Run example</b> reloads, writes a sample note and spools a background job. These are
             local demonstrations.
@@ -76,7 +83,8 @@
             <code>IMP(IMP918S,NEWIMP)</code>. Allow several minutes for the archived
             compiler to compile its own source. Watch the instruction count above.</p>
             <p>After success, enter <code>NEWIMP(TEST,REBUILT)</code>, then
-            <code>RUN(REBUILT)</code>. The new compiler is loaded from your guest files.</p>
+            <code>RUN(REBUILT)</code>. The new compiler is loaded from your guest files.
+            Use <code>GENERATE(NEWIMP)</code> to build the disc with that compiler.</p>
             <p>Use <code>EDIT(TEST)</code> to replace the example. Enter upper-case IMP,
             one line at a time, then <code>.END</code> to save or <code>.CANCEL</code> to discard.
             Use <code>LIST(SS#LIST)</code> for the first page of diagnostics.</p>
@@ -88,6 +96,10 @@
             <p>Enter <code>IMP(CONSOLES,SYSOBJ)</code> to compile the reconstructed
             console routines from disc. <code>IMP(BCIS,SYSOBJ)</code> replaces that
             object with the command interpreter. Neither installs the result.</p>
+            <p>Try <code>IMP(POP2V11S,ARCHOBJ)</code> to compile an archived application.
+            Each compilation replaces ARCHOBJ. To run the SKIMP example, use
+            <code>EDIT(SKIMPI)</code> to enter <a href="skimp/answer.in">these lines</a>,
+            then enter <code>.END</code> and <code>SKIMP</code>. Expect 42.</p>
           </details>
           <details>
             <summary>Other commands</summary>

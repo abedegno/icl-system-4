@@ -16,8 +16,8 @@ WORK, the demonstration credentials, fixed time of noon and sample files are loc
 
 ## What the processor executes
 
-1. [System generation](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over twelve sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
-2. [P3](docs/729control.uc) loads processor state and the segment table pointer. [P2 MAIN](docs/729mains.txt) runs with physical addresses. [The P2 gates](docs/729main.uc) switch to paged P1, save and restore process registers, invalidate translation cells and drive I/O. P3 takes page turns and supervisor calls. A page turn returns to the interrupted instruction.
+1. [The bootstrap builder](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over thirteen sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000 and a 16 KiB linker record at 33000 hex. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
+2. [P3](docs/729control.uc) loads processor state and the segment table pointer. [P2 MAIN](docs/729mains.txt) runs with physical addresses. [The P2 gates](docs/729main.uc) switch to paged P1, save and restore process registers, invalidate translation cells and drive I/O. P3 takes page turns, supervisor calls and channel 1 completions. A page turn returns to the interrupted instruction.
 3. [The segment 3 entry](docs/729perm.uc) touches the private master page, calls [Director](docs/729directors.txt) and enters the subsystem mapped by Director. [DEMONS](docs/729demonss.txt) runs first. Its successful login requests a process from P2. P2 checks for a detached session and switches to [the user subsystem](docs/729users.txt).
 4. [The TypeScript machine adapter](src/emas729.ts) supplies IPL records, page transfers, console lines and printer output. It steps one CPU until the input device has no line ready. It has no entry-point breakpoints or guest command dispatch. The two line buffers are selected by a local port number. The browser supplies line events. A separate device input accepts bytes already typed. P2 handles block boundaries and output carriage returns. Character timing and multiplexer interrupts remain unmodelled.
 
@@ -86,7 +86,7 @@ The reconstruction uses frames 57–95 for the subsystem. P2 maintains a map fro
 
 The [child pager](docs/729pagers.txt) uses 44 frames for 2,048 virtual pages. It samples storage keys, gives referenced frames a second chance and records victims in a block table backed by drum slots 128–1015. A page turn restores the last copy and retries the interrupted instruction. The complete compiler rebuild exercises replacement. The frame split, replacement rule and table layouts are local choices.
 
-P2 polls one transfer at a time. The channel moves words while instructions execute. The original used interrupts, sector queues, disc arm ordering and a limbo queue. Their timing, shared page wait chains and contention among competing compiler jobs remain open.
+The channel moves words while instructions execute. Line input, drum, disc file and raw pack operations raise channel 1 on completion. The P2 mask enables that channel. [P3](docs/729control.uc) recognises weight 12, increments the count at 2592, sets byte 2596 and resumes P2. The gates wait on that byte and request status once. This local protocol serialises requests. Output, typeahead and the printer still use synchronous transfers. We lack the installed controller command formats, character interrupts, sector queues, arm ordering and limbo queue. See [the controller and DEMONS evidence](729-COMMS-HISTORY.md).
 
 ## Files, restart and login
 
@@ -135,11 +135,67 @@ The second command invokes the [guest loader](docs/729loaders.txt) on that file.
 
 ### Rebuilding the 729 IMP units
 
-Enter `IMP(CONSOLES,SYSOBJ)`, then `FILEANAL(SYSOBJ)`. Running `IMP(BCIS,SYSOBJ)` replaces that object. The input files are MAINS, SCHEDULS, STORAGES, PAGERS, RESULTS, CONSOLES, USERS, DEMONSS, DIRECTOS, BCIS, INDEXS and LOADERS. These names are local abbreviations. The twelve sources are the reconstruction's own IMP units.
+Enter `IMP(CONSOLES,SYSOBJ)`, then `FILEANAL(SYSOBJ)`. Running `IMP(BCIS,SYSOBJ)` replaces that object. The input files are MAINS, SCHEDULS, STORAGES, PAGERS, RESULTS, CONSOLES, USERS, DEMONSS, DIRECTOS, BCIS, INDEXS, LOADERS and LINKS. These names are local abbreviations. The thirteen sources are the reconstruction's own IMP units.
 
-The volume builder puts the source at sites 964–999 using the compiler's upper-case convention outside quoted strings. Director resolves the selected SYSTEM file and its grant. The guest pager reads its extent, and the existing IMP 9/18 writes to a private two-page SYSOBJ. The test compares every section and the raw link records with a separate compilation of each source. The tests use the same compiler revision in both paths. Agreement establishes reproducibility only.
+The volume builder puts the source at sites 964–1002 using the compiler's upper-case convention outside quoted strings. Director resolves the selected SYSTEM file and its grant. The guest pager reads its extent, and the existing IMP 9/18 writes to a private two-page SYSOBJ. The test compares every section and the raw link records with a separate compilation of each source. The tests use the same compiler revision in both paths. Agreement establishes reproducibility only.
 
-The running system remains unchanged. The host still assembles the Usercode gates, relocates the resident modules and packages the initial load records. No original 729 generation deck or boot disc has been recovered.
+### Building and booting a replacement disc
+
+Start with console 2 unused. If it has a session, use `STOP` there first. `LOGOUT` leaves a detached process. Log in to console 1 as `GUEST1` with password `EMAS`. Use one of the following routes. Both overwrite the private SYSOBJ and compiler listing. The longer route also replaces NEWIMP.
+
+| Compiler | Commands in order |
+| --- | --- |
+| Supplied IMP 9/18 | `GENERATE` |
+| Guest-built IMP 9/18 | `IMP(IMP918S,NEWIMP)` then `GENERATE(NEWIMP)` |
+
+Wait for `SYSTEM DISC READY`. Select **Load generated disc**, press Enter and log in. Try `READ` or compile a program. A normal LOAD before mounting loses the spare. Refreshing the browser restores the packaged volume. The spare is a snapshot of the packed part of the disc at the start of generation. Changes made later on the old disc stay there.
+
+1. The [guest command](docs/729users.txt) asks Director for the compiler and checks the source grants. The [P2 linker](docs/729links.txt) invalidates the spare IPL header, carries over file pages and fixed tables, and clears the regions reserved for rebuilt code and globals. It retains the initial PERM bytes before each gate.
+2. P1 compiles the thirteen units in turn. After each job P2 reads the object, checks section bounds and link offsets, binds I#PERM, sets the stack limit and relocates types 18–21. It writes text and the separate global areas, including the Director and index globals for each process. The new linker goes on the spare like any other resident unit.
+3. The [archived ASSS assembler](729-assembly.md) processes CONTROL, DUMP, MAIN, DISPATCH, PERM, LOADER and IPL in paged P1. P2 installs the gate bodies after their ORG gaps. The last write supplies the first 24 bytes of the [IPL record](docs/729ipl.uc).
+4. Mounting creates a fresh CPU and empty drums. The new machine obtains the load records from the spare. There is no call to the bootstrap builder, host compiler or host linker during generation or IPL.
+
+[Tests](729-tests.mjs) compare the executable regions to the bootstrap, then change both the login text in USERS and a spare word in the IPL deck. The next generation must display the changed greeting, contain the marked word and compile and run a fresh program. The NEWIMP test checks for compiler object reads without page loads of the supplied compiler text or globals. Missing permission for MAINS, an empty NEWIMP and an unknown relocation type must each leave the spare unbootable.
+
+This is a rebuild of the reconstructed components. The initial pack still supplies the compiler low page, prepared ASSS, adapted MINPERM, SKIMP service code, initial register and mapping tables, catalogue, file data and source decks. No recovered Edinburgh link map, generation script or boot disc establishes these addresses or commands. See [the linker and printout investigation](729-LINK-HISTORY.md). The 1969 system remains separate.
+
+### Archived programs on 729
+
+Type `EDIT(SKIMPI)`, then enter the following lines, including the editor terminator and command.
+
+```text
+%ROUTINE %SPEC WRITE(%INTEGER N,W)
+%ROUTINE %SPEC NEWLINE
+%BEGIN
+%INTEGER X
+X=6*7
+WRITE(X,1)
+NEWLINE
+%ENDOFPROGRAM
+.END
+SKIMP
+```
+
+Look for `42` and `STOPPED AT   13`. This local batch command recompiles SKIMPS and SKIMPAIS on every run into two eight-page regions of ARCHOBJ. The guest loader links both, reads the archived grammar and the edited deck and uses the [reconstructed batch streams](src/skimp.ts). SKIMPO stays in virtual memory. There is no separate run-time data deck. The service code is carried over on the pack. These stream conventions draw on later documentation and do not date the programs to August 1972.
+
+To compile an individual listing use `IMP(POP2V11S,ARCHOBJ)`. Each successful compilation replaces the previous object. ARCHOBJ has 48 pages to accommodate AI2LOG72. It is separate from the one-page RUN path.
+
+| Input | Current extent of the 729 experiment |
+| --- | --- |
+| SKIMPS, SKIMPAIS | Compiled, linked and executed together |
+| SKIMPAS through SKIMPES | Five individual Mk II compiler objects |
+| AI918 | [Dialect conversion](src/skimp-mk2.ts) of the later SKIMPAI listing for 9/18 |
+| AI2LOG72 | Object only. Graphics, external data and dictionary services remain open |
+| POP2V11S | External routines only. The bootstrap and work-file services remain open |
+| SINTS | 8e object only. Requires interpreter support, external data and dynamic services |
+
+The [POP-2 routine](docs/ecmi05/pop2v11s.txt#L2-L16) identifies itself as 8 January 1978. Its 28,592-byte object defines POP2 as an external entry and has 36 linkage records. A command would need a calling frame, OUTFILE and the stream 15 dictionary [requested at startup](docs/ecmi05/pop2v11s.txt#L2034). The original POPSET11 is still missing.
+
+[AI2LOG72](docs/ecmi05/ai2log72.txt#L1-L30) is LOGO **7.2**, dated January 1979. Its 175,824-byte object has 103 linkage records. Its code alone exceeds the 128 KiB RUN limit and its private data exceeds a single globals page. The [earlier LOGO and POP-2 experiments](EDINBURGH.md) describe the editions and reconstructed services. Neither listing establishes the application software installed on 729.
+
+[SINTS](docs/sints-8e.txt#L701) produced 76,760 bytes and 124 linkage records. The ordinary 729 loader handles calls but lacks the external data definitions and references required here. The [8e library search](IMPI-SEARCH.md) explains why the provenance of IIGEN, LOAD and SIGNAL matters.
+
+Run `node 729-archive-proof.mjs` to compare the five sections and linkage bytes of each paged result with a separate run of IMP 9/18. This tests transport and reproducibility, not correspondence with a recovered Edinburgh binary. Earlier demonstrations use another environment and are not invoked by the 729 commands.
 
 ### Files and diagnostics
 

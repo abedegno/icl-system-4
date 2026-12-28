@@ -12,7 +12,7 @@ See the [search for the original Supervisor and Director](PRESERVATION.md) and t
 
 ## Cross-compile IMP for the PDP-11
 
-The [April 1978 IMP-11 experiment](https://abedegno.github.io/icl-system-4/imp11.html) runs Edinburgh’s compiler on the emulated 4/75. It produced a [165-byte absolute tape](examples/imp11/sum.bin) that ran on a simulated PDP-11/45 and summed 1 through 10. The [source deck](examples/imp11/sum.imp) includes a small test trap handler. The matching Edinburgh runtime remains missing. [Rebuild the tape](IMP11.md) with Node.js.
+The [April 1978 IMP-11 experiment](https://abedegno.github.io/icl-system-4/imp11.html) runs Edinburgh’s compiler on the emulated 4/75. It produced a [165-byte absolute tape](examples/imp11/sum.bin) that ran on a simulated PDP-11/45 and summed 1 through 10. The [source deck](examples/imp11/sum.imp) includes a small test trap handler. The search for its original runtime turned up [two DEIMOS PERMs](DEIMOS-PERM.md) with a different calling convention. [Rebuild the tape](IMP11.md) with Node.js.
 
 ## Run SKIMP
 

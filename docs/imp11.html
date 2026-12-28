@@ -51,5 +51,14 @@ ex 176-200</pre>
     </div>
     <p>The cross-compiler runs locally with Node.js.
       <a href="https://github.com/abedegno/icl-system-4/blob/main/IMP11.md#repeat-the-experiment">Rebuild the tape and compare the bytes ↗</a></p>
+    <section id="deimos">
+      <h2>Two PDP-11 runtimes recovered from DEIMOS disks</h2>
+      <p>Edinburgh’s RX02 disks preserved two versions of PERM. In SIMH, both reached
+        GETID on startup and PON on the kill path. The tests stop at those system calls.
+        Neither runtime provides the trap interface we need for IMP-11 7.10.</p>
+      <p><a href="imp11/PERM1Y.bin" download>PERM1Y (1,801 bytes)</a> ·
+        <a href="imp11/PERM2Y.bin" download>PERM2Y (1,797 bytes)</a> ·
+        <a href="https://github.com/abedegno/icl-system-4/blob/main/DEIMOS-PERM.md">Recovery notes and SIMH tests ↗</a></p>
+    </section>
   </main>
 </html>

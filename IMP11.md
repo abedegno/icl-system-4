@@ -142,3 +142,11 @@ unverified. CREADF6 still contains the 2900 rejection path for nonzero
 real constants. The separate [conversion probe](verify-creadf.mjs)
 exercises the surviving System 4 code in isolation. I found no original
 Edinburgh tape for a byte comparison.
+
+## The search for the PDP-11 PERM
+
+We recovered [two DEIMOS PERMs](DEIMOS-PERM.md) from Edinburgh RX02 disks
+and ran their normal and kill entries in SIMH. They use a different calling
+convention. The sum example still carries its test handler. A candidate for
+the 7.10 runtime must explain TRAP 9 and its three inline words, TRAP 4
+on block entry and TRAP 5 at STOP.

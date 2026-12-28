@@ -23,6 +23,7 @@ version('ipl.html');
 version('paged.html');
 version('console.html');
 version('terminal.html');
+version('shared475.html');
 version('recovery.html');
 version('multi.html');
 version('control.html');

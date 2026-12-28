@@ -1,9 +1,9 @@
 // A separate resident profile. The normal volume and 1969 reconstruction
 // keep their own Director. These offsets and manager calls are local.
-import { directorSource, interrupts220 } from './terminal-boot.js';
-import { base, frame } from './imp-object.js';
-import { q } from './runq.js';
-import { assemble } from './usercode.js';
+import { directorSource, interrupts220 } from './terminal-boot.js?v=d9946e5b4fd9';
+import { base, frame } from './imp-object.js?v=13a143d520dd';
+import { q } from './runq.js?v=877b82898e0f';
+import { assemble } from './usercode.js?v=838c9f9ba41c';
 // The installation job has already fixed all addresses. Every invocation
 // enters compiled IMP at byte 16. R0 names the GLA file, R13 its body.
 const source = directorSource

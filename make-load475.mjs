@@ -88,8 +88,30 @@ assert.ok(src.includes('REQUEST(169)') && src.includes('REQUEST(170)'));
 assert.ok(src.includes(callers) && !src.includes('*PUT_0'));
 const basic=[fileCommands,prepareSource,packSource,unpackSource,buildSource].map(s=>compile918(s));
 const main=compile918(command);
-function make(addr) {
- const o=compileArchive(Buffer.from(src.replace('BINDPC',String(addr))),0x810040);
+// For a mounted public file, use UNPACK's four address/length pairs
+// directly. Code and shared tables stay in their original file pages.
+// No private LPUT staging area or copy of the code is built.
+function connected(source) {
+  const shared = source
+    .replace(/! The index links[\s\S]*?(?=%SYSTEMROUTINE UNLOAD)/, read('load475-shared.imp'))
+    .replace('   TOP=Q', '   RELEASE(Q)\n   TOP=Q')
+    .replace(/ P=RECORDS\(H\)[\s\S]*? PC=Y\+24/, ` Y=INTEGER(H+4)
+ P=Y+40
+ PC=INTEGER(Y)
+ C=INTEGER(Y+4)
+ D=INTEGER(Y+12)
+ N=INTEGER(Y+28)`)
+    .replace('AREA(18)=PC+C+D', 'AREA(18)=INTEGER(Y+16)')
+    .replace('INTEGER(PC+C+I)', 'INTEGER(INTEGER(Y+8)+I)')
+    .replace('INTEGER(P-N+I)', 'INTEGER(INTEGER(Y+24)+I)')
+    .replace('INTEGER(A)=INTEGER(H+4)+24','INTEGER(A)=INTEGER(INTEGER(H+4))')
+    .replace(' NEXTCELL=ROOT+512\n NEXTCODE=2621440','');
+  assert.ok(shared.includes('RELEASE(Q)') && shared.includes('PC=INTEGER(Y)'));
+  assert.doesNotMatch(shared,/NEXTCODE|NEXTCELL|RECORDS\(H\)|PC\+C/);
+  return shared;
+}
+function make(addr,source) {
+ const o=compileArchive(Buffer.from(source.replace('BINDPC',String(addr))),0x810040);
  // The local BCI bootstrap reserves '#' for resident names. Apply the
  // same private spelling to both ends of the archived system imports.
  for(const l of o.links) {
@@ -101,10 +123,11 @@ function make(addr) {
  const bind=code+[main,...basic].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0)+o.links.find(l=>l.name==='BIND').offset;
  return {bind,bytes:image.slice(0,code-origin)};
 }
-export function loaderBCI(){
+export function loaderBCI(shared=false){
+ const source=shared ? connected(src) : src;
  // Bind the gate to the actual guest entry, then check placement is stable.
- const first=make(origin);
- const {bind,bytes}=make(first.bind);
+ const first=make(origin,source);
+ const {bind,bytes}=make(first.bind,source);
  assert.equal(bind,first.bind);
  const file=Buffer.alloc(16+bytes.length);
  file.write('\x04#BCI');
@@ -116,6 +139,7 @@ export function loaderBCI(){
 }
 
 if (process.argv[2] === '--volume') {
+  writeFileSync("docs/shared475.json",JSON.stringify({bci:loaderBCI(true)})+"\n");
   const snapshot = [
     ['GREET', 'S%EXTERNALROUTINE SAY\nPRINTSTRING("HELLO")\n%END\n%ENDOFFILE\n'],
     ['TEST', "S%BEGIN\n%DYNAMICROUTINESPEC SAY\n%PRINTTEXT 'BEFORE '\nSAY\nSAY\n%ENDOFPROGRAM\n"],

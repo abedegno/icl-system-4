@@ -3,11 +3,10 @@ import type { StateMachine } from './states.js';
 const page = 4096;
 type Slot = { address: number; block: number; used: number; dirty: boolean };
 
-// Local RDU2 pack. Page zero indexes private GLAs in pages 1..15.
-// The executable extents start at pages 16 and 32. Each has a GLA
-// template on its thirteenth page.
-export class BaseRdu {
-  readonly data = new Uint8Array(48 * page);
+// The shared frame pool is also used by the public program experiment.
+// Backing pages can belong to different guest file segments.
+export abstract class SharedFrames {
+  protected abstract blockPage(block: number): Uint8Array;
   private slots: Slot[] = [];
   private clock = 0;
   reads = 0;
@@ -30,9 +29,9 @@ export class BaseRdu {
     };
   }
   private io(slot: Slot, direction: 'in' | 'out') {
-    const data = this.data.subarray(slot.block, slot.block + page);
+    const data = this.blockPage(slot.block);
     const result = this.cpu.store.transfer({selector: 296, address: slot.address, data, direction});
-    if (result.error) throw Error('Basefile RDU transfer failed');
+    if (result.error) throw Error('Shared page transfer failed');
     if (direction === 'in') this.reads++;
     else this.writes++;
     slot.dirty = false;
@@ -45,7 +44,7 @@ export class BaseRdu {
   }
   backing(block: number) {
     const at = this.frame(block);
-    return at === undefined ? this.data.subarray(block, block+page)
+    return at === undefined ? this.blockPage(block)
       : this.cpu.memory.subarray(at, at+page);
   }
   fault(block: number, unmap: (block: number) => void) {
@@ -68,5 +67,15 @@ export class BaseRdu {
     }
     slot.used = ++this.clock;
     return slot.address;
+  }
+}
+
+// Local RDU2 pack. Page zero indexes private GLAs in pages 1..15.
+// The executable extents start at pages 16 and 32. Each has a GLA
+// template on its thirteenth page.
+export class BaseRdu extends SharedFrames {
+  readonly data = new Uint8Array(48 * page);
+  protected blockPage(block: number) {
+    return this.data.subarray(block, block+page);
   }
 }

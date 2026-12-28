@@ -8,11 +8,77 @@ entry name. Both call the loaded code and give the level returned by
 LOAD back to UNLOAD.
 
 The original 4/75 loader is still missing. The reconstruction runs in a
-separate paged terminal and in a smaller offline test. The standard
+pair of paged experiments and a smaller offline test. The standard
 terminal, EMAS 729, the 1969 reconstruction and the [March 1978
 interpreter](IMP85.md#load) retain their existing loaders.
 
-## Try the paged terminal
+## One executable in two processes
+
+Open [the two-process experiment](https://abedegno.github.io/icl-system-4/shared475.html)
+and choose **Compile and run both**. For a local build serve `docs`
+and open `shared475.html`. The page starts a fresh machine on each
+run. No saved browser catalogue is used.
+
+MANAGR compiles COUNT with the guest IMP compiler. At logout the
+[trial machine](src/shared-program.ts) flushes the process and retains
+the backing segments of COUNTO from its guest directory. It registers
+that one object under MANAGR.COUNTO. This mounting step is local to the
+emulator. There is no second installation or compilation for GUEST2.
+
+The [console driver](src/shared-run.ts) submits `R(COUNTO)` to both
+processes before running either request. The reconstructed Supervisor
+schedules them on one emulated processor. The [shared loader
+adapter](src/load475-shared.imp) expands the short name to MANAGR.COUNTO
+and asks Director 169 for segment 44, mode 6. The guest UNPACK reads
+the linkage lists directly from that connection. The loader uses the
+connected code and table addresses and copies the initial globals and
+private data into the process's own general linkage area. Each archived
+R calls UNLOAD. Director 170 releases only that process's connection.
+
+[The standard subsystem paper][paper] describes the separation between
+read-shared code and a private GLA. The segment and mode halfwords
+follow [the earlier 4/75 Director specification][connect]. This is
+evidence for the reconstruction, with no implication that the mixed
+sources represent one Edinburgh release. Segment 44, the two reader
+slots, selection of the manager's file and the page transfer channel
+are local choices. The file uses its catalogue backing segments and
+shares the [frame allocation code](src/basefile-rdu.ts) with BASEFILE.
+
+### Evidence from a run
+
+Both jobs increment a private counter before and after a loop. The
+example prints `12` in each process. The addresses below are hexadecimal
+and may change with scheduling. The code frame is read from each
+active page table after the first instruction retires. The two GLA
+frames are sampled together from the Supervisor frame records.
+
+| Login | Virtual code entry | Physical code page | Physical GLA page | Output |
+| --- | --- | --- | --- | --- |
+| GUEST1 | 2C0010 | 020000 | 014000 | 12 |
+| GUEST2 | 2C0010 | 020000 | 011000 | 12 |
+
+The reader count went from 0 to 1 to 2 to 1 to 0. The 248-byte file
+needed one page read and no writeback. Both jobs executed while two
+connections were open. One continued executing after the other
+disconnected. The [verifier](verify-shared-program.mjs) checks the
+frame addresses and file bytes, rejects duplicate and wrong-mode
+requests and tries a real guest store to the executable. The emulator
+rejects that store and releases the failed reader. This guard is a
+local protection mechanism. The original fault and diagnostic path is
+still missing.
+
+A separate 17,552-byte program exercised five file pages with four
+frames. Both jobs completed after six page reads and two evictions.
+The test checks the bounded console output and that no executable
+page was written back.
+
+The trial supports one public main program and two reader slots.
+It resolves resident PERM and IOCP references. Sharing an arbitrary
+tree of separately compiled library files, Edinburgh's permissions
+and placement policy, and a file-backed private GLA remain open.
+The single-login loader below retains its own USERLIB experiment.
+
+## Try the single-login paged terminal
 
 Open the [loader experiment](https://abedegno.github.io/icl-system-4/terminal.html?loader=475)
 and choose **Run example session**. For a local build, serve the
@@ -45,7 +111,7 @@ uses private names for the system entries. JavaScript prepares this
 interpreter and supplies the initial source files. The terminal's IMP
 command creates both user objects in the guest catalogue.
 
-The [catalogue adapter](src/load475-catalogue.imp) uses the existing
+The single-login [catalogue adapter](src/load475-catalogue.imp) uses the existing
 guest LIBRARY walk for the selected USERLIB and its appended indexes.
 R opens the named object directly. RR and external references require
 an indexed entry. Director 169 connects the file for reading. The
@@ -80,7 +146,7 @@ endless loop can stop the terminal.
 
 ## Reproduce the checks
 
-Run `npm run verify:load475` with Node, Python 3 and the project
+Run `npm run verify:load475` for all three experiments with Node, Python 3 and the project
 dependencies installed. The [paged test](verify-load475-paged.mjs)
 boots the same volume as the browser. It checks the two library
 connections, main file connection, program entry, one dynamic bind
@@ -209,3 +275,4 @@ call through R.
 [manual]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=57
 [dummy]: archive/impis.txt#L8993
 [total]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp
+[connect]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67

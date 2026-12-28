@@ -1,10 +1,8 @@
 const page = 4096;
-// Local RDU2 pack. Page zero indexes private GLAs in pages 1..15.
-// The executable extents start at pages 16 and 32. Each has a GLA
-// template on its thirteenth page.
-export class BaseRdu {
+// The shared frame pool is also used by the public program experiment.
+// Backing pages can belong to different guest file segments.
+export class SharedFrames {
     cpu;
-    data = new Uint8Array(48 * page);
     slots = [];
     clock = 0;
     reads = 0;
@@ -29,10 +27,10 @@ export class BaseRdu {
         };
     }
     io(slot, direction) {
-        const data = this.data.subarray(slot.block, slot.block + page);
+        const data = this.blockPage(slot.block);
         const result = this.cpu.store.transfer({ selector: 296, address: slot.address, data, direction });
         if (result.error)
-            throw Error('Basefile RDU transfer failed');
+            throw Error('Shared page transfer failed');
         if (direction === 'in')
             this.reads++;
         else
@@ -49,7 +47,7 @@ export class BaseRdu {
     }
     backing(block) {
         const at = this.frame(block);
-        return at === undefined ? this.data.subarray(block, block + page)
+        return at === undefined ? this.blockPage(block)
             : this.cpu.memory.subarray(at, at + page);
     }
     fault(block, unmap) {
@@ -75,5 +73,14 @@ export class BaseRdu {
         }
         slot.used = ++this.clock;
         return slot.address;
+    }
+}
+// Local RDU2 pack. Page zero indexes private GLAs in pages 1..15.
+// The executable extents start at pages 16 and 32. Each has a GLA
+// template on its thirteenth page.
+export class BaseRdu extends SharedFrames {
+    data = new Uint8Array(48 * page);
+    blockPage(block) {
+        return this.data.subarray(block, block + page);
     }
 }

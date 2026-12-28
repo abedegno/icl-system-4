@@ -1,4 +1,4 @@
-import { Basefiles } from './basefiles.js?v=a8211b5eafee';
+import { Basefiles } from './basefiles.js?v=7126fa0a8e2a';
 import { reportTo } from './compiler-port.js?v=dfd7b00acbbb';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { activityBase, loginSize } from './core.js?v=02516c7b6982';

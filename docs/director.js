@@ -1,12 +1,12 @@
-import { Basefiles } from './basefiles.js?v=331ab85f0f03';
-import { reportTo } from './compiler-port.js?v=dfd7b00acbbb';
+import { Basefiles } from './basefiles.js?v=d7dff05bc443';
+import { reportTo } from './compiler-port.js?v=6c41d7605774';
 import { workspace, loaderObject } from './program-file.js?v=e2ad40c06b6e';
-import { activityBase, loginSize } from './core.js?v=02516c7b6982';
-import { impiDirector } from './impi-runtime.js?v=e73a58bb5de2';
+import { loginSize } from './core.js?v=f6196021a563';
+import { impiDirector } from './impi-runtime.js?v=faedfba3fade';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=7e15c00bfe3b';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=8a3e03a8fddb';
-import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=8a3e03a8fddb';
+import { TimeShare } from './timeshare.js?v=88bab41b8b70';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=6d8f951a9ed9';
+import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=6d8f951a9ed9';
 import { volume } from './terminal-volume.js?v=34976341b178';
 export const sourceLimit = 7 * segment - 5;
 const words = [
@@ -177,7 +177,7 @@ export class Director {
             space.fill(0, at, at + bciCapacity);
             space.set(bytes, at);
         }
-        space.set(system.activityDirector ?? impiDirector.bytes, activityBase + segment);
+        space.set(system.activityDirector ?? impiDirector.bytes, system.activityStart + segment);
         const services = pages ? pages.slice(4096, 4096 + unpack(volume.services).length) : unpack(volume.services);
         // Populate this process's Director table before its first entry to MAIN.
         if (names) {

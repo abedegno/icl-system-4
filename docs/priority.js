@@ -1,5 +1,5 @@
-import { Control, dep } from './control4.js?v=ff80a3ad94ae';
-import { placeIMP, put } from './resident.js?v=a61bbeab8c4e';
+import { Control, dep } from './control4.js?v=7a2a1828766b';
+import { placeIMP, put } from './resident.js?v=77f8985c582e';
 const s = 38144, request = 38208, answer = 38240;
 export class MainQueue {
     control;

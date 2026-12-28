@@ -71,7 +71,8 @@ export class Process {
   // or address space of its own. The login stays in the process list.
   activityOwner?: Process;
   activity?: Process;
-  get bias() { return this.activityOwner ? activityBase : 0; }
+  private activityOffset=activityBase;
+  get bias() { return this.activityOwner ? this.activityOffset : 0; }
   private fullSpace=false;
   get span() {
     if(this.fullSpace) return this.memory.length;
@@ -108,7 +109,8 @@ export class Process {
     if (typeof source === 'object' && 'program' in source) {
       this.temporary = new TemporaryDisc();
       this.memory = source.program;
-      if (source.program.byteOffset === activityBase) {
+      if (source.program.byteOffset >= activityBase) {
+        this.activityOffset=source.program.byteOffset;
         this.terminal = source.program.subarray(dirVirtual, dirVirtual + pageSize);
       } else this.terminal.set(source.director);
       this.trace = source.trace;
@@ -144,6 +146,13 @@ export class Process {
 type Frame = { job: Process; page: number; last: number; history: number; dirty: boolean };
 export class TimeShare {
   interpreterPrefix(bytes:Uint8Array) { return bytes; }
+  get activityStart() { return activityBase; }
+  // Discard expired command workspaces before initialising the activity.
+  activitySpace(owner:Process) {
+    this.checkPort(owner);
+    if(this.activityStart!==activityBase) this.unmapFiles(owner,at=>at>=this.activityStart);
+    return owner.memory.subarray(this.activityStart);
+  }
   get residentCommands() { return false; }
   readonly cpu: StateMachine;
   private readonly view: DataView;
@@ -167,7 +176,7 @@ export class TimeShare {
   }
   private pageOwner(record: number, at: number) {
     const owner = this.jobs[this.view.getUint32(record + 4) - 1];
-    return at >= activityBase ? owner.current : owner;
+    return at >= this.activityStart ? owner.current : owner;
   }
   private channel?: { parent: Process; child: Process };
 
@@ -583,7 +592,7 @@ export class TimeShare {
   interactive(name: string, image: InteractiveImage, parent?: Process) {
     if (parent && ['IMPI', 'IMPIP', 'OLDLOGO', 'AI2LOGO', 'POP2', 'SKIMPS', 'SKIMPAIS', 'SKIMP', 'SKIMPAI'].includes(name)) {
       this.checkPort(parent);
-      if (image.program.buffer !== parent.memory.buffer || image.program.byteOffset !== activityBase)
+      if (image.program.buffer !== parent.memory.buffer || image.program.byteOffset !== this.activityStart)
         throw Error('Activity must use the login address space');
       this.prepareActivity(parent);
       const activity = new Process(parent.id, name, image, '', false);

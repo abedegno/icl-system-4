@@ -1,5 +1,5 @@
-import { interactiveAt } from './terminal-layout.js?v=8a3e03a8fddb';
-import { loader, commandStart } from './linkage.js?v=fcccf39ae4cb';
+import { interactiveAt } from './terminal-layout.js?v=6d8f951a9ed9';
+import { loader, commandStart } from './linkage.js?v=7751bd811a36';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
 // Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window

@@ -1,5 +1,5 @@
-import { SharedProgram } from './shared-program.js?v=47fe30a534cf';
-import { residentTerminal, counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js?v=1584fb9d41da';
+import { SharedProgram } from './shared-program.js?v=33061069989a';
+import { residentTerminal, counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js?v=81fca8a3321b';
 const run = document.querySelector('#run');
 const compile = document.querySelector('#compile');
 const status = document.getElementById('status');

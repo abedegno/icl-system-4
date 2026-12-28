@@ -1,16 +1,16 @@
-import { windowAt } from './terminal-layout.js?v=8a3e03a8fddb';
+import { windowAt } from './terminal-layout.js?v=6d8f951a9ed9';
 import { instructionNs, meterAt } from './meter.js?v=c16cd409a32f';
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=dfd7b00acbbb';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
-import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=d6edf212425a';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=6c41d7605774';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
+import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=66c4e8df0e93';
 import { ActiveStore, TemporaryDisc, stackSlot } from './storage.js?v=9d563c640ef7';
 import { flags, StateMachine } from './states.js?v=8729e51c4f35';
-import { coldBoot } from './reloader.js?v=0dcffe531b28';
-import { processDisc } from './process.js?v=900d8adff109';
-import { commandStart, loader } from './linkage.js?v=fcccf39ae4cb';
+import { coldBoot } from './reloader.js?v=6443ccca3cec';
+import { processDisc } from './process.js?v=75b03a5edfc0';
+import { commandStart, loader } from './linkage.js?v=7751bd811a36';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
-import { activityBase, loginSize, consoleFrame, segmentTable, pageTables, frameMap, statsOffset, staging, userBase } from './core.js?v=02516c7b6982';
-import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=db6070dba800';
+import { activityBase, loginSize, consoleFrame, segmentTable, pageTables, frameMap, statsOffset, staging, userBase } from './core.js?v=f6196021a563';
+import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=c232f86b2b44';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -59,7 +59,8 @@ export class Process {
     // or address space of its own. The login stays in the process list.
     activityOwner;
     activity;
-    get bias() { return this.activityOwner ? activityBase : 0; }
+    activityOffset = activityBase;
+    get bias() { return this.activityOwner ? this.activityOffset : 0; }
     fullSpace = false;
     get span() {
         if (this.fullSpace)
@@ -89,7 +90,8 @@ export class Process {
         if (typeof source === 'object' && 'program' in source) {
             this.temporary = new TemporaryDisc();
             this.memory = source.program;
-            if (source.program.byteOffset === activityBase) {
+            if (source.program.byteOffset >= activityBase) {
+                this.activityOffset = source.program.byteOffset;
                 this.terminal = source.program.subarray(dirVirtual, dirVirtual + pageSize);
             }
             else
@@ -132,6 +134,14 @@ export class Process {
 export class TimeShare {
     quantum;
     interpreterPrefix(bytes) { return bytes; }
+    get activityStart() { return activityBase; }
+    // Discard expired command workspaces before initialising the activity.
+    activitySpace(owner) {
+        this.checkPort(owner);
+        if (this.activityStart !== activityBase)
+            this.unmapFiles(owner, at => at >= this.activityStart);
+        return owner.memory.subarray(this.activityStart);
+    }
     get residentCommands() { return false; }
     cpu;
     view;
@@ -155,7 +165,7 @@ export class TimeShare {
     }
     pageOwner(record, at) {
         const owner = this.jobs[this.view.getUint32(record + 4) - 1];
-        return at >= activityBase ? owner.current : owner;
+        return at >= this.activityStart ? owner.current : owner;
     }
     channel;
     storage;
@@ -580,7 +590,7 @@ export class TimeShare {
     interactive(name, image, parent) {
         if (parent && ['IMPI', 'IMPIP', 'OLDLOGO', 'AI2LOGO', 'POP2', 'SKIMPS', 'SKIMPAIS', 'SKIMP', 'SKIMPAI'].includes(name)) {
             this.checkPort(parent);
-            if (image.program.buffer !== parent.memory.buffer || image.program.byteOffset !== activityBase)
+            if (image.program.buffer !== parent.memory.buffer || image.program.byteOffset !== this.activityStart)
                 throw Error('Activity must use the login address space');
             this.prepareActivity(parent);
             const activity = new Process(parent.id, name, image, '', false);

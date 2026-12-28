@@ -57,7 +57,7 @@ if(resident475) {
   const notes=document.querySelector<HTMLElement>('.right section')!;
   for(const child of notes.children) (child as HTMLElement).hidden=true;
   const intro=document.createElement('p');
-  intro.textContent='IMP and RUN use your login process. Try FILES, E(GREET), IMP(GREET,GOBJ), RR(SAY) or OPTION(STACK=4). Stack changes take effect on your next login.';
+  intro.textContent='Enter IMPI, then WRITE(6*7,1). Return with %ENDOFPROGRAM. For compiled IMP try E(GREET), IMP(GREET,GOBJ) and RR(SAY). OPTION(STACK=4) takes effect on your next login.';
   const legacy=document.createElement('a');
   legacy.href='terminal.html?loader=private';
   legacy.textContent='Open the earlier private loader and its saved catalogue';
@@ -65,7 +65,7 @@ if(resident475) {
   sources.textContent='Load SKIMP Mk II, then build and run HANOI. The guest compiles seven IMP files. LIST OUT shows the listing. RUN HDVO repeats the example. After a new login, enter INSERTFILE(AIO) first.';
   const standard=document.createElement('a');
   standard.href='terminal.html';
-  standard.textContent='Open the standard terminal for IMPI and interactive POP-2';
+  standard.textContent='Open the standard terminal for other interpreter versions';
   const mk=button('load-mk2'), pop=button('load-pop2');
   mk.hidden=pop.hidden=false;
   hanoi.textContent='Build and run HANOI';
@@ -113,7 +113,7 @@ let runningObject=false;
 function render() {
   const interrupting = interruptDraft !== undefined;
   const editing = term.phase === 'edit',
-    connected = editing || term.phase === 'ecce' || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
+    connected = editing || term.phase === 'data' || term.phase === 'ecce' || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
   el('prompt').textContent = interrupting ? 'INT:' : term.prompt;
   el('session').textContent = busy
     ? 'Busy'
@@ -386,7 +386,7 @@ async function loadEdinburgh(pop: boolean) {
       const response = await fetch('ecmi05/popset11-reconstructed.txt');
       if (!response.ok) throw Error('Missing reconstructed POPSET11');
       print(term.importPop2({ POP2V11S: await read('pop2v11s'), POPSET11: await response.text() }));
-      print(resident475 ? 'Enter IMP POP2V11S,POP2OBJ to compile the interpreter.' :
+      print(resident475 ? 'POPSET11 is reconstructed. Enter IMP POP2V11S,POP2OBJ then POP2. Try rev([1 2 3]) => and finish with .END.' :
         'POPSET11 is an experimental reconstruction. Enter IMP POP2V11S,POP2OBJ once, then POP2.');
     } else print(term.importLogo({
       OLDLOGOS: await read('oldlogos'), OLDNAMES: await read('oldnames'),

@@ -65,3 +65,28 @@ PRINT SYMBOL(I)`,'TRIM'),'');
 assert.equal(await t.line('LIST TRIM'),'AB\n');
 assert.equal(t.director.process.record,initial);
 console.log('Resident input selection, rewind, margins, NUL padding, output protection and error returns passed.');
+
+// The archived R selects virtual 1 for input AND output.
+t.director.saveSource('SUM','%BEGIN\n%INTEGER N\nREAD(N)\nWRITE(N+1,1)\n%ENDOFPROGRAM\n');
+t.director.saveSource('NUM','41\n');
+assert.match(await t.line('IMP SUM,SUMO'),/COMPILED SUCCESSFULLY/);
+assert.equal(await t.line('R SUMO(NUM/ANSWER)'),'');
+assert.equal(await t.line('LIST ANSWER'),' 42');
+assert.equal(await t.line('R(SUMO(NUM/TT))'),' 42');
+assert.equal(await t.line('R SUMO(.TT/.NULL)'),'');
+assert.equal(t.prompt,'DATA:');
+assert.equal(await t.line('17'),'');
+assert.equal(await t.line('R SUMO(NUM/ANSWER)'),'Stream error');
+assert.equal(await t.line('LIST ANSWER'),' 42');
+assert.equal(t.director.process.record,initial);
+console.log('Archived R selected distinct input and output files on virtual stream 1.');
+t.director.saveSource('ASK',`%BEGIN
+%INTEGER X
+PRINT STRING("VALUE?")
+READ(X)
+WRITE(X,1)
+%ENDOFPROGRAM
+`);
+assert.match(await t.line('IMP ASK,ASKO'),/COMPILED SUCCESSFULLY/);
+assert.equal(await t.line('RUN ASKO'),'VALUE?');
+assert.equal(await t.line('12'),' 12');

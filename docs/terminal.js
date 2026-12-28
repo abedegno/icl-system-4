@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=d0dfb6a223a6';
-import { verifySkimp } from './skimp.js?v=6e5420eb121c';
-import { guestEdinburgh } from './logo-guest.js?v=3abf28f9e6ca';
-import { openImpi } from './imp8.js?v=f49262f62e6f';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=7988e8b387b7';
-import { TimeShare, outcomes } from './timeshare.js?v=7e15c00bfe3b';
+import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=27e9ee54f7d4';
+import { verifySkimp } from './skimp.js?v=e706d9a20315';
+import { guestEdinburgh } from './logo-guest.js?v=f3b79f0782c1';
+import { openImpi } from './imp8.js?v=d071fd2b36bc';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=f734a58caf36';
+import { TimeShare, outcomes } from './timeshare.js?v=88bab41b8b70';
 import { unpack } from './imp-object.js?v=13a143d520dd';
-import { checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
+import { checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
 import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
-import { prepareSource } from './compiler-port.js?v=dfd7b00acbbb';
+import { prepareSource } from './compiler-port.js?v=6c41d7605774';
 import { packSource, unpackSource } from './program-file.js?v=e2ad40c06b6e';
-import { buildSource } from './build-program.js?v=0fb2ac517d76';
+import { buildSource } from './build-program.js?v=09f1c5edef3c';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -513,7 +513,7 @@ export class Terminal {
         }
     }
     get prompt() {
-        return { ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
+        return { data: this.languagePrompt, ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
     }
     get editor() {
         return this.editing;
@@ -602,7 +602,7 @@ export class Terminal {
             throw Error('Process busy');
         const cmd = line.trim().toUpperCase();
         const d = this.director;
-        if (this.phase === 'ecce') {
+        if (this.phase === 'ecce' || this.phase === 'data') {
             try {
                 const reply = d.continueInput(line);
                 if (reply.changed)
@@ -680,18 +680,22 @@ export class Terminal {
             }
             return this.converse(line + '\n');
         }
+        if (this.edinburgh)
+            return this.language(line);
         if (this.system.residentCommands) {
             if (cmd === 'HELP')
                 return [
+                    'R PROG(INPUT/OUTPUT)   At DATA: type .EOF for end of input',
+                    'IMPI   (finish with %ENDOFPROGRAM)   POP2   (finish with .END)',
                     'FILES   NEW name   EDIT name   LIST name   E(name)   LOGOFF',
                     'IMP(source,object[,listing])   RUN(object)   R(object)   RR(entry)',
                     'RR(entry,parameters)   INSERTFILE(object)   REMOVEFILE(object)   LIST SS#LIST',
                     'PARM(MAP,NOLIST,NOENTRIES)   OPTION(?)   OPTION(STACK=2) to OPTION(STACK=8)',
                 ].join('\n');
-            if (/^(?:INSTALL|ASSEMBLE|SYSGEN|IMPI|POP2)(?:\s|\(|$)|^[.#]/.test(cmd))
+            if (/^(?:INSTALL|ASSEMBLE|SYSGEN)(?:\s|\(|$)|^[.#]/.test(cmd))
                 throw Error('Use the standard terminal for that command');
         }
-        if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
+        if (cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
             return this.language(line);
         // Local terminal extensions. Leave guest command lookup alone.
         const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
@@ -737,7 +741,7 @@ export class Terminal {
             if (changed)
                 this.revision++;
             if (waiting)
-                this.phase = 'ecce';
+                this.phase = action === 'E' ? 'ecce' : 'data';
             this.languagePrompt = prompt;
             return message;
         }

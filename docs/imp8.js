@@ -1,15 +1,15 @@
 import { installResolution } from './imp-resolution.js?v=c9cd0a85c123';
-import { analyserOffset } from './terminal-layout.js?v=8a3e03a8fddb';
-import { activityBase } from './core.js?v=02516c7b6982';
-import { TimeShare } from './timeshare.js?v=7e15c00bfe3b';
-import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=e73a58bb5de2';
+import { analyserOffset } from './terminal-layout.js?v=6d8f951a9ed9';
+import { activityBase } from './core.js?v=f6196021a563';
+import { TimeShare } from './timeshare.js?v=88bab41b8b70';
+import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=faedfba3fade';
 // The outer IMP compiler and code generated at the prompt use different PERMs.
 import { base } from './imp-object.js?v=13a143d520dd';
-import { compileArchive, compile918, start } from './imp-self.js?v=10955a35fd7b';
+import { compileArchive, compile918, start } from './imp-self.js?v=f0c1713a5932';
 import { assemble, emasOperations } from './usercode.js?v=838c9f9ba41c';
 import { extentTable, fileWindow as work } from './storage.js?v=9d563c640ef7';
-import { loader as bootstrap, residentImage, stageProgram } from './linkage.js?v=fcccf39ae4cb';
-import { impiExternal, impiLoad, impiEntry as loadAt, impiFile as file } from './impi-load.js?v=835a30eb2f11';
+import { loader as bootstrap, residentImage, stageProgram } from './linkage.js?v=7751bd811a36';
+import { impiExternal, impiLoad, impiEntry as loadAt, impiFile as file } from './impi-load.js?v=af52c94465f3';
 const perm = 0x180000, listing = 6000000;
 const modules = ['sints', 'intsyss', 'intexts', 'neweds', 'pdiags', 'vagrens', 'utilits'];
 function check(ok, why) {
@@ -276,7 +276,7 @@ export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 6
     const inLogin = parent && (command === 'IMPI' || command === 'IMPIP');
     if (inLogin)
         check(parent.status === 'input' && system.jobs[parent.id - 1] === parent, 'Login is busy');
-    const mem = inLogin ? parent.memory.subarray(activityBase) : new Uint8Array(activityBase);
+    const mem = inLogin ? system.activitySpace(parent) : new Uint8Array(activityBase);
     if (inLogin) {
         initialiseActivity(mem, system.activityDirector);
     }

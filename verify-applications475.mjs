@@ -32,7 +32,23 @@ await Promise.all([
     }
   })(),
   (async()=>{
-    await compile(b,'POP2V11S','docs/ecmi05/pop2v11s.txt',2210);
+    b.importPop2({
+      POP2V11S:readFileSync('docs/ecmi05/pop2v11s.txt','ascii'),
+      POPSET11:readFileSync('docs/ecmi05/popset11-reconstructed.txt','ascii')
+    });
+    assert.match(await b.line('IMP POP2V11S,POP2OBJ'),/^2210 STATEMENTS COMPILED/);
+    for(let pass=0;pass<2;pass++) {
+      assert.match(await b.line('POP2'),/EMAS POP2: V1.1/);
+      assert.equal(b.last.record,ids[1]);
+      assert.equal(b.last.memory,b.director.process.memory);
+      assert.equal((await b.line('rev([1 2 3]) =>')).trim(),'** [3 2 1]');
+      await b.line('.END');
+      assert.equal(b.phase,'command');
+      assert.match(await b.line('IMPI'),/version 8\.5/);
+      assert.equal(await b.line('WRITE(6*7,1)'),' 42');
+      await b.line('%ENDOFPROGRAM');
+    }
+    console.log('Guest-compiled POP-2 and IMPI 8.5 alternated in the same login.');
     await compile(b,'UTILITS','archive/impi85/impis_utilit.txt',64);
   })()
 ]);
@@ -53,6 +69,9 @@ assert.match(await a.line('LIST SKIMPPSL'),/\S/);
 assert.ok(!b.director.files().includes('OUT'));
 assert.equal(site.jobs.length,jobs);
 assert.deepEqual(users.map(t=>t.director.process.record),ids);
+assert.match(await a.line('IMPI'),/version 8\.5/);
+assert.equal(await a.line('WRITE(7,1)'),' 7');
+await a.line('%ENDOFPROGRAM');
 assert.equal(await a.line('RUN HDVO'),moves);
 console.log('All 74 listing records matched. Two runs through the guest catalogue gave seven moves.');
 // A new boot has none of the first machine's frames or temporary library.

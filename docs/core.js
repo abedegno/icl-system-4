@@ -157,7 +157,7 @@ FLUSH BAL 13,FROMCORE
 * Returning from an activity leaves the lower subsystem mappings intact.
 DROPFRAME CLI 13(1),129
  BNE FREE
- CLI 5(2),128
+DROPBOUND CLI 5(2),128
  BL ADVANCE
 FREE SR 5,5
  ST 5,0(2)

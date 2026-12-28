@@ -94,6 +94,15 @@ const rrArgument=2457600+1728;
 const trialMain=compile918(command
  .replace('k=22 %or k=23 %then %start',`k=22 %or k=23 %then %start
  byteinteger(${rrArgument})=0
+ %if k#23 %and byteinteger(p)=40 %start
+  ->syntax %if last-p>63 %or byteinteger(last-1)#41
+  %while p<last %cycle
+   c=byteinteger(p)
+   c=c-32 %if 97<=c<=122
+   string(${rrArgument})=string(${rrArgument}).tostring(c)
+   p=p+1
+  %repeat
+ %finish
  %if k=23 %and byteinteger(p)=44 %start
   p=p+1
   ->syntax %if last-p>63
@@ -148,19 +157,17 @@ const trialMain=compile918(command
 // No private LPUT staging area or copy of the code is built.
 const streamEntries={
   OPENINPU:'OPN475','S#READ':'NUM475',DEFINE:'DEF475',CLOSESTR:'CLS475',SETMARGI:'MARG475',
-  'S#IOCP':'IOC475',
+  'S#IOCP':'IOC475','S#SIGNAL':'SIG475',
 };
 function connected(source) {
   const shared = source
-    .replace('%EXTERNALROUTINE R475',read('streams475.imp')
-      .replace('STREAMSELECTORS',`INSEL=${commandRegisters+88},OUTSEL=${commandRegisters+92}`)
-      +'%EXTERNALROUTINE R475')
     .replace(' I=ENTER(3,"S#IOCP",PERM,PERM+4096,PERM+IOCP)',
       Object.entries(streamEntries).map(([id,label])=>' I=ENTER(3,"'+id+'",STREAMBASE,GP,ENTRY'+label+')').join('\n')+'\n INIT475')
+    .replace('R(ID) %ELSE',`R(ID.STRING(${rrArgument})) %ELSE`)
     .replace('RR(ID,"",F)',`RR(ID,STRING(${rrArgument}),F)`)
     .replace(' INTEGER(ROOT+20)=TOP',' %IF INTEGER(SD+520)#0 %START\n  STRING(16384)="Stream error"\n  INTEGER(1324)=16385\n  INTEGER(1328)=BYTEINTEGER(16384)\n %FINISH\n INTEGER(ROOT+20)=TOP')
-    .replace('%ROUTINE SELECT INPUT(%INTEGER I)', '%ROUTINE SELECT INPUT(%INTEGER I)\n INTEGER(COM+88)=I')
-    .replace('%ROUTINE SELECT OUTPUT(%INTEGER I)', '%ROUTINE SELECT OUTPUT(%INTEGER I)\n INTEGER(COM+92)=I')
+    .replace('%ROUTINE SELECT INPUT(%INTEGER I)', '%ROUTINE SELECT INPUT(%INTEGER I)\n %INTEGER V\n INTEGER(COM+88)=I\n V=IOC475(8,I) %IF INTEGER(SD+544)#0')
+    .replace('%ROUTINE SELECT OUTPUT(%INTEGER I)', '%ROUTINE SELECT OUTPUT(%INTEGER I)\n %INTEGER V\n INTEGER(COM+92)=I\n V=IOC475(9,I) %IF INTEGER(SD+544)#0')
     .replace('  INTEGER(ROOT+24)=16385+BYTEINTEGER(16384)',
       '  INTEGER(ROOT+24)=16385+BYTEINTEGER(16384)\n  INTEGER(3400)=INTEGER(ROOT+24)')
     .replace('COM=2457728','COM='+commandRegisters)
@@ -256,7 +263,7 @@ function connected(source) {
  %IF MODE=`)
     .replace(' *L_1,V\n *MVC_112(8,12),508(1)',` %IF INTEGER(PERM+3584)=0 %START
   INTEGER(1048)=1
-  INTEGER(1052)=0
+  INTEGER(1052)=1
   BYTEINTEGER(1037)=218
   *BAL_15,256
  %FINISH
@@ -270,6 +277,7 @@ function connected(source) {
  F=INTEGER(PERM+3584)
  %IF F#0 %START
   STRING(16384)="Program fault"
+  STRING(16384)="Stream error" %IF 140<=F<=152
   STRING(16384)="Integer divide fault" %IF F=104
   STRING(16384)="Invalid address" %IF F=92
   STRING(16384)="Operator interrupt" %IF F=128
@@ -290,6 +298,8 @@ function connected(source) {
     .replace('INTEGER(PC+C+I)', 'INTEGER(INTEGER(Y+8)+I)')
     .replace('INTEGER(P-N+I)', 'INTEGER(INTEGER(Y+24)+I)')
     .replace('INTEGER(A)=INTEGER(H+4)+24','INTEGER(A)=INTEGER(INTEGER(H+4))')
+    .replace('%ROUTINE STREAMS(%STRING(255) S)\n%END',read('streams475.imp')
+      +'%ROUTINE STREAMS(%STRING(255) S)\n MAP475(S)\n%END')
     .replace(' NEXTCELL=ROOT+512\n NEXTCODE=2621440','');
   assert.ok(shared.includes('RELEASE(Q)') && shared.includes('PC=INTEGER(Y)'));
   assert.doesNotMatch(shared,/NEXTCODE|NEXTCELL|RECORDS\(H\)|PC\+C/);
@@ -331,7 +341,7 @@ function make(addr,source,modules) {
  const entry=modules===basic ? main : trialMain;
  const prefix=[entry,...modules].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0);
  const moduleBase=230*65536+prefix;
- // All six services live in the loader module. Give each a distinct
+ // These services live in the loader module. Give each a distinct
  // provisional fullword so IMP's literal sharing is stable across passes.
  function compile(previous) {
    const entries=new Map(previous?.links.filter(l=>l.kind===11).map(l=>[l.name,l.offset]));

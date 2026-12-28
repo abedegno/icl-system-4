@@ -1,6 +1,6 @@
-import { q } from './runq.js?v=db6070dba800';
+import { q } from './runq.js?v=c232f86b2b44';
 import { base } from './imp-object.js?v=13a143d520dd';
-import { start } from './imp-self.js?v=10955a35fd7b';
+import { start } from './imp-self.js?v=f0c1713a5932';
 import { assemble } from './usercode.js?v=838c9f9ba41c';
 // Small, statically linked IMP units. The normal application loader uses
 // addresses beyond physical core. Give each unit a private stack and PERM.

@@ -1,8 +1,8 @@
-import { compile918 } from './imp-self.js?v=10955a35fd7b';
+import { compile918 } from './imp-self.js?v=f0c1713a5932';
 import { base, frame, gla, origin } from './imp-object.js?v=13a143d520dd';
-import { programMemory } from './paged-imp.js?v=d6edf212425a';
-import { TimeShare } from './timeshare.js?v=7e15c00bfe3b';
-import { statsOffset } from './core.js?v=02516c7b6982';
+import { programMemory } from './paged-imp.js?v=66c4e8df0e93';
+import { TimeShare } from './timeshare.js?v=88bab41b8b70';
+import { statsOffset } from './core.js?v=f6196021a563';
 import { assemble } from './usercode.js?v=838c9f9ba41c';
 const request = 73728, users = 77824, problems = 81920, table = 86016;
 // F3.0, Small Local Memory. Sizes and offsets are reconstruction choices.

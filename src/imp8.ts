@@ -321,7 +321,7 @@ export function openImpi(
   const inLogin = parent && (command === 'IMPI' || command === 'IMPIP');
   if (inLogin) check(parent.status === 'input' && system.jobs[parent.id - 1] === parent,
     'Login is busy');
-  const mem = inLogin ? parent.memory.subarray(activityBase) : new Uint8Array(activityBase);
+  const mem = inLogin ? system.activitySpace(parent) : new Uint8Array(activityBase);
   if (inLogin) {
     initialiseActivity(mem, system.activityDirector);
   }

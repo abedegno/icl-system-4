@@ -1,12 +1,13 @@
+import { signal475 } from './signal475.js';
 // A separate two-login machine. The pack holds public PACKOBJ files and one-page indexes.
 // The local file-store channel uses the same frame allocator as BASEFILE.
 import { TimeShare, type Process } from './timeshare.js';
 import { SharedFrames } from './basefile-rdu.js';
 import { code, directorSource, interrupts220 } from './terminal-boot.js';
 import { assemble } from './usercode.js';
-import { q } from './runq.js';
+import { q,route,routeAt } from './runq.js';
 import { timePage } from './core.js';
-import { supervisor, faultAt } from './paged-imp.js';
+import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js';
 import { flags } from './states.js';
 import { AddressError } from './paging.js';
 import { consoleFrame } from './core.js';
@@ -34,12 +35,14 @@ type File = {name:string, lib:boolean, block:number, size:number, slot:number};
 // The Director checks the caller's whole interval against its own existing
 // connections. The other reader is free to choose a different address.
 // Connect before the first instruction of the command interpreter.
-// The old WAITIMP / RECEIVE exchange is unused in this profile.
+// WAITIMP is unused. RECEIVE still handles the return from an activity.
 const services = assemble(directorSource
 .replace(' MVI OP,10\n B POLL',' B OPENBASE')
-.replace(/RECEIVE STM[\s\S]*? ORG 704/,`RECEIVE EQU *
-MAKEB XC BLOCK(32),BLOCK
- MVC PARAM(8),BNAME
+.replace(/RECEIVE STM[\s\S]*? ORG 704/,`RECEIVE STM 1,2,NOTICE
+ CLI WRITING,0
+ BNE WRDONE
+ B ENTRY
+MAKEB2 MVC PARAM(8),BNAME
  MVI PARAM+15,16
  MVI BLOCK+1,162
  BAL 15,SERVICE
@@ -49,8 +52,11 @@ MAKEB XC BLOCK(32),BLOCK
  MVI PARAM+17,131
  MVI PARAM+19,3
  B BCONNECT
-BNAME DC X'0753532342474C41'
  ORG 704`)
+.replace(' ORG 640',`MAKEB XC BLOCK(32),BLOCK
+ B MAKEB2
+BNAME DC X'0753532342474C41'
+ ORG 640`)
 .replace(/WAITIMP STM[\s\S]*?IMPREG DS 16F/,`IMPREG EQU *
 OPENBASE XC BLOCK(32),BLOCK
  MVC PARAM(16),BASENAME
@@ -73,7 +79,7 @@ BASENAME DC X'0F4D414E4147522E4241534546494C45'`)
 ) + interrupts220 + `
  ORG 6000
 PUBPROG CLI WEIGHT+3,0
- BNE DELIVER
+ BNE SIG218
  CLI BLOCK+1,218
  BE SIG218
  CLI PARAM,7
@@ -252,51 +258,23 @@ BGLAFILE DC X'0753532342474C41'
  DC F'${baseGLA}'
  DC F'16'
  DC X'0000830003000000'
-* One command-level environment, registered by the resident R/RR adapter.
-* On a processor trap P3 already saved the counter and general registers.
-SIG218 L 4,PARAM
- LTR 4,4
- BE SETENV
- LA 5,1
- CR 4,5
- BNE INVALID
- CLI ARMED,0
- BE INVALID
- MVI ARMED,0
+* P3 saved the counter and P1 registers before Director entry.
+FAIL EQU INVALID
+ARGS EQU BLOCK
+SIG218 CLI LEVELS+3,0
+ BNE LOADSIG
+ MVI HASLAST,0
  MVI OPKEY,0
- B OK
-SETENV CLI ARMED,0
- BNE INVALID
- L 4,PARAM+4
- MVC ENV(48),0(4)
- MVC ADUMP(4),PARAM+12
- MVI ARMED,1
- B OK
-DELIVER MVC WEIGHT+72(32),BLOCK
- L 1,ADUMP
- MVC 0(104,1),WEIGHT
- L 2,WEIGHT
- SR 3,3
- IC 3,OPKEY
- MVI OPKEY,0
- XC WEIGHT(4),WEIGHT
- MVI ARMED,0
- SR 0,0
- LD 0,ZEROS
- LD 2,ZEROS
- LD 4,ZEROS
- LD 6,ZEROS
- LM 4,15,ENV
- SVC 80
+LOADSIG MVC SIGTAIL(16),BLOCK+16
+ B SERVICE218
+${signal475(true)}
  DS 0D
-ZEROS DC X'0000000000000000'
- ORG 7504
-ARMED DS C
+ZERO DC X'0000000000000000'
+WEIGHT DS F
 OPKEY DS C
  DS 0F
-ADUMP DS F
-ENV DS 12F
-WEIGHT DS 26F
+DUMP DS 26F
+SIGEND EQU *
 `, undefined, 8192);
 const offset = (name:string) => services.symbols.get(name)! - services.symbols.get('SUPERV')!;
 
@@ -310,26 +288,66 @@ HERE EQU *
  L 14,ROOT
  CLI ${supervisor.k('ACTIVE')-supervisor.k('SWITCH3')}(14),0
  BNE REJECT
+ L 13,CURRENT
+ L 13,0(13)
+ CLI 126(13),2
+ BE ACTIVITY
  L 13,FRAME
- CLI ${offset('ARMED')}(13),1
- BNE REJECT
+ CLI ${offset('LEVELS')+3}(13),0
+ BE REJECT
  LTR 15,15
  BNE POST
  CLI ${offset('OPKEY')}(13),0
  BE CONTINUE
  LA 15,128
 POST ST 15,${offset('WEIGHT')}(13)
- ST 2,${offset('WEIGHT')+4}(13)
- SSP 96(16),${offset('WEIGHT')+8}(13)
- L 2,${offset('ENV')+44}(13)
+ ST 2,${offset('DUMP')+4}(13)
+ SSP 96(16),${offset('DUMP')+8}(13)
  LA 12,${supervisor.k('HERE')-supervisor.k('SWITCH3')}(14)
  B ${supervisor.k('CALL')-supervisor.k('SWITCH3')}(14)
+ACTIVITY L 13,ACTFRAME
+ LTR 15,15
+ BNE ACTPOST
+ CLI ${consoleRequest}(13),0
+ BE CONTINUE
+ LA 15,128
+ACTPOST ST 15,${signalWeight}(13)
+ ST 2,${directorCounter}(13)
+ LA 12,${supervisor.k('HERE')-supervisor.k('SWITCH3')}(14)
+ B ${supervisor.k('CALL')-supervisor.k('SWITCH3')}(14)
+CURRENT DC F'${q('CURRENT')}'
+ACTFRAME DC F'${supervisor.dirFrame}'
 REJECT LTR 15,15
  BNE FATAL
 CONTINUE PC 3582(11),6
 FATAL B ${supervisor.k('FAIL')-supervisor.k('SWITCH3')}(14)
 ROOT DC F'${supervisor.k('SWITCH3')}'
-FRAME DC F'${consoleFrame}'`);
+FRAME DC F'${consoleFrame}'
+* TERMSVC uses the console Director's counter. Keep CHILD's PCWORD
+* for the separate activity Director. R12 still addresses SWITCH3.
+ DROP 12
+LOGIN CLI 126(14),1
+ BNE ${supervisor.k('FAIL')-supervisor.k('HERE')}(12)
+ BALR 14,0
+LOCAL EQU *
+ USING LOCAL,14
+ LA 15,252
+ CR 13,15
+ BE RESUME
+ LA 15,254
+ CR 13,15
+ BNE WAITTTY
+ L 15,PCADDR
+ ST 2,0(15)
+ SSP 96(16),4(15)
+ B ${supervisor.k('CALL')-supervisor.k('HERE')}(12)
+RESUME L 15,PCADDR
+ MVC ${supervisor.k('SAVED')-supervisor.k('HERE')}(4,12),0(15)
+ B ${supervisor.k('RETURNP1')-supervisor.k('HERE')}(12)
+WAITTTY L 14,${supervisor.k('CURPTR')-supervisor.k('HERE')}(12)
+ L 14,0(14)
+ B ${supervisor.k('INTERACTIVE')-supervisor.k('HERE')}(12)
+PCADDR DC F'${consoleFrame+offset('DUMP')+4}'`);
 
 export class SharedProgram extends TimeShare {
   readonly store: ProgramPages;
@@ -358,6 +376,9 @@ export class SharedProgram extends TimeShare {
     this.cpu.memory[this.baseSlot+16+reader]=0;
     this.occupied.delete(reader);
   }
+  // The last possible SS#STK segment is 151. Only the scratch range
+  // above it is reusable during an interpreter command.
+  override get activityStart() { return 152*segment; }
   override get residentCommands() { return this.extent>0; }
   get extent(){ return this.store.segments.length * segment; }
   constructor(frames=8) {
@@ -367,6 +388,22 @@ export class SharedProgram extends TimeShare {
     const view=this.view475=new DataView(memory.buffer);
     if(commandFault.bytes.length>256) throw Error('P3 trap gate overflow');
     memory.set(commandFault.bytes,faultAt);
+    if(offset('SIGEND')>4096) throw Error('Director 218 overflow');
+    const login=faultAt+commandFault.symbols.get('LOGIN')!;
+    memory.set(assemble(` B ${login-0x2802}(11)`).bytes,supervisor.k('TERMSVC'));
+    // Relocate the P2 activity boundary in this installation only.
+    const first=this.activityStart/segment, bias=first+1;
+    const router=(name:string)=>{
+      const at=route.symbols.get(name);
+      if(at===undefined) throw Error('Rebuild system-code.js for '+name);
+      return routeAt+at;
+    };
+    memory[router('ACTBIAS')+1]=bias;
+    memory[router('NOTTTY')+1]=bias;
+    memory[q('DROPFRAME')+1]=bias;
+    memory[q('DROPBOUND')+1]=first;
+    view.setUint32(router('HIGHPTE'),timePage(first*16+16));
+    view.setUint32(router('LOWSIZE'),255*segment);
     view.setUint32(q('INITIAL'),view.getUint32(q('INITIAL'))|flags.divide|flags.address|flags.fixedOverflow);
     const disc=this.store=new ProgramPages(cpu,frames);
     const base=this.basefile=new ProgramPages(cpu,16,64);
@@ -442,6 +479,8 @@ export class SharedProgram extends TimeShare {
           if(!memory[supervisor.k('ACTIVE')]) throw Error('Protected Director page');
         }
         const seg=at>>>16;
+        if(seg===first+1 && at%segment<4096)
+          throw new AddressError('Protected activity Director');
         if(seg===lateAt/segment && (this.editorPages & (1<<((at>>>12)&15)))) {
           if(write) throw new AddressError('Read-only editor code');
           return;
@@ -478,7 +517,7 @@ export class SharedProgram extends TimeShare {
     };
   }
   interrupt(job:Process) {
-    if(job.status!=='ready' || !job.terminal[offset('ARMED')] || job.terminal[offset('OPKEY')]) return false;
+    if(job.status!=='ready' || !job.terminal[offset('LEVELS')+3] || job.terminal[offset('OPKEY')]) return false;
     job.terminal[offset('OPKEY')]=65;
     return true;
   }

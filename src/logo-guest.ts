@@ -1,6 +1,5 @@
 // Experimental text service subset for the archived ECMI05 interpreters.
 // All service entries run in paged P1. The register link is IMP 9/18's.
-import { activityBase } from './core.js';
 import { initialiseActivity } from './imp8.js';
 import type { Director } from './director.js';
 import { impiDirector } from './impi-runtime.js';
@@ -41,7 +40,7 @@ export function guestEdinburgh(d: Director, version: '27' | '72' | 'pop2') {
   const pop = version === 'pop2', owner = d.process, system = d.system;
   const encoder = new TextEncoder();
   if (owner.status !== 'input') throw Error('Login busy');
-  const program = owner.memory.subarray(activityBase);
+  const program = system.activitySpace(owner);
   if (pop) {
     // CREATEP transfers the guest's five ranges into this empty activity.
     initialiseActivity(program, system.activityDirector);

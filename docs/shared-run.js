@@ -1,8 +1,8 @@
-import { Terminal } from './terminal.js?v=fc65043e3fbe';
-import { Director } from './director.js?v=7988e8b387b7';
+import { Terminal } from './terminal.js?v=21b115108c6d';
+import { Director } from './director.js?v=f734a58caf36';
 import { volume } from './terminal-volume.js?v=34976341b178';
-import { compilerBase, programBase, SharedProgram } from './shared-program.js?v=47fe30a534cf';
-import { timePage, frameMap } from './core.js?v=02516c7b6982';
+import { compilerBase, programBase, SharedProgram } from './shared-program.js?v=33061069989a';
+import { timePage, frameMap } from './core.js?v=f6196021a563';
 export const counter = `%BEGIN
 %OWNINTEGER N=48
 %INTEGER I
@@ -53,7 +53,7 @@ export function residentTerminal(site, bci, user, files = []) {
         new Director(site);
         site.mount('#IMP918');
     }
-    return new Terminal(JSON.stringify([...files, ['#BCI', 'B' + bci]]), false, site, user);
+    return new Terminal(JSON.stringify([...files, ['#BCI', 'B' + bci]]), false, site, user, '8.5');
 }
 export function logins(site, bci) {
     return ['GUEST1', 'GUEST2'].map(name => new Director(site, [], bci, undefined, '8d', [name, 'MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', '', 'MANAGR.BASELIB', '']));

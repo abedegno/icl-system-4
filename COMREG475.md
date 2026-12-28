@@ -117,3 +117,34 @@ convention. It does not import the Jobber descriptor table.
 [ebase]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/ebase7s.imp
 [diag]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/diag22s.imp
 [ejbr]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/ejbr24s.imp
+
+### Where Jobber handles contingencies
+
+Following the call at EMAIN30S line 278 led to three distinct parts
+of Jobber. They help explain why a search for SIGNAL alone can miss
+the recovery code.
+
+* [EMAIN30S][emain], lines 735–810, limits this build to two levels.
+  Word 33 locates the table, word 34 holds the depth and each entry
+  occupies 88 bytes. Entry 0 saves PC and LNB. Entries 2–4 pass control
+  to ONTRAPACT. Entry 5 monitors and stops, despite the comment promising
+  a transfer. Entry 6 writes through the supplied address.
+* [DIAG22S][diag], lines 122–221, implements ONTRAPACT. Mode 0 reads
+  interrupt data, modes 2 and 3 record the old LNB and PC, and mode 4
+  copies 72 bytes from the last contingency when available. Its fallback
+  for an uninitialised word 33 matters during startup.
+* [DIRDUMS][dummies], lines 1–7, explains why DRESUME appears to have
+  an empty body. It resolves a link reference to a Director system call.
+  [BASE15E][base15] lines 298–363 give a second SIGNAL implementation.
+  Its recovery path calls DRESUME with the LNB, PC and an address.
+
+The 4/75 evidence is stronger for the machine interface. March
+[SINT](archive/impi85/impis_sint.txt#L1216) saves twelve registers.
+[Later in the same file](archive/impi85/impis_sint.txt#L5398) it actually
+uses entry 5. The [resident Director](LOAD475.md#command-recovery)
+therefore keeps eight 48-byte records and a 104-byte dump. The depth
+query through an IMP address follows Jobber by analogy. The allocation
+of COMREG 33–34 and the two-level limit stay with Jobber.
+
+[dummies]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/dirdums.imp
+[base15]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/jobber/base15e.imp

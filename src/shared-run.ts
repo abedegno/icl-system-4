@@ -57,7 +57,7 @@ export function residentTerminal(site:SharedProgram,bci:string,user:string,files
     new Director(site);
     site.mount('#IMP918');
   }
-  return new Terminal(JSON.stringify([...files,['#BCI','B'+bci]]),false,site,user);
+  return new Terminal(JSON.stringify([...files,['#BCI','B'+bci]]),false,site,user,'8.5');
 }
 
 export function logins(site:SharedProgram,bci:string) {

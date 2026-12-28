@@ -166,7 +166,7 @@ export class Terminal {
       }
     }
   }
-  phase: 'ecce' | 'pop2' | 'logo' | 'impi' | 'name' | 'password' | 'command' | 'edit' = 'name';
+  phase: 'data' | 'ecce' | 'pop2' | 'logo' | 'impi' | 'name' | 'password' | 'command' | 'edit' = 'name';
   private editing = '';
   private lines: string[] = [];
   private entered = 0;
@@ -491,7 +491,7 @@ export class Terminal {
     }
   }
   get prompt() {
-    return { ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[
+    return { data: this.languagePrompt, ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[
       this.phase
     ];
   }
@@ -567,7 +567,7 @@ export class Terminal {
     if (this.active) throw Error('Process busy');
     const cmd = line.trim().toUpperCase();
     const d = this.director;
-    if (this.phase === 'ecce') {
+    if (this.phase === 'ecce' || this.phase === 'data') {
       try {
         const reply = d.continueInput(line);
         if (reply.changed) this.revision++;
@@ -640,17 +640,20 @@ export class Terminal {
       }
       return this.converse(line + '\n');
     }
+    if (this.edinburgh) return this.language(line);
     if(this.system.residentCommands) {
       if(cmd==='HELP') return [
+        'R PROG(INPUT/OUTPUT)   At DATA: type .EOF for end of input',
+        'IMPI   (finish with %ENDOFPROGRAM)   POP2   (finish with .END)',
         'FILES   NEW name   EDIT name   LIST name   E(name)   LOGOFF',
         'IMP(source,object[,listing])   RUN(object)   R(object)   RR(entry)',
         'RR(entry,parameters)   INSERTFILE(object)   REMOVEFILE(object)   LIST SS#LIST',
         'PARM(MAP,NOLIST,NOENTRIES)   OPTION(?)   OPTION(STACK=2) to OPTION(STACK=8)',
       ].join('\n');
-      if(/^(?:INSTALL|ASSEMBLE|SYSGEN|IMPI|POP2)(?:\s|\(|$)|^[.#]/.test(cmd))
+      if(/^(?:INSTALL|ASSEMBLE|SYSGEN)(?:\s|\(|$)|^[.#]/.test(cmd))
         throw Error('Use the standard terminal for that command');
     }
-    if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
+    if (cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
       return this.language(line);
     // Local terminal extensions. Leave guest command lookup alone.
     const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
@@ -699,7 +702,7 @@ export class Terminal {
       : d.interpret(cmd === '.POP2' ? 'POP2' : line);
     if (waiting || action === 'E') {
       if (changed) this.revision++;
-      if (waiting) this.phase = 'ecce';
+      if (waiting) this.phase = action==='E' ? 'ecce' : 'data';
       this.languagePrompt = prompt;
       return message;
     }

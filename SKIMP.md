@@ -181,9 +181,10 @@ IMP. Director calls 169 and 170 connect and disconnect catalogue files.
 Service 162 creates an output file at close. The routines keep a private
 table for the duration of a command, pointed to by COMREG(15), and
 record selections in 22 and 23. They stage up to one segment per file.
-The direct mapping of stream numbers, buffers, file size limits and
-command error return are local. The subsystem lacks the full virtual
-stream mapping and trappable end-of-input event. READ accepts signed
+The [resident stream package](LOAD475.md#terminal-and-file-streams)
+supports independent input and output lists for R and trappable end of
+input. SKIMP uses its direct DEFINE interface. The buffers, file size
+limits and command error return are local. READ accepts signed
 decimal integers. The file service treats the later interpreter’s
 `.lis` suffix as a request for the corresponding listing in the
 eight-character catalogue. It preserves double quotes in the grammar.

@@ -1,8 +1,8 @@
 import { flags } from './states.js?v=8729e51c4f35';
-import { systemCode } from './system-code.js?v=70edeccfd049';
-import { reportAt, reportTo } from './compiler-port.js?v=dfd7b00acbbb';
-import { coreSource, statsOffset, activityBase, segmentTable, directorMap, timePage, consoleFrame } from './core.js?v=02516c7b6982';
-import { supervisor } from './paged-imp.js?v=d6edf212425a';
+import { systemCode } from './system-code.js?v=c07930373879';
+import { reportAt, reportTo } from './compiler-port.js?v=6c41d7605774';
+import { coreSource, statsOffset, activityBase, segmentTable, directorMap, timePage, consoleFrame } from './core.js?v=f6196021a563';
+import { supervisor } from './paged-imp.js?v=66c4e8df0e93';
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
 // Process record: next, id, P1 controls + IFR, 16 GPRs, 4 FP registers,
 // saved Director return counter and active byte.
@@ -497,7 +497,7 @@ ABASE EQU *
  ST 3,8(1)
  CLI 23(8),2
  BCR 7,14
- MVI 13(1),129
+ACTBIAS MVI 13(1),129
  BCR 15,14
 STROBEP DC F'${q('STROBE')}'
 PARENTP DC F'${q('PARENT')}'

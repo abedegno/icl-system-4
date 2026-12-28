@@ -1,11 +1,10 @@
 // Experimental text service subset for the archived ECMI05 interpreters.
 // All service entries run in paged P1. The register link is IMP 9/18's.
-import { activityBase } from './core.js?v=02516c7b6982';
-import { initialiseActivity } from './imp8.js?v=f49262f62e6f';
-import { impiDirector } from './impi-runtime.js?v=e73a58bb5de2';
-import { compileArchive, start } from './imp-self.js?v=10955a35fd7b';
+import { initialiseActivity } from './imp8.js?v=d071fd2b36bc';
+import { impiDirector } from './impi-runtime.js?v=faedfba3fade';
+import { compileArchive, start } from './imp-self.js?v=f0c1713a5932';
 import { gla } from './imp-object.js?v=13a143d520dd';
-import { support, runtime, keyboard, output, names } from './edinburgh-support.js?v=c2ea8e4e441d';
+import { support, runtime, keyboard, output, names } from './edinburgh-support.js?v=7e7b7d209699';
 const services = new Map(Object.entries({
     'S#COMREG': 'COMREG', 'S#SIGNAL': 'SIGNAL', 'S#IOCP': 'IOCP', 'S#INT': 'INT',
     'S#READ': 'READNUM', READSTRI: 'READSTR', DEFINE: 'DEFINE', SMADDR: 'SMADDR',
@@ -40,7 +39,7 @@ export function guestEdinburgh(d, version) {
     const encoder = new TextEncoder();
     if (owner.status !== 'input')
         throw Error('Login busy');
-    const program = owner.memory.subarray(activityBase);
+    const program = system.activitySpace(owner);
     if (pop) {
         // CREATEP transfers the guest's five ranges into this empty activity.
         initialiseActivity(program, system.activityDirector);

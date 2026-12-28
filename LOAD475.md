@@ -110,21 +110,70 @@ modules in a common frame pool is local.
 
 ### Command recovery
 
-R and RR register a single return environment with Director 218.
-On a processor exception the reconstructed P3 gate passes the weight
-and saved state to the Director. The guest writes 104 bytes of state
-outside the COMREG table in SS#BGLA. The command return restores the
-caller and unloads the program. The terminal's **Interrupt** button
-requests an operator interrupt during execution. The guest checks it
-on a clock return. The JavaScript event handler sets the request byte.
+R and RR register the command return as the first of eight environments.
+A compiled IMP program can install another handler through `S#SIGNAL`.
+The [test program](verify-activities475.mjs) follows the register save in
+[March SINT](archive/impi85/impis_sint.txt#L1216). It deliberately divides
+by zero, receives 104 in R2 and prints the result from its own handler.
+A second login continues using its own IMPI variables throughout.
 
-The [two-login test](verify-resident475.mjs) exercises integer division
-by zero, access past SS#LIB and operator interruption. It checks
-weights 104, 92 and 128 respectively, a clean second login and a
-successful subsequent RUN. A separate RR test exercises MINPERM
-return on `%STOP`. This reconstruction covers one command boundary.
-Nested SIGNAL handlers, full diagnostics and recovery inside the
-compiler are still open.
+The [May 1970 Primary Subsystem manual, §9.1.2][acp] describes entries
+0–3. The [September 1971 Director specification, Z3.4.1][director218]
+describes all seven operations. The two guest Directors now assemble
+the [same recovery code](src/signal475.ts) with different entry and
+return sequences. On a trap P3 records the interrupted counter and
+general registers. The Director completes the 104-byte dump, restores
+R4–R15 and branches via the new R15. R1 identifies the dump in private
+SS#BGLA, R2 gives the weight and R3 carries extra information.
+
+| Entry | Operation in the resident experiment |
+| --- | --- |
+| 0 | Copy the twelve saved registers. Return flag 1 if all eight levels are occupied. |
+| 1 | Remove one or all requested levels. The application wrapper protects the command return. |
+| 2 | Deliver the weight and extra word to the latest handler. |
+| 3 | Return to the outermost handler, discarding intervening levels. |
+| 4 | Repeat the last weight and extra word at the next level. |
+| 5 | Transfer directly to the supplied register set. |
+| 6 | Query the depth, including the command return. |
+
+The [two-login test](verify-resident475.mjs) also checks invalid addresses
+and an operator interrupt while another user runs a program. The browser
+sets a request byte. Guest code handles it on a clock return. The command
+boundary, internal SVC 252, fresh dump on repeat and the application
+wrapper are reconstruction choices. The compiler still lacks equivalent
+internal recovery. The original S#SIGNAL and March MDIAG remain missing.
+The [Jobber comparison](COMREG475.md#where-jobber-handles-contingencies)
+explains why the 2900 recovery code cannot supply the missing body.
+
+### Terminal and file streams
+
+The [archived R](archive/ecsc98-1980/io.imp#L812) calls STREAMS and
+selects input 1 and output 1. For a program that reads an integer and
+prints its successor, `R SUMO(NUM/ANSWER)` reads NUM and creates ANSWER.
+With 41 in NUM the [stream test](verify-streams475.mjs) reads back 42.
+`R SUMO(NUM/TT)` prints the result at the terminal. `R SUMO(.TT/.NULL)`
+waits at `DATA:` and discards the result. Enter `.EOF` at that prompt to
+signal end of input. The prompt and escape are local.
+
+[IO](archive/ecsc98-1980/io.imp#L414) distinguishes virtual stream
+numbers from device selections. Its [STREAMS](archive/ecsc98-1980/io.imp#L663)
+splits the argument at the slash. The [guest subset](src/streams475.imp)
+maps the two lists independently, with a pool of 15 numbered file
+descriptors and one segment per buffer. It also accepts direct DEFINE
+calls as used by SKIMP. It omits file chains, output duplication and
+device allocation. READ handles signed decimal integers. The guest
+requests a console record through the same wait used by the editor.
+
+The [1970 manual, pp. 9-29 and 9-30][iocp] gives the IOCP failure
+weights. End of input (140), a substitute character during line
+reconstruction (144), an unknown IOCP operation (148) and undefined
+selection (152) can enter an IMP handler. The command handler reports
+`Stream error` if the program has no handler. File creation errors
+still take the command error return.
+
+[acp]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=47
+[iocp]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=54
+[director218]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=73
 
 ### Archived applications
 
@@ -153,11 +202,49 @@ then runs them against that listing. The interpreter reports 395
 instructions and prints all seven moves. With an empty argument,
 `RR(SKIMP)` still reaches the original parameter check.
 
-The original IMPI interpreter
-and POP-2 runtime remain on the standard terminal. Their existing
-activity loader uses the high half of the login, overlapping the new
-private subsystem files. Copying an activity there would overwrite
-the command environment.
+### IMPI and POP-2 in one login
+
+In the late EMAS-A terminal type `IMPI`, then `WRITE(6*7,1)`. Return
+with `%ENDOFPROGRAM`. This uses the [March 1978 package](IMP85.md#what-is-reconstructed).
+Five members of the seven-file recovery go into #IMPIOBJ. LAYOUT and
+SOAP build separately. A divide fault reaches the interpreter, which
+prints `MDIAG unavailable` and accepts another statement.
+
+The [same test](verify-activities475.mjs) reserves DECLS with
+`IMPI(/DECLS)` and runs [two procedures](examples/imp8-sendto.in).
+`$SENDTO DECLS` saves the procedures. After returning to the command
+prompt, `IMPIP(DECLS)` reloads them. Calling TWICE changes 20 to 22.
+The second login cannot see DECLS.
+
+Choose **Load POP-2 + reconstructed dictionary**. Enter these lines.
+
+```text
+IMP POP2V11S,POP2OBJ
+POP2
+rev([1 2 3]) =>
+.END
+```
+
+The guest compiles the archived interpreter, loads the object and
+boots it with the [reconstructed POPSET11](docs/ecmi05/popset11-reconstructed.txt).
+The result is `** [3 2 1]`. After a new login, use
+`INSERTFILE(POP2OBJ)` if the temporary index is empty.
+
+Both activities retain the process record, page tables, catalogue and
+BASEFILE connection. The shared profile keeps SS#LIB, SS#BGLA, SS#GLA
+and SS#STK below segment 152. The Supervisor relocates the activity
+above them and selects its Director page in segment 153. On return it
+releases the activity frames and re-enters the login through RECEIVE.
+The interpreter's working storage is private to the login. The
+[application test](verify-applications475.mjs) alternates the two
+interpreters twice and checks the original process record.
+
+These addresses and the two Director entry pages are local choices.
+TypeScript still prepares the activity area, attaches the console and
+presents the packaged interpreter to the guest loader. We have no
+Edinburgh listing that establishes this arrangement. The standard
+terminal keeps its earlier layout. EMAS 729 and the separate 1969
+reconstruction do not use this installation.
 
 [flist]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=39
 [data]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=32

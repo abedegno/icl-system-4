@@ -1,7 +1,7 @@
 import { Basefiles } from './basefiles.js';
 import { reportTo } from './compiler-port.js';
 import { workspace, loaderObject, type CompilerOutput } from './program-file.js';
-import { activityBase, loginSize } from './core.js';
+import { loginSize } from './core.js';
 import { impiDirector } from './impi-runtime.js';
 import { base, origin, unpack } from './imp-object.js';
 import { TimeShare, type Process } from './timeshare.js';
@@ -190,7 +190,7 @@ export class Director {
       space.fill(0, at, at + bciCapacity);
       space.set(bytes, at);
     }
-    space.set(system.activityDirector ?? impiDirector.bytes, activityBase + segment);
+    space.set(system.activityDirector ?? impiDirector.bytes, system.activityStart + segment);
     const services = pages ? pages.slice(4096, 4096+unpack(volume.services).length) : unpack(volume.services);
     // Populate this process's Director table before its first entry to MAIN.
     if (names) {

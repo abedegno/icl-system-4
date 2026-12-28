@@ -1,5 +1,5 @@
-import { StateMachine } from './states.js?v=1aa6326ac2b2';
-import { placeIMP, put } from './resident.js?v=75eb057d993d';
+import { StateMachine } from './states.js?v=8729e51c4f35';
+import { placeIMP, put } from './resident.js?v=75545e127977';
 const s = 24576, list = 32768, stride = 2048, size = 4096, scratch = 61440, frames = 65536;
 const stateNames = ['invalid', 'asleep', 'active', 'core', 'held', 'run'];
 // Whitfield & Wight (1973), Table 4. Milliseconds throughout. The four

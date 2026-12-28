@@ -1,3 +1,4 @@
+import { interactiveBlock } from "./make-interactive.mjs";
 import { installResolution } from './docs/imp-resolution.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -102,5 +103,5 @@ export function editorBlock(at) {
     next += n;
   }
   assert.ok(next <= store.length);
-  return {editor, supplement:[lateAt, store.subarray(0,next).toString('base64')]};
+  return {editor, interactive:interactiveBlock(editor,names,cpu), supplement:[lateAt, store.subarray(0,next).toString('base64')]};
 }

@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="terminal-panel.js?v=e50f92617ef9"></script>
+  <script type="module" src="terminal-panel.js?v=9d159cfe670b"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -122,6 +122,20 @@ E(SMALL/COPY)
             <p><code>%CHECK</code> closes the editor and can save even after errors.
             Use a fresh destination. <code>LAYOUT(TEXT/DOC)</code> sets a document.
             End TEXT with <code>$E</code> on a line of its own.</p>
+            <p>Try <code>DSKCLC</code>, then <code>WRITE(SQRT(2))</code> and <code>%FINISH</code>.
+            The mathematical routines come from a later Edinburgh port.</p>
+            <p>In <code>CONFER</code>, enter these lines to parse a sentence.</p>
+            <pre>G
+S -&gt; N V
+$
+D
+N:CAT,DOG
+V:RUNS
+$
+A
+CAT RUNS
+$
+E</pre>
           </details>
           <details>
             <summary>Rebuild IMP from source</summary>

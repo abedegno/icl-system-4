@@ -1,4 +1,4 @@
-import { lateAt } from './terminal-layout.js';
+import { interactiveAt } from './terminal-layout.js';
 import { loader, commandStart } from './linkage.js';
 import { base, origin } from './imp-object.js';
 
@@ -237,7 +237,7 @@ layout: %if entry=${origin} %and boot=0 %then %start
   ! Leave room for the loaded code and globals before the file window.
   %return %if stop>32<<16 %or code-entry>46080
  %finish
- %if stop>${lateAt} %and entry#${origin} %and boot=0 %then %start
+ %if stop>${interactiveAt} %and entry#${origin} %and boot=0 %then %start
   %return %if entry=${origin} %or entry=${commandStart}
   entry=${commandStart}
   integer(freecmd)=entry

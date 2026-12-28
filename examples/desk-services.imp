@@ -1,0 +1,90 @@
+! Private numeric services for the late DESK-CALC experiment.
+%externalintegerfn cutnum(%longreal x)
+ %integer p,n,v
+ p=addr(x)
+ n=byteinteger(p)&127-64
+ %result=0 %if n<=0
+ %if n>8 %then printstring("Number too large") %and %stop
+ v=integer(p)&x'FFFFFF'
+ %if n<=6 %then v=v>>((6-n)*4) %else %start
+  v=v<<((n-6)*4)!(integer(p+4)>>((14-n)*4))
+ %finish
+ %if v<0 %then printstring("Number too large") %and %stop
+ %if x<0 %thenresult=-v
+ %result=v
+%end
+%externallongrealfn fraction(%longreal x)
+ %result=x-cutnum(x)
+%end
+%externalroutine getnum(%integer d)
+ %integer c,p,s,k
+ %longreal x,f
+ p=d&x'FFFFFF'
+ s=1
+ x=0
+ f=0
+ k=0
+ %while nextsymbol<=32 %cycle
+  skipsymbol
+ %repeat
+ %if nextsymbol='-' %then s=-1 %and skipsymbol %else %start
+  %if nextsymbol='+' %then skipsymbol
+ %finish
+again:
+ c=nextsymbol
+ %if c='.' %and f=0 %and d>>24=2 %start
+  f=1
+  skipsymbol
+  ->again
+ %finish
+ %if '0'<=c<='9' %start
+  k=1
+  f=f*10 %if f#0
+  x=x*10+(c-'0')
+  skipsymbol
+  ->again
+ %finish
+ %if k=0 %then printstring("Number expected") %and %stop
+ %if f#0 %then x=x/f
+ %if d>>24=1 %then integer(p)=cutnum(s*x) %else %start
+  %if d>>24#2 %then printstring("Read type") %and %stop
+  real(p)=s*x
+ %finish
+%end
+%externalroutine show(%longreal x,%integer width,places)
+ %integer i,n,j,div
+ %longreal r
+ %if places<0 %or places>15 %or width>120 %then %stop
+ r=0.5
+ %if places>0 %start
+  %cycle i=1,1,places
+   r=r/10
+  %repeat
+ %finish
+ n=cutnum(mod(x)+r)
+ div=1
+ j=n
+ %while j>=10 %cycle
+  j=j//10
+  div=div*10
+  width=width-1
+ %repeat
+ spaces(width-1) %if width>1
+ %if x<0 %then printsymbol('-') %and x=-x %else space
+ x=x+r
+ j=n
+ %while div>0 %cycle
+  i=j//div
+  printsymbol('0'+i)
+  j=j-i*div
+  div=div//10
+ %repeat
+ %return %if places=0
+ printsymbol('.')
+ %cycle i=1,1,places
+  x=(x-n)*10
+  n=cutnum(x)
+  printsymbol('0'+n)
+ %repeat
+%end
+%endoffile

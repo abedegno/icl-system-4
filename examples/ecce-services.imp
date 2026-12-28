@@ -56,7 +56,7 @@
  f=0
  %return %unless kind=83
  f=1
- %return %unless 0<=n<=65531
+ %return %unless 0<=n<=65531 %or (integer(state+4)=3 %and n<=131072)
  b=3014656+integer(state+8)
  integer(state+8)=65536
  %if integer(state+4)=2 %start
@@ -208,6 +208,17 @@
  %cycle i=state+2304,12,state+2328
   move(integer(i),integer(i+4),integer(i+8))
  %repeat
+ %if k>=4 %start
+  ! Give each invocation fresh stack storage, including local arrays.
+  %cycle i=3014656,4,3145596
+   integer(i)=0
+  %repeat
+  i=state+2360+28*(k-4)
+  move(integer(i),integer(i+4),integer(i+8))
+  *L_1,I
+  *LM_10,13,12(1)
+  *BCR_15,10
+ %finish
  %if k=0 %then e(s) %and %return
  d=""
  %if s->t.("/").d %start

@@ -1,13 +1,13 @@
-import { Basefiles } from './basefiles.js?v=248eb41d16b1';
+import { Basefiles } from './basefiles.js?v=8e1cbe77d6fa';
 import { reportTo } from './compiler-port.js?v=f4119880595d';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { activityBase, loginSize } from './core.js?v=02516c7b6982';
-import { impiDirector } from './impi-runtime.js?v=1a02552943e5';
+import { impiDirector } from './impi-runtime.js?v=d9dac6e4b67a';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=b1939799336d';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=c8a0625bd84d';
-import { lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=c8a0625bd84d';
-import { volume } from './terminal-volume.js?v=ba6c9e511954';
+import { TimeShare } from './timeshare.js?v=e16dd6729e40';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=db23afdf8ff2';
+import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=db23afdf8ff2';
+import { volume } from './terminal-volume.js?v=352861ae4566';
 export const sourceLimit = 7 * segment - 5;
 const words = [
     'HELP',
@@ -155,7 +155,7 @@ export class Director {
             space.set(pages.subarray(0, 4096));
         for (const [at, data] of volume.blocks) {
             // The decoder and E share the later terminal supplement beyond POP-2.
-            if (at === lateAt || at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
+            if (at === interactiveAt || at === lateAt || at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
                 space.set(unpack(data), at);
         }
         if (systemImage !== undefined) {

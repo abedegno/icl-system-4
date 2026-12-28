@@ -1,0 +1,720 @@
+
+
+!
+!
+!  9-3-77   14.18   CONFERS
+!
+!
+%BEGIN;  !CONFER: CONTEXT-FREE (EXTENDED) RECOGNISER   02/03//77
+%EXTERNALROUTINESPEC PROMPT(%STRING(15) S)
+%CONSTINTEGER CBOUND=32
+%CONSTINTEGER MIN=1, REC=2, SQUASH=4
+%INTEGER SYM,LMAX,CMAX,GMAX,DMAX,VERB,MODE,NEW
+%INTEGER POS,CODE,SUBCLASS,RECORD,ATOMS,INITIAL,LENGTH
+%INTEGERARRAY LET(1:360), NAME,PHRASE,INIT(1:CBOUND)
+%INTEGERARRAY CLASS,NEXT(0:200)
+%INTEGERARRAY DICT(1:300), CHAR(1:100)
+!
+
+%INTEGERFN BIT(%INTEGER I)
+    %RESULT = 1<<(I-1)
+%END
+
+%ROUTINE READ SYM
+    READ SYMBOL(SYM) %UNTIL SYM # ' '
+    SYM = SYM-32 %IF SYM >= 96
+%END
+
+%ROUTINE READ CLASS NAME(%INTEGERNAME C)
+%INTEGER I,J,K,L
+    NEW = 0
+    K = LMAX+1;  L = 0
+1:  L = L+1;  LET(K+L) = SYM
+    READ SYMBOL(SYM);  SYM = SYM-32 %IF SYM >= 96
+    ->1 %IF 'A'<=SYM<='Z' %OR '0'<=SYM<='9' %OR SYM='-'
+    READ SYM %IF SYM = ' '
+    LET(K) = L;       !LENGTH OF NAME
+    %IF CMAX # 0 %START
+       %CYCLE C = 1,1,CMAX
+          I = NAME(C)
+          %CYCLE J = 0,1,L
+             ->5 %IF LET(I+J) # LET(K+J)
+          %REPEAT
+          %RETURN
+5:     %REPEAT
+    %FINISH
+    NEW = 1
+    %STOP %IF CMAX = CBOUND
+    CMAX = CMAX+1;  C = CMAX
+    NAME(C) = K;  LMAX = K+L
+%END
+
+%ROUTINE PRINT CLASS NAME(%INTEGER C)
+%INTEGER I,J
+    I = NAME(C);  LENGTH = LET(I)
+    %CYCLE J = 1,1,LENGTH
+       PRINT SYMBOL(LET(I+J))
+    %REPEAT
+%END
+
+%ROUTINE PRINT CLASSES(%INTEGER S)
+%INTEGER I,K
+    K = 0
+    %CYCLE I = 1,1,CMAX
+       %IF BIT(I)&S # 0 %START
+          PRINT SYMBOL(',') %IF K # 0
+          PRINT CLASS NAME(I);  K = 1
+       %FINISH
+    %REPEAT
+%END
+
+%ROUTINE READ PHRASE DEFINITION(%INTEGERNAME G)
+%INTEGER I,MIN,MAX,EXP,END,TERMINAL
+%INTEGERARRAY CONVERTED(-200:250), HEAD,TAIL(-200:-1), TOKEN,LINK(1:250)
+
+%INTEGERFN NEW(%INTEGER H,T)
+%INTEGER I
+    I = T;  I = 0 %IF I > 0
+    %WHILE I # MIN %CYCLE
+       I = I-1
+       %RESULT = I %IF HEAD(I) = H %AND TAIL(I) = T
+    %REPEAT
+    MIN = MIN-1;  HEAD(MIN) = H;  TAIL(MIN) = T
+    CONVERTED(MIN) = 0
+    %RESULT = MIN
+%END
+
+%INTEGERFN UNION(%INTEGER X,Y)
+%INTEGER HX,HY
+    %RESULT = X %IF X = Y
+    %RESULT = UNION(Y,X) %IF X < Y
+    %IF X >= 0 %START
+       %RESULT = NEW(X,Y) %IF Y >= 0
+       HY = HEAD(Y)
+       %RESULT = NEW(X,Y) %IF X > HY
+       %RESULT = NEW(HY,UNION(X,TAIL(Y))) %IF X # HY
+       %RESULT = UNION(X,TAIL(Y))
+    %FINISH
+    HX = HEAD(X);  HY = HEAD(Y)
+    %RESULT = NEW(HX,UNION(TAIL(X),Y)) %IF HX > HY
+    %RESULT = NEW(HY,UNION(X,TAIL(Y))) %IF HX # HY
+    %RESULT = NEW(HX,UNION(TAIL(X),TAIL(Y)))
+%END
+
+%ROUTINE CONCATENATE(%INTEGER X,Y)
+%INTEGER I,J
+    I = X
+    %UNTIL I = X %CYCLE
+       J = LINK(I);  LINK(I) = Y;  I = J
+    %REPEAT
+%END
+
+%ROUTINE READ EXP(%INTEGERNAME EXP,EXP END)
+%INTEGER I,STRING,STRING END,UNIT,UNIT END
+    EXP = 0
+S:  STRING = 0
+U:  %IF SYM = '(' %START
+       READ SYM
+       READ EXP(UNIT,UNIT END)
+       ->ERR %IF UNIT = 0 %OR SYM # ')'
+       READ SYM
+    %FINISH %ELSE %START
+       ->ERR %UNLESS 'A' <= SYM <= 'Z'
+       READ CLASS NAME(I)
+       MAX = MAX+1;  TOKEN(MAX) = I;  LINK(MAX) = MAX
+       UNIT = MAX;  UNIT END = MAX
+    %FINISH
+    %IF SYM = '*' %OR SYM = '!' %START
+       MAX = MAX+1;  TOKEN(MAX) = 0;  LINK(MAX) = MAX
+       MIN = MIN-1;  HEAD(MIN) = MAX;  TAIL(MIN) = UNIT
+       CONCATENATE(UNIT END,MIN);  UNIT END = MAX
+       UNIT = MIN %IF SYM = '*'
+       READ SYM
+    %FINISH
+    %IF SYM = '?' %START
+       MAX = MAX+1;  TOKEN(MAX) = 0
+       LINK(MAX) = LINK(UNIT END);  LINK(UNIT END) = MAX
+       MIN = MIN-1;  HEAD(MIN) = MAX;  TAIL(MIN) = UNIT
+       UNIT = MIN
+       READ SYM
+    %FINISH
+    %IF STRING=0 %THEN STRING=UNIT %ELSE CONCATENATE(STRING END,UNIT)
+    STRING END = UNIT END
+    %IF SYM = '/' %AND NEXT SYMBOL = NL %START
+       SKIP SYMBOL;  READ SYM
+    %FINISH
+    ->U %UNLESS SYM = ',' %OR SYM = ')' %OR SYM = NL
+    %IF EXP = 0 %START
+       EXP = STRING;  EXP END = STRING END
+    %FINISH %ELSE %START
+       EXP = UNION(STRING,EXP)
+       I = LINK(EXP END);  LINK(EXP END) = LINK(STRING END)
+       LINK(STRING END) = I
+    %FINISH
+    %RETURN %UNLESS SYM = ','
+    READ SYM;  READ SYM %IF SYM = NL
+    ->S
+ERR:EXP = 0
+%END
+
+%ROUTINE CONVERT(%INTEGERNAME N)
+%INTEGER S,GMAX1,LOOP STOP
+
+%ROUTINE ADD COMPONENTS(%INTEGER X)
+%INTEGER I,T,U
+    %CYCLE
+       TERMINAL=1 %AND %RETURN %IF X = 0
+       %IF X < 0 %START
+          ADD COMPONENTS(TAIL(X))
+          X = HEAD(X)
+       %FINISH
+       T = TOKEN(X)
+       %EXIT %IF T > 0
+       %RETURN %IF T = LOOP STOP
+       TOKEN(X) = LOOP STOP;  X = LINK(X)
+    %REPEAT
+    X = LINK(X)
+    I = GMAX1
+    %CYCLE
+       I = I+1
+       %EXIT %IF I > GMAX
+       U = CLASS(I)
+       NEXT(I) = UNION(NEXT(I),X) %AND %RETURN %IF T = U
+       %IF T < U %START
+          %CYCLE I = GMAX,-1,I
+             CLASS(I+1) = CLASS(I)
+             NEXT(I+1) = NEXT(I)
+          %REPEAT
+          %EXIT
+       %FINISH
+    %REPEAT
+    GMAX = GMAX+1
+    CLASS(I) = T;  NEXT(I) = X
+%END
+
+    %RETURN %IF N = 0
+    S = CONVERTED(N)
+    %IF S = 0 %START
+       S = GMAX+1
+       GMAX1 = GMAX;  LOOP STOP = -S;  TERMINAL = 0
+       ADD COMPONENTS(N)
+       CLASS(GMAX) = CLASS(GMAX)+128
+       S = -S %IF TERMINAL # 0;  CONVERTED(N) = S
+    %FINISH
+    N = S
+%END;  !CONVERT
+
+    MIN = 0;  MAX = 0
+    %IF SYM = '@' %START
+       SKIP SYMBOL;  SKIP SYMBOL
+       G = 0;  %RETURN
+    %FINISH
+    READ EXP(EXP,END)
+    %IF EXP = 0 %OR SYM # NL %START
+       %PRINTTEXT 'WRONG FORMAT AT: '
+       %CYCLE
+          PRINT SYMBOL(SYM)
+          %RETURN %IF SYM = NL
+          READ SYMBOL(SYM)
+       %REPEAT
+    %FINISH
+    CONCATENATE(END,0)
+    %CYCLE I = MIN,1,MAX
+       CONVERTED(I) = 0
+    %REPEAT
+    I = GMAX
+    CONVERT(EXP);  G = EXP
+    %WHILE I # GMAX %CYCLE
+       I = I+1
+       CONVERT(NEXT(I))
+    %REPEAT
+%END;  !READ PHRASE DEFINITION
+
+%ROUTINE MINIMIZE(%INTEGERNAME G)
+%INTEGER I,J,K,M,N,GMIN
+%INTEGERARRAY MAP(0:GMAX),STACK(1:150)
+
+%INTEGERFN ULT MAP(%INTEGER I)
+%INTEGER J
+1:  J = I;  I = MAP(I);  ->1 %UNLESS I = J
+    %RESULT = J
+%END
+
+%INTEGERFN EQUIVALENT(%INTEGER NN,MM)
+%INTEGER I,K,POS1,POS2
+    POS1 = 0;  POS2 = 0
+1:  K = CLASS(MM)
+    ->9 %UNLESS CLASS(NN) = K %AND NEXT(NN)!!NEXT(MM) >= 0
+    POS1 = POS1+1;  STACK(POS1) = NN;  MAP(NN) = MM
+    NN = NN+1;  MM = MM+1
+    ->1 %IF K&128 = 0
+2:  %RESULT = 1 %IF POS2 = POS1
+    POS2 = POS2+1;  I = STACK(POS2)
+    NN = ULT MAP(!NEXT(I)!);  MM = ULT MAP(!NEXT(MAP(I))!)
+    ->2 %IF NN = MM
+    %IF NN < MM %START
+       I = NN;  NN = MM;  MM = I
+    %FINISH
+    ->1 %IF NN > N
+9:  %RESULT = 0 %IF POS1 = 0
+    I = STACK(POS1);  MAP(I) = I;  POS1 = POS1-1
+    ->9
+%END
+
+    %RETURN %IF G = 0 %OR G = 999
+    %CYCLE I = 0,1,GMAX
+       MAP(I) = I
+    %REPEAT
+    GMIN = !G!;  N = GMIN
+1:  %IF MAP(N) = N %START
+       M = 1
+2:     %IF M # N %START
+          ->4 %IF MAP(M) = M %AND EQUIVALENT(N,M) # 0
+          M = M+1
+          ->2
+       %FINISH
+    %FINISH %ELSE %START
+3:     MAP(N) = ULT MAP(N)
+       ->5 %IF N = GMAX
+       N = N+1
+       ->3 %IF CLASS(N-1)&128 = 0
+       ->1
+    %FINISH
+4:  ->5 %IF N = GMAX
+    N = N+1;  ->4 %IF CLASS(N-1)&128 = 0
+    ->1
+5:  J = GMIN-1
+    %CYCLE I = GMIN,1,GMAX
+       %IF MAP(I) = I %START
+          J = J+1;  MAP(I) = J
+          CLASS(J) = CLASS(I);  NEXT(J) = NEXT(I)
+       %FINISH %ELSE MAP(I) = MAP(MAP(I))
+    %REPEAT
+    %IF G > 0 %THEN G=MAP(GMIN) %ELSE G=-MAP(GMIN)
+    GMAX = J;  %RETURN %IF GMAX < GMIN
+    %CYCLE I = GMIN,1,GMAX
+       K = NEXT(I)
+       %IF K # 0 %START
+          %IF K > 0 %THEN NEXT(I) = MAP(K) %ELSE NEXT(I) = -MAP(-K)
+       %FINISH
+    %REPEAT
+%END;  !MINIMIZE
+
+%ROUTINE COMPUTE INIT(%INTEGER G)
+%INTEGER I,C
+    %RETURN %IF G = 0 %OR G = 999
+1:  I = CLASS(G);  C = I&127
+    INITIAL = INITIAL!BIT(C)!INIT(C)
+    COMPUTE INIT(NEXT(G)) %IF PHRASE(C) <= 0
+    %RETURN %IF I&128 # 0
+    G = G+1
+    ->1
+%END; !COMPUTE INIT
+
+%ROUTINE DISPLAY PHRASE(%INTEGER P)
+%INTEGER G,I,J,LIM
+    G = PHRASE(P);  %RETURN %IF G = 999
+    NEWLINE;  PRINT CLASS NAME(P)
+    PRINT SYMBOL('(')
+    %IF G <= 0 %START
+       G = -G
+       PRINT SYMBOL('@');  PRINT SYMBOL(',')
+    %FINISH
+    PRINT CLASSES(INIT(P))
+    PRINT SYMBOL(')');  NEWLINE
+    %RETURN %IF G = 0
+    LIM = G
+    %CYCLE
+       WRITE(G,3)
+       %CYCLE
+          I = CLASS(G);  J = !NEXT(G)!
+          SPACES(3);  PRINT CLASS NAME(I&127)
+          WRITE(J,1);  PRINT SYMBOL('.') %IF NEXT(G) <= 0
+          LIM = J %IF J > LIM
+          G = G+1
+          %EXIT %IF I&128 # 0
+       %REPEAT
+       NEWLINE
+       %EXIT %IF G > LIM
+    %REPEAT
+%END;  !DISPLAY PHRASE
+
+%ROUTINE READ GRAMMAR
+%INTEGER I,J,P
+    %CYCLE I = 1,1,CBOUND
+       PHRASE(I) = 999
+    %REPEAT
+    GMAX = 0
+    %CYCLE
+       READ SYM %UNTIL SYM # NL
+       %EXIT %IF SYM = '$'
+       READ CLASS NAME(P)
+       %IF SYM = '-' %AND NEXT SYMBOL = '>' %START
+          SKIP SYMBOL;  READ SYMBOL(SYM)
+       %FINISH
+       READ SYM %IF SYM = ' ' %OR SYM = NL
+       READ PHRASE DEFINITION(PHRASE(P))
+       MINIMIZE(PHRASE(P)) %IF MODE&MIN # 0
+    %REPEAT
+    %CYCLE I = 1,1,CMAX
+       INIT(I) = 0
+    %REPEAT
+    %CYCLE
+       J = 0
+       %CYCLE I = 1,1,CMAX
+          INITIAL = 0
+          COMPUTE INIT(!PHRASE(I)!)
+          %IF INIT(I) # INITIAL %START
+             INIT(I) = INITIAL;  J = 1
+          %FINISH
+       %REPEAT
+       %EXIT %IF J = 0
+    %REPEAT
+%END; !GRAMMAR
+
+%ROUTINE CODE ATOM
+%OWNINTEGER CLIM=1
+%INTEGER I,J,K,L,M,N
+    L = 0;  I = 1
+1:  K = NEXT SYMBOL
+    %IF K = ' ' %OR K = NL %START
+       SKIP SYMBOL
+       ->1 %IF K # NL
+       CODE = 0;  CLIM = 1
+       %RETURN
+    %FINISH
+    RECORD = 0
+    N = 0
+    N = 1 %IF 'A' <= K&95 <= 'Z'
+    N = 2 %IF '0' <= K <= '9'
+2:  M = 0
+3:  J = DICT(I)
+    %IF J&127 = K %START
+       L = L+1;  CHAR(CLIM+L) = K
+       SKIP SYMBOL;  K = NEXT SYMBOL
+       I = I+1
+       ->2
+    %FINISH
+    M = I %IF J&127 = 0
+    I = J>>7
+    ->3 %UNLESS I = 0
+    %IF M = 0 %OR (N=1 %AND 'A'<=K&95<='Z') %C
+     %OR (N#0 %AND '0'<=K<='9') %START
+5:     %IF L = 0 %OR N # 0 %START
+          L = L+1;  CHAR(CLIM+L) = K
+          SKIP SYMBOL;  K = NEXT SYMBOL
+          N = 0 %UNLESS (N=1 %AND 'A'<=K&95<='Z') %C
+            %OR (N=0 %AND'0'<=K<='9')
+          ->5
+       %FINISH
+       CODE = ATOMS
+    %FINISH %ELSE CODE = DICT(M+1)
+    CHAR(CLIM) = L;  SUBCLASS = CLIM;  CLIM = CLIM+L+1
+%END;  !CODE ATOM
+
+%ROUTINE DISPLAY DICT(%INTEGER N,S)
+    %CYCLE
+       %IF DICT(N)&127 # 0 %START
+          PRINT SYMBOL(DICT(N)&127)
+          DISPLAY DICT(N+1,S+1)
+       %FINISH %ELSE %START
+          PRINT SYMBOL(':');  SPACE
+          PRINT CLASSES(DICT(N+1))
+          NEWLINE
+       %FINISH
+       N = DICT(N)>>7
+       %RETURN %IF N = 0
+       SPACES(S)
+    %REPEAT
+%END;  !DISPLAY DICT
+%ROUTINE READ DICTIONARY
+%INTEGER C
+
+%ROUTINE INSERT ATOM(%INTEGER CLASS)
+%INTEGER I,J,K
+    K = SYM
+    ->3 %IF DMAX = 0
+    J = 1
+1:  I = J
+2:  %IF DICT(I)&127 = K %START
+       I = I+1
+       %IF K # 0 %START
+          READ SYMBOL(SYM)
+          %IF NL # SYM # ',' %THEN K = SYM %ELSE K = 0
+          ->2
+       %FINISH
+       DICT(I) = DICT(I)!BIT(CLASS)
+       %RETURN
+    %FINISH
+    J = DICT(I)>>7
+    ->1 %IF J # 0
+    DICT(I) = (DMAX+1)<<7+DICT(I)
+3:  DMAX = DMAX+1;  DICT(DMAX) = K
+    %IF K # 0 %START
+       READ SYMBOL(SYM)
+       %IF NL # SYM # ',' %THEN K = SYM %ELSE K = 0
+       ->3
+    %FINISH
+    DMAX = DMAX+1;  DICT(DMAX) = BIT(CLASS)
+%END; !INSERT ATOM
+
+
+    DMAX = 0;  ATOMS = 0
+    %CYCLE
+       READ SYM %UNTIL SYM # NL
+       %RETURN %IF SYM = '$'
+       READ CLASS NAME(C);  ATOMS = ATOMS!BIT(C)
+       %CYCLE
+          READ SYMBOL(SYM) %UNTIL SYM # ' '
+          INSERT ATOM(C)
+          %EXIT %IF SYM # ','
+       %REPEAT
+    %REPEAT
+%END;  !READ DICTIONARY
+
+%ROUTINE ANALYSE PHRASE(%INTEGER P)
+%OWNINTEGER RMIN=-300
+%INTEGER I,NODE,ANP,ANP1,PNP,PNP1,MORE,POSS
+%INTEGERARRAY REF,CO,SUB,ALT(RMIN:0), LAST(0:CMAX)
+
+%INTEGERFN NEWNODE(%INTEGER R,C,S)
+    PNP = PNP+1;  %STOP %IF PNP = ANP
+    REF(PNP) = R;  CO(PNP) = C
+    SUB(PNP) = S;  ALT(PNP) = 0
+    %RESULT = PNP
+%END;  !NEWNODE
+
+%ROUTINE CONTINUE(%INTEGER N,GPOS)
+%INTEGER C,I,J,G
+    %IF GPOS # 0 %START
+       G = !GPOS!
+       %UNTIL CLASS(G-1)&128 # 0 %CYCLE
+          C = CLASS(G)&127;  J = PHRASE(C)
+          %IF J <= 0 %START;  !NULL PHRASE
+             CONTINUE(NEWNODE(G,N,0),NEXT(G))
+             J = -J
+          %FINISH
+          %IF INIT(C)&CODE # 0 %START;  !PHRASE MATCH
+             %IF LAST(C) <= PNP1 %START;  !FIRST AT THIS STAGE
+                LAST(C) = PNP+1
+                CONTINUE(-NEWNODE(G,N,0),J)
+             %FINISH %ELSE SUB(LAST(C)) = NEWNODE(G,N,SUB(LAST(C)))
+          %FINISH
+          %IF BIT(C)&CODE # 0 %START;  !ATOM MATCH
+             ANP = ANP-1;  %STOP %IF ANP = PNP
+             REF(ANP) = G;  CO(ANP) = N
+             SUB(ANP) = SUBCLASS;  ALT(ANP) = 0
+          %FINISH
+          G = G+1
+       %REPEAT
+       %RETURN %IF GPOS > 0
+    %FINISH
+    I = CO(N)
+    I = CO(I) %WHILE I < 0;  !FIND START POINT
+    I = -I;  J = ALT(I)
+    %UNLESS PNP1 < J < ANP1 %START;  !FIRST END AT THIS STAGE
+       ALT(I) = N;  ALT(N) = -N
+       %IF CO(I) # 0 %START
+          %UNTIL I = 0 %CYCLE
+             CONTINUE(NEWNODE(REF(I),CO(I),N),NEXT(REF(I)))
+             I = SUB(I)
+          %REPEAT
+       %FINISH %ELSE RECORD = NEWNODE(REF(I),0,N)
+    %FINISH %ELSE %START;  !NOT FIRST
+       ALT(N) = ALT(J);  ALT(J) = N
+    %FINISH
+%END;  !CONTINUE
+
+%ROUTINE PERM(%INTEGER N)
+%INTEGER I
+    %RETURN %IF N >= 0
+    PERM(CO(N))
+    %RETURN %IF MORE # 0 %OR SUB(N) >= 0
+    PERM(SUB(N))
+    %RETURN %IF MORE # 0
+    I = ALT(SUB(N));  SUB(N) = -!I!
+    MORE = 1 %IF I < 0
+%END;  !PERM
+
+%ROUTINE PRINT WORD(%INTEGER P)
+%INTEGER I
+    %CYCLE I = 1,1,CHAR(P)
+       PRINT SYMBOL(CHAR(P+I))
+    %REPEAT
+%END;  !PRINT WORD
+
+%ROUTINE DISPLAY ANALYSIS RECORD
+%INTEGER LEVEL,POS,NOTIONAL
+
+%ROUTINE DISPLAY(%INTEGER N,L)
+%INTEGER I,J
+    %RETURN %IF N = 0
+    MORE = 1 %IF L > LEVEL
+    %IF N > 0 %START
+       %IF L = LEVEL %START
+          SPACES(NOTIONAL-POS);  POS = NOTIONAL
+          PRINT WORD(N);  POS = POS+CHAR(N)
+       %FINISH
+       NOTIONAL = NOTIONAL+CHAR(N)
+    %FINISH %ELSE %START
+       %IF CO(N) < 0 %START
+          DISPLAY(CO(N),L);  NOTIONAL = NOTIONAL+2
+       %FINISH
+       I = CLASS(REF(N))&127;  J = LET(NAME(I))+NOTIONAL
+       %IF L = LEVEL %START
+          SPACES(NOTIONAL-POS);  POS = J
+          PRINT CLASS NAME(I)
+       %FINISH
+       N = SUB(N) %UNTIL MODE&SQUASH=0 %OR N>=0 %OR CO(N)<=0
+       DISPLAY(N,L+1);  NOTIONAL = J %IF NOTIONAL < J
+    %FINISH
+%END;  !DISPLAY
+
+    %UNTIL MORE = 0 %CYCLE
+       LEVEL = 0
+       %UNTIL MORE = 0 %CYCLE
+          POS = 0;  NOTIONAL = 0
+          MORE = 0;  LEVEL = LEVEL+1
+          NEWLINE;  SPACES(3)
+          DISPLAY(RECORD,1)
+       %REPEAT
+       NEWLINE
+       PERM(RECORD)
+    %REPEAT
+    NEWLINE
+%END;  !DISPLAY ANALYSIS RECORD
+
+    %CYCLE
+       NEWLINE
+       %RETURN %IF NEXT SYMBOL = '$'
+       CLASS(GMAX+1) = 128+P;  NEXT(GMAX+1) = GMAX+1
+       %CYCLE I = 1,1,CMAX
+          LAST(I) = -999
+       %REPEAT
+       PNP = RMIN-1;  ANP = 0;  REF(ANP) = GMAX+1
+       NODE = 1
+       %UNTIL ANP = ANP1 %CYCLE
+          RECORD = 0;  CODE ATOM
+          ANP1 = ANP;  PNP1 = PNP
+          %UNTIL NODE = ANP1 %CYCLE
+             NODE = NODE-1
+             CONTINUE(NODE,NEXT(REF(NODE)))
+          %REPEAT
+       %REPEAT
+       %IF MODE&REC # 0 %START
+          %CYCLE I = RMIN,1,0
+             %IF I <= PNP %OR I >= ANP %START
+                WRITE(I,5);  SPACES(3)
+                PRINT CLASS NAME(CLASS(REF(I))&127)
+                WRITE(CO(I),9-LENGTH)
+                WRITE(SUB(I),5);  WRITE(ALT(I),5)
+                NEWLINE
+             %FINISH
+          %REPEAT
+       %FINISH
+       %IF RECORD # 0 %AND CODE = 0 %START
+          DISPLAY ANALYSIS RECORD
+       %FINISH %ELSE %START
+          %IF CODE # 0 %START
+             %PRINTTEXT 'FAILS AT: '
+             %UNTIL CODE = 0 %CYCLE
+                PRINT WORD(SUBCLASS)
+                CODE ATOM
+             %REPEAT
+          %FINISH %ELSE %START
+             %PRINTTEXT 'INCOMPLETE'
+          %FINISH
+          NEWLINE
+       %FINISH
+    %REPEAT
+%END;  !ANALYSIS
+
+%INTEGER S,V
+    NEWLINE;  %PRINTTEXT 'C O N F E R';  NEWLINE
+    CMAX = 0;  LMAX = 0;  MODE = 0
+!CONTROL LOOP
+COMMAND:
+    PROMPT('
+>')
+    READ SYM %UNTIL SYM # NL %AND SYM # '$'
+    VERB = SYM
+    READ SYMBOL(SYM) %WHILE 'A' <= SYM&95 <= 'Z'
+    READ SYMBOL(SYM) %WHILE SYM = ' '
+    %IF VERB = 'G' %START
+       %IF SYM # '?' %START
+          PROMPT(':')
+          READ GRAMMAR
+       %FINISH %ELSE %START
+          READ SYM
+          %IF SYM = NL %START
+             %CYCLE S = 1,1,CMAX
+                DISPLAY PHRASE(S)
+             %REPEAT
+          %FINISH %ELSE %START
+             READ CLASS NAME(S)
+             ->ER3 %IF NEW # 0
+             DISPLAY PHRASE(S)
+          %FINISH
+       %FINISH
+       ->COMMAND
+    %FINISH
+    %IF VERB = 'D' %START
+       %IF SYM # '?' %START
+          PROMPT(':')
+          READ DICTIONARY
+       %FINISH %ELSE %START
+          READ SYM
+          %IF SYM = NL %START
+             NEWLINE
+             DISPLAY DICT(1,0)
+          %FINISH %ELSE %START
+             %CYCLE
+                CODE ATOM
+                %EXIT %IF CODE = 0
+                PRINT CLASSES(CODE)
+                NEWLINE
+                READ SYM %IF SYM = ','
+             %REPEAT
+          %FINISH
+       %FINISH
+       ->COMMAND
+    %FINISH
+    %IF VERB = 'A' %START
+       S = 1;  NEW = 0
+       READ CLASS NAME(S) %IF SYM # NL
+       ->ER3 %IF NEW # 0 %OR PHRASE(S) = 999
+       PROMPT(':')
+       ANALYSE PHRASE(S)
+       ->COMMAND
+    %FINISH
+    %IF VERB = 'S' %OR VERB = 'U' %START
+       %WHILE SYM # NL %CYCLE
+          V = 0
+          V = MIN %IF SYM = 'M'
+          V = REC %IF SYM = 'R'
+          V = SQUASH %IF SYM = 'S'
+          %IF VERB = 'S' %THEN MODE = MODE!V
+          %IF VERB = 'U' %THEN MODE = MODE&(\V)
+          READ SYM
+       %REPEAT
+       ->COMMAND
+    %FINISH
+    %IF VERB = 'X' %START
+       SELECT INPUT(SYM-'0')
+       ->COMMAND
+    %FINISH
+    %STOP %IF VERB = 'E'
+    !UNKNOWN
+    PRINT SYMBOL(VERB);  PRINT SYMBOL('?')
+ER1:NEWLINE
+    READ SYMBOL(SYM) %UNTIL SYM = NL
+    ->COMMAND
+ER2:PRINT SYMBOL(S);  PRINT SYMBOL('?')
+    ->ER1
+ER3:PRINT CLASS NAME(S);  %PRINTTEXT ' NOT A PHRASE'
+    NEWLINE
+    CMAX = CMAX-1 %IF NEW # 0
+    ->COMMAND
+%ENDOFPROGRAM
+
+

@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=25fc2f44392d';
-import { verifySkimp } from './skimp.js?v=d8241842543c';
-import { guestEdinburgh } from './logo-guest.js?v=fe02369de897';
-import { openImpi } from './imp8.js?v=29b397d51899';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=7795738ce8a3';
-import { TimeShare, outcomes } from './timeshare.js?v=b1939799336d';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=2a5f6fc69bda';
+import { verifySkimp } from './skimp.js?v=70c960ce72d1';
+import { guestEdinburgh } from './logo-guest.js?v=3928747ebd6e';
+import { openImpi } from './imp8.js?v=4836efbe0422';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=90680a3f6ea0';
+import { TimeShare, outcomes } from './timeshare.js?v=e16dd6729e40';
 import { unpack } from './imp-object.js?v=13a143d520dd';
-import { checkCompilerSource } from './imp-self.js?v=b5f94d289227';
-import { bciSource } from './bci.js?v=8cd4738873e6';
+import { checkCompilerSource } from './imp-self.js?v=64e1f853d82d';
+import { bciSource } from './bci.js?v=3548e8a5473b';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
 import { prepareSource } from './compiler-port.js?v=f4119880595d';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=fce7d464a6c0';
+import { buildSource } from './build-program.js?v=90c33ba30b49';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -52,6 +52,8 @@ E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
 CHECK(in/out)          Check IMP. Omit /out for terminal diagnostics
 SOAP(in/out)           Format IMP. Use /.TT to preview
 LAYOUT(in/out)         Set a document ending in a line containing $E
+CONFER                 Enter grammar and dictionary. E exits at >
+DSKCLC                 DESK-CALC. Try WRITE(SQRT(2)) then %FINISH
 .ECCE in,out,deck      Feed a command file to E
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)

@@ -1,10 +1,10 @@
-import { placeIMP, mainCode, put, protectMain } from './resident.js?v=75eb057d993d';
+import { placeIMP, mainCode, put, protectMain } from './resident.js?v=75545e127977';
 import { timePage } from './core.js?v=02516c7b6982';
-import { q } from './runq.js?v=a8e57d7e860b';
-import { TimeShare } from './timeshare.js?v=b1939799336d';
-import { compile918 } from './imp-self.js?v=b5f94d289227';
+import { q } from './runq.js?v=4a0aa1ff6f0d';
+import { TimeShare } from './timeshare.js?v=e16dd6729e40';
+import { compile918 } from './imp-self.js?v=64e1f853d82d';
 import { assemble } from './usercode.js?v=838c9f9ba41c';
-import { supervisor } from './paged-imp.js?v=7af61fc594bf';
+import { supervisor } from './paged-imp.js?v=9e32e9e6a807';
 // This gate runs with the process's Director mapped. The IMP caller passes
 // the destination in R1. The three cooperating jobs share five pages.
 const gate = assemble(` STD 0,0(1)

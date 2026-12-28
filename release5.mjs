@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { compileArchive, start } from './docs/imp-self.js';
 import { base, gla, frame, linkObject } from './docs/imp-object.js';
 
-if (!process.argv[2]) throw Error('Usage: node release5.mjs allimpc1.txt [reference.lis [output.lis|--test-scope]]');
+if (!process.argv[2]) throw Error('Usage: node release5.mjs allimpc1.txt [reference.lis [output.lis|--test-scope|--trace TEST.imp]]');
 const source = readFileSync(process.argv[2]);
 assert.equal(
   createHash('sha256').update(source).digest('hex'),
@@ -58,7 +58,16 @@ function extractSource(listing) {
   // Retain the line numbers of the five commented-out alternative controls.
   return "%CONTROL X'1FFF0110'\n" + '!\n'.repeat(5) + body;
 }
-const input = reference ? extractSource(reference) : `%BEGIN
+// Re-run the independent source in the 4/75 archive, including its controls.
+const trace = process.argv[4] === '--trace';
+function archivedTest() {
+  assert.ok(reference && process.argv[5], 'Supply the compiler listing and TEST.imp');
+  const bytes = readFileSync(process.argv[5]);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    '8000b067a0d9e0265e044b4c7c1c076cad53a1577ef01062cf8c637514f82315');
+  return bytes.toString('latin1');
+}
+const input = trace ? archivedTest() : reference ? extractSource(reference) : `%BEGIN
 %INTEGER I,J
 I=0
 %CYCLE J=1,1,10
@@ -93,10 +102,32 @@ if (reference) {
   linkObject(c, { ...decoder, links: decoder.links.filter(l => l.kind !== 11) },
     services, frame, 2300000, 30000);
 }
+// These addresses apply only to the pinned 9/18 build above. Observe the
+// length-prefixed names after PNAME stores their length byte.
+const watches = [
+  ['%ROUTINE CCOND(%INTEGER IU,NEARLAB',2281,'NEARLAB','FARLAB'],
+  ['%INTEGER JJ,JJJ,KK,RR',2288,'RR','PTYPEP'],
+  ['%INTEGER LDLINK,JJ',2288,'LDLINK','JJ'],
+].map(([key,offset,name,replacement])=>({start:input.indexOf(key),offset,name,replacement}));
+let seen = false;
+function observe() {
+  const item = watches[0];
+  if (!item || cursor < item.start) return;
+  const pos = 73200 + item.offset;
+  const text = Buffer.from(mem.buffer, pos+1, mem[pos]).toString('latin1');
+  if (!seen) seen = text === item.name;
+  else if (text !== item.name) {
+    assert.equal(text,item.replacement);
+    console.log('LETT',item.offset,item.name,'overwritten by',text);
+    watches.shift();
+    seen = false;
+  }
+}
 let handoff;
 let cursor = 0,
   status = reference ? 0 : 118;
 while (!c.done && c.steps < 100000000) {
+  if (trace && c.pc === 2005028) observe();
   const fn = c.pc - base;
   if (handoff && c.pc === handoff.ret) {
     const { begin, ca } = handoff;
@@ -202,7 +233,8 @@ if (testScope) {
     console.warn('Known discrepancy with the reference listing\n' + faults.join('\n'));
   }
   console.log(decoded.length, 'matching C rows');
-  if (process.argv[4]) writeFileSync(process.argv[4], decoded.join('\n') + '\n', {flag: 'wx'});
+  if (trace) assert.equal(watches.length,0);
+  else if (process.argv[4]) writeFileSync(process.argv[4], decoded.join('\n') + '\n', {flag: 'wx'});
 } else {
   runExample();
 }

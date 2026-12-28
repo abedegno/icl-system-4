@@ -613,19 +613,31 @@ export class Machine {
         }
         else if (code === 0x10)
             this.result(a, Math.abs(r[b]));
-        else if (code === 0x22 || code === 0x23) {
-            // LTDR and LCDR. §6.8.2 flips even a zero's sign, retaining its characteristic.
-            const n = this.fp[this.fpIndex(b)] ^ (code === 0x23 ? 1n << 63n : 0n);
-            this.fp[this.fpIndex(a)] = n;
-            this.cc = !(n & 0x00ffffffffffffffn) ? 0 : n >> 63n ? 1 : 2;
-        }
-        else if (code === 0x28)
-            this.fp[this.fpIndex(a)] = this.fp[this.fpIndex(b)];
-        else if (code === 0x30) { // LPER, §6.8.3
+        else if ((code >= 0x20 && code <= 0x23) || (code >= 0x30 && code <= 0x33) ||
+            code === 0x28 || code === 0x38) {
+            // Load, positive, negative, test and complement (§6.8). Short loads
+            // preserve the destination's low word. A zero fraction gives CC 0
+            // even when the sign or the characteristic is nonzero.
             const i = this.fpIndex(a);
-            const high = this.fp[this.fpIndex(b)] & 0x7fffffff00000000n;
-            this.fp[i] = high | (this.fp[i] & 0xffffffffn);
-            this.cc = high & 0xffffff00000000n ? 2 : 0;
+            const short = code >= 0x30;
+            const sign = 1n << 63n;
+            let value = this.fp[this.fpIndex(b)];
+            if (short)
+                value &= ~0xffffffffn;
+            switch (code & 15) {
+                case 0:
+                    value &= ~sign;
+                    break;
+                case 1:
+                    value |= sign;
+                    break;
+                case 3:
+                    value ^= sign;
+                    break;
+            }
+            if (!(code & 8))
+                this.cc = !(value & 0x00ffffffffffffffn) ? 0 : value & sign ? 1 : 2;
+            this.fp[i] = short ? value | (this.fp[i] & 0xffffffffn) : value;
         }
         else if (code === 0x39 || code === 0x3c || code === 0x3d) // CER, MER, DER
             this.floatingOp(code & 15, a, this.fp[this.fpIndex(b)] & ~0xffffffffn, true);

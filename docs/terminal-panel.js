@@ -1,7 +1,7 @@
-import { mk2Files } from './skimp-guest.js?v=25fc2f44392d';
-import { sourceLimit } from './director.js?v=7795738ce8a3';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=3a16eaf9bbd4';
-import { filename, hashes } from './edinburgh.js?v=b675eb310148';
+import { mk2Files } from './skimp-guest.js?v=2a5f6fc69bda';
+import { sourceLimit } from './director.js?v=90680a3f6ea0';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=9681ef371c7b';
+import { filename, hashes } from './edinburgh.js?v=bedf47b22871';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);

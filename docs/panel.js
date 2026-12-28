@@ -1,4 +1,4 @@
-import { Machine, input, output, table, program, decode, hex } from './machine.js?v=be6e6e5cc262';
+import { Machine, input, output, table, program, decode, hex } from './machine.js?v=8dc590a8deca';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const prefix = el('prefix');

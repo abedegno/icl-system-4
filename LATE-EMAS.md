@@ -64,6 +64,156 @@ HELLO WORLD
 $E
 ```
 
+## CONFER and DESK-CALC
+
+At the [terminal](docs/terminal.html), log in as `GUEST1` with password
+`DEMO`. Enter the following lines one at a time. Each dollar sign ends
+an input section. The final E returns to the command interpreter.
+
+```text
+CONFER
+G
+S -> N V
+$
+D
+N:CAT,DOG
+V:RUNS
+$
+D?
+A
+CAT RUNS
+$
+E
+```
+
+The [March 1977 recogniser][confers] builds a dictionary and prints a
+parse tree with S above N and V, and CAT and RUNS underneath. Define
+the grammar and dictionary before using `D?`. The archived program
+unconditionally visits dictionary slot 1. With no classes, PRINT CLASSES
+requests a cycle from 1 to 0 by 1. Our cycle check reports this and
+returns to the command interpreter.
+
+The [9 March listing][conferl] gives IMPS 9/14 and default options.
+IMP 9/18 reproduces its 807 statements, 25,336 code bytes, 408 bytes of
+globals, zero private data bytes and 2,080 bytes of diagnostic tables.
+There is no object comparison.
+
+```text
+DSKCLC
+WRITE(2+3)
+WRITE(SQRT(2))
+WRITE(LOG(2))
+WRITE(SIN(1))
+%FINISH
+```
+
+Expect 5, 1.414214, 0.693147 and 0.841471. The terminal also accepts
+`DESKCALC`. These command names are local choices. The [source][dsk]
+prints an update date of 26 May 1972. Its survival in a later collection
+does not establish that EMAS 729 supplied this command.
+
+The [build](make-interactive.mjs) compiles both main programs unchanged.
+It links them ahead of time in the late terminal only. The guest resets
+their writable areas and stack before entry and returns through a
+private STOP gate. P17 and P23 follow TVC1 and ABC10 in the later
+[IBM PERM][iperm] with local return and error paths. The processor
+executes the floating register instructions, including LPDR, LER and
+LCER. No JavaScript calculator, parser or maths callback runs on input.
+
+### Where the mathematics comes from
+
+[AROUT33S][arout] records LCG combining ALGLRTS and MATHFNS on 2 July
+1976. The surviving text includes changes through April 1980 and inline
+2900 instructions. The [1978 IROUT27S][irout] declares the functions it
+expects from another module. Neither file establishes the contents of
+the System 4 library.
+
+[ERCC07.PORTENV03_MATHS][maths] selects M88K but retains branches for
+IBM hexadecimal floating point. Comparing the printed constants against
+AROUT33S gives 15 matches for the sine and cosine polynomials, eight for
+tangent, six for log and seven for exp. All 16 EXP2 entries match too.
+AROUT33S uses 2900 instructions and a starting table for square root.
+The portable IBM branch uses a linear starting estimate and Newton
+iteration. The [separate SQRT source][sqrt] shares the starting constants.
+The [F77REL library][f77] is a separate lead. D. B. Taylor dates that
+double precision source to February 1986.
+
+[The extraction](make-maths.mjs) keeps the common trigonometric routines
+and selects the IBM branches of LOG, SQRT and EXP. It removes later
+alias syntax, expands constant initialisers for IMP 9/18 and supplies
+a diagnostic exit. The hexadecimal values of GREATEST and LEASTDIV
+also appear in AROUT33S. These six routines are a related Edinburgh
+implementation. We have no verified copy of the 4/75 exports or their
+error handler. The six aliases are private to this experiment.
+
+[Numeric services](examples/desk-services.imp) are reconstructed. They
+handle signed decimal input, truncation, fractional parts and ordinary
+fixed-point output. Exponent input, large magnitudes, exceptional
+arithmetic and exact original field formatting remain unverified.
+The tests check example answers at the calculator's displayed precision.
+The original TESTINT polling service is still absent.
+
+### Five listings from 29 May 1974
+
+[JOANNEL][joanne] contains five IMPS 8/9 compilations with OPT.
+The comparison uses numbered and continuation rows and strips only
+leading spaces needed to fit the 72-column input. Counts and code sizes
+are independent checks.
+
+| Source | 8/9 statements | 9/18 statements | 8/9 code bytes | 9/18 code bytes |
+| --- | ---: | ---: | ---: | ---: |
+| OLDAML4S | 1,864 | 1,864 | 26,032 | 25,840 |
+| OLDAML5S | 2,413 | 2,413 | 36,760 | 36,688 |
+| OLDALGS | 2,334 | 26 diagnostics | 40,888 | — |
+| OLDAMLS | 56 | 56 | 728 | 728 |
+| DSKCLCS | 1,462 | 1,461 | 16,768 | 16,856 |
+
+OLDALGS declares ZX as a constant short integer. All 26 diagnostics are
+FAULT 29 on aliases to ZX. Changing only CONST to OWN in memory gives
+2,334 statements and 40,928 bytes. This changes the storage semantics.
+The experiment stays outside the guest. The standalone DSKCLCS used
+by the terminal produces 16,808 code bytes with OPT, a further reason
+to distinguish the two copies.
+
+### ECCE, LAYOUT and the PDP-11
+
+The [29 June 1978 ECCES][ecces] compiles to 798 statements. Its own
+header says V2.02. The terminal retains the March 1977 EDSRC21.
+The [SERVS listing][serv] defines MESSAGE, CONN, NEWNAME, GET INFO and
+OBEYINT at lines 80, 94, 156, 175 and 951. [IOS][io] defines CREATE
+and TRIM at lines 718 and 825. The matching names alone cannot
+satisfy the linkage. GET INFO reads the user from SSINFO, OBEYINT
+requests queued interrupts through Director 220 with A = −2, and the
+editor connects SS#ETEMP before renaming or copying it. Partitioned
+files require NEWPDFILE and COPY FILE. RECAP needs INITRECALL and
+SSFMESSAGE. Treating these calls as successful would risk losing edits.
+
+The [DMPHILP2 document][docum] tests LAYOUT across the old 64 KiB
+boundary. The guest processes 74,985 bytes, starting at page 71 and
+ending with the acknowledgements and page 127. Output contains 87,793
+bytes including 58 form feeds. This is a reproducibility check against
+our output. The document describes PDP-11 work and survives in the
+ERCM09 2900 directory.
+
+The [PDP-11 cross compiler directory][pdp] contains SK11V dated 28 April
+1978 and RUNE dated the following day. SK11V uses HALFINTEGER and
+dynamic DBIN. Replacing HALFINTEGER by SHORTINTEGER in a separate probe
+gives 4,713 statements. Signedness matters for PDP-11 words above
+32767. RUNE supplies SETS and the IMP11 driver. DBIN6 supplies DBIN.
+DUMPBIN merely prints a diagnostic, also present in the combined May
+source. These probes establish which pieces compile. They produce no
+verified PDP-11 executable.
+
+### Repeating the comparisons
+
+After `npm run build`, put these public files in one directory, preserving
+their bytes and filenames. Run `node verify-late.mjs DIRECTORY --layout`.
+Omit the last option to skip the full document run.
+
+* [ECSC03][dir] supplies conferl.txt, joannel.txt, ecces.txt, savssl_serv.txt and savssl_io.txt.
+* [ERCC07][arout] supplies arout33s.txt. [ERCM09][docum] supplies docum_dmphilp2.txt.
+* [DEIMOS][pdp] supplies sk11v.imp, rune.imp, dbin6.imp and dumpbin.imp.
+
 ## Sources and reconstruction
 
 | Guest code | Evidence | Treatment |
@@ -103,8 +253,8 @@ stream tables and arbitrary margin changes remain unrecovered here.
 $E line and LF termination for LAYOUT. An exhausted file returns to the
 BCI instead of inventing further input. No tidy file or spooler is provided.
 
-Use simple local names of up to eight characters. CHECK and LAYOUT
-accept at most 65,531 input bytes, SOAP 65,515 with its private header.
+Use simple local names of up to eight characters. LAYOUT accepts up to 131,072 input bytes.
+CHECK accepts 65,531 and SOAP 65,515 with its private header.
 The checker’s optional statistics and debug switches and SOAP options are
 disabled. CPU time returns zero. [ECCE limits](ECSC03.md#reconstructed-services-and-limits)
 also apply to catalogue replacement and terminal output.
@@ -196,6 +346,11 @@ length byte has just been stored at code offset 5028 in PNAME. At code
 offset 54482 in CNAME the compiler is about to call FAULT. Other builds can
 move these trace locations.
 
+Run `node release5.mjs allimpc1.txt allimpc1-77.lis --trace TEST.imp`
+with [the separate compiler input][testimp] to observe the three overwrites.
+This retains the original control lines. All 25,603 C rows match and
+the same three faults occur.
+
 Run `node release5.mjs allimpc1.txt allimpc1-77.lis --test-scope` to
 test that explanation separately. It changes only the in-memory compiler
 copy from `WORD(W1)>NEXT` to `WORD(W1)>=NEXT`. The input program stays
@@ -224,3 +379,18 @@ code. The normal run retains the archived comparison.
 [compiler]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt
 [ack]: https://gtoal.com/imp-experiments-sparc/imp-tests/ack.lis
 [all]: https://gtoal.com/imp-experiments-sparc/imp-tests/allimpc1-77.lis
+[confers]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/confers.txt
+[conferl]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/conferl.txt
+[dsk]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/dskclcs.txt
+[joanne]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/joannel.txt
+[ecces]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/ecces.txt
+[serv]: https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/savssl_serv.txt
+[arout]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/arout33s.txt
+[irout]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercs07/emas-2900/irout27s.txt
+[iperm]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/ibm_iperm97s.txt
+[maths]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/portenv03_maths.txt
+[sqrt]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/sqrt.txt
+[f77]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercs07/emas-a/f77rel/mlib9/dpmfndds.txt
+[docum]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercm09/emas-2900/docum_dmphilp2.txt
+[pdp]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/skimp-cross-compiler/
+[testimp]: https://gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp-icl475/TEST.imp

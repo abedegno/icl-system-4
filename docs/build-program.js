@@ -1,4 +1,4 @@
-import { lateAt } from './terminal-layout.js?v=c8a0625bd84d';
+import { interactiveAt } from './terminal-layout.js?v=db23afdf8ff2';
 import { loader, commandStart } from './linkage.js?v=6017a8cf6066';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
 // Job 1 uses segment 37 for the queue. Sections grow
@@ -236,7 +236,7 @@ layout: %if entry=${origin} %and boot=0 %then %start
   ! Leave room for the loaded code and globals before the file window.
   %return %if stop>32<<16 %or code-entry>46080
  %finish
- %if stop>${lateAt} %and entry#${origin} %and boot=0 %then %start
+ %if stop>${interactiveAt} %and entry#${origin} %and boot=0 %then %start
   %return %if entry=${origin} %or entry=${commandStart}
   entry=${commandStart}
   integer(freecmd)=entry

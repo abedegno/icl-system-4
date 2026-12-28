@@ -1,6 +1,6 @@
 import { systemCode } from './system-code.js?v=02ad89ff9d87';
-import { entry, loader, coldBoot, listing } from './reloader.js?v=8d321a05d9c8';
-import { hex } from './machine.js?v=be6e6e5cc262';
+import { entry, loader, coldBoot, listing } from './reloader.js?v=ddb5af4af0fd';
+import { hex } from './machine.js?v=8dc590a8deca';
 // One synthetic saved process. The fifth record is staged during reload.
 // CONTROL3 uses R11–14 for work. Other registers alias scratchpad controls.
 const layout = ` ORG 56

@@ -1,8 +1,8 @@
-import { analyserOffset } from './terminal-layout.js?v=c8a0625bd84d';
+import { analyserOffset } from './terminal-layout.js?v=db23afdf8ff2';
 // Reconstructed P1 loader. The installed file retains IMP 9/18's raw
 // records. Only addresses of resident services are fixed at build time.
 import { loader } from './linkage.js?v=6017a8cf6066';
-import { impiRuntime, impiSelector, impiStackEnd } from './impi-runtime.js?v=1a02552943e5';
+import { impiRuntime, impiSelector, impiStackEnd } from './impi-runtime.js?v=d9dac6e4b67a';
 // A private staging area above the resident loader and below II#CODE.
 export const impiExternal = 0x380000;
 export const impiFile = 3145728, impiEntry = impiFile + analyserOffset + 16;

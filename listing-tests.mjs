@@ -167,3 +167,59 @@ test('late EMAS-A utilities reset streams and writable data between calls', asyn
   assert.equal(await restored.line('LIST OUT2'),formatted);
   assert.equal(await restored.line('LIST DOC1'),await restored.line('LIST DOC2'));
 });
+
+test('CONFER builds a grammar and dictionary, parses and returns to BCI', async t => {
+  const term = await login();
+  t.mock.method(term.system,'submit',()=>assert.fail('unexpected host job'));
+  assert.match(await term.line('CONFER'),/C O N F E R/);
+  for (const line of ['G','S -> N V','$','D','N:CAT,DOG','V:RUNS','$'])
+    assert.equal(await term.line(line),'');
+  assert.equal(await term.line('D?'),'\nCAT: N\nDOG: N\nRUNS: V\n');
+  await term.line('A');
+  assert.equal(await term.line('CAT RUNS'),'\n   S\n   N    V\n   CAT  RUNS\n\n\n');
+  await term.line('$');
+  await term.line('E');
+  assert.equal(term.phase,'command');
+  await term.line('CONFER');
+  // CONFERS displays DICT(1,0) unconditionally. With no classes, the
+  // original loop in PRINT CLASSES has an invalid trip count.
+  assert.equal(await term.line('D?'),'\n: \nINVALID CYCLE\n');
+  assert.equal(term.phase,'command');
+});
+
+test('DESK-CALC uses guest arithmetic and the six ERCC07 functions', async t => {
+  const term = await login();
+  t.mock.method(term.system,'submit',()=>assert.fail('unexpected host job'));
+  assert.match(await term.line('DSKCLC'),/DESK-CALC .*26\/5\/72/);
+  for (const [expr,value] of Object.entries({
+    '2+3':'5','2.5*3':'7.500000','FRACPT(3.25)':'0.250000',
+    'SQRT(2)':'1.414214','SIN(1)':'0.841471','COS(1)':'0.540302',
+    'LOG(2)':'0.693147','EXP(1)':'2.718282','TAN(1)':'1.557408',
+  })) {
+    assert.equal(term.prompt,':-');
+    assert.equal((await term.line('WRITE('+expr+')')).trim(),value,expr);
+  }
+  await term.line('%FINISH');
+  assert.equal(term.phase,'command');
+  await term.line('DESKCALC');
+  assert.equal(await term.line('WRITE(LOG(0))'),'MATH ERROR 52\n');
+  assert.equal(term.phase,'command');
+});
+
+test('4/75 floating loads preserve the characteristic, sign of zero and unused short half', async () => {
+  const { Machine } = await import('./docs/machine.js');
+  for (const [op,source,result,cc] of [
+    [0x20,0xc2345678abcdef01n,0x42345678abcdef01n,2],
+    [0x21,0x4200000000000000n,0xc200000000000000n,0],
+    [0x33,0x4110000000000000n,0xc1100000deadbeefn,1],
+    [0x38,0x40123456ffffffffn,0x40123456deadbeefn,3],
+  ]) {
+    const cpu = new Machine({bytes:Uint8Array.of(op,0x02),codeEnd:2});
+    cpu.fp[0]=0xdeadbeefn;
+    cpu.fp[1]=source;
+    cpu.cc=3;
+    cpu.step();
+    assert.equal(cpu.fp[0],result);
+    assert.equal(cpu.cc,cc);
+  }
+});

@@ -1,8 +1,8 @@
 import { activityBase } from './core.js?v=02516c7b6982';
-import { mk2Activity } from './skimp-mk2.js?v=b883f8b52c58';
-import { initialiseActivity, bootstrapPages } from './imp8.js?v=29b397d51899';
-import { impiDirector, impiRuntime } from './impi-runtime.js?v=1a02552943e5';
-import { skimpActivity, verifySkimpFile } from './skimp.js?v=d8241842543c';
+import { mk2Activity } from './skimp-mk2.js?v=09ffb40cac4d';
+import { initialiseActivity, bootstrapPages } from './imp8.js?v=4836efbe0422';
+import { impiDirector, impiRuntime } from './impi-runtime.js?v=d9dac6e4b67a';
+import { skimpActivity, verifySkimpFile } from './skimp.js?v=70c960ce72d1';
 const encoder = new TextEncoder();
 export const mk2Files = {
     SKIMPAS: 'skimpas.txt',

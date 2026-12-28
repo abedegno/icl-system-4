@@ -215,6 +215,8 @@ word="FILES" %if word="DIR"
 integer(vector+4)=1 %if word="CHECK"
 integer(vector+4)=2 %if word="SOAP"
 integer(vector+4)=3 %if word="LAYOUT"
+integer(vector+4)=4 %if word="CONFER"
+integer(vector+4)=5 %if word="DSKCLC" %or word="DESKCALC"
 k=21 %and ->found %if word="E" %or integer(vector+4)#0
 k=lookup(baselib)
 %if k#0 %then k=integer(k+24) %and ->found
@@ -244,6 +246,7 @@ last=last+1 %while byteinteger(last)#0
 %finish
 %if k=21 %then %start
  ->done %unless byteinteger(1024)=2
+ ->syntax %if integer(vector+4)>=4 %and last#p
  ->syntax %if last-p>63
  hasharg=""
  %while p<last %cycle

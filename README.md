@@ -137,6 +137,8 @@ For the March 1977 ECCE editor, enter `E(HELLO/COPY)`, then `P` to print the cur
 
 The [late EMAS-A supplement](LATE-EMAS.md) also runs `CHECK(SMALL)` on uppercase IMP, `SOAP(SMALL/.TT)` to preview formatted source and `LAYOUT(TEXT/DOC)` to set a document. In ECCE, `%CHECK` checks the current buffer and closes the editor. **It can save even when the checker finds errors.** These commands belong to the reconstructed terminal and are separate from EMAS 729.
 
+Try [CONFER and DESK-CALC](LATE-EMAS.md#confer-and-desk-calc) in the same terminal. Enter `DSKCLC`, then `WRITE(SQRT(2))` and `%FINISH`. The unmodified calculator calls six functions adapted from a later Edinburgh IMP library. The original System 4 maths library is still missing.
+
 To save a compiler listing, enter `IMP SUM,SUMY,SUML` and then `LIST SUML`. Use a fresh listing name. For assembly output, put `%CONTROL X'10000000'` before `%BEGIN` in your source. The [listing and ECCE notes](ECSC03.md) include a complete example, the March 1977 editor and comparisons with surviving Edinburgh printouts.
 
 Try `IMP(SUM,SUMOBJ)` followed by `RUN(SUMOBJ)` to print `Sum of squares = 385`. The [command interpreter](src/bci.ts) is a new IMP program based on the [1970 manual](EMAS.md#basic-command-interpreter). At [cold boot](EMAS.md#booting-the-terminal), System 4 Usercode reads MINPERM, the command caller and the interpreter from the system volume. The interpreter runs before the terminal first waits for input. The browser mounts the files and emulates the machine. The offline build assembles the fixed Usercode and uses IMP 9/18 to compile the interpreter.

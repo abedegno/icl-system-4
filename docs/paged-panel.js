@@ -1,4 +1,4 @@
-import { ImpJob, archived } from './paged-imp.js?v=5996b2a6da66';
+import { ImpJob, archived } from './paged-imp.js?v=82a52be6a18f';
 import { images } from './imp-images.js?v=c0b670b686fb';
 import { hex } from './machine.js?v=72ccbd984772';
 import { ListingError } from './imp-debug.js?v=ba766afba2b4';

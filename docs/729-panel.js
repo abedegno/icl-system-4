@@ -1,4 +1,4 @@
-import { System729 } from './emas729.js?v=91387b46ab5d';
+import { System729 } from './emas729.js?v=b543b69d8a1a';
 const get = (id) => document.getElementById(id);
 const line = get('line');
 const enter = get('enter');
@@ -99,7 +99,17 @@ function finish(lines) {
             '57 Supervisor call',
             '59 Page turn',
             '97 Process startup',
-            '106 User console',
+            '106 Console device',
+            '203 Set input request',
+            '204 Couple input',
+            '205 Couple output',
+            '206 Get input',
+            '208 Put output',
+            '209 Decouple input',
+            '210 Decouple output',
+            '211 Logout',
+            '216 PON',
+            '217 POFF',
         ]
             .map((label) => label.padEnd(21) + String(v.getUint32(40960 + 4 * parseInt(label))).padStart(5))
             .join('\n');

@@ -1,7 +1,7 @@
 import { reportTo } from './compiler-port.js?v=96e33d2c7817';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { base, origin, unpack } from './imp-object.js?v=8357105b30a5';
-import { TimeShare } from './timeshare.js?v=f9cefcbf157a';
+import { TimeShare } from './timeshare.js?v=04127b33298c';
 import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=29a4ce20b769';
 import { volume } from './terminal-volume.js?v=bf7c43613df2';
 export const sourceLimit = 7 * segment - 5;

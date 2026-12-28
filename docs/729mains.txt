@@ -45,12 +45,10 @@
  integer(b)=free
  free=b
 %end
-%routine report(%integer action,reason)
- integer(request+4)=97<<16
- integer(request+12)=reason
- integer(request+16)=2162688
- integer(request+20)=34
- kick(131,action)
+%routine console(%integer op)
+ integer(2560)=op
+ *BAL_15,2950(12)
+ fail(8) %if integer(2564)>1 %and op#0
 %end
 %routine change(%integer target)
  %integer old,new,n
@@ -167,6 +165,7 @@ kick(50,0)
     *BAL_15,2460(12)
     copy(225280,frames+128,128)
     store(55,0)
+    console(7)
     integer(2348)=0
    %finish
   %finish
@@ -186,7 +185,25 @@ kick(50,0)
    integer(2068)=58128
    *BAL_15,2850(12)
    store(102,0)
-  %finish %else kick(integer(request)>>16,integer(request)&65535)
+  %finish %else %start
+   %if 201<=integer(request)>>16<=217 %and process>0 %start
+    console(0)
+    %if integer(2564)>1 %start
+     ! Overflow stops the caller. No signal handler for INVALID SVC yet.
+     integer(frames+56)=0
+     integer(frames+92)=0
+     integer(frames+104)=1
+     kick(50,2)
+    %finish
+    %if integer(2564)=1 %start
+     integer(frames+108)=1
+     integer(2320+4*process)=1
+     ! A console line alone cannot satisfy POFF without a GET.
+     integer(2320+4*process)=2 %if integer(frames+720)=0
+     switch(0,0,0)
+    %finish
+   %finish %else kick(integer(request)>>16,integer(request)&65535)
+  %finish
  %finish
  %if s=59 %start
   page=integer(2056)>>12
@@ -214,18 +231,18 @@ kick(50,0)
   store(103,s)
  %finish
  %if s=106 %start
-  s=0 %if a=1 %and process>0
+  ! Only DEMONS uses the local line device. A waiting GET returns
+  ! through the caller's saved FPRs or its outstanding POFF.
   %if a=1 %start
-   %if process>0 %start
-    integer(frames+108)=1
-    integer(2320+4*process)=1
-    switch(0,0,0)
-   %finish %else %start
-    *BAL_15,2460(12)
-    who=integer(2300)
-    select(who)
-    copy(225280,frames+128,128)
-    switch(port,0,0) %if integer(2320+4*port)=1
+readline:*BAL_15,2460(12)
+   who=integer(2300)
+   ->readline %if integer(2320+4*who)=2
+   select(who)
+   copy(225280,frames+128,128)
+   %if integer(2320+4*port)=1 %start
+    switch(port,0,0)
+    s=0
+    console(7)
    %finish
   %finish %else %start
    *BAL_15,2480(12)
@@ -240,19 +257,11 @@ kick(50,0)
    integer(frames+88)=active
    %if active=0 %start
     copy(57728,57344+128*port,128)
-    %if a=3 %then report(1,1) %else report(1,0)
+    integer(2568)=0
+    integer(2568)=1 %if a=3
+    console(1)
    %finish
-   report(6,port) %unless a=3
-   %if active=0 %start
-    take(131,2240)
-    integer(frames+64)=integer(2240)&65535
-    copy(2252,frames+68,12)
-   %finish
-   %unless a=3 %start
-    take(131,2240)
-    integer(frames+80)=integer(2240)&65535
-    integer(frames+84)=integer(2252)
-   %finish
+   console(6) %unless a=3
    switch(port,1-active,0)
   %finish %else %start
    integer(frames+108)=1

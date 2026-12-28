@@ -77,6 +77,7 @@ site=integer(b+116)+p-427 %if 427<=p<=428
  site=integer(b+112) %if p=0
  site=integer(b+112)+1 %if p=6
  site=integer(b+112)+p-486 %if 488<=p<=514
+ site=integer(b+884)+p-732 %if mode=5 %and 732<=p<732+integer(b+888)
  site=800+p-732 %if mode=3 %and 732<=p<=828
 %finish
 %if site#0 %start
@@ -93,9 +94,9 @@ site=integer(b+116)+p-427 %if 427<=p<=428
  ->map
 %finish
 integer(addr+3488)=2 %if mode=4 %and p=0
-%if mode=3 %start
+%if mode=3 %or mode=5 %start
  integer(addr+3404)=8000000 %if p=0
- integer(addr+3180)=X'81007E' %if p=6
+ integer(addr+3180)=X'81007E' %if p=6 %and mode=3
  ->map
 %finish
 %if p=732 %start

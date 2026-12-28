@@ -1,6 +1,6 @@
 import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=96e33d2c7817';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=d9cd7687a48a';
-import { programMemory, supervisor } from './paged-imp.js?v=5996b2a6da66';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=2031618902aa';
+import { programMemory, supervisor } from './paged-imp.js?v=82a52be6a18f';
 import { ActiveStore } from './storage.js?v=b81ff875c06f';
 import { flags, StateMachine } from './states.js?v=dd73ae842f3a';
 import { coldBoot } from './reloader.js?v=ec00c9f3e4e7';
@@ -8,7 +8,7 @@ import { processDisc } from './process.js?v=b4f93fb32068';
 import { commandStart, loader } from './linkage.js?v=2d534283dd0e';
 import { base, origin } from './imp-object.js?v=8357105b30a5';
 import { frameMap, statsOffset, staging, userBase } from './core.js?v=b1c106de99cd';
-import { queue, queueBase, records, stride, q } from './runq.js?v=d18d506902cc';
+import { queue, queueBase, records, stride, q } from './runq.js?v=f484ac1fa062';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, st, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];

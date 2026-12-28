@@ -16,10 +16,10 @@ WORK, the demonstration credentials, fixed time of noon and sample files are loc
 
 ## What the processor executes
 
-1. [System generation](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over ten sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
+1. [System generation](make-729.mjs) assembles the loader and gates and runs IMP 9/18 over twelve sources. The output is [one disc image](docs/emas729.rdu). The first 24 bytes start IPL. A 256-byte RELOADER issues SDV and reads three 64 KiB records into core starting at hexadecimal 4000. The paged area starts at file offset 21000 hex. The record sizes, positions, device selectors and linkage are local choices.
 2. [P3](docs/729control.uc) loads processor state and the segment table pointer. [P2 MAIN](docs/729mains.txt) runs with physical addresses. [The P2 gates](docs/729main.uc) switch to paged P1, save and restore process registers, invalidate translation cells and drive I/O. P3 takes page turns and supervisor calls. A page turn returns to the interrupted instruction.
 3. [The segment 3 entry](docs/729perm.uc) touches the private master page, calls [Director](docs/729directors.txt) and enters the subsystem mapped by Director. [DEMONS](docs/729demonss.txt) runs first. Its successful login requests a process from P2. P2 checks for a detached session and switches to [the user subsystem](docs/729users.txt).
-4. [The TypeScript machine adapter](src/emas729.ts) supplies IPL records, page transfers, console lines and printer output. It steps one CPU until the input device has no line ready. It has no entry-point breakpoints or guest command dispatch. The two line buffers are selected by a local port number. The input adapter supplies complete lines. Character timing and multiplexer interrupts remain unmodelled.
+4. [The TypeScript machine adapter](src/emas729.ts) supplies IPL records, page transfers, console lines and printer output. It steps one CPU until the input device has no line ready. It has no entry-point breakpoints or guest command dispatch. The two line buffers are selected by a local port number. The browser supplies line events. A separate device input accepts bytes already typed. P2 handles block boundaries and output carriage returns. Character timing and multiplexer interrupts remain unmodelled.
 
 The [1969 EMAP experiment](CONTROL4.md) has its own entry, guest sources, service conventions and recovery procedure. No CONTROL4, JOBS or PRIORITY code runs on this path. Both builds use the same machine and IMP relocation tools.
 
@@ -41,6 +41,24 @@ The segment roles follow [Rees, Figure 1](https://www.gtoal.com/history.dcs.ed.a
 [MAIN-Q and the parameter diagram](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.pdf#page=9) describe 192 common 32-byte blocks. The guest puts the first request for a resident service on MAIN-Q in arrival order. Further requests queue on that service. Paged heads use the same pool separately. The six halfwords are DSNO, DACT, SSNO, SACT, unused and LINK. P1 passes the block through four floating-point registers. Replies use SACT as DACT.
 
 The panel reads guest counts for services 26, 29, 33, 38, 50, 55, 57, 59, 63, 73, 77, 97 and 106. Some count internal calls directly. Their functions agree with Table 6. The activity numbers, paged recipients 130–132, SVC 254 and action payloads are local. The example counts measure our workload. Comparing them to the Edinburgh shift would say little about historical performance.
+
+## From the login report to a command
+
+The [service audit](729-SERVICES.md) separates the functions in the August 1972 printout from the interface in the earlier manual. The console routines in this build are new IMP and Usercode. Their behaviour can be tested independently of the reconstructed command interpreter.
+
+1. DEMONS authenticates the user. [MAIN](docs/729mains.txt) queues report 1 on process creation and report 6 on console login. A returning user gets only 6. A background job gets only 1 with reason 1.
+2. [The user subsystem](docs/729users.txt) takes the reports with POFF. It passes the console number from report 6 to [COUPLE INPUT and COUPLE OUTPUT][couple]. Stream zero is the choice of this subsystem.
+3. The [Usercode gate](docs/729perm.uc) puts GET INPUT in a 32-byte record with SACT 11 and calls [PON, service 216][pon]. A separate [POFF, service 217][poff] supplies a writable reply buffer. Ordinary calls use the four floating-point registers and SVC 254.
+4. The [guest console routine](docs/729consoles.txt) queues both reports and completed requests in arrival order. For a pending read it retains the destination and tag while the caller continues. An empty POFF suspends the process. On input, P2 copies the completed block, puts the saved tag in DACT and completes the waiting POFF. A line alone cannot complete a POFF with no outstanding GET.
+5. PUT OUTPUT supplies the line and LF. The guest adds CR before a bare LF and sends at most 128 bytes per transfer. LOGOUT decouples both streams and calls 211 before returning to DEMONS. STOP also ends the process through the local scheduler entry.
+
+The [independent test client](729-tests.mjs) replaces the command program on a disposable disc, then boots normally. It submits a capacity query while a GET is pending, collects the later request's reply first, cancels the GET and verifies the aborted reply. Other checks cover SACT 127, all 32 positions and wraparound, overflow, incomplete input following a complete block, ETX, EM and the 128-byte limit. No test inserts an entry into the running queue.
+
+The queue locations, selectors 302–303 and the dispatch split between P2 and the paged subsystem are local. Each account has one console. Calls accept bounded buffers in segment 1. A process with an invalid PON is stopped because 729 lacks the full INVALID SVC recovery mechanism. Line events and pretyped bytes are separate device inputs. The browser accepts 80-character commands, with no WAIT/CONTINUE flow control. A line sent to a sleeping process without a GET is discarded. Synchronous output leaves no in-flight operation for KILL OUTPUT. The ordinary paged terminal and the basefile experiment retain their own startup paths.
+
+[couple]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=82
+[pon]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=89
+[poff]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=90
 
 ## Admission and CPU dispatch
 
@@ -76,7 +94,13 @@ P2 polls one transfer at a time. The channel moves words while instructions exec
 
 At [restart](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=27) Director clears stale connections, compares owners with the name table, recounts pages and rebuilds a 40,960-bit quadrant map with 720 pages reserved. Bad extents or overlapping claims stop startup. One bounded allocation search creates GUEST1.SPOOL. Only sites 720–731 participate in that search. The header offsets, hash, collision handling and small pool of backed pages are local. The single container combines replaceable disc and file storage. It cannot model independent spindle or quadrant failures.
 
-The [1971 login instructions](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=24), [reports 1 and 6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=91) and [Rees’s account of DEMONS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=28) support the visible distinction between starting and joining. P2 delivers the reports through a local shared area. Accounting covers successful logins and file page totals. Two console lines are paired with demonstration accounts. Each can request a pending job. The job writes a fixed line. No billing, card reader or general batch language is implemented.
+The [1971 login instructions](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=24), [reports 1 and 6](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=91) and [Rees’s account of DEMONS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=28) support the visible distinction between starting and joining. P2 queues reports in a per-process ring. The interpreter retrieves them with POFF. Accounting covers successful logins and file page totals. Two console lines are paired with demonstration accounts. Each can request a pending job. The job writes a fixed line. No billing, card reader or general batch language is implemented.
+
+### Inspecting the online index
+
+At the prompt try `FLIST` and `FILEANAL(NEWIMP)`. The latter reports 32 pages as `X000020`. [Appendix 2 of the subsystem paper](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=7) identifies both commands. The historical FILEANAL also interpreted file contents. This version only displays a page count.
+
+The [paged Director extension](docs/729indexs.txt) implements own-file queries following [172](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=69) and [173](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=70). FLIST reads the counted name at the start of each 20-byte record. The final word is the file length in pages. The Director now owns the single-page editor lookup and allocation code previously in BCI. These calls use a local second Director entry, with a separate GLA and the same stack as the first entry. The two entries must never be nested.
 
 ## Reproduction
 
@@ -108,6 +132,14 @@ RUN(REBUILT)
 The first command starts the prelinked copy of IMP 9/18 and reads [the archived source](docs/imp918s.txt) from 97 disc pages. P1 produces five sections and 87 linkage records. [P2](docs/729results.txt) retrieves the result through the page tables, faulting pages back from drum when necessary. It writes a 114,184-byte object to your reserved 32-page file, starting with the last page and finishing with the header. This ordering offers no guarantee of recovery if a write is interrupted.
 
 The second command invokes the [guest loader](docs/729loaders.txt) on that file. The third should print the same greeting. The [regression test](729-tests.mjs) checks the main-program flag, compares 112,048 bytes across all five sections with the bootstrap image and compares every decoded link. It then erases the bootstrap code and globals from a test disc, boots again and compiles and runs a fresh program. The low-page service gates, adapted MINPERM and system files remain in place. The result establishes reproducibility for this compiler and runtime. We have no evidence identifying the compiler revision installed on 24 August 1972.
+
+### Rebuilding the 729 IMP units
+
+Enter `IMP(CONSOLES,SYSOBJ)`, then `FILEANAL(SYSOBJ)`. Running `IMP(BCIS,SYSOBJ)` replaces that object. The input files are MAINS, SCHEDULS, STORAGES, PAGERS, RESULTS, CONSOLES, USERS, DEMONSS, DIRECTOS, BCIS, INDEXS and LOADERS. These names are local abbreviations. The twelve sources are the reconstruction's own IMP units.
+
+The volume builder puts the source at sites 964–999 using the compiler's upper-case convention outside quoted strings. Director resolves the selected SYSTEM file and its grant. The guest pager reads its extent, and the existing IMP 9/18 writes to a private two-page SYSOBJ. The test compares every section and the raw link records with a separate compilation of each source. The tests use the same compiler revision in both paths. Agreement establishes reproducibility only.
+
+The running system remains unchanged. The host still assembles the Usercode gates, relocates the resident modules and packages the initial load records. No original 729 generation deck or boot disc has been recovered.
 
 ### Files and diagnostics
 

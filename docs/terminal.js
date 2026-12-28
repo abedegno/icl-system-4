@@ -1,7 +1,7 @@
-import { Director, simple, sourceLimit } from './director.js?v=80af62580ede';
-import { TimeShare, outcomes } from './timeshare.js?v=f9cefcbf157a';
+import { Director, simple, sourceLimit } from './director.js?v=998701d67004';
+import { TimeShare, outcomes } from './timeshare.js?v=04127b33298c';
 import { unpack } from './imp-object.js?v=8357105b30a5';
-import { checkCompilerSource } from './imp-self.js?v=d9cd7687a48a';
+import { checkCompilerSource } from './imp-self.js?v=2031618902aa';
 import { bciSource } from './bci.js?v=bfc8bb2a1e1e';
 import { fileCommands } from './file-commands.js?v=25e2ef77c1c0';
 import { prepareSource } from './compiler-port.js?v=96e33d2c7817';

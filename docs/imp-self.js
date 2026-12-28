@@ -33,7 +33,7 @@ export function start(object, size, services) {
     return { cpu, v };
 }
 // IMP's listing device expects upper case source outside quoted constants.
-function sourceBytes(source) {
+export function sourceBytes(source) {
     if (source.length > 16000 || /[^\t\n\r -~]/.test(source))
         throw Error('Use up to 16,000 ASCII characters');
     const lines = source.replace(/\r\n?/g, '\n').trimEnd().split('\n');

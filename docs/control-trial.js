@@ -1,7 +1,7 @@
-import { compile918 } from './imp-self.js?v=d9cd7687a48a';
-import { JobsExecutive } from './jobs.js?v=ba9bc6dd325f';
-import { MainQueue } from './priority.js?v=4ec75a15d48a';
-import { Residency } from './residency.js?v=0756ae034d82';
+import { compile918 } from './imp-self.js?v=2031618902aa';
+import { JobsExecutive } from './jobs.js?v=0571283e1a3f';
+import { MainQueue } from './priority.js?v=4a7082a2bd9a';
+import { Residency } from './residency.js?v=fd3f5c8bf276';
 import { dep } from './control4.js?v=3d3d3efd47c1';
 export const sample = `%begin
 %integer i,total

@@ -1,7 +1,7 @@
 import { writeCategories } from './729-categories.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assemble } from './docs/usercode.js';
-import { compile918, compilerTask } from './docs/imp-self.js';
+import { compile918, compilerTask, sourceBytes } from './docs/imp-self.js';
 import { placeIMP } from './docs/resident.js';
 
 // Table 2 (hex bytes). Enforce the published budgets independently of
@@ -56,6 +56,7 @@ put(0x4600, source('dump.uc'));
 function compile(name) {
   const obj = compile918(source(name + 's.txt'));
   const [code, gla, , shared, data] = obj.sections;
+  if (code.length + shared.length > page) throw Error(name + ' exceeds one code page');
   const limit = sizes[name.toUpperCase()];
   if (limit && (code.length + shared.length > limit[0] || gla.length + data.length > limit[1]))
     throw Error(name + ' extent');
@@ -73,6 +74,7 @@ for (const [name, code] of [
   ['storage', 0x10000],
   ['pager', 0x24000],
   ['result', 0x28000],
+  ['console', 0x2c000],
 ]) {
   const obj = compile(name);
   // Build the resident overlays separately from the P1 virtual image.
@@ -93,7 +95,7 @@ const data = (site) => disk.subarray(offset + site * page, offset + (site + 1) *
 let slots = 0;
 function backing(site, writable = false) {
   const slot = ++slots;
-  if (slot >= 40) throw Error('Core capacity');
+  if (slot > 40) throw Error('Core capacity');
   words.setUint32(86016 + 4 * slot, site);
   words.setUint32(88064 + 4 * slot, +writable);
   return slot;
@@ -120,7 +122,13 @@ const registers = [
   0x210000,
 ];
 registers.forEach((x, i) => words.setUint32(57728 + i * 4, x));
-placeIMP(memory, compile('director'), 0x30000, 0x24000, 0x25000, 0x31000);
+// Two non-nested Director entries use the same private stack.
+const catalogue = compile('index');
+const director = compile('director');
+for (const part of [director,catalogue])
+  if (part.sections[1].length + part.sections[4].length > 2048) throw Error('Director GLA overlap');
+placeIMP(memory, catalogue, 0x33000, 0x24800, 0x25000, 0x31000);
+placeIMP(memory, director, 0x30000, 0x24000, 0x25000, 0x31000);
 for (let proc = 0; proc <= 2; proc++) {
   placeIMP(memory, compile(proc ? 'user' : 'demons'), 0x200000, 0x210000, 0x211000, 0x31000);
   for (const i of [0, 4, 5, 6, 7, 8]) map(0x20000 + i * page, 100 + proc * 10 + i, proc);
@@ -131,6 +139,7 @@ for (let proc = 0; proc <= 2; proc++) {
 placeIMP(memory, compile('bci'), 0x32000, 0x27000, 0x28000, 0x31000);
 for (const site of [107, 117, 127]) data(site).set(memory.subarray(0x27000, 0x28000));
 map(0x32000, 132);
+map(0x33000, 133);
 gate(0x31000, 'perm');
 map(0x30000, 726);
 map(0x31000, 727);
@@ -235,7 +244,23 @@ if (Math.ceil((1752 + archive.length) / page) !== 97) throw Error('IMP918S exten
 boot.setUint32(start, archive.length + 24);
 boot.setUint32(start + 4, 24);
 disk.set(archive, start + 24);
+// Use the same file header and input alignment as IMP918S. Keep the
+// cold build source beside the executable on the 729 volume.
+const sources = ['main','schedule','storage','pager','result','console',
+  'user','demons','director','bci','index','loader'].map((unit,i) => {
+  const name = unit.slice(0,7).toUpperCase() + 'S';
+  const bytes = sourceBytes(source(unit + 's.txt'));
+  const site = 964 + 3*i;
+  const start = offset + site*page + 1728;
+  const pages = Math.ceil((1752 + bytes.length)/page);
+  if (pages > 3) throw Error('Source extent ' + name);
+  boot.setUint32(start, bytes.length+24);
+  boot.setUint32(start+4,24);
+  disk.set(bytes,start+24);
+  return [name,site,pages,8];
+});
 index(2, 'SYSTEM', [
+  ...sources,
   ['IMP918S', 800, 97, 8],
   ['LOADER', 772, 5, 8],
   ['DEMONS', 720],

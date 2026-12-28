@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS 729 reconstruction</title>
   <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="729-panel.js?v=b1e0cab3d723"></script>
+  <script type="module" src="729-panel.js?v=d243bb7965b7"></script>
   <header>
     <a href="./">ICL System 4</a><span>Edinburgh · 1972</span>
     <a href="https://github.com/abedegno/icl-system-4/blob/main/EMAS729.md">Evidence ↗</a>
@@ -82,6 +82,14 @@
             Use <code>LIST(SS#LIST)</code> for the first page of diagnostics.</p>
           </details>
           <details>
+            <summary>Files and system sources</summary>
+            <p>Use <code>FLIST</code> to list your online files. Try
+            <code>FILEANAL(NEWIMP)</code> for the page count in hexadecimal.</p>
+            <p>Enter <code>IMP(CONSOLES,SYSOBJ)</code> to compile the reconstructed
+            console routines from disc. <code>IMP(BCIS,SYSOBJ)</code> replaces that
+            object with the command interpreter. Neither installs the result.</p>
+          </details>
+          <details>
             <summary>Other commands</summary>
             <p>
               <code>SHARED</code> reads a notice. <code>DENIED</code> requests write access.
@@ -92,7 +100,7 @@
         <section>
           <h2>Line printer</h2>
           <pre id="printer">Idle</pre>
-          <h2>Supervisor calls</h2>
+          <h2>Supervisor and console calls</h2>
           <pre id="services">Waiting for LOAD</pre>
         </section>
       </div>

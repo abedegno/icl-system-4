@@ -28,6 +28,8 @@ RUN(REBUILT)
 
 The first command compiles all 9,420 lines of IMP 9/18. The next two load the result, compile TEST and run it. Look for `HELLO EDINBURGH`. [Try the library and diagnostic examples](EMAS729.md#rebuild-the-compiler-on-the-guest-disc).
 
+Try `FLIST` to see the files in your online index. Enter `IMP(CONSOLES,SYSOBJ)` to rebuild the console routines on the guest. Watch the PON and POFF counts change as the interpreter waits for each line. The [729 service audit](729-SERVICES.md) compares the experiment with the 1972 metering printout and the earlier user manual.
+
 **Run two users** shows two consoles sharing the CPU. **Dump and reload** writes a simulated core tape and starts again from the same disc.
 
 The [reconstruction notes](EMAS729.md) distinguish the August 1972 metering evidence from later descriptions and our own conventions. The earlier EMAP experiment runs separately.

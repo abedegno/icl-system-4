@@ -74,6 +74,7 @@ skip:%repeat
 %finish
 len=integer(2364)
 sz=4096
+sz=8192 %if mode=5
 sz=131072 %if mode=3
 %if integer(2360)=1 %and 48<=len<=sz %start
  i=(len-1)>>12

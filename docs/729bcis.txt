@@ -12,7 +12,7 @@
 %end
 %routine say(%string(80) text)
  string(out)=text
- service(106,2)
+ *BAL_15,2700(12)
 %end
 %routine show(%integer first,count)
  %integer p,t
@@ -30,43 +30,11 @@
  say(l) %unless l=""
 %end
 %integerfn find(%string(8) name,%integer create)
- %integer h,r,d,k,m,y,empty
- empty=0
- h=0
- %result=0 %if length(name)=0
- %cycle r=1,1,length(name)
-  y=charno(name,r)
-  %result=0 %unless 'A'<=y<='Z' %or '0'<=y<='9' %or y='#'
-  h=(31*h+y)&127
- %repeat
- %cycle r=1,1,128
-  d=index+128+24*h
-  %if string(d)=name %start
-   %result=0 %unless byteinteger(d+18)=0 %and byteinteger(d+19)=1
-   %result=0 %if byteinteger(d+12)#0
-   %result=0 %if byteinteger(d+9)&create=0
-   %result=byteinteger(d+22)<<8!byteinteger(d+23)
-  %finish
-  empty=d %if empty=0 %and byteinteger(d)=0
-  h=(h+1)&127
- %repeat
- %result=0 %if create#1 %or empty=0
- %cycle k=780,1,799
-  m=bitmap+(k>>3)
-  y=1<<(k&7)
-  %if byteinteger(m)&y=0 %start
-   byteinteger(m)=byteinteger(m)!y
-   string(empty)=name
-   byteinteger(empty+9)=15
-   byteinteger(empty+19)=1
-   byteinteger(empty+22)=k>>8
-   byteinteger(empty+23)=k&255
-   integer(index+16)=integer(index+16)+1
-   service(38,1)
-   %result=k
-  %finish
- %repeat
- %result=0
+ string(b+12)=name
+ integer(b+24)=create
+ integer(b)=0
+ *BAL_15,3000(12)
+ %result=integer(b+12)
 %end
 %string(6)%fn hex(%integer x)
  %integer r,t
@@ -115,13 +83,26 @@ op=0
   obj=obj.tostring(c)
  %finish
 skip:%repeat
+%if cmd="FLIST" %and op=0 %start
+ integer(b)=173<<16
+ integer(b+12)=buf
+ *BAL_15,3000(12)
+ ->bad %unless integer(b+12)=0
+ n=integer(b+16)
+ %if n>0 %start
+  %cycle i=0,1,n-1
+   say(string(buf+20*i))
+  %repeat
+ %finish
+ ->done
+%finish
 ->bad
 parse:
 %if cmd="EDIT" %and op=1 %start
  n=24
  say("ENTER LINES. .END SAVES, .CANCEL ABANDONS")
  %cycle
-  service(106,1)
+  *BAL_15,2800(12)
   ->done %if string(in)=".CANCEL"
   %exit %if string(in)=".END"
   ->big %if n+byteinteger(in)>=2324
@@ -156,6 +137,25 @@ parse:
  integer(b+124)=integer(b+628)
  integer(b+604)=3
  ->launch
+%finish
+%if cmd="IMP" %and obj="SYSOBJ" %start
+ integer(b+40)=7
+ *BAL_15,2400(12)
+ ->bad %if integer(b+44)#0
+ integer(b)=1<<16
+ string(b+12)=file
+ *BAL_15,3000(12)
+ ->bad %if integer(b+44)#0
+ integer(b+604)=5
+ ->launch
+%finish
+%if cmd="FILEANAL" %and op=1 %start
+ integer(b)=172<<16
+ string(b+12)=file
+ *BAL_15,3000(12)
+ ->bad %unless integer(b+12)=0
+ say(file." PAGES X".hex(integer(b+20)))
+ ->done
 %finish
 f=find(file,8)
 ->bad %if f=0

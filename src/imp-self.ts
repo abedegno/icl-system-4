@@ -50,7 +50,7 @@ export function start(object: ImpObject, size: number, services?: ReadonlyMap<st
   return { cpu, v };
 }
 // IMP's listing device expects upper case source outside quoted constants.
-function sourceBytes(source: string) {
+export function sourceBytes(source: string) {
   if (source.length > 16000 || /[^\t\n\r -~]/.test(source))
     throw Error('Use up to 16,000 ASCII characters');
   const lines = source.replace(/\r\n?/g, '\n').trimEnd().split('\n');

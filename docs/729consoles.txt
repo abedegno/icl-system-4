@@ -1,0 +1,248 @@
+! P2 console path. SRM Z3.6, Z3.8 and Z4.1. Local work areas.
+! Called with a selected port, never with an address in another process.
+%begin
+%constinteger b=229376,r=2080,op=2560,status=2564
+%constinteger head=230080,count=230084,ins=230088,outs=230092
+%constinteger pending=230096,tag=230100,wait=230104,prompt=230108
+%constinteger attached=230124,previous=230128,buf=225536
+%constinteger filled=230132,chars=230272,device=225792
+%integer port,q,t,s,a,n,i,h,stream,p,async,id,flag,addr,used,c
+%routine copy(%integer x,y)
+ %integer j
+ %cycle j=0,4,28
+  integer(y+j)=integer(x+j)
+ %repeat
+%end
+%routine queue(%integer act,f,num)
+ %integer j,k
+ %if integer(count)=32 %start
+  integer(status)=2
+  %return
+ %finish
+ k=q+32*((integer(head)+integer(count))&31)
+ %cycle j=0,4,28
+  integer(k+j)=0
+ %repeat
+ integer(k)=act
+ integer(k+12)=f
+ integer(k+16)=num
+ integer(k+20)=34 %if integer(op)=1
+ integer(count)=integer(count)+1
+%end
+%routine take
+ %integer k
+ k=integer(wait)
+ %if integer(count)=0 %start
+  integer(status)=1
+  %return
+ %finish
+ copy(q+32*integer(head),k)
+ integer(head)=(integer(head)+1)&31
+ integer(count)=integer(count)-1
+ integer(wait)=0
+%end
+%routine drain
+ integer(2576)=used
+ *BAL_15,2520(12)
+ used=0
+%end
+%routine transmit(%integer ch)
+ byteinteger(buf+used)=ch
+ used=used+1
+ drain %if used=128
+ integer(previous)=ch
+%end
+%routine send
+ *BAL_15,2480(12)
+ integer(previous)=0
+%end
+%routine poll
+ %integer j,k,v
+ k=integer(filled)
+ integer(2572)=128-k
+ *BAL_15,2510(12)
+ j=0
+ %while j<integer(2572) %cycle
+  byteinteger(chars+k)=byteinteger(device+j)
+  k=k+1
+  j=j+1
+ %repeat
+ integer(filled)=k
+ n=0
+ j=0
+ %while j<k %cycle
+  v=byteinteger(chars+j)
+  j=j+1
+  n=j %if v=10 %or v=25 %or v=3 %or j=128
+ %repeat
+%end
+%routine deliver(%integer dest)
+ %integer j
+ %cycle j=0,1,n-1
+  byteinteger(dest+j)=byteinteger(chars+j)
+ %repeat
+ integer(filled)=integer(filled)-n
+ j=0
+ %while j<integer(filled) %cycle
+  byteinteger(chars+j)=byteinteger(chars+n+j)
+  j=j+1
+ %repeat
+%end
+integer(status)=0
+port=integer(2304)
+q=55296+1024*(port-1)
+t=integer(op)
+%if t=1 %start
+ %cycle i=head,4,filled
+  integer(i)=0
+ %repeat
+ queue(1,integer(2568),2162688)
+ ->done
+%finish
+%if t=6 %start
+ integer(attached)=port
+ string(prompt)=":"
+ queue(6,port,0)
+ ->done
+%finish
+%if t=7 %start
+ ! A complete device line becomes a block terminated by LF.
+ a=integer(pending)
+ ->done %if a=0
+ n=integer(filled)
+ i=0
+ %while i<byteinteger(b+128) %and n<128 %cycle
+  i=i+1
+  byteinteger(chars+n)=byteinteger(b+128+i)
+  n=n+1
+ %repeat
+ %if n<128 %start
+  byteinteger(chars+n)=10
+  n=n+1
+ %finish
+ integer(filled)=n
+ deliver(a)
+ integer(pending)=0
+ %if integer(tag)<0 %start
+  integer(r+12)=0
+  integer(r+16)=n
+ %finish %else %start
+  queue(integer(tag),0,n)
+  take %if integer(wait)#0
+ %finish
+ ->done
+%finish
+s=integer(r)>>16
+p=r
+async=0
+id=0
+%if s=216 %or s=217 %start
+ integer(40960+s*4)=integer(40960+s*4)+1
+ p=integer(r+12)
+ ->invalid %unless 65536<=p<=66528 %and p&3=0
+ ->invalid %if p<66336 %and p+32>66240
+ p=p-65536+b
+ %if s=217 %start
+  integer(wait)=p
+  take
+  ->done
+ %finish
+ async=1
+ s=integer(p)>>16
+ id=integer(p+4)&65535
+ ->invalid %unless 0<=id<=127
+%finish
+->invalid %unless 201<=s<=213 %and s#207
+integer(40960+s*4)=integer(40960+s*4)+1
+stream=integer(p+12)
+addr=integer(p+16)
+flag=1
+n=0
+->finish %unless 0<=stream<=15
+h=ins
+h=outs %if s=202 %or s=205 %or s=208 %or s=210 %or s=213
+%if s=211 %start
+ ->finish %unless 1<=stream<=2
+ flag=2
+ ->finish %unless stream=integer(attached) %and integer(ins)=0 %and %c
+  integer(outs)=0
+ integer(attached)=0
+ ->ok
+%finish
+%if s=204 %or s=205 %start
+ ->finish %unless 1<=addr<=2
+ flag=3
+ ->finish %if h=ins %and integer(pending)#0
+ flag=2
+ ->finish %if addr#integer(attached) %or integer(h)#0
+ integer(h)=stream+1
+ ->ok
+%finish
+flag=2
+->finish %unless integer(h)=stream+1
+poll %if s=201
+%if s=202 %then n=128
+%if s=203 %start
+ i=byteinteger(p+16)
+ i=15 %if i>15
+ byteinteger(prompt)=i
+ %while i>0 %cycle
+  byteinteger(prompt+i)=byteinteger(p+16+i)
+  i=i-1
+ %repeat
+%finish
+%if s=206 %start
+ flag=1
+ ->finish %unless 65536<=addr<=66112 %and integer(pending)=0
+ poll
+ %if n>0 %start
+  deliver(addr-65536+b)
+  ->ok
+ %finish
+ integer(pending)=addr-65536+b
+ integer(tag)=id
+ %if integer(filled)=0 %and byteinteger(prompt)>0 %start
+  string(b+256)=string(prompt)
+  send
+ %finish
+ %if async=0 %start
+  integer(tag)=-1
+  integer(status)=1
+ %finish
+ ->done
+%finish
+%if s=208 %start
+ flag=1
+ n=integer(p+20)
+ ->finish %unless 1<=n<=1024 %and 65536<=addr<=66560-n
+ a=addr-65536+b
+ used=0
+ %cycle i=0,1,n-1
+  c=byteinteger(a+i)
+  transmit(13) %if c=10 %and integer(previous)#13
+  transmit(c)
+ %repeat
+ drain %if used>0
+ n=0
+%finish
+integer(filled)=0 %if s=209
+%if s=209 %and integer(pending)#0 %start
+ queue(integer(tag),-1,0)
+ integer(pending)=0
+%finish
+%if s=209 %or s=210 %then integer(h)=0
+%if s=212 %or s=213 %start
+ flag=3
+ ->finish %if s=213 %or integer(pending)=0
+ queue(integer(tag),-1,0)
+ integer(pending)=0
+%finish
+ok:flag=0
+finish:%if async=1 %then queue(id,flag,n) %else %start
+ integer(r+12)=flag
+ integer(r+16)=n
+%finish
+->done
+invalid:integer(status)=3
+done:*BAL_15,2700(12)
+%endofprogram

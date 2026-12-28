@@ -9,7 +9,7 @@
 %end
 %routine say(%string(80) text)
  string(out)=text
- service(106,2)
+ *BAL_15,2700(12)
 %end
 %routine director(%integer op)
  integer(b+40)=op
@@ -18,21 +18,43 @@
   say(string(out)) %unless op=5
  %finish
 %end
-%if integer(b+64)#1 %then service(128,1)
-integer(b+64)=0
+%routine call(%integer number,arg)
+ integer(b)=number<<16
+ integer(b+12)=arg
+ integer(b+16)=integer(b+84)
+ *BAL_15,2300(12)
+ service(128,1) %if number#217 %and integer(b+12)#0
+%end
+%routine receive(%integer action)
+ call(217,b+832)
+ service(128,1) %unless integer(b+832)&65535=action
+%end
+receive(1)
+integer(b+68)=integer(b+844)
+integer(b+72)=integer(b+848)
+integer(b+76)=integer(b+852)
 %if integer(b+68)=1 %start
  director(5)
  service(50,2)
 %finish
 %cycle
- %if integer(b+80)#6 %then service(128,1)
- integer(b+80)=0
+ receive(6)
+ integer(b+84)=integer(b+844)
+ call(204,0)
+ call(205,0)
  %if integer(b+88)=0 %start
   say("PROCESS STARTED 24/08/72 12.00")
  %finish %else say("PROCESS RUNNING 24/08/72 12.00")
  %cycle
-prompt:say(":")
-  service(106,1)
+prompt:string(b+16)=":"
+  integer(b)=203<<16
+  integer(b+12)=0
+  *BAL_15,2300(12)
+  *BAL_15,2800(12)
+  string(b+16)=""
+  integer(b)=203<<16
+  integer(b+12)=0
+  *BAL_15,2300(12)
   %exit %if string(in)="LOGOUT" %or string(in)="STOP"
   %if string(in)="WORK" %start
    x=0
@@ -50,7 +72,7 @@ prompt:say(":")
    %if integer(b+44)#0 %then say("NO COMPILER") %else %start
     %if fromfile=0 %start
      say("IMP SOURCE:")
-     service(106,1)
+     *BAL_15,2800(12)
     %finish %else %start
      integer(b+40)=1
      *BAL_15,2400(12)
@@ -73,7 +95,7 @@ prompt:say(":")
   %if string(in)="READ" %then director(1) %else %start
    %if string(in)="WRITE" %start
     say("TEXT:")
-    service(106,1)
+    *BAL_15,2800(12)
     director(2)
    %finish %else %start
     %if string(in)="SHARED" %then director(3) %else %start
@@ -86,6 +108,9 @@ prompt:say(":")
    %finish
   %finish
  %repeat
+ call(209,0)
+ call(210,0)
+ call(211,integer(b+84))
  integer(b+56)=0
  integer(b+56)=1 %if string(in)="LOGOUT"
  integer(b+104)=1 %if integer(b+56)=0

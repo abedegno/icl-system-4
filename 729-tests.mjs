@@ -408,3 +408,193 @@ test('separate MAGIPLS experiment relocates the three header words and enters P2
   assert.equal(cpu.scratch[37] & 0xffff, 0x900);
   assert.equal(v.getUint32(12288), 0x6800);
 });
+
+test('729 rebuilds each guest IMP unit from its on-disc source with matching sections and links', async () => {
+  const { compile918 } = await import('./docs/imp-self.js');
+  const m = fresh();
+  m.run(...login);
+  for (const unit of ['console','index','user','bci','director','demons','main','pager',
+    'result','storage','schedule','loader']) {
+    const source = unit.slice(0,7).toUpperCase() + 'S';
+    const expected = compile918(readFileSync('docs/729'+unit+'s.txt','utf8'));
+    assert.deepEqual(m.run('IMP('+source+',SYSOBJ)'), ['COMPILATION SUCCESSFUL',':'],unit);
+    const object = Buffer.from(m.disc.subarray(site(1030),site(1032)));
+    let at = 48;
+    for (const [i,bytes] of expected.sections.entries()) {
+      assert.equal(object.readUInt32BE(16+i*4),bytes.length,unit);
+      assert.equal(object.compare(bytes,0,bytes.length,at,at+bytes.length),0,unit+' section '+i);
+      at += bytes.length;
+    }
+    assert.equal(object.readUInt32BE(36),expected.links.length,unit);
+    assert.equal(object.compare(expected.linkRecords,0,expected.linkRecords.length,at,
+      at+expected.linkRecords.length),0,unit+' linkage');
+  }
+  assert.ok(new System729(m.disc).run(...login,'FLIST').includes('SYSOBJ'));
+});
+
+test('729 login, asynchronous input, output and reattachment go through the console services', () => {
+  const m = fresh();
+  m.run(...login);
+  for (const s of [204,205,206,208,216]) assert.equal(count(m,s),1,'service '+s);
+  assert.equal(count(m,217),3); // process, console and one suspended POFF
+  assert.equal(word(m,0x38000+708),0);
+  assert.equal(word(m,0x38000+728),0x38000+832);
+  assert.equal(word(m,2140),0); // DEMONS has the processor
+  assert.deepEqual(m.run('READ'),['EMPTY',':']);
+  assert.equal(Buffer.from(m.transmitted[0]).toString(),'PROCESS STARTED 24/08/72 12.00\r\nEMPTY\r\n');
+  assert.equal(m.transmitted[1].length,0);
+  m.run('LOGOUT');
+  for (const s of [209,210,211]) assert.equal(count(m,s),1);
+  const previous = count(m,217);
+  m.run(...login);
+  assert.equal(count(m,217)-previous,2); // report 6 only, then POFF for the next command
+  assert.equal(word(m,0x38000+84),1);
+});
+
+test('729 FLIST and FILEANAL use the selected account and survive a new IPL', () => {
+  const m=fresh();
+  m.run(...login,'EDIT(ONE)','ABC','.END');
+  assert.ok(m.run('FLIST').includes('ONE'));
+  assert.ok(!m.console(2,'','GUEST2','EMAS','FLIST').includes('ONE'));
+  const cold = new System729(m.disc);
+  assert.ok(cold.run(...login,'FLIST').includes('ONE'));
+  assert.deepEqual(cold.run('FILEANAL(NEWIMP)'),['NEWIMP PAGES X000020',':']);
+  assert.deepEqual(cold.run('FILEANAL(ONE)'),['ONE PAGES X000001',':']);
+});
+
+// Boot an independent P1 client on a disposable disc. The test only
+// replaces the user program and its GLA, never the running Supervisor.
+async function consoleClient(body) {
+  const {compile918}=await import('./docs/imp-self.js');
+  const {placeIMP}=await import('./docs/resident.js');
+  const m=fresh(), memory=new Uint8Array(0x220000);
+  const obj=compile918(`%begin
+%constinteger b=65536,p=66336,x=66368
+%integer i
+%routine svc(%integer s,a,v)
+ integer(b)=s<<16
+ integer(b+12)=a
+ integer(b+16)=v
+ *BAL_15,2300(12)
+%end
+%routine pon(%integer s,id,a,v)
+ integer(p)=s<<16
+ integer(p+4)=id
+ integer(p+12)=a
+ integer(p+16)=v
+ svc(216,p,0)
+%end
+%routine poff
+ svc(217,x,0)
+%end
+%routine check(%integer d,f,n)
+ poff
+ ->bad %unless integer(x)&65535=d %and integer(x+12)=f
+ %return %if integer(x+16)=n
+bad:svc(128,0,0)
+%end
+${body}
+svc(128,0,0)
+%endofprogram`);
+  placeIMP(memory,obj,0x200000,0x210000,0x211000,0x31000);
+  for (const [page,at] of [[723,0x200000],[724,0x210000]])
+    m.disc.set(memory.subarray(at,at+4096),site(page));
+  return m;
+}
+
+test('729 PON accepts another request before GET completes, preserves SACT and wraps the FIFO', async () => {
+  const m = await consoleClient(`
+pon(204,7,0,1)
+check(1,0,2162688)
+check(6,1,0)
+check(7,0,0)
+pon(204,8,0,1)
+check(8,2,0)
+pon(205,9,0,1)
+check(9,0,0)
+pon(206,10,0,b+128)
+pon(202,127,0,0)
+check(127,0,128)
+pon(212,12,0,0)
+check(10,-1,0)
+check(12,0,0)
+pon(212,13,0,0)
+check(13,3,0)
+pon(211,14,1,0)
+check(14,2,0)
+%cycle i=20,1,51
+ pon(201,i,0,0)
+%repeat
+%cycle i=20,1,51
+ check(i,0,0)
+%repeat
+pon(206,60,0,b+128)
+check(60,0,3)
+svc(128,0,0) %if byteinteger(b+130)#10
+svc(128,0,0) %if byteinteger(b+128)#'A'
+integer(b)=(50<<16)!2
+*BAL_15,2300(12)`);
+  m.run(...login);
+  assert.equal(count(m,201),32);
+  assert.equal(count(m,212),2);
+  assert.equal(word(m,0x38000+708),0);
+  assert.equal(word(m,0x38000+724),60);
+  m.run('AB');
+  assert.equal(word(m,0x38000+728),0);
+  assert.equal(word(m,2140),0);
+});
+
+test('729 device input keeps the incomplete tail after LF, ETX and EM and accepts a full block', async () => {
+  const m=await consoleClient(`
+poff
+poff
+svc(204,15,1)
+pon(201,10,15,0)
+check(10,0,128)
+pon(206,11,15,b+128)
+check(11,0,128)
+pon(201,12,15,0)
+check(12,0,6)
+pon(206,13,15,b+128)
+check(13,0,6)
+svc(128,0,0) %if byteinteger(b+133)#25
+pon(201,14,15,0)
+check(14,0,0)
+svc(206,15,b+128)
+svc(128,0,0) %unless integer(b+16)=3
+svc(128,0,0) %unless byteinteger(b+128)='D'
+integer(b)=(50<<16)!2
+*BAL_15,2300(12)`);
+  m.typeAhead(1,Uint8Array.from([...Array(128).fill(65),65,10,66,3,67,25,68]));
+  assert.equal(m.run(...login).at(-1),'PASSWORD:');
+  assert.equal(count(m,206),3);
+  m.run('E');
+  assert.equal(word(m,2140),0);
+});
+test('729 a 33rd unread reply stops only the offending process',async()=>{
+  const m=await consoleClient(`
+poff
+poff
+%cycle i=1,1,33
+ pon(201,10,0,0)
+%repeat`);
+  m.run(...login);
+  assert.equal(count(m,216),33);
+  assert.equal(word(m,0x38000+708),32);
+  assert.equal(word(m,2140),0);
+  assert.deepEqual(m.console(2,''),['EDINBURGH MULTI-ACCESS SYSTEM','NAME:']);
+});
+
+test('729 POFF without a GET stays asleep when a line is typed', async () => {
+  const m=await consoleClient(`
+poff
+poff
+svc(204,0,1)
+poff`);
+  m.run(...login);
+  assert.equal(word(m,2324),2);
+  assert.deepEqual(m.run('NO GET'),[]);
+  assert.equal(word(m,2140),0);
+  assert.equal(word(m,0x38000+728),0x38000+832);
+  assert.ok(m.console(2,'').includes('NAME:'));
+});

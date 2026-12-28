@@ -39,6 +39,15 @@ export class System729 {
   readonly second: string[] = [];
   private ports: number[] = [];
   readonly output: string[] = [];
+  // Bytes actually sent by the guest, before the two displays split lines.
+  readonly transmitted: number[][] = [[], []];
+  private partial = ['', ''];
+  // Characters already received at the device, distinct from the next
+  // line events supplied to advance(). Block boundaries belong to P2.
+  private received: number[][] = [[], []];
+  typeAhead(port: 1 | 2, bytes: Uint8Array) {
+    this.received[port-1].push(...bytes);
+  }
   readonly printer: string[] = [];
   readonly input: string[] = [];
   readonly transfers: number[] = [];
@@ -136,6 +145,35 @@ export class System729 {
         return cpu.store.transfer({ selector, address: 0x37000, data, direction: 'in' }).error
           ? 3
           : 0;
+      }
+      if (selector === 302) {
+        const input = this.received[this.view.getUint32(2304)-1];
+        const room = this.view.getUint32(2572);
+        if (!input || room > 128) return 3;
+        const bytes = Uint8Array.from(input.slice(0,room));
+        if (bytes.length && cpu.store.transfer({
+          selector, address: 0x37200, data: bytes, direction: 'in'
+        }).error) return 3;
+        input.splice(0,bytes.length);
+        this.view.setUint32(2572,bytes.length);
+        return 0;
+      }
+      if (selector === 303) {
+        const port = this.view.getUint32(2304) - 1;
+        const length = this.view.getUint32(2576);
+        if (port < 0 || port > 1 || length < 1 || length > 128) return 3;
+        const data = new Uint8Array(length);
+        if (cpu.store.transfer({ selector, address: 0x37100, data, direction: 'out' }).error)
+          return 3;
+        const log = port ? this.second : this.output;
+        for (const byte of data) {
+          this.transmitted[port].push(byte);
+          if (byte === 10) {
+            log.push(this.partial[port]);
+            this.partial[port] = '';
+          } else if (byte !== 13) this.partial[port] += String.fromCharCode(byte);
+        }
+        return 0;
       }
       if (selector === 292 || selector === 293) {
         const data = new Uint8Array(128);

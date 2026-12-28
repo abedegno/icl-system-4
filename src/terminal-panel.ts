@@ -68,7 +68,7 @@ let interruptDraft: string | undefined;
 function render() {
   const interrupting = interruptDraft !== undefined;
   const editing = term.phase === 'edit',
-    connected = editing || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
+    connected = editing || term.phase === 'ecce' || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
   el('prompt').textContent = interrupting ? 'INT:' : term.prompt;
   el('session').textContent = busy
     ? 'Busy'

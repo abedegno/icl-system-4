@@ -308,7 +308,7 @@ export class Exchange {
       volume: 'EMAS475',
       pages: pages.sort((a, b) => a[0] - b[0]),
       logins: this.terminals.map(
-        (t) => t.phase === 'command' || t.phase === 'edit' || t.phase === 'impi',
+        (t) => t.phase === 'command' || t.phase === 'ecce' || t.phase === 'edit' || t.phase === 'impi',
       ),
       completed: [1, 2].map((id) => this.system.mainArea.getInt32(master(id) + 12)),
       pending: this.pending,

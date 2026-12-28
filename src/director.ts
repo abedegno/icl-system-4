@@ -33,7 +33,7 @@ const words = [
   'EXTERNAL',
   'INSTALL',
   'ASSEMBLE',
-  'USERLIB', 'INSERTFILE', 'APPENDLIB', 'REMOVELIB', '', 'HASH',
+  'USERLIB', 'INSERTFILE', 'APPENDLIB', 'REMOVELIB', '', 'HASH', 'E',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -170,7 +170,7 @@ export class Director {
     const pages = system.systemPages;
     if (pages) space.set(pages.subarray(0,4096));
     for (const [at, data] of volume.blocks) {
-      // The later terminal's decoder is staged just beyond the POP-2 slot.
+      // The decoder and E share the later terminal supplement beyond POP-2.
       if (at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
         space.set(unpack(data), at);
     }
@@ -330,7 +330,11 @@ export class Director {
   private put(at: number, data: Uint8Array) {
     this.system.transfer(this.process, at, data, true);
   }
+  get awaitingLine() {
+    return this.get(loc('RESPONSE') + 3, 1)[0] === 15;
+  }
   private enter(op: number) {
+    if (this.awaitingLine) throw Error('Terminal awaiting a line');
     this.put(loc('OP'), Uint8Array.of(op));
     this.system.wakeTerminal(this.process);
   }
@@ -433,6 +437,13 @@ export class Director {
       flag: service.getUint16(0) ? service.getUint32(12) : 0,
     };
   }
+  continueInput(line: string) {
+    if (!this.awaitingLine) throw Error('No terminal input requested');
+    if (line.length >= 768 || /[^\t -~]/.test(line)) throw Error('Use up to 767 ASCII characters');
+    this.put(loc('LINE'), ascii.encode(line + '\n'));
+    this.system.wakeTerminal(this.process);
+    return this.response();
+  }
   private response() {
     for (const service of this.get(loc('TRACE'), 6)) if (service) this.note(service);
     const response = new DataView(this.get(loc('RESPONSE'), 16).buffer);
@@ -456,11 +467,18 @@ export class Director {
     const message = size ? text.decode(this.get(response.getUint32(4), size)) : '';
     if (status === 1) throw Error(message);
     const changed = !!response.getUint32(12);
+    let prompt = '';
+    if (status === 15) {
+      const address = new DataView(this.get(loc('INPUT'), 4).buffer).getUint32(0);
+      prompt = text.decode(this.get(address + 1, this.get(address, 1)[0]));
+    }
     return {
       message,
       changed,
       install: status === 11,
       edit: status === 2,
+      waiting: status === 15,
+      prompt,
       handled: this.get(loc('BRIDGE'), 1)[0] === 2,
     };
   }

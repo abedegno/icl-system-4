@@ -1,4 +1,3 @@
-import { ecce } from './ecce.js';
 import type { Basefiles } from './basefiles.js';
 import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js';
 import { verifySkimp } from './skimp.js';
@@ -51,7 +50,8 @@ export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const standardNames = ['MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELIB', '', ''];
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 POP2                   After IMP POP2V11S,POP2OBJ. Return with .END
-.ECCE in,out,deck      Run EDINNER with a command file ending in %C
+E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
+.ECCE in,out,deck      Feed a command file to E
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)
 .SKIMPS                Compile SKIMPI to SKIMPO (.SKIMPS REPLACE to overwrite)
@@ -156,7 +156,7 @@ export class Terminal {
       }
     }
   }
-  phase: 'pop2' | 'logo' | 'impi' | 'name' | 'password' | 'command' | 'edit' = 'name';
+  phase: 'ecce' | 'pop2' | 'logo' | 'impi' | 'name' | 'password' | 'command' | 'edit' = 'name';
   private editing = '';
   private lines: string[] = [];
   private entered = 0;
@@ -463,7 +463,7 @@ export class Terminal {
     }
   }
   get prompt() {
-    return { pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[
+    return { ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[
       this.phase
     ];
   }
@@ -534,6 +534,16 @@ export class Terminal {
     if (this.active) throw Error('Process busy');
     const cmd = line.trim().toUpperCase();
     const d = this.director;
+    if (this.phase === 'ecce') {
+      try {
+        const reply = d.continueInput(line);
+        if (reply.changed) this.revision++;
+        this.languagePrompt = reply.prompt;
+        return reply.message;
+      } finally {
+        if (!d.awaitingLine) this.phase = 'command';
+      }
+    }
     if (this.phase === 'name') {
       this.login = cmd;
       this.phase = 'password';
@@ -594,15 +604,6 @@ export class Terminal {
     if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
       return this.language(line);
     // Local terminal extensions. Leave guest command lookup alone.
-    const editDeck = /^\.ECCE ([A-Z0-9]{1,8}),([A-Z0-9]{1,8}),([A-Z0-9]{1,8})$/.exec(cmd);
-    if (editDeck) {
-      const source = await fetch(new URL('./edsrc21.txt', import.meta.url));
-      if (!source.ok) throw Error('EDSRC21 unavailable');
-      const response = await ecce(d, editDeck[1], editDeck[2], editDeck[3], job => this.run(job),
-        new Uint8Array(await source.arrayBuffer()));
-      this.revision++;
-      return response;
-    }
     const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
     if (mk2) {
       if (mk2[1] === 'MK2OUT') throw Error('Choose a source file other than MK2OUT');
@@ -641,8 +642,14 @@ export class Terminal {
       message,
       changed,
       edit,
-      handled,
+      handled, waiting, prompt,
     } = d.interpret(cmd === '.POP2' ? 'POP2' : line);
+    if (waiting || action === 'E') {
+      if (changed) this.revision++;
+      if (waiting) this.phase = 'ecce';
+      this.languagePrompt = prompt;
+      return message;
+    }
     // Guest code can call Director 161 without going through HASHCOMMAND.
     // Capture the final selection before releasing this process.
     if (action === 'HASH' || (action === 'LOGOFF' && this.site)) {

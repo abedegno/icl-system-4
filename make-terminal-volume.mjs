@@ -1,5 +1,6 @@
 // Build the terminal's read-only system files before publishing the emulator.
 // Nothing here is imported by the browser.
+import { editorBlock } from './make-ecce.mjs';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { installBase } from './docs/basefile-install.js';
@@ -70,7 +71,9 @@ const decoder = start({sections:Array.from({length:5},()=>new Uint8Array()),link
 assert.ok(recode.sections[1].length <= 256 && recode.sections[0].length + recode.sections[3].length <= 2296);
 linkObject(decoder,{...recode,links:recode.links.filter(l=>l.kind!==11)},new Map(),32768,28104,27848);
 assert.equal(popAt + popSize, 1982464);
-blocks.push([popAt + popSize,encode(decoder.memory.slice(27840,30400))]);
+const decoderBytes = decoder.memory.slice(27840,30400);
+const editor = editorBlock(popAt + popSize + decoderBytes.length);
+blocks.push([popAt + popSize,encode(Buffer.concat([decoderBytes, editor]))]);
 assert.ok(loader.bytes.length <= 512);
 const perm = Buffer.alloc(8704 + 3 * 8192);
 perm.set(cpu.memory.subarray(0, 4096));

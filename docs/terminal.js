@@ -1,17 +1,16 @@
-import { ecce } from './ecce.js?v=9e18af004598';
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=5b2a39634323';
-import { verifySkimp } from './skimp.js?v=67f866d85651';
-import { guestEdinburgh } from './logo-guest.js?v=4f8ce1221aee';
-import { openImpi } from './imp8.js?v=e41913a04b24';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=d1dd82cf7ee2';
-import { TimeShare, outcomes } from './timeshare.js?v=03dca8553892';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=86ee4062ae67';
+import { verifySkimp } from './skimp.js?v=d8241842543c';
+import { guestEdinburgh } from './logo-guest.js?v=75679e6831da';
+import { openImpi } from './imp8.js?v=e3cea1511071';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=9baca7ae8777';
+import { TimeShare, outcomes } from './timeshare.js?v=065364432354';
 import { unpack } from './imp-object.js?v=13a143d520dd';
-import { checkCompilerSource } from './imp-self.js?v=919d500e585e';
-import { bciSource } from './bci.js?v=b71cd4978fb0';
+import { checkCompilerSource } from './imp-self.js?v=b5f94d289227';
+import { bciSource } from './bci.js?v=840ecdc5c7fd';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
-import { prepareSource } from './compiler-port.js?v=1df9f3d9f860';
+import { prepareSource } from './compiler-port.js?v=f4119880595d';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=c1637ac87b23';
+import { buildSource } from './build-program.js?v=e4465a7ccdb2';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -49,7 +48,8 @@ export const banner = 'EDINBURGH MULTI-ACCESS SYSTEM';
 const standardNames = ['MANAGR.BASEFILE', '', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELIB', '', ''];
 const help = `Use IMP(SUM,SUMOBJ) or IMP SUM,SUMOBJ.
 POP2                   After IMP POP2V11S,POP2OBJ. Return with .END
-.ECCE in,out,deck      Run EDINNER with a command file ending in %C
+E(old/new)             ECCE 2.1. E(old) replaces old on %C. G reads a line
+.ECCE in,out,deck      Feed a command file to E
 .SKIMP HANOI           Mk II to MK2OUT (.SKIMP TEST REPLACE for the monitor deck)
 .SKIMPAI 3 1 3 0       Run MK2OUT (optional /TR before the input)
 .SKIMPS                Compile SKIMPI to SKIMPO (.SKIMPS REPLACE to overwrite)
@@ -479,7 +479,7 @@ export class Terminal {
         }
     }
     get prompt() {
-        return { pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
+        return { ecce: this.languagePrompt, pop2: this.languagePrompt, logo: this.languagePrompt, impi: this.impPrompt, name: 'NAME:', password: 'PASSWORD:', command: ':', edit: '>' }[this.phase];
     }
     get editor() {
         return this.editing;
@@ -562,6 +562,19 @@ export class Terminal {
             throw Error('Process busy');
         const cmd = line.trim().toUpperCase();
         const d = this.director;
+        if (this.phase === 'ecce') {
+            try {
+                const reply = d.continueInput(line);
+                if (reply.changed)
+                    this.revision++;
+                this.languagePrompt = reply.prompt;
+                return reply.message;
+            }
+            finally {
+                if (!d.awaitingLine)
+                    this.phase = 'command';
+            }
+        }
         if (this.phase === 'name') {
             this.login = cmd;
             this.phase = 'password';
@@ -625,15 +638,6 @@ export class Terminal {
         if (this.edinburgh || cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
             return this.language(line);
         // Local terminal extensions. Leave guest command lookup alone.
-        const editDeck = /^\.ECCE ([A-Z0-9]{1,8}),([A-Z0-9]{1,8}),([A-Z0-9]{1,8})$/.exec(cmd);
-        if (editDeck) {
-            const source = await fetch(new URL('./edsrc21.txt', import.meta.url));
-            if (!source.ok)
-                throw Error('EDSRC21 unavailable');
-            const response = await ecce(d, editDeck[1], editDeck[2], editDeck[3], job => this.run(job), new Uint8Array(await source.arrayBuffer()));
-            this.revision++;
-            return response;
-        }
         const mk2 = /^\.SKIMP ([A-Z0-9]{1,8})((?:,(?:NO)?(?:LEX|ANAL|EXPR|COND|TAGS))*)( REPLACE)?$/.exec(cmd);
         if (mk2) {
             if (mk2[1] === 'MK2OUT')
@@ -668,7 +672,15 @@ export class Terminal {
         }
         if (/^SYSGEN(?:\s|\(|$)/.test(cmd))
             d.forgetCommands();
-        const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, } = d.interpret(cmd === '.POP2' ? 'POP2' : line);
+        const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, waiting, prompt, } = d.interpret(cmd === '.POP2' ? 'POP2' : line);
+        if (waiting || action === 'E') {
+            if (changed)
+                this.revision++;
+            if (waiting)
+                this.phase = 'ecce';
+            this.languagePrompt = prompt;
+            return message;
+        }
         // Guest code can call Director 161 without going through HASHCOMMAND.
         // Capture the final selection before releasing this process.
         if (action === 'HASH' || (action === 'LOGOFF' && this.site)) {

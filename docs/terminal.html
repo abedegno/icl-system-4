@@ -9,7 +9,7 @@
   />
   <title>System 4/75 · EMAS terminal</title>
   <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
-  <script type="module" src="terminal-panel.js?v=d6a820d3cd67"></script>
+  <script type="module" src="terminal-panel.js?v=96742ed6a140"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -94,13 +94,17 @@
           </details>
           <details>
             <summary>Try ECCE 2.1</summary>
-            <p>Enter <code>NEW OLD</code>, type <code>WORLD</code> and save.
-            Use <code>NEW DECK</code> to save these two lines.</p>
-            <pre>I/HELLO /
-%C</pre>
-            <p>Run <code>.ECCE OLD,OUT,DECK</code> and <code>LIST OUT</code>.
-            This local command runs the March 1977 editing routine with a
-            batch of commands. Use a new output name.</p>
+            <p>Use <code>NEW OLD</code> to save a line containing <code>WORLD</code>.
+            Enter these commands one line at a time. Choose a fresh name for OUT.</p>
+            <pre>E(OLD/OUT)
+I/HELLO /
+%C
+LIST OUT</pre>
+            <p>The caret marks the editing position. Use <code>G</code> to enter a line
+            at the colon prompt. <code>%C</code> saves and closes.
+            <code>E(OLD)</code> replaces OLD on close.</p>
+            <p>The guest runs the March 1977 editor. The local
+            <code>.ECCE OLD,OUT,DECK</code> form reads commands from a file.</p>
           </details>
           <details>
             <summary>Rebuild IMP from source</summary>
@@ -259,9 +263,9 @@ LIST(SRC)</pre>
           <summary>About the reconstruction</summary>
           <p>
             The terminal follows the 1971 login dialogue. The terminal, compiler and applications
-            share one emulated CPU. IMPI runs in the login process and yields the CPU
-            while it waits for input. The browser manages
-            prompts, editing and job submission. The sample account provides no security.
+            share one emulated CPU. IMPI and ECCE run in the login process and yield the CPU
+            while waiting for input. The browser provides the terminal display,
+            the NEW and EDIT text area and job submission. The sample account provides no security.
           </p>
           <a
             href="https://github.com/abedegno/icl-system-4/blob/main/EMAS.md#terminal-and-file-services"

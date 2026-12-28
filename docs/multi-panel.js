@@ -1,4 +1,4 @@
-import { compileSystem, Exchange } from './multi.js?v=8c18421fbfbd';
+import { compileSystem, Exchange } from './multi.js?v=5113745cff2e';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const key = 'emas.multi.1';
@@ -60,7 +60,7 @@ function refresh() {
         label.textContent = t.prompt;
         mode.textContent = t.active
             ? 'RUNNING'
-            : t.phase === 'impi'
+            : t.phase === 'ecce' ? 'ECCE' : t.phase === 'impi'
                 ? 'IMPI'
                 : t.phase === 'command'
                     ? 'READY'
@@ -72,7 +72,7 @@ function refresh() {
     });
     const ready = exchange.terminals.every((t) => t.phase === 'command');
     button('play').disabled =
-        busy || !online || exchange.terminals.some((t) => t.phase === 'edit' || t.phase === 'impi');
+        busy || !online || exchange.terminals.some((t) => t.phase === 'edit' || t.phase === 'ecce' || t.phase === 'impi');
     button('pair').disabled = busy || !ready || !names.includes(object);
     button('pair').textContent = 'Run ' + object + ' on both';
     button('power').disabled = busy || !online;

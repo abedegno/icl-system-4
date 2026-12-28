@@ -1,13 +1,13 @@
-import { Basefiles } from './basefiles.js?v=8ffca120c6ab';
-import { reportTo } from './compiler-port.js?v=1df9f3d9f860';
+import { Basefiles } from './basefiles.js?v=1cce7e618b47';
+import { reportTo } from './compiler-port.js?v=f4119880595d';
 import { workspace, loaderObject } from './program-file.js?v=9988420482e0';
 import { activityBase, loginSize } from './core.js?v=02516c7b6982';
-import { impiDirector } from './impi-runtime.js?v=46add1e3d03a';
+import { impiDirector } from './impi-runtime.js?v=1a02552943e5';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=03dca8553892';
-import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=5b73e31e2f55';
-import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=5b73e31e2f55';
-import { volume } from './terminal-volume.js?v=6407061f571f';
+import { TimeShare } from './timeshare.js?v=065364432354';
+import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=e2ab90dd557f';
+import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=e2ab90dd557f';
+import { volume } from './terminal-volume.js?v=245955d9d865';
 export const sourceLimit = 7 * segment - 5;
 const words = [
     'HELP',
@@ -24,7 +24,7 @@ const words = [
     'EXTERNAL',
     'INSTALL',
     'ASSEMBLE',
-    'USERLIB', 'INSERTFILE', 'APPENDLIB', 'REMOVELIB', '', 'HASH',
+    'USERLIB', 'INSERTFILE', 'APPENDLIB', 'REMOVELIB', '', 'HASH', 'E',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -154,7 +154,7 @@ export class Director {
         if (pages)
             space.set(pages.subarray(0, 4096));
         for (const [at, data] of volume.blocks) {
-            // The later terminal's decoder is staged just beyond the POP-2 slot.
+            // The decoder and E share the later terminal supplement beyond POP-2.
             if (at === popAt + popSize || (!pages && (systemImage === undefined || at === 0)))
                 space.set(unpack(data), at);
         }
@@ -336,7 +336,12 @@ export class Director {
     put(at, data) {
         this.system.transfer(this.process, at, data, true);
     }
+    get awaitingLine() {
+        return this.get(loc('RESPONSE') + 3, 1)[0] === 15;
+    }
     enter(op) {
+        if (this.awaitingLine)
+            throw Error('Terminal awaiting a line');
         this.put(loc('OP'), Uint8Array.of(op));
         this.system.wakeTerminal(this.process);
     }
@@ -438,6 +443,15 @@ export class Director {
             flag: service.getUint16(0) ? service.getUint32(12) : 0,
         };
     }
+    continueInput(line) {
+        if (!this.awaitingLine)
+            throw Error('No terminal input requested');
+        if (line.length >= 768 || /[^\t -~]/.test(line))
+            throw Error('Use up to 767 ASCII characters');
+        this.put(loc('LINE'), ascii.encode(line + '\n'));
+        this.system.wakeTerminal(this.process);
+        return this.response();
+    }
     response() {
         for (const service of this.get(loc('TRACE'), 6))
             if (service)
@@ -469,11 +483,18 @@ export class Director {
         if (status === 1)
             throw Error(message);
         const changed = !!response.getUint32(12);
+        let prompt = '';
+        if (status === 15) {
+            const address = new DataView(this.get(loc('INPUT'), 4).buffer).getUint32(0);
+            prompt = text.decode(this.get(address + 1, this.get(address, 1)[0]));
+        }
         return {
             message,
             changed,
             install: status === 11,
             edit: status === 2,
+            waiting: status === 15,
+            prompt,
             handled: this.get(loc('BRIDGE'), 1)[0] === 2,
         };
     }

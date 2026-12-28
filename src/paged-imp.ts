@@ -273,22 +273,6 @@ OUT DC F'67584'
 LIMIT DC F'69632'
 IN DC F'66560'
 ENDIN DS F`;
-// EDINNER also needs READ CH (4) and NEXT CH (18). Keep the normal
-// Director data and failure address at their existing disc offsets.
-export const editorDirector = systemCode('editorDirector',
-  director.replace(' BC 7,FAIL', ' BC 7,EXTRA') + `
-EXTRA LA 2,4
- CR 0,2
- BC 8,READ
- LA 2,18
- CR 0,2
- BC 7,FAIL
- L 3,IN
- C 3,ENDIN
- BC 10,FAIL
- SR 1,1
- IC 1,0(3)
- SVC 4`);
 const bootstrap = ` DC X'454D4153'
  DC F'1'
  DC F'12800'

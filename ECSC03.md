@@ -67,28 +67,70 @@ linked at Edinburgh.
 
 ## Edit a file with ECCE 2.1
 
-Create a file OLD containing WORLD on one line. Save a file DECK containing
+In the [guest terminal](https://abedegno.github.io/icl-system-4/terminal.html),
+use `NEW OLD` to save one line containing `WORLD`. Choose an unused name for
+OUT. Enter the following lines individually.
 
-```
+```text
+E(OLD/OUT)
 I/HELLO /
 %C
+LIST OUT
 ```
 
-Enter `.ECCE OLD,OUT,DECK` and then `LIST OUT`. The output should be
-HELLO WORLD. The input is unchanged. The caret in the terminal transcript
-marks the editing position.
+The initial prompt is `EDIT` followed by `>`. The insertion displays
+`HELLO ^WORLD`. The caret marks the editing position. The saved line is
+`HELLO WORLD` and OLD is unchanged.
 
-This local command runs EDINNER from the [8 March 1977 source][editor].
-The [adapter](src/ecce.ts) verifies the downloaded file, extracts the
-editing routine and omits unused declarations for MOVE and CHECKINNER.
-The host invokes the 9/18 compiler and prepares a paged job. EDINNER
-itself reads commands, modifies the buffer and closes the edit.
-The adapter supplies a prompt and assumes no pending operator interrupt.
-It transfers the result through the bounded output stream to a new
-catalogue file. Input is limited to 4,096 ASCII bytes ending in LF,
-commands to 512 bytes and the entire output including prompts to 2,048
-bytes. The outer E command, secondary input, interactive editing and
-partitioned files still need the later subsystem.
+* `E(OLD)` replaces the original on `%C`. An existing text destination in
+  `E(OLD/OUT)` can also be replaced. Use `E(OLD/.N)` to practise without saving.
+* `P` prints the current line. `G` asks for a new line at the `:` prompt.
+  Try `E(.N/NOTE)`, then `G`, a line of text and `%C` to create NOTE.
+* `E(OLD,OUT/THIRD)` opens two inputs. `%S` switches to the second input
+  and changes the prompt to `>>`. Another `%S` switches back.
+* The local `.ECCE OLD,OUT,DECK` spelling requires a new output name.
+  DECK can contain the insertion and close commands above. If it ends
+  before close, the editor asks for the next line at the terminal.
+
+### What runs on the 4/75
+
+The [8 March 1977 source][editor] belongs to a later version of EMAS.
+It runs on the reconstructed terminal, separately from EMAS 729 and
+the 1969 design. [The build](make-ecce.mjs) verifies the archived bytes
+and uses IMP 9/18 to compile the entire [source](docs/edsrc21.txt).
+It binds the resulting objects in the terminal image alongside the decoder.
+This is a packaged supplement. SYSGEN does not rebuild it. An older
+installed BCI needs updating to recognise E.
+
+The [guest BCI](src/bci.ts) passes a counted argument to Edinburgh's
+`E`. That routine parses the file specification and calls `EDINNER`.
+The login keeps its stack and editing buffers across terminal waits.
+[Usercode](examples/ecce-port.uc) implements the IOCP calls, including
+the distinction between peeking with NEXT CH and consuming with READ CH.
+SVC 253 releases the processor while the user types. The BCI temporarily
+installs MINPERM string resolution and redirects PRINTTEXT, then restores
+the original vectors. The browser supplies lines, displays replies and
+persists the catalogue. Neither interactive nor deck editing calls the
+host compiler, linker or source saver at run time.
+
+### Reconstructed services and limits
+
+The [IMP adapters](examples/ecce-services.imp) reproduce the subset of
+the later subsystem needed here. Director 169 and 170 connect and
+disconnect each text input. The adapters keep private copies because
+the login has one connection window. The 16-byte SS#ETEMP header and
+workspace live in private memory. NEWGEN and RENAME request a save
+through the BCI and Director when E returns. This does not implement
+Edinburgh's file generations, atomic replacement or locking.
+Two logins should use separate output names.
+
+Each input and deck is limited to 65,531 bytes. Use ASCII lines ending
+in LF. EDINNER discards an unterminated final line. The line port accepts
+767 characters and the display retains the first 8,000 bytes between
+input requests. The catalogue adapter cannot publish an empty result.
+Partitioned files, RECAP and operator interruption are unavailable.
+TESTINT returns zero. `%CHECK` reports that CHECKINNER is unavailable
+and leaves the destination alone.
 
 ## Test the surviving listings
 

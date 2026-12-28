@@ -1,7 +1,7 @@
-import { mk2Files } from './skimp-guest.js?v=5b2a39634323';
-import { sourceLimit } from './director.js?v=d1dd82cf7ee2';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=196ae351e6ef';
-import { filename, hashes } from './edinburgh.js?v=7d34b3c64970';
+import { mk2Files } from './skimp-guest.js?v=86ee4062ae67';
+import { sourceLimit } from './director.js?v=9baca7ae8777';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=bbe3280781cb';
+import { filename, hashes } from './edinburgh.js?v=b675eb310148';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
@@ -62,7 +62,7 @@ function store() {
 let interruptDraft;
 function render() {
     const interrupting = interruptDraft !== undefined;
-    const editing = term.phase === 'edit', connected = editing || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
+    const editing = term.phase === 'edit', connected = editing || term.phase === 'ecce' || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
     el('prompt').textContent = interrupting ? 'INT:' : term.prompt;
     el('session').textContent = busy
         ? 'Busy'

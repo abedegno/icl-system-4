@@ -51,6 +51,11 @@ for (const line of [
 ])
   await t.line(line);
 assert.equal(await t.line('GREET(World)'), 'Hello World');
+await t.line('E(.N/NOTE)');
+await t.line('G');
+await t.line('From ECCE');
+await t.line('%C');
+assert.equal(await t.line('LIST NOTE'), 'From ECCE\n');
 const restored = new Terminal(t.snapshot());
 await restored.line('GUEST1');
 await restored.line('DEMO');

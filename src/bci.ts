@@ -20,7 +20,7 @@ export const bciSource = `%begin
 %externalroutinespec edit
 %externalroutinespec rename
 %externalroutinespec destroy
-%integer p,last,k,bracket,c
+%integer p,last,k,bracket,c,vector,n
 %string(63) hasharg
 ${hashCommand}
 %string(10) word
@@ -119,6 +119,52 @@ integer(result)=0
  ->done
 %finish
 p=line
+! The local .ECCE deck spelling uses the same E entry and stream as the terminal.
+vector=1985024
+%if byteinteger(p)=46 %and byteinteger(1024)=2 %then %start
+ p=p+1
+ token
+ ->syntax %unless word="ECCE"
+ spaces
+ token
+ ->badname %unless 1<=length(word)<=8
+ a=word
+ ->syntax %unless byteinteger(p)=44
+ p=p+1
+ token
+ ->badname %unless 1<=length(word)<=8
+ b=word
+ ->syntax %unless byteinteger(p)=44
+ p=p+1
+ token
+ ->badname %unless 1<=length(word)<=8
+ ->syntax %unless byteinteger(p)=0
+ string(1292)=b
+ new
+ %unless integer(1320)=2 %then %start
+  hasharg="Choose a new ECCE output file"
+  integer(1324)=addr(hasharg)+1
+  integer(1328)=length(hasharg)
+  ->done
+ %finish
+ integer(1320)=0
+ string(1292)=word
+ list
+ ->done %if integer(1320)#0
+ n=integer(1328)
+ ->syntax %unless 1<=n<=65531
+ ->syntax %unless byteinteger(integer(1324)+n-1)=10
+ integer(1480)=integer(1324)
+ integer(1484)=2949120
+ integer(1488)=n
+ integer(1492)=0
+ *BAL_15,848
+ integer(vector+44)=2949120
+ integer(vector+504)=2949120+n
+ integer(1328)=0
+ hasharg=a."/".b
+ ->starte
+%finish
 %if byteinteger(p)=35 %then %start
  integer(result)=20
  integer(arg)=line
@@ -165,6 +211,7 @@ token
 %finish
 ! An alias that can be changed in the guest to identify a rebuilt BCI.
 word="FILES" %if word="DIR"
+k=21 %and ->found %if word="E"
 k=lookup(baselib)
 %if k#0 %then k=integer(k+24) %and ->found
 ->badname %if length(word)>8
@@ -190,6 +237,53 @@ last=last+1 %while byteinteger(last)#0
  ->syntax %if last=p %or byteinteger(last-1)#41
  last=last-1
  byteinteger(last)=0
+%finish
+%if k=21 %then %start
+ ->done %unless byteinteger(1024)=2
+ ->syntax %if last-p>63
+ hasharg=""
+ %while p<last %cycle
+  c=byteinteger(p)
+  c=c-32 %if 97<=c<=122
+  hasharg=hasharg.tostring(c)
+  p=p+1
+ %repeat
+ integer(vector+44)=0
+ integer(vector+504)=0
+starte:
+ ->syntax %unless integer(vector)=X'45434345'
+ integer(result)=21
+ integer(vector+4)=0
+ integer(vector+8)=0
+ integer(vector+12)=0
+ integer(1324)=integer(1336)
+ ! Install MINPERM resolution and redirect PRINTTEXT while E owns input.
+ *STM_4,14,16(11)
+ *LA_1,hasharg
+ *MVC_64(64,11),0(1)
+ *L_1,vector
+ *MVC_508(8,1),112(12)
+ *MVC_516(256,1),944(12)
+ *MVC_772(120,1),1200(12)
+ *MVC_112(8,12),48(1)
+ *MVC_944(256,12),56(1)
+ *MVC_1200(120,12),312(1)
+ *MVC_480(24,1),3064
+ *MVC_3064(24,0),456(1)
+ *MVC_444(12,1),3100
+ *MVC_3100(12,0),432(1)
+ *LM_12,14,32(1)
+ *BALR_15,14
+ *LM_4,14,16(11)
+ *L_1,vector
+ *MVC_3100(12,0),444(1)
+ *MVC_3064(24,0),480(1)
+ *MVC_112(8,12),508(1)
+ *MVC_944(256,12),516(1)
+ *MVC_1200(120,12),772(1)
+ integer(result)=21
+ save %if integer(vector+12)=1
+ ->done
 %finish
 %if k=12 %then %start
  integer(1288)=p

@@ -262,3 +262,16 @@ test('guest output holds a write claim until completion and survives restart onl
   const again = new Exchange(code, x.snapshot());
   assert.equal(await again.line(2, 'LIST TABLE'), ' 777\n');
 });
+
+test('two suspended E commands keep private editing state until close', async () => {
+  const x = await boot();
+  await enter(x,['NEW OLD','WORLD','.END','E(OLD/ONE)']);
+  await x.line(2,'E(OLD/TWO)');
+  assert.equal(await x.line(1,'I/A /'),'A ^WORLD\n');
+  assert.equal(await x.line(2,'I/B /'),'B ^WORLD\n');
+  await x.line(2,'%C');
+  assert.doesNotMatch(await x.line(2,'FILES'),/^ONE /m);
+  await x.line(1,'%C');
+  assert.equal(await x.line(2,'LIST ONE'),'A WORLD\n');
+  assert.equal(await x.line(1,'LIST TWO'),'B WORLD\n');
+});

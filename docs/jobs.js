@@ -1,7 +1,7 @@
-import { compile918 } from './imp-self.js?v=919d500e585e';
+import { compile918 } from './imp-self.js?v=b5f94d289227';
 import { base, frame, gla, origin } from './imp-object.js?v=13a143d520dd';
-import { programMemory } from './paged-imp.js?v=43d944129748';
-import { TimeShare } from './timeshare.js?v=03dca8553892';
+import { programMemory } from './paged-imp.js?v=7af61fc594bf';
+import { TimeShare } from './timeshare.js?v=065364432354';
 import { statsOffset } from './core.js?v=02516c7b6982';
 import { assemble } from './usercode.js?v=838c9f9ba41c';
 const request = 73728, users = 77824, problems = 81920, table = 86016;

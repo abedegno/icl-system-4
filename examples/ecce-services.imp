@@ -1,0 +1,119 @@
+! Local subsystem for ECSC03.EDSRC21. Reserved words beside the entry vector.
+%constinteger state=1985024,parm=1048,window=2097152,temp=2555892
+%routine service(%integer n)
+ byteinteger(1037)=n
+ *BAL_15,256
+%end
+%routine key(%string(15) s)
+ %integer i
+ %cycle i=parm,4,parm+16
+  integer(i)=0
+ %repeat
+ string(parm)=s
+%end
+%externalroutine prompt(%string(15) s)
+ string(state+16)=s
+%end
+%externalintegerfn testint(%integer c,%string(15) s)
+ %result=0
+%end
+%externalroutine move(%integer n,a,b)
+ integer(1480)=a
+ integer(1484)=b
+ integer(1488)=n
+ integer(1492)=0
+ *BAL_15,848
+%end
+%externalroutine checkinner(%integer a,n,%integername f)
+ f=-1
+ integer(state+4)=1
+ printstring("CHECKINNER unavailable")
+ newline
+%end
+%RECORDFORMAT FINF(%INTEGER CONAD,FILESIZE, %BYTEINTEGER RUP, %C
+              EEP,MODE,CONS,ARCH, %STRING(6) TRAN, %C
+              %SHORTINTEGER FILETYPE,NUMIPERMS, %C
+              %INTEGER DATASTART,DATAEND,PLISTPTR)
+%systemroutine connect(%string(15) s,%integer a,m,p,%c
+ %recordname r,%integername f)
+ %recordspec r(finf)
+ %integer n,b,kind
+ f=1
+ %return %unless 1<=length(s)<=8
+ key(s)
+ byteinteger(parm+17)=32
+ byteinteger(parm+19)=2
+ service(169)
+ %return %unless integer(parm)=0
+ kind=byteinteger(parm+9)
+ n=integer(window)-1
+ key(s)
+ service(170)
+ %return %unless integer(parm)=0
+ r_filetype=0
+ f=0
+ %return %unless kind=83
+ f=1
+ %return %unless 0<=n<=65531
+ b=3014656+integer(state+8)
+ integer(state+8)=65536
+ move(n,window+5,b)
+ r_conad=b
+ r_datastart=0
+ r_dataend=n
+ r_filetype=3
+ f=0
+%end
+%systemroutine conmember(%string(15) s,%string(8) m,%integer p,%c
+ %recordname r,%integername f)
+ %recordspec r(finf)
+ f=1
+%end
+%systemroutine outfile(%string(15) s,%integer l,m,p,%integername c,f)
+ c=temp
+ integer(c+8)=m
+ f=0
+%end
+%systemroutine chfsize(%string(15) s,%integer c,%integername n,f)
+ f=0
+%end
+%routine publish(%string(15) s,%integername f)
+ f=1
+ %return %if integer(state+4)#0 %or integer(temp)<=16
+ integer(temp+12)=integer(temp)-16
+ string(1292)=s
+ integer(state+12)=1
+ f=0
+%end
+%systemroutine newgen(%string(15) s,t,%integername f)
+ %integer n,p
+ integer(parm)=integer(1340)
+ service(173)
+ f=1
+ %return %unless integer(parm)=0
+ n=integer(parm+4)
+ p=integer(1340)
+ %while n>0 %cycle
+  %if string(p)=t %start
+   %return %unless byteinteger(p+15)=83
+   publish(t,f)
+   %return
+  %finish
+  p=p+20
+  n=n-1
+ %repeat
+ f=11
+%end
+%systemroutine rename(%string(15) s,t,%integername f)
+ publish(t,f)
+%end
+%systemroutine disconnect(%string(15) s,%integername f)
+ f=0
+%end
+%systemroutine initrecall(%integername f)
+ f=-1
+%end
+%externalstringfn ssfmessage
+ %result="E: file or operation unavailable"
+%end
+%endoffile

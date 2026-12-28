@@ -163,7 +163,7 @@ export class Director {
     userBlocks: [number, string][] = [],
     interpreter?: string,
     systemImage?: string,
-    sints: '8d' | '8e' = '8d',
+    sints: '8d' | '8e' | '8.5' = '8d',
     names?: string[],
   ) {
     const space = new Uint8Array(loginSize);
@@ -178,9 +178,9 @@ export class Director {
       const v = new DataView(space.buffer);
       for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
       mountSystem(space, systemImage, !!pages);
-    } else if (sints === '8e') {
+    } else if (sints !== '8d') {
       space.fill(0, impiAt, impiAt + 2 * segment);
-      space.set(unpack(volume.impi8e), impiAt);
+      space.set(unpack(sints === '8.5' ? volume.impi85 : volume.impi8e), impiAt);
     }
     for (const [at, data] of userBlocks) space.set(unpack(data), at);
     if (interpreter !== undefined) {

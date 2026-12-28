@@ -164,6 +164,12 @@ alone differs in statement count (992 versus 993) and global area
 (1,640 versus 1,648 bytes). These measurements do not identify the
 instructions responsible. Equal sizes cannot establish binary identity.
 
+These figures measure recompilation of listings after column removal.
+The [recovered IMPIS sources](IMP85.md) now reproduce all six IMPIL
+code sizes. In SINTS the 480 extra bytes came from printer indentation
+inside multiline strings. The recovered May 1980 INTSYS also reproduces
+the 3,312 bytes recorded in PUBIMPIL.
+
 The [March SINTS comparison](IMP85.md) reproduces 6,287 statements,
 1,784 + 288 global bytes and 11,216 diagnostic bytes. PUBIMPIL contains
 the same SINTS printout, so this is one observed 9/16 compilation.

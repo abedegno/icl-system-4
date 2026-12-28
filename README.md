@@ -42,15 +42,17 @@ The [two-file example](IMP8.md#call-a-routine-in-another-catalogue-file) uses th
 
 To inspect variables without causing a fault, enter `%MONITOR` in IMPI. The [recursive example](IMP8.md#explicit-monitors-and-faults-inside-diagnostics) shows how it unwinds calls.
 
-To try the [IMP monitor](IMP8.md#processor-exceptions-and-console-interrupts), enter `%INTEGER N`, `N=0` and `WRITE(42//N,1)` on separate lines in IMPI. Both builds report `DIVIDE ERROR` and show `N = 0`. Declare `%EXTRINSICINTEGER INTSIZE` before the fault to see [external variables](IMP8.md#external-variables) alongside the locals. The [8e monitor entry and recovery](IMP8.md#local-variables-in-8e) are reconstructed. To interrupt a running loop, press **Esc**, then type **Q** and press Enter. The [console guide](IMP8.md#using-the-console-interrupt) covers H, A and NO.
+To try the [IMP monitor](IMP8.md#processor-exceptions-and-console-interrupts), enter `%INTEGER N`, `N=0` and `WRITE(42//N,1)` on separate lines in IMPI. 8d and 8e report `DIVIDE ERROR` and show `N = 0`. Declare `%EXTRINSICINTEGER INTSIZE` before the fault to see [external variables](IMP8.md#external-variables) alongside the locals. The [8e monitor entry and recovery](IMP8.md#local-variables-in-8e) are reconstructed. To interrupt a running loop, press **Esc**, then type **Q** and press Enter. The [console guide](IMP8.md#using-the-console-interrupt) covers H, A and NO.
 
-In IMPI, try `$CANCEL` followed by `$RESTART`. Both versions use [Director service 218](IMP8.md#signal-delivery) to enter the interpreter’s own recovery routine. Restart prints the banner again.
+In IMPI, try `$CANCEL` followed by `$RESTART`. 8d and 8e use [Director service 218](IMP8.md#signal-delivery) to enter the interpreter’s own recovery routine. Restart prints the banner again.
 
 Use `IMPIP(PROG)` to read IMP statements from a saved text file. The original Edinburgh utilities `FAULTS(NOTES)` and `PAGE(NOTES)` extract diagnostics and paginate a listing. [Try both examples in the terminal](IMP8.md#reading-terminal-files).
 
 To [write a persistent text file from IMP](IMP8.md#writing-a-catalogue-file-from-imp), enter `IMPI(/RESULT)`, type the [stream 9 example](examples/imp8-writer.in), then enter `LIST RESULT`. Use `IMPI(/RESULT,REPLACE)` to repeat it with the same file.
 
 To [save procedures with `$SENDTO`](IMP8.md#saving-procedures-with-sendto), open the [8e terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8e), start `IMPI(/DECLS)` and enter the [two-routine example](examples/imp8-sendto.in). After `#CLOSE`, use `IMPIP(DECLS)` to load them again. The surviving 8e listing allows room for the full stream name. Both versions run without instruction patches and keep their browser files separate.
+
+For the [March 1978 build of IMPI 8.5](IMP85.md), open [the separate terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8.5) and enter `IMPI`. Graham Toal located the seven source members. The recovered interpreter runs without borrowed 8e modules. The original diagnostic monitor is missing. Run `npm run verify:march` to rebuild and test it.
 
 The [1977 interpreter experiment](IMP85.md) runs a surviving 8.5 listing with two omitted sections supplied from 8e. Run `npm run verify:imp85` to see where the unmodified listing fails and test the reconstruction in a disposable terminal.
 

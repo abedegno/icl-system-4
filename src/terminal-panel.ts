@@ -15,9 +15,10 @@ const button = (id: string) => el(id) as HTMLButtonElement;
 const line = el('line') as HTMLInputElement,
   editor = el('editor') as HTMLTextAreaElement,
   paper = el('paper');
-const sints = new URLSearchParams(location.search).get('imp') === '8e' ? '8e' : '8d';
-const systemCommands = buildCommands(sints);
-const key = 'system4.terminal.guest1.v1' + (sints === '8e' ? '.8e' : '');
+const choice = new URLSearchParams(location.search).get('imp');
+const sints = choice === '8.5' || choice === '8e' ? choice : '8d';
+const systemCommands = sints === '8.5' ? [] : buildCommands(sints);
+const key = 'system4.terminal.guest1.v1' + (sints === '8d' ? '' : '.' + sints);
 let saved: string | undefined,
   canSave = true,
   busy = false;
@@ -106,11 +107,11 @@ function render() {
   el('bci-state').textContent = term.customInterpreter
     ? 'Guest-built #BCI active'
     : 'Packaged #BCI active';
-  button('sys-source').disabled =
+  button('sys-source').disabled = sints === '8.5' ||
     !ready ||
     systemSources.some((name) => name !== 'IMP918S' && names.includes(name)) ||
     systemCommands.slice(pairs.length).some((cmd) => names.includes(cmd.split(',')[1]));
-  button('sys-build').disabled =
+  button('sys-build').disabled = sints === '8.5' ||
     !ready ||
     pairs.some(([source]) => !names.includes(source)) ||
     systemSources.some((name) => !names.includes(name));
@@ -373,6 +374,7 @@ function maintenance(action: () => string) {
   }
 }
 async function systemWork(load: boolean) {
+  if (sints === '8.5') return;
   if (busy) return;
   busy = true;
   render();

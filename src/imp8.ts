@@ -20,16 +20,18 @@ function check(ok: unknown, why: string): asserts ok {
   if (!ok) throw Error('IMP8: ' + why);
 }
 
-export function buildImp8(files: Map<string, Uint8Array>, asss: string, minperm: string) {
+export function buildImp8(files: Map<string, Uint8Array>, asss: string, minperm: string,
+  march?: { image: ReturnType<typeof assemble>, objects: {
+    name: string, object: ReturnType<typeof compileArchive>, statements: number, steps: number
+  }[] }) {
   function source(name: string) {
     const bytes = files.get(name);
     check(bytes, 'missing source ' + name);
     return bytes;
   }
-  const text = new TextDecoder('ascii', { fatal: true }).decode(source('intperms'));
-  const image = assemble(text, emasOperations(asss));
+  const image = march?.image ?? assemble(new TextDecoder('ascii', { fatal: true }).decode(source('intperms')), emasOperations(asss));
   const eightE = files.has('sints8e');
-  const objects = (eightE ? [...modules, 'impi8e'] : modules).map((name) => {
+  const objects = march?.objects ?? (eightE ? [...modules, 'impi8e'] : modules).map((name) => {
     // ECSLIB DEPTFILE, IMP-INTERPRETER, records PARM=OPT,NO TRACE.
     // Map those options to IMPS 9/18 without assuming the 8d build used them.
     const result = eightE && name === 'sints'
@@ -73,7 +75,30 @@ BAD SVC 255
     bad: integral.symbols.get('BAD')!,
   };
   installResolution(runtime.high, asss, minperm);
-  const main = compile918(impiLoad(eightE, objects.length));
+  if (march) {
+    // IMP918S SWITCH and CANAME. The checked fullword form uses a pair
+    // of bounds and offsets relative to R10. MINPERMS leaves P7 empty.
+    const sw = assemble(` USING 0,12
+ ORG 28
+ B GTSL
+ ORG 1344
+GTSL LR 3,1
+ S 3,0(2)
+ BL BAD
+ C 1,4(2)
+ BH BAD
+ SLL 3,2
+ L 3,8(3,2)
+ LTR 3,3
+ BC 2,0(3,10)
+BAD SVC 255`);
+    check(!runtime.high.slice(28, 32).some(Boolean) && sw.bytes.length <= 1400 &&
+      !runtime.high.slice(1344, sw.bytes.length).some(Boolean),
+      'P7 overlaps bootstrap');
+    runtime.high.set(sw.bytes.slice(28, 32), 28);
+    runtime.high.set(sw.bytes.slice(1344), 1344);
+  }
+  const main = compile918(impiLoad(eightE, objects.length, !!march));
   let table: Uint8Array | undefined;
   let staged: Uint8Array | undefined;
   if (!eightE && objects.length === 8) {
@@ -98,12 +123,12 @@ BAD SVC 255
   const dest = new DataView(staged!.buffer, staged!.byteOffset).getUint32(bootstrap.symbols.get('INIT')!);
   const loader = staged!.slice(0, dest - loadAt);
   check(loader && loader.length <= file + 131072 - loadAt, 'resident loader size ' + loader?.length);
-  return { image, objects, runtime, loader, table, eightE };
+  return { image, objects, runtime, loader, table, eightE, march: !!march };
 }
 
 // Local distribution container. Retain the compiler's five section lengths
 // and raw 24-byte LPUT records, including external data kinds 14 and 15.
-export function packImpi({ image, objects, runtime, loader, table, eightE }: ReturnType<typeof buildImp8>) {
+export function packImpi({ image, objects, runtime, loader, table, eightE, march }: ReturnType<typeof buildImp8>) {
   const data = new Uint8Array(131072);
   const v = new DataView(data.buffer);
   let at = 16;
@@ -122,7 +147,7 @@ export function packImpi({ image, objects, runtime, loader, table, eightE }: Ret
   data[4] = entry.name.length;
   data.set(new TextEncoder().encode(entry.name), 5);
   // Version 2 stores non-zero spans of the two bootstrap pages. Keep
-  // the original section and linkage records of all seven modules intact.
+  // the original section and linkage records of each module intact.
   if (!eightE && objects.length === 8) data[analyserOffset + 11] = 3;
   data[analyserOffset + 12] = 2;
   // The loader carries a matching LPUT kind 16 limit. Older images
@@ -161,10 +186,11 @@ export function packImpi({ image, objects, runtime, loader, table, eightE }: Ret
   }
   check(at <= analyserOffset - 36, 'object sections overlap exports');
   for (const [i, name] of ['VAGRANCY', 'FAULTS', 'PAGE', 'IMPIP'].entries()) {
+    if (march && name === 'VAGRANCY') continue;
     check(
-      objects[name === 'IMPIP' ? 1 : i ? 6 : 5].object.links.some(
+      objects.some(({object}) => object.links.some(
         (l) => l.kind === 11 && l.name === name,
-      ),
+      )),
       'missing export ' + name,
     );
     const pos = analyserOffset - i * 12;
@@ -172,7 +198,7 @@ export function packImpi({ image, objects, runtime, loader, table, eightE }: Ret
     data.set(new TextEncoder().encode(name), pos + 1);
   }
   v.setUint32(12, at);
-  data[analyserOffset + 13] = eightE ? 69 : 68;
+  data[analyserOffset + 13] = march ? 53 : eightE ? 69 : 68;
   // Old 8d loaders have no module count and cannot accept a catalogue object.
   data[analyserOffset + 14] = objects.length;
   at = loadAt - file;
@@ -251,6 +277,11 @@ export function openImpi(
     data[analyserOffset + 13] !== 69 || data[analyserOffset + 14] === 8,
     'Old 8e library. Use Restore packaged system before running IMPI.',
   );
+  const march = data[analyserOffset + 13] === 53;
+  if (march) {
+    check(command !== 'VAGRANCY', 'VAGRANCY is absent from the March 1978 IMPIS archive');
+    check(data[analyserOffset + 14] === 5, 'unexpected March module count');
+  }
   const utility = command === 'FAULTS' || command === 'PAGE' || command === 'IMPIP';
   if (utility) {
     argument = argument.toUpperCase();
@@ -282,7 +313,7 @@ export function openImpi(
   }
   check(
     data.length > loadAt - file &&
-      data[analyserOffset] === 8 &&
+      (march || data[analyserOffset] === 8) &&
       data.length <= 131072 &&
       new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(0) === data.length,
     'missing or invalid resident loader',
@@ -339,7 +370,7 @@ export function openImpi(
   mem.copyWithin(legacyImpiStack + 64, stack + 64, stack + 130);
   v.setUint32(40, 0x0afd0a02);
   const entry = 16,
-    pg = perm + 1544;
+    pg = perm + (march ? 1376 : 1544);
   const stats = {
     workPages: 0,
     fileRequests: [] as number[],
@@ -506,7 +537,7 @@ export function openImpi(
     }
   }
   function sendToEnabled() {
-    return command === 'IMPI' && !!outputName && data[analyserOffset + 13] === 69;
+    return command === 'IMPI' && !!outputName && (march || data[analyserOffset + 13] === 69);
   }
   // One console. The panel presents input only between scheduler slices.
   // Special keys are consumed by P3, longer identifiers by guest TESTINT.

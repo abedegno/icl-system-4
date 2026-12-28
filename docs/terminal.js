@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=a7edb00950ce';
-import { verifySkimp } from './skimp.js?v=70c960ce72d1';
-import { guestEdinburgh } from './logo-guest.js?v=8f852986e5e4';
-import { openImpi } from './imp8.js?v=362a2380dbb6';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=22d1e3dad171';
-import { TimeShare, outcomes } from './timeshare.js?v=3946a466f090';
+import { guestSkimp, guestMk2, mk2Files, checkMk2 } from './skimp-guest.js?v=06da6a9f7ecf';
+import { verifySkimp } from './skimp.js?v=6e5420eb121c';
+import { guestEdinburgh } from './logo-guest.js?v=062dba848444';
+import { openImpi } from './imp8.js?v=4a0911060851';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=68a60642608a';
+import { TimeShare, outcomes } from './timeshare.js?v=8986a9dae84f';
 import { unpack } from './imp-object.js?v=13a143d520dd';
-import { checkCompilerSource } from './imp-self.js?v=64e1f853d82d';
+import { checkCompilerSource } from './imp-self.js?v=10955a35fd7b';
 import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
-import { prepareSource } from './compiler-port.js?v=f4119880595d';
+import { prepareSource } from './compiler-port.js?v=dfd7b00acbbb';
 import { packSource, unpackSource } from './program-file.js?v=9988420482e0';
-import { buildSource } from './build-program.js?v=77cb7b78ffd2';
+import { buildSource } from './build-program.js?v=c68d92861311';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -71,10 +71,10 @@ INSERTFILE(obj)        Register an object file in the current index
 APPENDLIB(name)        Search this index after the current entries
 REMOVELIB(name)        Detach an appended index
 USERLIB()              Clear the selection
-VAGRANCY               Analyse the last IMPI routine trace
+VAGRANCY               Analyse the last IMPI routine trace (8d and 8e)
 VAGRANCY(name)         Save the report in a new text file
 VAGRANCY(name,REPLACE) Replace a single-segment text file
-IMPI(/name)            Reserve NAME for SELECTOUTPUT(9) or $SENDTO NAME (8e)
+IMPI(/name)            Reserve NAME for SELECTOUTPUT(9) or $SENDTO NAME (8e or 8.5)
 IMPIP(prog/name)       Run PROG with output stream 9 assigned to NAME
                        Add ,REPLACE after NAME to overwrite text
 IMPIP(name)            Feed a text file to IMP 8
@@ -361,6 +361,8 @@ export class Terminal {
         return this.importSources(Object.fromEntries(Object.entries(sources).map(([key, value]) => [key + 'S', value])), 'BCI');
     }
     async importSystemSources(files) {
+        if (this.sints === '8.5')
+            throw Error('No March 1978 SYSGEN recipe');
         const names = this.director.files();
         for (const cmd of buildCommands(this.sints).slice(interpreterCommands.length - 1)) {
             const output = cmd.split(',')[1];
@@ -428,6 +430,8 @@ export class Terminal {
         this.last = undefined;
     }
     async bootSystem() {
+        if (this.sints === '8.5')
+            throw Error('No March 1978 SYSGEN recipe');
         if (this.site)
             throw Error('Use the standalone terminal for SYSGEN');
         if (this.phase !== 'command' || this.active)
@@ -685,8 +689,11 @@ export class Terminal {
                 throw Error('Use a standalone terminal for basefile trials');
             d.trialAvailable(this.site ? d.baseRequest(246).available : false);
         }
-        if (/^SYSGEN(?:\s|\(|$)/.test(cmd))
+        if (/^SYSGEN(?:\s|\(|$)/.test(cmd)) {
+            if (this.sints === '8.5')
+                throw Error('No March 1978 SYSGEN recipe');
             d.forgetCommands();
+        }
         const { action, install, name, target, input, job: request, flag, message, changed, edit, handled, waiting, prompt, } = d.interpret(cmd === '.POP2' ? 'POP2' : line);
         if (waiting || action === 'E') {
             if (changed)
@@ -820,6 +827,8 @@ export class Terminal {
                     throw Error('Input and output must differ');
                 let external = false;
                 if (command === 'IMPI' && argument.includes(',')) {
+                    if (this.sints === '8.5')
+                        throw Error('March IMPI has no user library loader');
                     const parts = argument.split(',');
                     if (parts.length !== 2 || !/^[1-9]?$/.test(parts[0]))
                         throw Error('Use IMPI(,object) or IMPI(size,object)');

@@ -73,10 +73,10 @@ INSERTFILE(obj)        Register an object file in the current index
 APPENDLIB(name)        Search this index after the current entries
 REMOVELIB(name)        Detach an appended index
 USERLIB()              Clear the selection
-VAGRANCY               Analyse the last IMPI routine trace
+VAGRANCY               Analyse the last IMPI routine trace (8d and 8e)
 VAGRANCY(name)         Save the report in a new text file
 VAGRANCY(name,REPLACE) Replace a single-segment text file
-IMPI(/name)            Reserve NAME for SELECTOUTPUT(9) or $SENDTO NAME (8e)
+IMPI(/name)            Reserve NAME for SELECTOUTPUT(9) or $SENDTO NAME (8e or 8.5)
 IMPIP(prog/name)       Run PROG with output stream 9 assigned to NAME
                        Add ,REPLACE after NAME to overwrite text
 IMPIP(name)            Feed a text file to IMP 8
@@ -179,7 +179,7 @@ export class Terminal {
     packaged = false,
     system?: TimeShare,
     readonly user = 'GUEST1',
-    readonly sints: '8d' | '8e' = '8d',
+    readonly sints: '8d' | '8e' | '8.5' = '8d',
     private readonly site?: Basefiles,
   ) {
     this.shared = !!system;
@@ -350,6 +350,7 @@ export class Terminal {
     );
   }
   async importSystemSources(files: Record<(typeof systemSources)[number], string>) {
+    if (this.sints === '8.5') throw Error('No March 1978 SYSGEN recipe');
     const names = this.director.files();
     for (const cmd of buildCommands(this.sints).slice(interpreterCommands.length - 1)) {
       const output = cmd.split(',')[1];
@@ -409,6 +410,7 @@ export class Terminal {
     this.last = undefined;
   }
   async bootSystem() {
+    if (this.sints === '8.5') throw Error('No March 1978 SYSGEN recipe');
     if (this.site) throw Error('Use the standalone terminal for SYSGEN');
     if (this.phase !== 'command' || this.active) throw Error('Wait for the command prompt');
     if (this.director.command('ASSEMBLE MINPERMS') !== 'ASSEMBLE')
@@ -644,7 +646,10 @@ export class Terminal {
       if (this.shared) throw Error('Use a standalone terminal for basefile trials');
       d.trialAvailable(this.site ? d.baseRequest(246).available : false);
     }
-    if (/^SYSGEN(?:\s|\(|$)/.test(cmd)) d.forgetCommands();
+    if (/^SYSGEN(?:\s|\(|$)/.test(cmd)) {
+      if (this.sints === '8.5') throw Error('No March 1978 SYSGEN recipe');
+      d.forgetCommands();
+    }
     const {
       action,
       install,
@@ -776,6 +781,7 @@ export class Terminal {
           throw Error('Input and output must differ');
         let external = false;
         if (command === 'IMPI' && argument.includes(',')) {
+          if (this.sints === '8.5') throw Error('March IMPI has no user library loader');
           const parts = argument.split(',');
           if (parts.length !== 2 || !/^[1-9]?$/.test(parts[0])) throw Error('Use IMPI(,object) or IMPI(size,object)');
           d.prepareInterpreterLibrary(simple(parts[1]));

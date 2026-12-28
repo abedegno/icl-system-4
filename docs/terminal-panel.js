@@ -1,14 +1,15 @@
-import { mk2Files } from './skimp-guest.js?v=a7edb00950ce';
-import { sourceLimit } from './director.js?v=22d1e3dad171';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=6f4639020e6e';
-import { filename, hashes } from './edinburgh.js?v=bedf47b22871';
+import { mk2Files } from './skimp-guest.js?v=06da6a9f7ecf';
+import { sourceLimit } from './director.js?v=68a60642608a';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=f9720e48da32';
+import { filename, hashes } from './edinburgh.js?v=f5b0da3f9229';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const line = el('line'), editor = el('editor'), paper = el('paper');
-const sints = new URLSearchParams(location.search).get('imp') === '8e' ? '8e' : '8d';
-const systemCommands = buildCommands(sints);
-const key = 'system4.terminal.guest1.v1' + (sints === '8e' ? '.8e' : '');
+const choice = new URLSearchParams(location.search).get('imp');
+const sints = choice === '8.5' || choice === '8e' ? choice : '8d';
+const systemCommands = sints === '8.5' ? [] : buildCommands(sints);
+const key = 'system4.terminal.guest1.v1' + (sints === '8d' ? '' : '.' + sints);
 let saved, canSave = true, busy = false;
 try {
     saved = localStorage.getItem(key) ?? undefined;
@@ -100,14 +101,14 @@ function render() {
     el('bci-state').textContent = term.customInterpreter
         ? 'Guest-built #BCI active'
         : 'Packaged #BCI active';
-    button('sys-source').disabled =
+    button('sys-source').disabled = sints === '8.5' ||
         !ready ||
-            systemSources.some((name) => name !== 'IMP918S' && names.includes(name)) ||
-            systemCommands.slice(pairs.length).some((cmd) => names.includes(cmd.split(',')[1]));
-    button('sys-build').disabled =
+        systemSources.some((name) => name !== 'IMP918S' && names.includes(name)) ||
+        systemCommands.slice(pairs.length).some((cmd) => names.includes(cmd.split(',')[1]));
+    button('sys-build').disabled = sints === '8.5' ||
         !ready ||
-            pairs.some(([source]) => !names.includes(source)) ||
-            systemSources.some((name) => !names.includes(name));
+        pairs.some(([source]) => !names.includes(source)) ||
+        systemSources.some((name) => !names.includes(name));
     el('sys-state').textContent = term.guestVolume
         ? 'Guest-built volume active'
         : 'Packaged volume active';
@@ -415,6 +416,8 @@ function maintenance(action) {
     }
 }
 async function systemWork(load) {
+    if (sints === '8.5')
+        return;
     if (busy)
         return;
     busy = true;

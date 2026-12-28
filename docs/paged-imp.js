@@ -1,10 +1,10 @@
-import { systemCode } from './system-code.js?v=02ad89ff9d87';
-import { stageProgram } from './linkage.js?v=6017a8cf6066';
+import { systemCode } from './system-code.js?v=70edeccfd049';
+import { stageProgram } from './linkage.js?v=734ba7da32a3';
 import { StateMachine } from './states.js?v=8729e51c4f35';
-import { compile918, start } from './imp-self.js?v=64e1f853d82d';
+import { compile918, start } from './imp-self.js?v=10955a35fd7b';
 import { base, origin, gla, frame } from './imp-object.js?v=13a143d520dd';
-import { processDisc, supervisorSource } from './process.js?v=4a97a3203f6f';
-import { entry, coldBoot, listing } from './reloader.js?v=ddb5af4af0fd';
+import { processDisc, supervisorSource } from './process.js?v=900d8adff109';
+import { entry, coldBoot, listing } from './reloader.js?v=0dcffe531b28';
 import { assemble, mnemonic } from './usercode.js?v=838c9f9ba41c';
 import { hex } from './machine.js?v=8dc590a8deca';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt

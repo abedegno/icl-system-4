@@ -1,8 +1,8 @@
 // Local System 4 support for the surviving IMPIS modules. The image is private
 // to each P1 process. R12 is the code base from the IMP external descriptor.
-import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=9e32e9e6a807';
+import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=796b1f63c0bb';
 import { objectMap, indexView, extentTable, stackSlot, stackBase, stackCapacity } from './storage.js?v=9d563c640ef7';
-import { systemCode } from './system-code.js?v=02ad89ff9d87';
+import { systemCode } from './system-code.js?v=70edeccfd049';
 // The archived variable printer rejects indirect slots below X'100000'.
 // RTS (including the interpreted GLA) lives on the SINTS activation stack.
 // Keep the command selector at its old address for installed P1 loaders.
@@ -400,8 +400,8 @@ TARGET CLI 12(7),9
  BNE FAIL
  MVI 12(7),9
  CLC 0(8,7),PRINTER
- BNE NEWFILE
- MVC 20(8,7),LPBUF
+ BNE SHORTLP
+OPENLP MVC 20(8,7),LPBUF
  ST 7,LPSLOT
  B USEOUT
 NEWFILE L 8,REPORT
@@ -684,7 +684,7 @@ MAPSTK LA 14,MAPSTK
  LA 1,40
  C 1,INITIAL+16
  BNE GO
- LA 1,LEAVE
+ LA 1,LPEND
  ST 1,INITIAL+16
 GO LM 11,15,INITIAL
  BR 14
@@ -755,6 +755,32 @@ LIBCALL STM 0,15,64(2)
  BR 15
 LIBBACK LM 0,15,64(2)
  B BACK
+* March INTSYS selects ECSC98 on machine A.
+RUN85 CLC 64(16,11),OBJ85
+ BNE FAIL
+ B EXPAND
+OBJ85 DC X'0F4543534339382E505542494D50494F'
+* March UTILIT defines ST02,.LP without a page count.
+SHORTLP CLC 0(4,7),LPONLY
+ BE OPENLP
+ B NEWFILE
+LPONLY DC X'032E4C50'
+* PAGE returns with the printer still selected. Save its final cursor
+* and restore the terminal pair saved by SELOUT before leaving.
+LPEND BALR 12,0
+ USING *,12
+ L 12,LPBASE
+ USING 0,12
+ L 7,LPSLOT
+ LTR 7,7
+ BE LEAVE
+ C 7,OUTSEL
+ BNE LEAVE
+ MVC 20(8,7),3400(0)
+ L 7,TABLE
+ MVC 3400(8,0),20(7)
+ B LEAVE
+LPBASE DC F'393216'
 `);
 // The original IIGEN calls AGENCY with a pointer to a 36-byte FDP block.
 // This small Director retains the pointer for the file calls, distinguished

@@ -1,4 +1,4 @@
-import { prepareSkimp } from './skimp.js?v=70c960ce72d1';
+import { prepareSkimp } from './skimp.js?v=6e5420eb121c';
 const el = (id) => document.getElementById(id);
 const editor = el('editor');
 const data = el('line');

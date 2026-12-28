@@ -1,0 +1,70 @@
+
+%EXTERNALROUTINESPEC DISCONNECT(%STRING (63) S)
+%EXTERNALROUTINESPEC CHERISH(%STRING (63) S)
+%EXTERNALROUTINESPEC DEFINE(%STRING (63) S)
+
+%EXTERNALROUTINE FAULTS(%STRING (63) FILE)
+
+%ROUTINE READ LINE(%STRINGNAME L)
+%INTEGER S
+             L = ''
+             READCH(S)
+             %IF S = 25 %START
+                PRINTCH(7);  NEWLINE
+                *LM_4,15,16(8)
+                *BCR_15,15
+             %FINISH
+
+             %CYCLE
+                L = L.TOSTRING(S)
+                %RETURN %IF S = NL
+                READCH(S)
+             %REPEAT
+
+%END
+%STRING (255) L1, L2
+          FILE = 'SS#LIST' %IF FILE = ''
+          DEFINE('ST01,'.FILE)
+          SELECTINPUT(1)
+          READ LINE(L1)
+
+          %CYCLE
+             READ LINE(L2)
+             %IF CHARNO(L2,1) = '*' %START
+                PRINTSTRING(L1)
+
+                %CYCLE
+                   PRINTSTRING(L2)
+                   READ LINE(L2)
+                   %EXIT %UNLESS CHARNO(L2,1) = '*'
+                %REPEAT
+
+             %FINISH
+             L1 = L2
+          %REPEAT
+
+%END
+
+
+%EXTERNALROUTINE PAGE(%STRING(63) S)
+   %STRING(15) FILE, WHERE
+   %INTEGER CHAR, LINES
+   %UNLESS S -> FILE.('/').WHERE %START
+      FILE = S;  WHERE = '.LP'
+   %FINISH
+   DEFINE('ST01,'.FILE);  DEFINE('ST02,'.WHERE)
+   SELECTINPUT(1);        SELECTOUTPUT(2)
+   LINES = 60-16
+   %CYCLE
+      READCH(CHAR);  %EXIT %IF CHAR = 25
+      PRINTCH(CHAR)
+      %IF CHAR = NL %START
+         LINES = LINES-1
+         %IF LINES <= 0 %START
+            LINES = 60
+            PRINTCH(12)
+         %FINISH
+      %FINISH
+   %REPEAT
+%END
+%ENDOFFILE

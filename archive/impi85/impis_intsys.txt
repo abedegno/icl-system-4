@@ -1,0 +1,317 @@
+
+!
+!
+!  20-10-77  22.03   INTSYSS
+!
+!
+
+
+!
+!*******************************************************************
+!*                                                                 *
+!*       SYSTEM ROUTINES FOR IMP INTERPRETER VERSION 8             *
+!*                                                                 *
+!*******************************************************************
+!
+!
+%TRUSTEDPROGRAM
+%EXTERNALINTEGER INTSIZE = 16;          ! DEFAULT OF 16 PAGES
+%EXTERNALBYTEINTEGER INIMPI = 0
+%EXTERNALINTEGER INTGLA = 0
+%EXTRINSICSTRING(1) MACHINE
+%OWNSTRING (6) INT OWNER = ''    ;!  ORIGINALLY THIS WAS 'CSDEPT'.
+%EXTERNALSTRING (8) OBJECT = 'PUBIMPIO'
+%EXTRINSICBYTEINTEGER INSTREAM, COMPMODE, IOFLAG, MDACTIVE
+%SYSTEMINTEGERFNSPEC COMREG(%INTEGER N);! TO GIVE ADDRESSES
+%EXTERNALINTEGER REG9 = -1
+%OWNINTEGER DIAGPT, OUTSTREAM, SYSOUT, INTPERM
+%OWNINTEGER INPUT = 0, ILEN = 0, DICT HEAD, NLADDR, MLEVEL
+%OWNBYTEINTEGER IMPIUSE = 0, FAST BACK = 0, PRINTED = 0
+%OWNINTEGER PCOUNTER = 0
+%OWNBYTEINTEGERARRAY INBUF(0 : 160)
+!
+!
+%EXTERNALROUTINESPEC GET INFO
+%EXTERNALROUTINESPEC HEX(%INTEGER N)
+%DYNAMICROUTINESPEC RUN(%STRING (63) S)
+%SYSTEMROUTINESPEC SIGNAL(%INTEGER J, K, L, %INTEGERNAME FLAG)
+%EXTERNALSTRING (15) PSTRING = 'DATA:'; ! DEFAULT PROMPT
+!
+%SYSTEMROUTINESPEC RIM(%INTEGER CONSOLE, %STRING (15) PROMPT)
+%SYSTEMROUTINE I8INIT( %C
+          %INTEGER DICT, NLFLAGAD, DIAG, SO, IO, IGLA, IPERM,  %C
+          I8MODE)
+          %IF IMPIUSE = 0 %AND I8MODE = 0 %START
+             %PRINTTEXT 'IMPI FAILS
+'
+             %STOP
+          %FINISH
+          *MVI_4(13),X'66';             ! SPECIAL FOR MDIAG TO SKIP THIS 
+                                        !ROUTINE
+          DICT HEAD = DICT;  NLADDR = NLFLAGAD
+          SYSOUT = SO;  OUTSTREAM = IO
+          INTPERM = IPERM;  INTGLA = IGLA
+          DIAGPT = DIAG
+          INIMPI = 1
+                                        ! OTHER INITIALISATIONS IN HERE
+%END
+!
+!
+
+%SYSTEMROUTINE I8IOCP(%INTEGER EP, IP1, %LONGREAL RP1, RP2)
+%SHORTROUTINE
+%CONSTLONGREAL MAX INTEGER = 2.14748364699999@9
+%INTEGER S, L
+%BYTEINTEGER FLAG, SIGN
+%LONGREAL DIV, VAL
+%STRING (255) IOSTR
+%STRINGNAME SN
+%SWITCH EPT(1 : 42)
+          -> EPT(EP)
+
+%INTEGERFN SYMBOL
+%BYTEINTEGER S
+             %IF ILEN <= 0 %THEN %START
+
+                %UNTIL S = NL %THEN %CYCLE
+                   READSYMBOL(S)
+                   ILEN = ILEN+1;  INBUF(ILEN) = S
+                %REPEAT
+
+                INPUT = 0
+             %FINISH
+             INPUT = INPUT+1;  ILEN = ILEN-1
+             %RESULT = INBUF(INPUT)
+%END
+
+%ROUTINE BACK
+             INPUT = INPUT-1
+             ILEN = ILEN+1
+%END
+
+%ROUTINE MONITOR(%INTEGER EP, EXTRA)
+             ILEN = 0;                  ! DRAIN
+             *LM_0,1,EP;                ! PICK UP PARAMETERS
+             *LM_4,14,16(8);            ! CONTEXT OF CALL OF IOCP
+             *BC_15,24(12,0);           ! CALL DIAGS FROM  PERM
+%END
+
+%LONGREALFN NUMBER
+%LONGREAL N
+             FLAG = 0
+             N = 0
+
+             %CYCLE
+                %RESULT = N %UNLESS '0' <= S <= '9'
+                FLAG = 1
+                N = N*10+(S-'0')
+                S = SYMBOL
+             %REPEAT
+
+%END
+EPT(41):                                !  RESUME
+          -> END
+EPT(1):                                 ! READ
+EPT(37):                                !  R#READ
+          SIGN = 0
+          S = SYMBOL %UNTIL S # ' ' %AND S # NL
+          SIGN = S %AND S = SYMBOL %IF S = '-' %OR S = '+'
+          %IF S # '.' %START
+             VAL = NUMBER
+             %IF FLAG = 0 %START
+RFAIL:          BACK;                   ! BACK OVER LAST SYMBOL
+                MONITOR(14,S);          ! SYMBOL IN DATA
+             %FINISH
+          %FINISH
+          %IF S = '.' %START
+             DIV = 0.1
+             S = SYMBOL
+             -> RFAIL %UNLESS '0' <= S <= '9'
+
+             %CYCLE
+                VAL = VAL+(S-'0')*DIV
+                S = SYMBOL
+                %EXIT %UNLESS '0' <= S <= '9'
+                DIV = DIV/10.0
+             %REPEAT
+
+          %FINISH
+          VAL = -VAL %IF SIGN = '-'
+          %IF S = '@' %START
+             S = SYMBOL %UNTIL S # ' '
+             SIGN = 0
+             SIGN = S %AND S = SYMBOL %IF S = '-' %OR S = '+'
+             RP1 = NUMBER
+             -> RFAIL %IF FLAG = 0
+             MONITOR(1,0) %IF RP1 > MAX INTEGER
+             IP1 = INT(RP1)
+             IP1 = -IP1 %IF SIGN = '-'
+             %IF IP1 = -99 %THEN VAL = 0.0 %ELSE VAL = VAL*10**IP1
+          %FINISH
+          BACK;                         ! RESTORE FINAL SYMBOL
+          %IF EP = 37 %START;           ! R#READ
+             *LD_2,VAL;  -> END
+          %FINISH
+          MONITOR(16,0) %UNLESS FRACPT(VAL) = 0.0 %C
+             %AND !VAL! <= MAX INTEGER
+          IP1 = INT(VAL)
+          -> LOADI
+EPT(40):                                ! CLOSESTREAM
+          -> END %UNLESS 0 < IP1 <= 99
+          %IF INSTREAM = IP1 %THEN %START
+             INSTREAM = 0;  SELECTINPUT(0)
+          %FINISH %ELSE %START
+             %IF INTEGER(OUTSTREAM) = IP1 %THEN %START
+                INTEGER(OUTSTREAM) = 0
+                SELECTOUTPUT(0)
+             %FINISH
+          %FINISH
+          CLOSESTREAM(IP1)
+          -> END
+EPT(38):                                ! SELECT INPUT
+          INSTREAM = IP1;  SELECTINPUT(IP1)
+EPT(42):                                ! DRAIN
+          ILEN = 0
+          -> END
+EPT(39):                                ! SELECT OUTPUT
+          INTEGER(OUTSTREAM) = IP1;  SELECTOUTPUT(IP1);  -> END
+EPT(2):                                 ! READSYMBOL
+EPT(3):                                 ! READCH
+EPT(8):                                 ! SKIPSYMBOL
+EPT(5):                                 ! READ ITEM
+          S = SYMBOL
+          %IF EP = 5 %THEN STRING(IP1) = TOSTRING(S) %ELSE IP1 = S
+          -> LOADI
+EPT(4):                                 ! READSTRING
+          SN == STRING(IP1)
+          L = IP1>>24+1;  L = 256 %IF L = 1
+          S = SYMBOL %UNTIL ' ' # S # NL
+          BACK %AND MONITOR(14,S) %UNLESS S = ''''
+          SN = ''
+STR1:
+          S = SYMBOL
+          %IF S = '''' %THEN %START
+             %IF INBUF(INPUT+1) # '''' %THEN %RETURN
+             INPUT = INPUT+1
+          %FINISH
+          L = L-1;  MONITOR(30,0) %IF L = 0
+          SN = SN.TOSTRING(S)
+          -> STR1
+EPT(6):                                 ! NEXTSYMBOL
+EPT(7):                                 ! NEXTITEM
+          IP1 = SYMBOL
+          BACK;  -> LOADI
+EPT(11):                                ! PRINTSTRING
+          PRINTSTRING(STRING(IP1))
+          -> END
+EPT(12):                                ! PRINTSYMBOL
+          PRINTSYMBOL(IP1)
+          -> END
+EPT(13):                                ! PRINTCH
+          PRINTCH(IP1);  -> END
+EPT(18):                                ! SPACES/NEWLINES
+          EP = INTEGER(ADDR(RP1));  -> END %UNLESS EP > 0
+
+          %CYCLE EP = 1,1,EP;  PRINTSYMBOL(IP1)
+          %REPEAT
+
+          -> END
+EPT(20):                                !  FROM  STRING
+          IOSTR = FROM STRING(STRING(IP1),INTEGER(ADDR(RP1)), %C
+             INTEGER(ADDR(RP1)+4))
+          **1,@IOSTR
+          -> END
+EPT(21):                                !  CHARNO
+          IP1 = CHARNO(STRING(IP1),INTEGER(ADDR(RP1)))
+          -> LOADI
+EPT(22):                                ! INT
+          IP1 = INT(RP1);  -> LOADI
+EPT(23):                                ! INTPT
+          IP1 = INTPT(RP1);  -> LOADI
+EPT(24):                                ! FRACPT
+          RP1 = FRACPT(RP1);  -> LOADR
+EPT(25):                                ! SIN
+          RP1 = SIN(RP1);  -> LOADR
+EPT(26):                                ! COS
+          RP1 = COS(RP1);  -> LOADR
+EPT(27):                                ! TAN
+          RP1 = TAN(RP1);  -> LOADR
+EPT(28):                                ! ARCSIN
+          RP1 = ARCSIN(RP1);  -> LOADR
+EPT(29):                                ! ARCCOS
+          RP1 = ARCCOS(RP1);  -> LOADR
+EPT(30):                                ! ARCTAN
+          RP1 = ARCTAN(RP1,RP2);  -> LOADR
+EPT(32):                                ! SQRT
+          RP1 = SQRT(RP1);  -> LOADR
+EPT(33):                                ! MOD
+          *LD_2,RP1;  *LPDR_2,2;  -> END
+EPT(34):                                ! LOG
+          RP1 = LOG(RP1);  -> LOADR
+EPT(35):                                ! EXP
+          RP1 = EXP(RP1);  -> LOADR
+EPT(31):                                !  RADIUS
+          RP1 = RADIUS(RP1,RP2);  -> LOADR
+EPT(36):                                !  PROMPT
+          PSTRING <- STRING(IP1);  RIM(0,PSTRING);  -> END
+EPT(19):                                !  WRITE
+          WRITE(IP1,INTEGER(ADDR(RP1)));  -> END
+EPT(9):                                 ! PRINT
+          PRINT(RP2,IP1,INTEGER(ADDR(RP1)));  -> END
+EPT(10):                                !  PRINTFL
+          PRINTFL(RP2,IP1)
+LOADR:
+          *LD_2,RP1
+LOADI:
+          *L_1,IP1
+END:
+%END
+
+%SYSTEMROUTINE IIGEN(%STRING(8) FILE, %INTEGERNAME A, F)
+   %SYSTEMROUTINESPEC OUTFILE(%STRING(15) S, %INTEGER L, M, P, %C
+                              %INTEGERNAME CONAD, FLAG)
+   OUTFILE(FILE, A, 0, 0, A, F)
+%END
+%EXTERNALROUTINE IMPI(%STRING(1) PARM)
+   %SHORTROUTINE
+   %INTEGER FLAG
+   %SYSTEMROUTINESPEC DESTROY(%STRING(15) FILE, %INTEGERNAME FLAG)
+   %STRING(1) DOT
+   %IF IMPIUSE # 0 %START
+      PRINTSTRING('IMPI FAILS
+')
+      %RETURN
+   %FINISH
+   IMPIUSE = 1
+   FLAG = CHARNO(PARM, 1)-'0'
+   INTSIZE = FLAG<<4 %IF 0 < FLAG <= 9 %AND LENGTH(PARM) # 0
+   GET INFO
+   %IF MACHINE='A' %THEN INT OWNER='ECSC98' %ELSE INT OWNER='ECSC03'
+   DOT = '';  DOT = '.' %UNLESS INT OWNER = ''
+   PRINTCH(7);  NEWLINE
+   RUN(INT OWNER. DOT. OBJECT)
+   PRINTSTRING('#CLOSE#
+')
+   DESTROY('II#CODE', FLAG)
+%END
+%EXTERNALROUTINE IMPIP(%STRING(17) FILE)
+   %DYNAMICROUTINESPEC DEFINE(%STRING(63) S)
+   %STRING(15) T
+   T = '' %UNLESS FILE -> FILE.(',').T
+   DEFINE('ST78,'.FILE);  SELECTINPUT(78)
+   IOFLAG = 3;  COMP MODE = 64
+   IMPI(T)
+%END
+%EXTERNALROUTINE IMPIT(%STRING (31) S)
+          INT OWNER = ''
+          OBJECT = 'IMPIOBJT'
+          %IF S = '' %THEN IMPI('') %ELSE IMPIP(S)
+%END
+
+%EXTERNALROUTINE ITEST(%STRING (15) S)
+          OBJECT = S
+          INT OWNER = ''
+          IMPI('')
+%END
+
+%ENDOFFILE

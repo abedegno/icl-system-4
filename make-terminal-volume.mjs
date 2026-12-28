@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { installBase } from './docs/basefile-install.js';
 import { baseDirector, rduFault } from './docs/basefile-director.js';
 import { code, runtime, basePort } from './docs/terminal-boot.js';
+import { buildMarch } from './imp85.mjs';
 import { imp8Sources, loadImp8 } from './imp8.mjs';
 import { packImpi, bootstrapPages } from './docs/imp8.js';
 import { popAt, popSize, popSlot, impiAt, index, count, segment, windowAt } from './docs/terminal-layout.js';
@@ -221,6 +222,7 @@ const volume = {
   publicClaim: baseDirector.symbols.get('CLAIM') - symbols.SUPERV,
   bciAt: directory.readUInt32BE((count + 2) * 24 + 20),
   blocks,
+  impi85: encode(packImpi(buildMarch())),
   impi8e: encode(packImpi(loadImp8('8e'))),
   services: encode(code.bytes.slice(symbols.SUPERV)),
   symbols,

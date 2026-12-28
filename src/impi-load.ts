@@ -8,7 +8,8 @@ export const impiExternal = 0x380000;
 export const impiFile = 3145728,
   impiEntry = impiFile + analyserOffset + 16;
 const service = (name: string) => 393216 + impiRuntime.symbols.get(name)!;
-export const impiLoad = (eightE: boolean, moduleCount: number) => {
+export const impiLoad = (eightE: boolean, moduleCount: number, march = false) => {
+  const size = march ? 1528 : 1696, globals = march ? 1376 : 1544, links = march ? 1464 : 1632;
   const lastModule = moduleCount - 1;
   const library = !eightE && lastModule === 7;
   return `%begin
@@ -148,13 +149,13 @@ p=file+4368
 n=integer(p)
 ->fail %unless 4<=n<=4096 %and n&3=0 %and integer(p+4)=n-4
 p=p+8
-->fail %if p+n+1696>last
+->fail %if p+n+${size}>last
 copy(409600,p,n)
 p=p+n
-->fail %unless integer(p)=1696 %and integer(p+4)=16
-->fail %unless integer(p+8)=1544 %and integer(p+12)=1632
-copy(perm,p,1696)
-p=p+1696
+->fail %unless integer(p)=${size} %and integer(p+4)=16
+->fail %unless integer(p+8)=${globals} %and integer(p+12)=${links}
+copy(perm,p,${size})
+p=p+${size}
 h=perm+integer(perm+12)
 g=perm+integer(perm+8)
 ->fail %unless integer(h)=6 %and integer(h+4)=32
@@ -162,7 +163,7 @@ g=perm+integer(perm+8)
 enter(string(h+52),11,perm+16,g,perm+16)
 enter("I#PERM",11,1750000,413696,1750000)
 enter("S#INT",11,1750000,327680,409600)
-service("RUN",${service('RUN')})
+service("RUN",${service(march ? 'RUN85' : 'RUN')})
 service("S#AGENCY",${service('AGENCY')})
 service("S#COMREG",${service('COMREG')})
 service("S#RIM",${service('RIM')})
@@ -280,7 +281,7 @@ ${library ? ' m=m+1' : ''}
 %repeat
 ${library ? '->fail %unless p=last %or (request=0 %and high=6)' : '->fail %unless p=last'}
 ${library ? '->linkmore %if request#0' : ''}
-${eightE ? 'byteinteger(top)=0' : ''}
+${eightE || march ? 'byteinteger(top)=0' : ''}
 ! Follow INTPERMS' own chain of external references.
 r=integer(h+8)
 %cycle i=1,1,2
@@ -357,7 +358,7 @@ ${eightE ? `! Only SINTS requests bytes. IGBYTE itself imports INTSYSS IIGEN.
    %if t=0 %then %start
 ${library ? '    ->fail %if m>=7 %and integer(shelf)#0 %and off>limit(m)-16' : ''}
     ->fail %if node>=950272
-    list(7,${eightE ? '0' : 'a'},0,string(p+12))
+    list(7,${eightE || march ? '0' : 'a'},0,string(p+12))
     integer(a)=rt
     integer(a+4)=0
     integer(a+8)=${service('FAIL')}
@@ -384,7 +385,7 @@ bindcall:
  *L_14,X
  *BCR_15,14
 %finish` : ''}
-t=find("S#I8DIAG",11)
+t=find("${march ? 'S#MDIAG' : 'S#I8DIAG'}",11)
 ->fail %if t=0
 copy(${service('DDESC')},t,12)
 copy(${service('PDESC')},find("S#I8PERM",11),12)

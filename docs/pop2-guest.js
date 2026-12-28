@@ -1,7 +1,7 @@
 // Reconstructed service entries for POP2V11S. The command runs in the
 // login activity, with the Director's FDP convention used by SKIMP.
 import { fileRequests } from './skimp-fdp.js?v=1dd1cd9c756b';
-import { impiRuntime } from './impi-runtime.js?v=d9dac6e4b67a';
+import { impiRuntime } from './impi-runtime.js?v=9d04db4d5de9';
 const counted = (s) => [s.length, ...new TextEncoder().encode(s)]
     .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 export const popServices = `

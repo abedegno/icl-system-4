@@ -1,0 +1,37 @@
+<STATEMENT>= <INSTR>,
+             "IF"<COND>"THEN"<INSTR><ELSE>,
+             <CONST>':'<STATEMENT>,
+             "FINISH"<ELSE>,
+             "INTEGER"<ARRAY>,
+             <PROC><NAME><FORMAL>,
+             "END"<OFPROG>,
+             "BEGIN";
+<INSTR>    = <NAME><ACTUAL><ASSIGN>,
+             '->'<CONST>,
+             "START",
+             "RETURN",
+             "RESULT"'='<EXPR>,
+             "STOP";
+<EXPR>     = <UNARY><OPERAND><EXPRREST>;
+<UNARY>    = '-','\','+', ;
+<OPERAND>  = <NAME><ACTUAL>,<CONST>,'('<EXPR>')';
+<EXPRREST> = <OP><OPERAND><EXPRREST>, ;
+<OP>       = '<<','>>','&','!!','!','**','/','*','+','-';
+<COND>     = <TEST><CONDREST>;
+<TEST>     = <EXPR><COMP><EXPR>,'('<COND>')';
+<COMP>     = '=','#','<=','<','>=','>';
+<CONDREST> = "AND"<TEST><ANDCOND>,"OR"<TEST><ORCOND>, ;
+<ANDCOND>  = "AND"<TEST><ANDCOND>, ;
+<ORCOND>   = "OR"<TEST><ORCOND>, ;
+<ELSE>     = "ELSE"<INSTR>, ;
+<ACTUAL>   = '('<EXPR><EXPRS>')', ;
+<EXPRS>    = ','<EXPR><EXPRS>, ;
+<ASSIGN>   = '='<EXPR>, ;
+<ARRAY>    = "ARRAY"<NAME><NAMES>'('<EXPR>':'<EXPR>')',<NAME><NAMES>;
+<NAMES>    = ','<NAME><NAMES>, ;
+<PROC>     = "ROUTINE", "INTEGERFN";
+<FORMAL>   = '('"INTEGER"<FORM><NAME><NAMES><FORMALS>')', ;
+<FORM>     = "ARRAYNAME","NAME", ;
+<FORMALS>  = ','"INTEGER"<FORM><NAME><NAMES><FORMALS>, ;
+<OFPROG>   = "OFPROGRAM", ;
+$

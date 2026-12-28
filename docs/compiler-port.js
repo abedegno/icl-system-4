@@ -1,5 +1,5 @@
-import { systemCode } from './system-code.js?v=b074cfe7bf3d';
-import { base, file, gla, origin } from './imp-object.js?v=8357105b30a5';
+import { systemCode } from './system-code.js?v=bec710b5d413';
+import { base, file, gla, origin } from './imp-object.js?v=13a143d520dd';
 // Terminal IMP prepares source in segments 39–46 and sets COMREG in the compiler copy.
 // The five descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp
@@ -10,10 +10,19 @@ export const prepareSource = `%externalroutine prepimp
  n=integer(1328)
  integer(1328)=0
  integer(1324)=0
- integer(integer(1364)-16)=0
  %if n>458747 %then %start
   integer(1320)=10
   %return
+ %finish
+ ! Preserve archived member bytes, including embedded NULs.
+ %if integer(1028)=8 %and integer(1524)>=2 %then %start
+  integer(1480)=p
+  integer(1484)=a+24
+  integer(1488)=n
+  integer(1492)=0
+  *BAL_15,848
+  n=n-1
+  ->header
  %finish
  %while n>0 %cycle
   %exit %if byteinteger(p+n-1)>32
@@ -87,7 +96,9 @@ export const prepareSource = `%externalroutine prepimp
   integer(1320)=9
   %return
  %finish
-header: integer(a)=n+25
+! The result word aliases source bytes in the fourth segment.
+header: integer(integer(1364)-16)=0
+ integer(a)=n+25
  integer(a+4)=24
  integer(a+8)=0
  integer(a+12)=0
@@ -154,6 +165,13 @@ header: integer(a)=n+25
  %repeat
  integer(g+3072+108)=x'81007C'
  integer(g+3072+108)=x'81007E' %if integer(1160)>16025
+ ! Local MON option keeps SETLINE and scalar tables for IMPI.
+ integer(g+3072+108)=x'800038' %if integer(1028)=8 %and integer(1524)=1
+ %if integer(1028)=8 %then %start
+  integer(g+3072+108)=x'81007C' %if integer(1524)=2
+  integer(g+3072+108)=x'810040' %if integer(1524)=3
+  integer(g+3072+108)=x'800038' %if integer(1524)=4
+ %finish
  integer(g+3072+184)=${file}
  integer(1164)=integer(r)
  integer(1168)=${origin}
@@ -281,31 +299,47 @@ MAXLINK DC F'${maxLinks}'
 LIMIT DC F'${reportLimit}'
 LINKSIZE DC F'24'
 MAIN DC X'045323474F'
- ORG 3896
-ASMDONE CLC 3072(12,12),ASMSIZES
- BC 7,INVALID
- LA 3,16
+ ORG 3884
+ASMDONE LA 3,16
  SR 4,3
  C 4,LOWASM
  BC 4,INVALID
  C 4,HIGHASM
  BC 2,INVALID
- CLC 0(16,4),ASMHEAD
- BC 7,INVALID
- LA 5,16(9)
- LA 6,2936
+ LA 7,ASMTAB
+ LA 8,4
+ASMSCAN CLC 0(16,4),0(7)
+ BC 8,ASMHIT
+ LA 7,20(7)
+ BCT 8,ASMSCAN
+ B INVALID
+ASMHIT L 6,16(7)
+ASMOK LA 5,16(9)
+ ST 6,8(9)
  BAL 14,COPY
- LA 1,2936
- ST 1,8(9)
- LA 1,2952
+ LR 1,5
+ SR 1,9
  LA 0,1
  SVC 2
 LOWASM DC F'32768'
-HIGHASM DC F'947064'
-ASMSIZES DC F'1432'
- DC F'320'
- DC F'56'
-ASMHEAD DC F'1824'
+HIGHASM DC F'941792'
+ASMTAB DC F'1824'
  DC F'16'
  DC F'1448'
- DC F'1768'`);
+ DC F'1768'
+ DC F'2936'
+ DC F'2936'
+ DC F'16'
+ DC F'2936'
+ DC F'2936'
+ DC F'2936'
+ DC F'8208'
+ DC F'16'
+ DC F'8208'
+ DC F'8208'
+ DC F'8208'
+ DC F'1696'
+ DC F'16'
+ DC F'1544'
+ DC F'1632'
+ DC F'1696'`);

@@ -6,10 +6,17 @@ const formats: Record<number, Record<string, number>> = {
     ISK: 0x09,
     LPR: 0x10,
     LTDR: 0x22,
+    LCDR: 0x23,
     LDR: 0x28,
+    CER: 0x39,
+    MER: 0x3c,
+    LPER: 0x30,
+    DER: 0x3d,
     CDR: 0x29,
     ADR: 0x2a,
     SDR: 0x2b,
+    MDR: 0x2c,
+    DDR: 0x2d,
     ALR: 0x1e,
     SLR: 0x1f,
     LNR: 17,
@@ -35,6 +42,12 @@ const formats: Record<number, Record<string, number>> = {
     X: 0x57,
     M: 0x5c,
     D: 0x5d,
+    STE: 0x70,
+    LE: 0x78,
+    CE: 0x79,
+    AE: 0x7a,
+    ME: 0x7c,
+    DE: 0x7d,
     STD: 0x60,
     LD: 0x68,
     CD: 0x69,
@@ -64,8 +77,9 @@ const formats: Record<number, Record<string, number>> = {
     BCT: 0x46,
     BC: 0x47,
     N: 0x54,
+    CL: 0x55,
   },
-  5: { BNE: 7, BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4 },
+  5: { BNE: 7, BNL: 11, BO: 1, B: 15, BZ: 8, BH: 2, BL: 4, BE: 8, BM: 4, BNH: 13 },
   6: {
     PC: 0x82,
     SDV: 0x9c,
@@ -89,6 +103,7 @@ const formats: Record<number, Record<string, number>> = {
     NC: 0xd4,
     TR: 0xdc,
     TRT: 0xdd,
+    ED: 0xde,
     EDMK: 0xdf,
     CLC: 0xd5,
   },
@@ -159,7 +174,7 @@ export function assemble(
     if ([...literals.values()].includes(-1)) align(8);
     for (const [key, pos] of literals) {
       if (pos !== -1) continue;
-      const size = key[1] === 'X' ? (key.length - 4) / 2 : key[1] === 'F' ? 4 : 2;
+      const size = key[1] === 'X' ? (key.length - 4) / 2 : key[1] === 'D' ? 8 : key[1] === 'F' ? 4 : 2;
       align(size);
       literals.set(key, pc);
       data.push({ at: pc, line: 0, size, count: 1, type: key[1], body: key.slice(3, -1) });
@@ -297,7 +312,7 @@ export function assemble(
       const args = operand.split(/,(?![^()]*\))/);
       if (op.format === 6 && args.length === 1) args.push('0');
       for (const arg of args)
-        if (/^=(?:[FH]'-?\d+'|X'[0-9A-F]{8}')$/.test(arg) && !literals.has(arg))
+        if (/^=(?:[FH]'-?\d+'|X'[0-9A-F]{8}'|D'1\.0')$/.test(arg) && !literals.has(arg))
           literals.set(arg, -1);
       rows.push({ bases: new Map(bases), pc, line: i + 1, op, args });
       pc += op.format <= 1 ? 2 : op.format === 7 || op.format === 8 ? 6 : 4;
@@ -332,6 +347,7 @@ export function assemble(
             '0': 0,
             '0.5': 0x40800000,
             '1': 0x41100000,
+            '1.0': 0x41100000,
             '2': 0x41200000,
           };
           if (!(body in words)) throw Error('Unsupported double');

@@ -1,4 +1,5 @@
 import { placeIMP, mainCode, put, protectMain } from './resident.js';
+import { timePage } from './core.js';
 import { q } from './runq.js';
 import { TimeShare } from './timeshare.js';
 import { compile918 } from './imp-self.js';
@@ -60,7 +61,7 @@ export class Recovery {
     const core = sys.cpu.memory;
     for (let i = 0; i < 5; i++)
       new DataView(core.buffer).setUint32(
-        supervisor.tableEntry(48 + i),
+        timePage(48 + i),
         supervisor.present(48 + i, shared + 4096 * i),
       );
     this.ram = new DataView(core.buffer, shared, 20480);
@@ -155,10 +156,8 @@ function installSwitch(sys: TimeShare) {
   const { k } = supervisor;
   const [sender, receiver] = sys.jobs;
   const at = 0x2f000;
-  const branch = assemble(` L 14,${k('TERMSVC') + 8 - k('HERE')}(12)
- BCR 15,14
- ORG 8
- DC F'${at}'`);
+  const branch = assemble(` L 14,${k('TERMPTR') - k('HERE')}(12)
+ BCR 15,14`);
   const extension = assemble(` BALR 12,0
 EXT EQU *
  USING EXT,12
@@ -190,6 +189,7 @@ BACK DC F'${k('BACK')}'
 BASE DC F'${k('HERE')}'
 CALL DC F'${k('CALL')}'
 FAIL DC F'${k('FAIL')}'`);
+  new DataView(sys.cpu.memory.buffer).setUint32(k('TERMPTR'), at);
   sys.cpu.memory.set(branch.bytes, k('TERMSVC'));
   sys.cpu.memory.set(extension.bytes, at);
   const mem = sys.cpu.memory,

@@ -36,7 +36,7 @@ On each fault the test installs just the missing page. P4 R5 identifies it, P4 R
 
 This exposed two assumptions in the reconstruction. The terminal used to overwrite its initial branch at zero. P2 now starts it at 512 with the console wait already installed at zero. In a self-build, the original [IMP compiler’s switch table code](docs/imp918s.txt#L2133-L2142) also supplied COMPILER as the fourth argument to LPUT. With a zero relocation base, the port read physical low memory. Six bytes in the fourth section differed from the reference.
 
-The [time-sharing model](src/timeshare.ts) now puts P1 at relocation base 0x10000. Its first segment table entry is at physical 0x4000, one word above the table base. [PAGETURN2](src/core.ts) subtracts the relocation before looking up the process backing page. The value 0x10000 is a choice for this emulator. A test puts different values at physical and process byte 1 and checks which one IC reads. The standalone paging demonstration still uses a zero base.
+The [time-sharing model](src/timeshare.ts) starts P1 at relocation base 0x10000. The first used segment table entry is at physical 0x3B004. [IMPI and IMPIP](IMPI-PROCESS.md#one-virtual-address-space) use base 0x810000 with the same table. [PAGETURN2](src/core.ts) subtracts the fixed start of the login allocation (0x10000) to find the backing page, preserving the distinction between the two ranges. Both bases are local choices. A test puts different values at physical and process byte 1 and checks which one IC reads. The standalone paging demonstration still uses a zero base.
 
 ## Interrupts and state transitions
 

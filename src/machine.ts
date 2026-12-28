@@ -65,9 +65,10 @@ export class Machine {
     if (r & 1 || r > 6) throw Error('Invalid floating-point register');
     return r >> 1;
   }
-  private longOp(opcode: number, reg: number, right: bigint) {
+  private floatingOp(opcode: number, reg: number, right: bigint, short = false) {
     const i = this.fpIndex(reg),
-      left = this.fp[i];
+      low = short ? this.fp[i] & 0xffffffffn : 0n,
+      left = this.fp[i] - low;
     const fraction = (v: bigint) => BigInt.asUintN(56, v) * (v >> 63n ? -1n : 1n);
     const characteristic = (v: bigint) => Number((v >> 56n) & 127n);
     const x = fraction(left),
@@ -76,9 +77,10 @@ export class Machine {
       ye = characteristic(right);
     if (opcode === 12 || opcode === 13) {
       // Keep the exact ratio until the characteristic is normalised.
-      // MD and DD preserve the condition code.
+      // Multiplication yields a long product. Short division preserves
+      // the low half of the destination (§6.8.13). Both preserve CC.
       const divide = opcode === 13;
-      if (divide && !y) throw Error('Floating-point division by zero');
+      if (divide && !y) return this.divideError('Floating-point division by zero');
       const a = x < 0n ? -x : x,
         b = y < 0n ? -y : y;
       let numerator = divide ? a << 56n : a * b;
@@ -93,12 +95,13 @@ export class Machine {
         exponent++;
       }
       if (!numerator || exponent < 0) {
-        this.fp[i] = 0n;
+        this.fp[i] = divide ? low : 0n;
         return;
       }
       if (exponent > 127) throw Error('Floating-point overflow');
       const sign = x < 0n !== y < 0n ? 128 : 0;
       this.fp[i] = (BigInt(exponent + sign) << 56n) | (numerator / denominator);
+      if (divide && short) this.fp[i] = (this.fp[i] & ~0xffffffffn) | low;
       return;
     }
     if (opcode === 9) {
@@ -107,12 +110,14 @@ export class Machine {
       this.cc = a === b ? 0 : a < b ? 1 : 2;
       return;
     }
-    // Usercode §6.8.5, p. 6-133. Long addition retains no guard digit.
+    // Usercode §6.8.5. Short addition retains one guard digit during
+    // alignment and normalisation. Long addition retains none.
     // An unnormalised zero can supply the exponent for integer conversion.
     let e = Math.max(xe, ye);
     const align = (v: bigint, exp: number) => {
       const n = (v < 0n ? -v : v) >> BigInt(4 * (e - exp));
-      return v < 0n ? -n : n;
+      const aligned = short ? n & ~0xfffffffn : n;
+      return v < 0n ? -aligned : aligned;
     };
     const sum = align(x, xe) + (opcode === 11 ? -1n : 1n) * align(y, ye);
     let mag = sum < 0n ? -sum : sum;
@@ -127,10 +132,11 @@ export class Machine {
       }
     if (e > 127) throw Error('Floating-point overflow');
     if (e < 0 || mag === 0n) {
-      this.fp[i] = 0n;
+      this.fp[i] = low;
       this.cc = 0;
       return;
     }
+    if (short) mag = (mag & ~0xffffffffn) | low;
     this.fp[i] = (BigInt(e + (sum < 0n ? 128 : 0)) << 56n) | mag;
     this.cc = sum < 0n ? 1 : 2;
   }
@@ -209,7 +215,7 @@ export class Machine {
     if (
       at % 2 ||
       at + 6 > m.length ||
-      ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xdf, 0xf2, 0xf3].includes(ins[at])
+      ![0xd1, 0xd2, 0xd4, 0xd5, 0xd6, 0xd7, 0xdc, 0xdd, 0xde, 0xdf, 0xf2, 0xf3].includes(ins[at])
     )
       throw Error('Unsupported storage instruction');
     const length = (ins[at + 1] | (modifier & 255)) + 1;
@@ -251,6 +257,25 @@ export class Machine {
       return;
     }
     if (x + length > m.length || y >= m.length) throw Error('Unmapped storage');
+    if (op === 0xde) {
+      // SINTS line number edit. The fill byte is itself a selector.
+      // Only support three selectors and a trailing message character.
+      if (length !== 4 || y + 2 > m.length || m[x] !== 32 ||
+          m[x + 1] !== 32 || m[x + 2] !== 32 || [32,33,34].includes(m[x + 3]))
+        throw Error('Unsupported ED pattern');
+      const fill = m[x], sign = m[y+1] & 15;
+      const digits = [m[y] >> 4, m[y] & 15, m[y+1] >> 4];
+      if (sign < 10 || digits.some(d => d > 9)) throw Error('Invalid packed decimal');
+      const negative = sign === 11 || sign === 13;
+      let significant = false;
+      for (const [i,digit] of digits.entries()) {
+        significant ||= digit !== 0;
+        m[x+i] = significant ? 240 + digit : fill;
+      }
+      if (!negative || !significant) m[x+3] = fill;
+      this.cc = !significant ? 0 : negative ? 1 : 2;
+      return;
+    }
     if (op === 0xdf) {
       // MINPERM edit pattern. Eleven digit selectors followed by a sign field.
       if (
@@ -406,6 +431,11 @@ export class Machine {
         case 0x58:
           r[a] = view.getInt32(addr);
           break;
+        case 0x55: {
+          const lhs = r[a] >>> 0, rhs = view.getInt32(addr) >>> 0;
+          this.cc = lhs === rhs ? 0 : lhs < rhs ? 1 : 2;
+          break;
+        }
         case 0x59: {
           const n = view.getInt32(addr);
           this.cc = r[a] === n ? 0 : r[a] < n ? 1 : 2;
@@ -477,6 +507,22 @@ export class Machine {
         case 0x47: // BC
           if (a & (8 >> this.cc)) next = addr;
           break;
+        case 0x70: // STE
+        case 0x79: // CE
+        case 0x7d: // DE
+        case 0x7c: // ME. §6.8.12 produces a long product from two short operands.
+        case 0x7a: // AE
+        case 0x78: { // LE. Usercode §§6.8.11, 6.8.14-15 preserve the low half.
+          const i = this.fpIndex(a);
+          if (addr & 3) throw Error('Unaligned short floating operand');
+          if (code === 0x70) view.setInt32(addr, Number(this.fp[i] >> 32n));
+          else {
+            const high = BigInt(view.getInt32(addr) >>> 0) << 32n;
+            if (code === 0x78) this.fp[i] = high | (this.fp[i] & 0xffffffffn);
+            else this.floatingOp(code & 15, a, high, true);
+          }
+          break;
+        }
         case 0x60: // STD
           view.setBigUint64(addr, this.fp[this.fpIndex(a)]);
           break;
@@ -489,7 +535,7 @@ export class Machine {
         case 0x6c: // MD
         case 0x6d: // DD
         case 0x6e: // AW
-          this.longOp(code & 15, a, view.getBigUint64(addr));
+          this.floatingOp(code & 15, a, view.getBigUint64(addr));
           break;
         case 0x57:
           r[a] ^= view.getInt32(addr);
@@ -546,12 +592,20 @@ export class Machine {
           throw Error('Unsupported RX opcode');
       }
     } else if (code === 0x10) this.result(a, Math.abs(r[b]));
-    else if (code === 0x22) {
-      const n = this.fp[this.fpIndex(b)];
+    else if (code === 0x22 || code === 0x23) {
+      // LTDR and LCDR. §6.8.2 flips even a zero's sign, retaining its characteristic.
+      const n = this.fp[this.fpIndex(b)] ^ (code === 0x23 ? 1n << 63n : 0n);
       this.fp[this.fpIndex(a)] = n;
       this.cc = !(n & 0x00ffffffffffffffn) ? 0 : n >> 63n ? 1 : 2;
     } else if (code === 0x28) this.fp[this.fpIndex(a)] = this.fp[this.fpIndex(b)];
-    else if (code >= 0x29 && code <= 0x2b) this.longOp(code & 15, a, this.fp[this.fpIndex(b)]);
+    else if (code === 0x30) { // LPER, §6.8.3
+      const i = this.fpIndex(a);
+      const high = this.fp[this.fpIndex(b)] & 0x7fffffff00000000n;
+      this.fp[i] = high | (this.fp[i] & 0xffffffffn);
+      this.cc = high & 0xffffff00000000n ? 2 : 0;
+    } else if (code === 0x39 || code === 0x3c || code === 0x3d) // CER, MER, DER
+      this.floatingOp(code & 15, a, this.fp[this.fpIndex(b)] & ~0xffffffffn, true);
+    else if (code >= 0x29 && code <= 0x2d) this.floatingOp(code & 15, a, this.fp[this.fpIndex(b)]);
     else if (code === 0x1e) {
       const sum = (r[a] >>> 0) + (r[b] >>> 0);
       r[a] = sum;

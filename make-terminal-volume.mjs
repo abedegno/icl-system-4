@@ -1,10 +1,18 @@
 // Build the terminal's read-only system files before publishing the emulator.
 // Nothing here is imported by the browser.
-import { writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { code, runtime } from './docs/terminal-boot.js';
-import { index, count, segment, windowAt } from './docs/terminal-layout.js';
-import { base, origin } from './docs/imp-object.js';
+import { installBase } from './docs/basefile-install.js';
+import { baseDirector, rduFault } from './docs/basefile-director.js';
+import { code, runtime, basePort } from './docs/terminal-boot.js';
+import { imp8Sources, loadImp8 } from './imp8.mjs';
+import { packImpi, bootstrapPages } from './docs/imp8.js';
+import { popAt, popSize, popSlot, impiAt, index, count, segment, windowAt } from './docs/terminal-layout.js';
+import { support } from './docs/edinburgh-support.js';
+import { popLoader } from './docs/pop2-load.js';
+import { popAgency } from './docs/pop2-guest.js';
+import { assemble } from './docs/usercode.js';
+import { base, origin, linkObject } from './docs/imp-object.js';
 import { start, compile918, compilerTask, compilerSeed } from './docs/imp-self.js';
 import { images } from './docs/imp-images.js';
 import { programMemory, installConsole } from './docs/paged-imp.js';
@@ -18,6 +26,11 @@ import { buildSource } from './docs/build-program.js';
 const encode = (bytes) => Buffer.from(bytes).toString('base64');
 const symbols = Object.fromEntries(code.symbols);
 assert.ok(code.bytes.length - symbols.SUPERV <= 4096);
+// The resident IMP Director in fileswitch.txt addresses this table directly.
+assert.equal(symbols.INFOHEAD, 1116);
+assert.equal(symbols.BRIDGE, 332);
+assert.equal(65536 + symbols.SYSNAMES - symbols.SUPERV, 66906);
+assert.ok(code.bytes.length - symbols.SUPERV <= 1728, 'overlap with multi-user entry');
 assert.equal(symbols.BOOTED, 1520);
 assert.equal(symbols.CMDPAGE, 2704);
 const blocks = [[0, encode(code.bytes.slice(0, symbols.SUPERV))]];
@@ -70,6 +83,18 @@ environments.forEach((memory, i) => {
   perm.set(memory.subarray(0, 4096), 8704 + i * 8192);
   perm.set(memory.subarray(base, base + 4096), 8704 + i * 8192 + 4096);
 });
+// SYSGEN preserves this tail of the RUN environment with its other port code.
+const basefile = workspace(compile918(readFileSync('examples/basefile.imp', 'ascii')));
+assert.equal(symbols.OBJVERSION, 1124);
+assert.equal(symbols.BASECALL, 3744);
+assert.equal(symbols.CHANGES, 1120);
+assert.ok(basePort.bytes.length <= 3272);
+assert.ok(!perm.subarray(8704 + 3160, 8704 + basePort.bytes.length).some(Boolean));
+perm.set(basePort.bytes.subarray(3160), 8704 + 3160);
+const startBase = 8704 + 3424;
+assert.ok(basefile.length <= 4096 - 3428 && !perm.subarray(startBase, 8704 + 4096).some(Boolean));
+perm.writeUInt32BE(basefile.length, startBase);
+perm.set(basefile, startBase + 4);
 file('#PERM', 0, perm, 33280);
 
 const caller = compile918(`%begin
@@ -96,7 +121,11 @@ const bci = residentImage(
   windowAt,
 );
 assert.ok(bci);
-file('#BCI', 2, bci, 180 * 256);
+// Like guest BUILD, store the prefix up to the first placement address.
+// The bootstrap copies its staged sections into the empty execution area.
+const bciEnd = new DataView(bci.buffer, bci.byteOffset).getUint32(loader.symbols.get('INIT')) - origin;
+assert.ok(bciEnd > 0 && !bci.subarray(bciEnd).some(Boolean));
+file('#BCI', 2, bci.subarray(0, bciEnd), 180 * 256);
 const recoveryEntry = (count + 3) * 24;
 directory[recoveryEntry] = 7;
 directory.write('#IMP918', recoveryEntry + 1);
@@ -107,9 +136,77 @@ directory.writeUInt32BE(28 * segment, recoveryEntry + 20);
 directory[recoveryEntry + 24 + 9] = 1;
 directory.writeUInt32BE(29 * segment, recoveryEntry + 44);
 blocks.push([index, encode(directory)]);
+// Supply the guest build with source members, separately from the first pack.
+import { impiLoad } from './docs/impi-load.js';
+for (const version of ['8d', '8e']) {
+  const files = imp8Sources(version);
+  const e = version === '8e';
+  for (const name of ['sints', 'intsyss', 'intperms', 'intexts', 'neweds', 'pdiags', 'vagrens', 'utilits', 'i8exts', 'i8loads']) {
+    const variant = ['sints', 'intsyss', 'i8exts', 'i8loads'].includes(name);
+    if (!variant && e) continue;
+    const member = name === 'sints' && e ? 'sints8e' : name === 'i8exts' ? (e ? 'impi8e' : 'external') : name;
+    const source = name === 'i8loads' ? impiLoad(e, 8) : files.get(member);
+    writeFileSync('docs/' + name + (e ? '-8e' : '') + '.txt', source);
+  }
+}
+const library = Buffer.alloc(48);
+library[0] = 8;
+library.write('#IMPIOBJ', 1);
+library.writeUInt16BE(index + directory.length + 24, 10);
+library.writeUInt32BE(32, 16);
+library.writeUInt32BE(impiAt, 20);
+library[33] = 1;
+library.writeUInt32BE(impiAt + segment, 44);
+const impi = packImpi(loadImp8());
+assert.ok(impi.length <= 2 * segment && impiAt + 2 * segment <= base);
+blocks.push([index + directory.length, encode(library)], [impiAt, encode(impi)]);
+// Prelink only the reconstructed P1 loader, never the POP2 interpreter.
+const popSource = popLoader(support.symbols);
+assert.ok(popSource.split('\n').every(line => line.length <= 72), 'IMP loader exceeds column 72');
+const pop = compile918(popSource);
+// The command file contains the P1 entry, loader, service code and MINPERM.
+// Only this build knows their internal layout. P2 copies fixed-sized ranges.
+assert.ok(symbols.POPEND <= 3000 && symbols.NAMESOUT + 9 === 1301);
+assert.ok(popAt + popSize <= origin);
+assert.equal(popSlot, index + directory.length + library.length);
+const popDirectory = Buffer.alloc(24), module = Buffer.alloc(popSize);
+popDirectory[0] = 8;
+popDirectory.write('#POPBOOT',1);
+popDirectory.copy(module,0,0,9);
+popDirectory.writeUInt32BE(16,16);
+popDirectory.writeUInt32BE(popAt,20);
+module.writeUInt32BE(popSize - 16,12);
+const entry = 0x3200, pc = entry + 32, globals = pc + 4096;
+const launch = assemble(` BALR 1,0
+ LM 10,13,14(1)
+ BCR 15,10
+ ORG 16
+ DC F'${pc}'
+ DC F'131072'
+ DC F'${base}'
+ DC F'${globals}'`);
+assert.ok(pop.sections[0].length + pop.sections[3].length <= 4096);
+assert.ok(pop.sections[1].length + pop.sections[4].length <= 480);
+assert.ok(support.bytes.length <= 3328);
+const image = start(pop,8388608).cpu;
+linkObject(image,pop,new Map(),131072,pc,globals);
+module.set(launch.bytes,256);
+module.set(image.memory.subarray(pc,entry+4608),288);
+module.set(support.bytes,4864);
+module.writeUInt32BE(popAgency,4864+support.symbols.get('AGENT'));
+module.set(bootstrapPages(impi),8192);
+blocks.push([popSlot,encode(popDirectory)], [popAt,encode(module)]);
 const volume = {
+  rduFault: encode(rduFault.bytes),
+  installBase: encode(installBase.bytes),
+  publicBoot: encode(baseDirector.bytes.slice(0, symbols.SUPERV)),
+  publicDirector: encode(baseDirector.bytes.slice(symbols.SUPERV)),
+  publicNames: baseDirector.symbols.get('SYSNAMES') - symbols.SUPERV,
+  consoleNumber: baseDirector.symbols.get('CONSOLENO') - symbols.SUPERV,
+  publicClaim: baseDirector.symbols.get('CLAIM') - symbols.SUPERV,
   bciAt: directory.readUInt32BE((count + 2) * 24 + 20),
   blocks,
+  impi8e: encode(packImpi(loadImp8('8e'))),
   services: encode(code.bytes.slice(symbols.SUPERV)),
   symbols,
   runtime: Object.fromEntries(runtime.symbols),

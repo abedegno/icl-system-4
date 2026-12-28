@@ -1,5 +1,6 @@
-import { loader, commandStart } from './linkage.js?v=2d534283dd0e';
-import { base, origin } from './imp-object.js?v=8357105b30a5';
+import { impiAt } from './terminal-layout.js?v=32d1c0e9993e';
+import { loader, commandStart } from './linkage.js?v=13e2a3938f77';
+import { base, origin } from './imp-object.js?v=13a143d520dd';
 // Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
 // and UNPACK buffers (32..36) can be reused for records and symbols.
@@ -11,10 +12,46 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %constinteger status=1320,parm=1048,first=1292
  ! Director control words: free address, transfer list and cache cursors.
  %constinteger freecmd=1416,ranges=1152,nextcmd=1456,cmdindex=1460
- %integer root,last,m,h,r,p,q,i,k,len,slot,a,x,y
+ %integer root,last,m,h,r,p,q,i,k,len,slot,a,x,y,t
  %integer body,data,src,top,nt,ns,tab,sym,stage,pc,gp,stop
  %integer tr,sr,delta,flag,pass,entry,stub,area,code,globals,boot,bci
+ %constinteger baselib=237568,userindex=241664
+ %integer bindings
+ %integerfn baseentry(%string(8) name)
+  %integer u
+  u=baselib+64
+  %while u<baselib+64+32*integer(baselib+8) %cycle
+   %if string(u)=name %and string(u+12)="BASEFILE" %then %start
+    %result=1<<integer(u+24) %if 5<=integer(u+24)<=7
+   %finish
+   u=u+32
+  %repeat
+  %result=0
+ %end
  %string(8) id
+ ! An object loaded for another entry may also export a shadowed name.
+ ! Filter both the sizing and emission passes by the selected association.
+ %integerfn visible(%integer rec,unit)
+  %integer t
+  %result=1 %if unit=root
+  %if string(unit)="#BASE" %then %c
+   %result=bindings&baseentry(string(rec+12))
+  %if byteinteger(1310)=0 %then %start
+   %if entry=${origin} %and boot=0 %and 0<integer(77152)<=668 %then %start
+    %result=0 %if baseentry(string(rec+12))#0
+   %finish
+   %result=1
+  %finish
+  t=userindex+64
+  %while t<userindex+64+32*integer(userindex+8) %cycle
+   %if string(t)=string(rec+12) %then %start
+    %result=1 %if string(t+12)=string(unit)
+    %result=0
+   %finish
+   t=t+32
+  %repeat
+  %result=0
+ %end
  %routine copy(%integer dest,from,n)
   %while n>0 %cycle
    integer(dest)=integer(from)
@@ -40,6 +77,7 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %end
  ! Queue records are 64 bytes. +12 is the eager flag, +16 the
  ! section staging offset, +20 the link address and +24 its length.
+ bindings=0
  bci=0
  boot=0
  boot=1 %if byteinteger(1024)=11
@@ -55,7 +93,12 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  src=38<<16
  top=48<<16
  nt=24
- ns=84
+ ns=28
+ t=baselib+64
+ %while t<baselib+64+32*integer(baselib+8) %cycle
+  ns=ns+28 %if string(t+12)="#PERM"
+  t=t+32
+ %repeat
  body=0
  data=0
  %if byteinteger(1024)=8 %then %start
@@ -70,8 +113,21 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
  %while m<=last %cycle
   %if m#root %then %start
    string(first)=string(m)
-   loadobj
-   %return %unless integer(status)=3
+   %if string(first)="#BASE" %then %start
+    copy(r,77156,integer(77152))
+    ! The ordinary PACKOBJ area now holds links growing down from 48.
+    ! Use the disconnected file window, where OP 5 expects its input.
+    t=integer(1356)
+    integer(1356)=area
+    integer(status)=0
+    packobj
+    integer(1356)=t
+    unpack %if integer(status)=0
+    %return %if integer(status)#0
+   %finish %else %start
+    loadobj
+    %return %unless integer(status)=3
+   %finish
   %finish
   integer(status)=6
   len=integer(r+32)
@@ -94,7 +150,12 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
   %while p>top %cycle
    p=p-24
    k=integer(p)
-   %if k=11 %then ns=ns+28 %else nt=nt+24
+   %if k=11 %then %start
+    ! Later modules can still add names to the BASEFILE binding mask.
+    %if m=root %then ns=ns+28 %else %start
+     ns=ns+28 %if string(m)#"#BASE" %and visible(p,m)#0
+    %finish
+   %finish %else nt=nt+24
    %if k=12 %or k=13 %then %start
     id=string(p+12)
     bci=1 %if m=root %and k=12 %and id="BUILD"
@@ -106,6 +167,18 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
      byteinteger(1037)=242
      *BAL_15,256
      a=integer(parm)
+     ! A nominated entry wins. Unindexed copies of the BCI support
+     ! routines have a private calling convention and cannot override it.
+     %if entry=${origin} %and boot=0 %then %start
+      t=baseentry(id)
+      %if t#0 %and 0<integer(77152)<=668 %then %start
+       %if a=2 %or byteinteger(1310)=0 %then %start
+        string(parm+4)="#BASE"
+        bindings=bindings!t
+        a=0
+       %finish
+      %finish
+     %finish
      %unless a=2 %and k=13 %then %start
       %if a#0 %then %start
        string(1400)=id
@@ -131,6 +204,9 @@ export const buildSource = `! Discover dependencies, then emit the Usercode load
   %repeat
   m=m+64
  %repeat
+ %cycle i=5,1,7
+  ns=ns+28 %if bindings&(1<<i)#0
+ %repeat
  m=root
  %while m<=last %cycle
   nt=nt+48 %if integer(m+12)=0
@@ -151,6 +227,7 @@ layout: %if entry=${origin} %and boot=0 %then %start
   globals=code+body
  %finish
  stop=globals+data
+ %return %if stop>${base} %and entry=${origin} %and boot=0
  %if boot=1 %then %start
   %if bci=0 %then %start
    integer(status)=12
@@ -159,7 +236,7 @@ layout: %if entry=${origin} %and boot=0 %then %start
   ! Leave room for the loaded code and globals before the file window.
   %return %if stop>32<<16 %or code-entry>46080
  %finish
- %if stop>${base} %and boot=0 %then %start
+ %if stop>${impiAt} %and entry#${origin} %and boot=0 %then %start
   %return %if entry=${origin} %or entry=${commandStart}
   entry=${commandStart}
   integer(freecmd)=entry
@@ -185,8 +262,12 @@ layout: %if entry=${origin} %and boot=0 %then %start
  %repeat
  pc=code
  gp=globals
- define("I#PERM",${base},gp,${base},0)
- define("S#IOCP",${base},gp,${base + 1512},0)
+ t=baselib+64
+ %while t<baselib+64+32*integer(baselib+8) %cycle
+  %if string(t+12)="#PERM" %then %c
+   define(string(t),${base},gp,${base}+integer(t+24),0)
+  t=t+32
+ %repeat
  ! Lay out eager modules before deferred runs, preserving discovery order.
  %cycle pass=1,-1,0
   m=root
@@ -216,7 +297,7 @@ layout: %if entry=${origin} %and boot=0 %then %start
      k=integer(p)
      slot=integer(p+8)
      %if k=11 %then %start
-      define(string(p+12),pc,gp,pc+slot,flag)
+      define(string(p+12),pc,gp,pc+slot,flag) %if visible(p,m)#0
      %finish %else %start
       a=0
       a=x %if k=18
@@ -250,6 +331,8 @@ layout: %if entry=${origin} %and boot=0 %then %start
  %finish
  %if entry=${origin} %then %start
   ! P2 reads these source, destination and byte count triples via SDV 292.
+  integer(1120)=0
+  integer(1376)=bindings
   integer(ranges)=stub
   integer(ranges+4)=entry
   integer(ranges+8)=${loader.bytes.length}

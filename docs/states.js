@@ -1,6 +1,6 @@
 import { ParityError } from './store.js?v=eae08d4bb914';
 import { Paging, PageTurn, AddressError } from './paging.js?v=551191824a37';
-import { Machine } from './machine.js?v=72ccbd984772';
+import { Machine } from './machine.js?v=be6e6e5cc262';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = {
@@ -10,6 +10,7 @@ export const flags = {
     clock: 1 << 18,
     svc: 1 << 20,
     privileged: 1 << 21,
+    illegal: 1 << 22,
     address: 1 << 23,
     divide: 1 << 26,
     fixedOverflow: 1 << 30,
@@ -19,6 +20,7 @@ export class StateMachine extends Machine {
     scratch = new Int32Array(128);
     paging = new Paging(this.memory, this.scratch, this.store);
     opcode = 0;
+    operandByte = 0;
     pageFault;
     paged = false;
     state = 3;
@@ -299,13 +301,21 @@ export class StateMachine extends Machine {
         const m = this.mapped?.instructions ?? this.memory;
         const p = this.pc, op = m[p], imm = m[p + 1];
         this.opcode = op;
+        this.operandByte = imm;
         const length = op >= 0xc0 ? 6 : op >= 0x40 ? 4 : 2;
         this.instructionLength = length;
         if (p < 0 || p % 2 || p + length > (this.mapped?.length ?? this.memory.length))
             throw Error('Invalid instruction address');
         const test = this.testPending;
         this.testPending = false;
-        if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
+        // SINTS deliberately emits a zero halfword after a failed external
+        // call. Other unimplemented instructions still report emulator errors.
+        if (op === 0 && imm === 0 && this.restricted && (this.scratch[control[this.state]] & flags.illegal)) {
+            this.pc += length;
+            this.steps++;
+            this.request(flags.illegal);
+        }
+        else if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
             this.pc += length;
             this.steps++;
             this.request(flags.privileged);

@@ -1,9 +1,10 @@
-import { placeIMP, mainCode, put, protectMain } from './resident.js?v=2aa46f8f1044';
-import { q } from './runq.js?v=f484ac1fa062';
-import { TimeShare } from './timeshare.js?v=04127b33298c';
-import { compile918 } from './imp-self.js?v=2031618902aa';
-import { assemble } from './usercode.js?v=f4890f68e759';
-import { supervisor } from './paged-imp.js?v=82a52be6a18f';
+import { placeIMP, mainCode, put, protectMain } from './resident.js?v=707417c5f221';
+import { timePage } from './core.js?v=02516c7b6982';
+import { q } from './runq.js?v=e619460d0465';
+import { TimeShare } from './timeshare.js?v=6477e91485a8';
+import { compile918 } from './imp-self.js?v=546f3c37346d';
+import { assemble } from './usercode.js?v=838c9f9ba41c';
+import { supervisor } from './paged-imp.js?v=c6bd8b25079e';
 // This gate runs with the process's Director mapped. The IMP caller passes
 // the destination in R1. The three cooperating jobs share five pages.
 const gate = assemble(` STD 0,0(1)
@@ -47,7 +48,7 @@ export class Recovery {
         // An unmanaged common segment outside the clock replacement frames.
         const core = sys.cpu.memory;
         for (let i = 0; i < 5; i++)
-            new DataView(core.buffer).setUint32(supervisor.tableEntry(48 + i), supervisor.present(48 + i, shared + 4096 * i));
+            new DataView(core.buffer).setUint32(timePage(48 + i), supervisor.present(48 + i, shared + 4096 * i));
         this.ram = new DataView(core.buffer, shared, 20480);
         const [x, y] = options.values ?? [17, 25];
         if (![x, y].every((v) => Number.isInteger(v) && v > 0 && v <= 1000000))
@@ -140,10 +141,8 @@ function installSwitch(sys) {
     const { k } = supervisor;
     const [sender, receiver] = sys.jobs;
     const at = 0x2f000;
-    const branch = assemble(` L 14,${k('TERMSVC') + 8 - k('HERE')}(12)
- BCR 15,14
- ORG 8
- DC F'${at}'`);
+    const branch = assemble(` L 14,${k('TERMPTR') - k('HERE')}(12)
+ BCR 15,14`);
     const extension = assemble(` BALR 12,0
 EXT EQU *
  USING EXT,12
@@ -175,6 +174,7 @@ BACK DC F'${k('BACK')}'
 BASE DC F'${k('HERE')}'
 CALL DC F'${k('CALL')}'
 FAIL DC F'${k('FAIL')}'`);
+    new DataView(sys.cpu.memory.buffer).setUint32(k('TERMPTR'), at);
     sys.cpu.memory.set(branch.bytes, k('TERMSVC'));
     sys.cpu.memory.set(extension.bytes, at);
     const mem = sys.cpu.memory, perm = mainCode + 12288;

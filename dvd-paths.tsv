@@ -1,0 +1,262 @@
+DVD path	possible historical server path	Graham listing	Graham path	Bob basename hits (case insensitive)
+apps/ecce/hmd/vecce/vms-krefson/vecce/new/DEFS~1Z	apps/ecce/hmd/vecce/vms-krefson/vecce/new/defs.	candidate	apps/ecce/hmd/vecce/vms-krefson/vecce/new/defs.	
+apps/ecce/hmd/vecce/vms-krefson/vecce/s/JJ~06	apps/ecce/hmd/vecce/vms-krefson/vecce/s/jj.	candidate	apps/ecce/hmd/vecce/vms-krefson/vecce/s/jj.	
+apps/ecce/hmd/vecce/vms-krefson/vecce/s/TOVAX~1F	apps/ecce/hmd/vecce/vms-krefson/vecce/s/tovax.	candidate	apps/ecce/hmd/vecce/vms-krefson/vecce/s/tovax.	
+apps/gpm/bgpm		exact	apps/gpm/bgpm	
+apps/gpm/gpm.c		exact	apps/gpm/gpm.c	
+apps/gpm/gpm.c~		unresolved		
+apps/gpm/gpm.c.html		exact	apps/gpm/gpm.c.html	
+apps/gpm/gpms.imp		exact	apps/gpm/gpms.imp	
+apps/gpm/gpms.imp.html		exact	apps/gpm/gpms.imp.html	
+apps/minimo		exact	apps/minimo	
+docs/atlasautocode.html.BAK		unresolved		
+docs/CS348A_Atlas1_pgmMan_w67upd.pdf		exact	docs/CS348A_Atlas1_pgmMan_w67upd.pdf	
+languages/imp77-tmp/abd/old/README.TXT-UC	languages/imp77-tmp/abd/old/README.TXT	unresolved		./readme.txt | ./volumes/readme.txt | ./supervisor/readme.txt | ./subsystem/readme.txt | ./subsystem/view/readme.txt | ./subsystem/system/readme.txt | ./subsystem/omfutils/readme.txt | ./subsystem/doc/readme.txt | ./spooler/readme.txt | ./mailer/readme.txt | ./mailer/mailer/readme.txt | ./mailer/mail/readme.txt | ./mailer/help/readme.txt | ./mailer/db/readme.txt | ./journal/readme.txt | ./jobber/readme.txt | ./ftrans/readme.txt | ./enginr/readme.txt | ./director/readme.txt | ./deimos/readme.txt | ./compilers/readme.txt | ./compilers/prolog/readme.txt | ./compilers/misc/readme.txt | ./compilers/lisp/readme.txt | ./compilers/imputils/readme.txt | ./compilers/imp80/readme.txt | ./compilers/imp80/doc/readme.txt | ./compilers/imp/readme.txt | ./compilers/algol/readme.txt | ./chopsupe/readme.txt
+languages/imp77-tmp/abd/old/STDINC.IMP-UC	languages/imp77-tmp/abd/old/STDINC.IMP	unresolved		
+languages/imp77-tmp/gtoal/abd_	languages/imp77-tmp/gtoal/abd#	unresolved		
+languages/imp77-tmp/gtoal/pass1_	languages/imp77-tmp/gtoal/pass1#	unresolved		
+languages/imp77-tmp/gtoal/pass1.i_	languages/imp77-tmp/gtoal/pass1.i#	unresolved		
+languages/imp77-tmp/gtoal/pass2_	languages/imp77-tmp/gtoal/pass2#	unresolved		
+languages/imp77-tmp/gtoal/pass3_	languages/imp77-tmp/gtoal/pass3#	unresolved		
+languages/imp77-tmp/gtoal/test/1_	languages/imp77-tmp/gtoal/test/1#	unresolved		
+languages/imp77-tmp/gtoal/test/10_	languages/imp77-tmp/gtoal/test/10#	unresolved		
+languages/imp77-tmp/gtoal/test/11_	languages/imp77-tmp/gtoal/test/11#	unresolved		
+languages/imp77-tmp/gtoal/test/12_	languages/imp77-tmp/gtoal/test/12#	unresolved		
+languages/imp77-tmp/gtoal/test/13_	languages/imp77-tmp/gtoal/test/13#	unresolved		
+languages/imp77-tmp/gtoal/test/14_	languages/imp77-tmp/gtoal/test/14#	unresolved		
+languages/imp77-tmp/gtoal/test/15_	languages/imp77-tmp/gtoal/test/15#	unresolved		
+languages/imp77-tmp/gtoal/test/16_	languages/imp77-tmp/gtoal/test/16#	unresolved		
+languages/imp77-tmp/gtoal/test/17_	languages/imp77-tmp/gtoal/test/17#	unresolved		
+languages/imp77-tmp/gtoal/test/18_	languages/imp77-tmp/gtoal/test/18#	unresolved		
+languages/imp77-tmp/gtoal/test/19_	languages/imp77-tmp/gtoal/test/19#	unresolved		
+languages/imp77-tmp/gtoal/test/2_	languages/imp77-tmp/gtoal/test/2#	unresolved		
+languages/imp77-tmp/gtoal/test/20_	languages/imp77-tmp/gtoal/test/20#	unresolved		
+languages/imp77-tmp/gtoal/test/21_	languages/imp77-tmp/gtoal/test/21#	unresolved		
+languages/imp77-tmp/gtoal/test/22_	languages/imp77-tmp/gtoal/test/22#	unresolved		
+languages/imp77-tmp/gtoal/test/23_	languages/imp77-tmp/gtoal/test/23#	unresolved		
+languages/imp77-tmp/gtoal/test/24_	languages/imp77-tmp/gtoal/test/24#	unresolved		
+languages/imp77-tmp/gtoal/test/25_	languages/imp77-tmp/gtoal/test/25#	unresolved		
+languages/imp77-tmp/gtoal/test/26_	languages/imp77-tmp/gtoal/test/26#	unresolved		
+languages/imp77-tmp/gtoal/test/27_	languages/imp77-tmp/gtoal/test/27#	unresolved		
+languages/imp77-tmp/gtoal/test/28_	languages/imp77-tmp/gtoal/test/28#	unresolved		
+languages/imp77-tmp/gtoal/test/29_	languages/imp77-tmp/gtoal/test/29#	unresolved		
+languages/imp77-tmp/gtoal/test/3_	languages/imp77-tmp/gtoal/test/3#	unresolved		
+languages/imp77-tmp/gtoal/test/30_	languages/imp77-tmp/gtoal/test/30#	unresolved		
+languages/imp77-tmp/gtoal/test/31_	languages/imp77-tmp/gtoal/test/31#	unresolved		
+languages/imp77-tmp/gtoal/test/32_	languages/imp77-tmp/gtoal/test/32#	unresolved		
+languages/imp77-tmp/gtoal/test/33_	languages/imp77-tmp/gtoal/test/33#	unresolved		
+languages/imp77-tmp/gtoal/test/34_	languages/imp77-tmp/gtoal/test/34#	unresolved		
+languages/imp77-tmp/gtoal/test/35_	languages/imp77-tmp/gtoal/test/35#	unresolved		
+languages/imp77-tmp/gtoal/test/36_	languages/imp77-tmp/gtoal/test/36#	unresolved		
+languages/imp77-tmp/gtoal/test/37_	languages/imp77-tmp/gtoal/test/37#	unresolved		
+languages/imp77-tmp/gtoal/test/38_	languages/imp77-tmp/gtoal/test/38#	unresolved		
+languages/imp77-tmp/gtoal/test/39_	languages/imp77-tmp/gtoal/test/39#	unresolved		
+languages/imp77-tmp/gtoal/test/39.i_	languages/imp77-tmp/gtoal/test/39.i#	unresolved		
+languages/imp77-tmp/gtoal/test/4_	languages/imp77-tmp/gtoal/test/4#	unresolved		
+languages/imp77-tmp/gtoal/test/40_	languages/imp77-tmp/gtoal/test/40#	unresolved		
+languages/imp77-tmp/gtoal/test/40.i_	languages/imp77-tmp/gtoal/test/40.i#	unresolved		
+languages/imp77-tmp/gtoal/test/41_	languages/imp77-tmp/gtoal/test/41#	unresolved		
+languages/imp77-tmp/gtoal/test/42_	languages/imp77-tmp/gtoal/test/42#	unresolved		
+languages/imp77-tmp/gtoal/test/43_	languages/imp77-tmp/gtoal/test/43#	unresolved		
+languages/imp77-tmp/gtoal/test/44_	languages/imp77-tmp/gtoal/test/44#	unresolved		
+languages/imp77-tmp/gtoal/test/45_	languages/imp77-tmp/gtoal/test/45#	unresolved		
+languages/imp77-tmp/gtoal/test/46_	languages/imp77-tmp/gtoal/test/46#	unresolved		
+languages/imp77-tmp/gtoal/test/47_	languages/imp77-tmp/gtoal/test/47#	unresolved		
+languages/imp77-tmp/gtoal/test/48_	languages/imp77-tmp/gtoal/test/48#	unresolved		
+languages/imp77-tmp/gtoal/test/49_	languages/imp77-tmp/gtoal/test/49#	unresolved		
+languages/imp77-tmp/gtoal/test/5_	languages/imp77-tmp/gtoal/test/5#	unresolved		
+languages/imp77-tmp/gtoal/test/50_	languages/imp77-tmp/gtoal/test/50#	unresolved		
+languages/imp77-tmp/gtoal/test/51_	languages/imp77-tmp/gtoal/test/51#	unresolved		
+languages/imp77-tmp/gtoal/test/52_	languages/imp77-tmp/gtoal/test/52#	unresolved		
+languages/imp77-tmp/gtoal/test/53_	languages/imp77-tmp/gtoal/test/53#	unresolved		
+languages/imp77-tmp/gtoal/test/54_	languages/imp77-tmp/gtoal/test/54#	unresolved		
+languages/imp77-tmp/gtoal/test/55_	languages/imp77-tmp/gtoal/test/55#	unresolved		
+languages/imp77-tmp/gtoal/test/56_	languages/imp77-tmp/gtoal/test/56#	unresolved		
+languages/imp77-tmp/gtoal/test/57_	languages/imp77-tmp/gtoal/test/57#	unresolved		
+languages/imp77-tmp/gtoal/test/58_	languages/imp77-tmp/gtoal/test/58#	unresolved		
+languages/imp77-tmp/gtoal/test/59_	languages/imp77-tmp/gtoal/test/59#	unresolved		
+languages/imp77-tmp/gtoal/test/6_	languages/imp77-tmp/gtoal/test/6#	unresolved		
+languages/imp77-tmp/gtoal/test/60_	languages/imp77-tmp/gtoal/test/60#	unresolved		
+languages/imp77-tmp/gtoal/test/61_	languages/imp77-tmp/gtoal/test/61#	unresolved		
+languages/imp77-tmp/gtoal/test/62_	languages/imp77-tmp/gtoal/test/62#	unresolved		
+languages/imp77-tmp/gtoal/test/63_	languages/imp77-tmp/gtoal/test/63#	unresolved		
+languages/imp77-tmp/gtoal/test/64_	languages/imp77-tmp/gtoal/test/64#	unresolved		
+languages/imp77-tmp/gtoal/test/65_	languages/imp77-tmp/gtoal/test/65#	unresolved		
+languages/imp77-tmp/gtoal/test/66_	languages/imp77-tmp/gtoal/test/66#	unresolved		
+languages/imp77-tmp/gtoal/test/67_	languages/imp77-tmp/gtoal/test/67#	unresolved		
+languages/imp77-tmp/gtoal/test/68_	languages/imp77-tmp/gtoal/test/68#	unresolved		
+languages/imp77-tmp/gtoal/test/69_	languages/imp77-tmp/gtoal/test/69#	unresolved		
+languages/imp77-tmp/gtoal/test/7_	languages/imp77-tmp/gtoal/test/7#	unresolved		
+languages/imp77-tmp/gtoal/test/8_	languages/imp77-tmp/gtoal/test/8#	unresolved		
+languages/imp77-tmp/gtoal/test/9_	languages/imp77-tmp/gtoal/test/9#	unresolved		
+languages/imp77-tmp/gtoal/test/test_	languages/imp77-tmp/gtoal/test/test#	unresolved		
+languages/imp80-tmp/imptoc/TESTS-UC	languages/imp80-tmp/imptoc/TESTS	candidate	languages/imp80-tmp/imptoc/TESTS	
+languages/pascal/pascal_zur_file10.txt	languages/pascal/pascal#zur_file10.txt	candidate	languages/pascal/pascal#zur_file10.txt	
+languages/pascal/pascal_zur_file11.txt	languages/pascal/pascal#zur_file11.txt	candidate	languages/pascal/pascal#zur_file11.txt	
+languages/pascal/pascal_zur_file12.txt	languages/pascal/pascal#zur_file12.txt	candidate	languages/pascal/pascal#zur_file12.txt	
+languages/pascal/pascal_zur_file13.txt	languages/pascal/pascal#zur_file13.txt	candidate	languages/pascal/pascal#zur_file13.txt	
+languages/pascal/pascal_zur_file14.txt	languages/pascal/pascal#zur_file14.txt	candidate	languages/pascal/pascal#zur_file14.txt	
+languages/pascal/pascal_zur_file15.txt	languages/pascal/pascal#zur_file15.txt	candidate	languages/pascal/pascal#zur_file15.txt	
+languages/pascal/pascal_zur_file2.txt	languages/pascal/pascal#zur_file2.txt	candidate	languages/pascal/pascal#zur_file2.txt	
+languages/pascal/pascal_zur_file3.txt	languages/pascal/pascal#zur_file3.txt	candidate	languages/pascal/pascal#zur_file3.txt	
+languages/pascal/pascal_zur_file4.txt	languages/pascal/pascal#zur_file4.txt	candidate	languages/pascal/pascal#zur_file4.txt	
+languages/pascal/pascal_zur_file5.txt	languages/pascal/pascal#zur_file5.txt	candidate	languages/pascal/pascal#zur_file5.txt	
+languages/pascal/pascal_zur_file6.txt	languages/pascal/pascal#zur_file6.txt	candidate	languages/pascal/pascal#zur_file6.txt	
+languages/pascal/pascal_zur_file7.txt	languages/pascal/pascal#zur_file7.txt	candidate	languages/pascal/pascal#zur_file7.txt	
+languages/pascal/pascal_zur_file8.txt	languages/pascal/pascal#zur_file8.txt	candidate	languages/pascal/pascal#zur_file8.txt	
+languages/pascal/pascal_zur_file9.txt	languages/pascal/pascal#zur_file9.txt	candidate	languages/pascal/pascal#zur_file9.txt	
+languages/pascal/PASCAL_ZUR.raw	languages/pascal/PASCAL#ZUR.raw	candidate	languages/pascal/PASCAL#ZUR.raw	
+languages/pop2/pop2.c		exact	languages/pop2/pop2.c	
+languages/pop2/pop2.c.BAK		unresolved		
+languages/pop2/pop2.c.BAK2		unresolved		
+languages/pop2/pop2.o		unresolved		
+languages/pop2/README		unresolved		
+languages/simula/vaxsim2.imp.html		unresolved		
+languages/skimp/hanoi.i		unresolved		
+languages/skimp/hanoi.ihal		unresolved		
+languages/skimp/montest.i		unresolved		
+languages/skimp/montest.ihal		unresolved		
+languages/skimp/README		unresolved		
+languages/skimp/skimp		unresolved		
+languages/skimp/skimpais		unresolved		
+languages/skimp/skimpais.c		unresolved		
+languages/skimp/skimpais.c~		unresolved		
+languages/skimp/skimpais.i		unresolved		
+languages/skimp/skimpais.o		unresolved		
+languages/skimp/skimp.c~		unresolved		
+languages/skimp/skimp.c.ORIG		unresolved		
+languages/skimp/skimp.ihal		unresolved		
+languages/skimp/teste.i		unresolved		
+languages/skimp/teste.ihal		unresolved		
+languages/skimp/TEST.ihal		unresolved		
+languages/skimp/testl.i		unresolved		
+languages/skimp/testl.ihal		unresolved		
+languages/skimp/testt.i		unresolved		
+languages/skimp/ZZZ		unresolved		
+languages/skimp-tmp/temp/skimps_	languages/skimp-tmp/temp/skimps#	unresolved		
+languages/skimp-tmp/temp/skimps.icode_	languages/skimp-tmp/temp/skimps.icode#	unresolved		
+os/APM-gdmr/GDMR		unresolved		
+os/APM-LAYDOCS.txt		unresolved		
+os/deimos/ercm09/emas-2900/kent_jun81_bsp5s.txt	os/deimos/ercm09/emas-2900/kent#jun81_bsp5s.txt	candidate	os/deimos/ercm09/emas-2900/kent#jun81_bsp5s.txt	
+os/deimos/ercm09/emas-2900/kent_jun81_itps8.txt	os/deimos/ercm09/emas-2900/kent#jun81_itps8.txt	candidate	os/deimos/ercm09/emas-2900/kent#jun81_itps8.txt	
+os/deimos/ercm09/emas-2900/kent_jun81_notes.txt	os/deimos/ercm09/emas-2900/kent#jun81_notes.txt	candidate	os/deimos/ercm09/emas-2900/kent#jun81_notes.txt	
+os/deimos/ercm09/emas-2900/kent_jun81_rjes8.txt	os/deimos/ercm09/emas-2900/kent#jun81_rjes8.txt	candidate	os/deimos/ercm09/emas-2900/kent#jun81_rjes8.txt	
+os/deimos/ercm09/emas-2900/kent_jun81_zboots.txt	os/deimos/ercm09/emas-2900/kent#jun81_zboots.txt	candidate	os/deimos/ercm09/emas-2900/kent#jun81_zboots.txt	
+os/deimos/ercm09/emas-a/ass11_pre.txt	os/deimos/ercm09/emas-a/ass11#pre.txt	candidate	os/deimos/ercm09/emas-a/ass11#pre.txt	
+os/deimos/ercm09/emas-a/cur_prof.txt	os/deimos/ercm09/emas-a/cur#prof.txt	candidate	os/deimos/ercm09/emas-a/cur#prof.txt	
+os/deimos/ercm09/emas-a/gen11_pre.txt	os/deimos/ercm09/emas-a/gen11#pre.txt	candidate	os/deimos/ercm09/emas-a/gen11#pre.txt	
+os/deimos/ercm09/emas-a/link11_pre.txt	os/deimos/ercm09/emas-a/link11#pre.txt	candidate	os/deimos/ercm09/emas-a/link11#pre.txt	
+os/deimos/ercm09/emas-a/netcomm/readm_.txt	os/deimos/ercm09/emas-a/netcomm/readm#.txt	candidate	os/deimos/ercm09/emas-a/netcomm/readm#.txt	
+os/deimos/ercm09/emas-a/pass1_pre.txt	os/deimos/ercm09/emas-a/pass1#pre.txt	candidate	os/deimos/ercm09/emas-a/pass1#pre.txt	
+os/deimos/ercm09/emas-a/readm_.txt	os/deimos/ercm09/emas-a/readm#.txt	candidate	os/deimos/ercm09/emas-a/readm#.txt	
+os/deimos/ercm11/emas-2900/imp_fix.txt	os/deimos/ercm11/emas-2900/imp#fix.txt	candidate	os/deimos/ercm11/emas-2900/imp#fix.txt	
+os/deimos/ercm11/emas-2900/shared_fix.txt	os/deimos/ercm11/emas-2900/shared#fix.txt	candidate	os/deimos/ercm11/emas-2900/shared#fix.txt	
+os/deimos/ercm11/emas-2900/shr_fix.txt	os/deimos/ercm11/emas-2900/shr#fix.txt	candidate	os/deimos/ercm11/emas-2900/shr#fix.txt	
+os/emas/emas2/compilers/imputils/soap80/linux-version/T_000001	os/emas/emas2/compilers/imputils/soap80/linux-version/T#000001	candidate	os/emas/emas2/compilers/imputils/soap80/linux-version/T#000001	
+os/emas/users/ecmi02/emas4_mung.txt	os/emas/users/ecmi02/emas4#mung.txt	candidate	os/emas/users/ecmi02/emas4#mung.txt	
+os/emas/users/ecsc01/t_ut0.txt	os/emas/users/ecsc01/t#ut0.txt	candidate	os/emas/users/ecsc01/t#ut0.txt	
+os/emas/users/ecsc01/t_ut0.txt-view.html	os/emas/users/ecsc01/t#ut0.txt-view.html	candidate	os/emas/users/ecsc01/t#ut0.txt-view.html	
+os/emas/users/ecsc01/t_utilss0_allsourcess.txt	os/emas/users/ecsc01/t#utilss0_allsourcess.txt	candidate	os/emas/users/ecsc01/t#utilss0_allsourcess.txt	
+os/emas/users/ecsc01/t_utilss0_anals.txt	os/emas/users/ecsc01/t#utilss0_anals.txt	candidate	os/emas/users/ecsc01/t#utilss0_anals.txt	
+os/emas/users/ecsc01/t_utilss0_awaits.txt	os/emas/users/ecsc01/t#utilss0_awaits.txt	candidate	os/emas/users/ecsc01/t#utilss0_awaits.txt	
+os/emas/users/ecsc01/t_utilss0_bellss.txt	os/emas/users/ecsc01/t#utilss0_bellss.txt	candidate	os/emas/users/ecsc01/t#utilss0_bellss.txt	
+os/emas/users/ecsc01/t_utilss0_clnewusrs.txt	os/emas/users/ecsc01/t#utilss0_clnewusrs.txt	candidate	os/emas/users/ecsc01/t#utilss0_clnewusrs.txt	
+os/emas/users/ecsc01/t_utilss0_clrscreens.txt	os/emas/users/ecsc01/t#utilss0_clrscreens.txt	candidate	os/emas/users/ecsc01/t#utilss0_clrscreens.txt	
+os/emas/users/ecsc01/t_utilss0_clss.txt	os/emas/users/ecsc01/t#utilss0_clss.txt	candidate	os/emas/users/ecsc01/t#utilss0_clss.txt	
+os/emas/users/ecsc01/t_utilss0_compars.txt	os/emas/users/ecsc01/t#utilss0_compars.txt	candidate	os/emas/users/ecsc01/t#utilss0_compars.txt	
+os/emas/users/ecsc01/t_utilss0_copy3s.txt	os/emas/users/ecsc01/t#utilss0_copy3s.txt	candidate	os/emas/users/ecsc01/t#utilss0_copy3s.txt	
+os/emas/users/ecsc01/t_utilss0_counters.txt	os/emas/users/ecsc01/t#utilss0_counters.txt	candidate	os/emas/users/ecsc01/t#utilss0_counters.txt	
+os/emas/users/ecsc01/t_utilss0_findprivs.txt	os/emas/users/ecsc01/t#utilss0_findprivs.txt	candidate	os/emas/users/ecsc01/t#utilss0_findprivs.txt	
+os/emas/users/ecsc01/t_utilss0_finds.txt	os/emas/users/ecsc01/t#utilss0_finds.txt	candidate	os/emas/users/ecsc01/t#utilss0_finds.txt	
+os/emas/users/ecsc01/t_utilss0_fnoks.txt	os/emas/users/ecsc01/t#utilss0_fnoks.txt	candidate	os/emas/users/ecsc01/t#utilss0_fnoks.txt	
+os/emas/users/ecsc01/t_utilss0_fnok.txt	os/emas/users/ecsc01/t#utilss0_fnok.txt	candidate	os/emas/users/ecsc01/t#utilss0_fnok.txt	
+os/emas/users/ecsc01/t_utilss0_getaddr.txt	os/emas/users/ecsc01/t#utilss0_getaddr.txt	candidate	os/emas/users/ecsc01/t#utilss0_getaddr.txt	
+os/emas/users/ecsc01/t_utilss0_gsqs.txt	os/emas/users/ecsc01/t#utilss0_gsqs.txt	candidate	os/emas/users/ecsc01/t#utilss0_gsqs.txt	
+os/emas/users/ecsc01/t_utilss0_hasps.txt	os/emas/users/ecsc01/t#utilss0_hasps.txt	candidate	os/emas/users/ecsc01/t#utilss0_hasps.txt	
+os/emas/users/ecsc01/t_utilss0_heaps.txt	os/emas/users/ecsc01/t#utilss0_heaps.txt	candidate	os/emas/users/ecsc01/t#utilss0_heaps.txt	
+os/emas/users/ecsc01/t_utilss0_interrupts.txt	os/emas/users/ecsc01/t#utilss0_interrupts.txt	candidate	os/emas/users/ecsc01/t#utilss0_interrupts.txt	
+os/emas/users/ecsc01/t_utilss0_interrupts.txt-view.html	os/emas/users/ecsc01/t#utilss0_interrupts.txt-view.html	candidate	os/emas/users/ecsc01/t#utilss0_interrupts.txt-view.html	
+os/emas/users/ecsc01/t_utilss0_iodemos1.txt	os/emas/users/ecsc01/t#utilss0_iodemos1.txt	candidate	os/emas/users/ecsc01/t#utilss0_iodemos1.txt	
+os/emas/users/ecsc01/t_utilss0_iodemos2.txt	os/emas/users/ecsc01/t#utilss0_iodemos2.txt	candidate	os/emas/users/ecsc01/t#utilss0_iodemos2.txt	
+os/emas/users/ecsc01/t_utilss0_iodemos3.txt	os/emas/users/ecsc01/t#utilss0_iodemos3.txt	candidate	os/emas/users/ecsc01/t#utilss0_iodemos3.txt	
+os/emas/users/ecsc01/t_utilss0_iprocs2.txt	os/emas/users/ecsc01/t#utilss0_iprocs2.txt	candidate	os/emas/users/ecsc01/t#utilss0_iprocs2.txt	
+os/emas/users/ecsc01/t_utilss0_iprocs.txt	os/emas/users/ecsc01/t#utilss0_iprocs.txt	candidate	os/emas/users/ecsc01/t#utilss0_iprocs.txt	
+os/emas/users/ecsc01/t_utilss0_memos.txt	os/emas/users/ecsc01/t#utilss0_memos.txt	candidate	os/emas/users/ecsc01/t#utilss0_memos.txt	
+os/emas/users/ecsc01/t_utilss0_newsnoops.txt	os/emas/users/ecsc01/t#utilss0_newsnoops.txt	candidate	os/emas/users/ecsc01/t#utilss0_newsnoops.txt	
+os/emas/users/ecsc01/t_utilss0_notel.txt	os/emas/users/ecsc01/t#utilss0_notel.txt	candidate	os/emas/users/ecsc01/t#utilss0_notel.txt	
+os/emas/users/ecsc01/t_utilss0_pal.txt	os/emas/users/ecsc01/t#utilss0_pal.txt	candidate	os/emas/users/ecsc01/t#utilss0_pal.txt	
+os/emas/users/ecsc01/t_utilss0_pasmons.txt	os/emas/users/ecsc01/t#utilss0_pasmons.txt	candidate	os/emas/users/ecsc01/t#utilss0_pasmons.txt	
+os/emas/users/ecsc01/t_utilss0_pass.txt	os/emas/users/ecsc01/t#utilss0_pass.txt	candidate	os/emas/users/ecsc01/t#utilss0_pass.txt	
+os/emas/users/ecsc01/t_utilss0_penvs.txt	os/emas/users/ecsc01/t#utilss0_penvs.txt	candidate	os/emas/users/ecsc01/t#utilss0_penvs.txt	
+os/emas/users/ecsc01/t_utilss0_preface.txt	os/emas/users/ecsc01/t#utilss0_preface.txt	candidate	os/emas/users/ecsc01/t#utilss0_preface.txt	
+os/emas/users/ecsc01/t_utilss0_preface.txt-view.html	os/emas/users/ecsc01/t#utilss0_preface.txt-view.html	candidate	os/emas/users/ecsc01/t#utilss0_preface.txt-view.html	
+os/emas/users/ecsc01/t_utilss0_proc1.txt	os/emas/users/ecsc01/t#utilss0_proc1.txt	candidate	os/emas/users/ecsc01/t#utilss0_proc1.txt	
+os/emas/users/ecsc01/t_utilss0_pronames.txt	os/emas/users/ecsc01/t#utilss0_pronames.txt	candidate	os/emas/users/ecsc01/t#utilss0_pronames.txt	
+os/emas/users/ecsc01/t_utilss0_retrieves.txt	os/emas/users/ecsc01/t#utilss0_retrieves.txt	candidate	os/emas/users/ecsc01/t#utilss0_retrieves.txt	
+os/emas/users/ecsc01/t_utilss0_snoops.txt	os/emas/users/ecsc01/t#utilss0_snoops.txt	candidate	os/emas/users/ecsc01/t#utilss0_snoops.txt	
+os/emas/users/ecsc01/t_utilss0_testsm.txt	os/emas/users/ecsc01/t#utilss0_testsm.txt	candidate	os/emas/users/ecsc01/t#utilss0_testsm.txt	
+os/emas/users/ecsc01/t_utilss0_uinffs.txt	os/emas/users/ecsc01/t#utilss0_uinffs.txt	candidate	os/emas/users/ecsc01/t#utilss0_uinffs.txt	
+os/emas/users/ecsc01/t_utilss0_userss.txt	os/emas/users/ecsc01/t#utilss0_userss.txt	candidate	os/emas/users/ecsc01/t#utilss0_userss.txt	
+os/emas/users/ecsc01/t_utilss0_user.txt	os/emas/users/ecsc01/t#utilss0_user.txt	candidate	os/emas/users/ecsc01/t#utilss0_user.txt	
+os/emas/users/ecsc01/t_utilss0_usnames.txt	os/emas/users/ecsc01/t#utilss0_usnames.txt	candidate	os/emas/users/ecsc01/t#utilss0_usnames.txt	
+os/emas/users/ecsc01/t_utilss0_where.txt	os/emas/users/ecsc01/t#utilss0_where.txt	candidate	os/emas/users/ecsc01/t#utilss0_where.txt	
+os/emas/users/ecsc01/t_utilss0_xrefs.txt	os/emas/users/ecsc01/t#utilss0_xrefs.txt	candidate	os/emas/users/ecsc01/t#utilss0_xrefs.txt	
+os/emas/users/ecsc04/hanoi_cif.txt	os/emas/users/ecsc04/hanoi#cif.txt	candidate	os/emas/users/ecsc04/hanoi#cif.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file10.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file10.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file10.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file11.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file11.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file11.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file12.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file12.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file12.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file13.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file13.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file13.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file14.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file14.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file14.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file15.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file15.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file15.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file16.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file16.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file16.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file2.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file2.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file2.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file3.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file3.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file3.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file4.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file4.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file4.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file5.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file5.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file5.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file6.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file6.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file6.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file7.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file7.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file7.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file8.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file8.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file8.txt	
+os/emas/users/ecslib/emas-2900/pascal_zur_file9.txt	os/emas/users/ecslib/emas-2900/pascal#zur_file9.txt	candidate	os/emas/users/ecslib/emas-2900/pascal#zur_file9.txt	
+os/emas/users/ercc07/asss-1	os/emas/users/ercc07/asss[1].txt	candidate	os/emas/users/ercc07/asss[1].txt	
+os/emas/users/ercm09/emas-2900/gmc82.txt		unresolved		
+os/emas/users/ercm09/emas-2900/kent_jun81_bsp5s.txt	os/emas/users/ercm09/emas-2900/kent#jun81_bsp5s.txt	candidate	os/emas/users/ercm09/emas-2900/kent#jun81_bsp5s.txt	
+os/emas/users/ercm09/emas-2900/kent_jun81_itps8.txt	os/emas/users/ercm09/emas-2900/kent#jun81_itps8.txt	candidate	os/emas/users/ercm09/emas-2900/kent#jun81_itps8.txt	
+os/emas/users/ercm09/emas-2900/kent_jun81_notes.txt	os/emas/users/ercm09/emas-2900/kent#jun81_notes.txt	candidate	os/emas/users/ercm09/emas-2900/kent#jun81_notes.txt	
+os/emas/users/ercm09/emas-2900/kent_jun81_rjes8.txt	os/emas/users/ercm09/emas-2900/kent#jun81_rjes8.txt	candidate	os/emas/users/ercm09/emas-2900/kent#jun81_rjes8.txt	
+os/emas/users/ercm09/emas-2900/kent_jun81_zboots.txt	os/emas/users/ercm09/emas-2900/kent#jun81_zboots.txt	candidate	os/emas/users/ercm09/emas-2900/kent#jun81_zboots.txt	
+os/emas/users/ercm09/emas-a/ass11_pre.txt	os/emas/users/ercm09/emas-a/ass11#pre.txt	candidate	os/emas/users/ercm09/emas-a/ass11#pre.txt	
+os/emas/users/ercm09/emas-a/cur_prof.txt	os/emas/users/ercm09/emas-a/cur#prof.txt	candidate	os/emas/users/ercm09/emas-a/cur#prof.txt	
+os/emas/users/ercm09/emas-a/dimp11y/imp_fix.txt	os/emas/users/ercm09/emas-a/dimp11y/imp#fix.txt	candidate	os/emas/users/ercm09/emas-a/dimp11y/imp#fix.txt	
+os/emas/users/ercm09/emas-a/dimp11y/imp_rel.txt	os/emas/users/ercm09/emas-a/dimp11y/imp#rel.txt	candidate	os/emas/users/ercm09/emas-a/dimp11y/imp#rel.txt	
+os/emas/users/ercm09/emas-a/dimp11y/perm11_rel.txt	os/emas/users/ercm09/emas-a/dimp11y/perm11#rel.txt	candidate	os/emas/users/ercm09/emas-a/dimp11y/perm11#rel.txt	
+os/emas/users/ercm09/emas-a/dimp11y/shr_fix.txt	os/emas/users/ercm09/emas-a/dimp11y/shr#fix.txt	candidate	os/emas/users/ercm09/emas-a/dimp11y/shr#fix.txt	
+os/emas/users/ercm09/emas-a/dimp11y/shr_rel.txt	os/emas/users/ercm09/emas-a/dimp11y/shr#rel.txt	candidate	os/emas/users/ercm09/emas-a/dimp11y/shr#rel.txt	
+os/emas/users/ercm09/emas-a/dry/dhry1_c.txt	os/emas/users/ercm09/emas-a/dry/dhry1#c.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry1#c.txt	
+os/emas/users/ercm09/emas-a/dry/dhry1_l.txt	os/emas/users/ercm09/emas-a/dry/dhry1#l.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry1#l.txt	
+os/emas/users/ercm09/emas-a/dry/dhry1_orig.txt	os/emas/users/ercm09/emas-a/dry/dhry1#orig.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry1#orig.txt	
+os/emas/users/ercm09/emas-a/dry/dhry2_c.txt	os/emas/users/ercm09/emas-a/dry/dhry2#c.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry2#c.txt	
+os/emas/users/ercm09/emas-a/dry/dhry2_l.txt	os/emas/users/ercm09/emas-a/dry/dhry2#l.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry2#l.txt	
+os/emas/users/ercm09/emas-a/dry/dhry_h.txt	os/emas/users/ercm09/emas-a/dry/dhry#h.txt	candidate	os/emas/users/ercm09/emas-a/dry/dhry#h.txt	
+os/emas/users/ercm09/emas-a/gen11_pre.txt	os/emas/users/ercm09/emas-a/gen11#pre.txt	candidate	os/emas/users/ercm09/emas-a/gen11#pre.txt	
+os/emas/users/ercm09/emas-a/link11_pre.txt	os/emas/users/ercm09/emas-a/link11#pre.txt	candidate	os/emas/users/ercm09/emas-a/link11#pre.txt	
+os/emas/users/ercm09/emas-a/netcomm/readm_.txt	os/emas/users/ercm09/emas-a/netcomm/readm#.txt	candidate	os/emas/users/ercm09/emas-a/netcomm/readm#.txt	
+os/emas/users/ercm09/emas-a/pass1_pre.txt	os/emas/users/ercm09/emas-a/pass1#pre.txt	candidate	os/emas/users/ercm09/emas-a/pass1#pre.txt	
+os/emas/users/ercm09/emas-a/readm_.txt	os/emas/users/ercm09/emas-a/readm#.txt	candidate	os/emas/users/ercm09/emas-a/readm#.txt	
+os/emas/users/ercm11/emas-2900/imp119y/lib11_rel.txt	os/emas/users/ercm11/emas-2900/imp119y/lib11#rel.txt	candidate	os/emas/users/ercm11/emas-2900/imp119y/lib11#rel.txt	
+os/emas/users/ercm11/emas-2900/imp119y/perm11_rel.txt		unresolved		
+os/emas/users/ercm11/emas-2900/imp_fix.txt	os/emas/users/ercm11/emas-2900/imp#fix.txt	candidate	os/emas/users/ercm11/emas-2900/imp#fix.txt	
+os/emas/users/ercm11/emas-2900/imp_rel.txt	os/emas/users/ercm11/emas-2900/imp#rel.txt	candidate	os/emas/users/ercm11/emas-2900/imp#rel.txt	
+os/emas/users/ercm11/emas-2900/shared_fix.txt	os/emas/users/ercm11/emas-2900/shared#fix.txt	candidate	os/emas/users/ercm11/emas-2900/shared#fix.txt	
+os/emas/users/ercm11/emas-2900/shr_fix.txt	os/emas/users/ercm11/emas-2900/shr#fix.txt	candidate	os/emas/users/ercm11/emas-2900/shr#fix.txt	
+os/emas/users/ercm11/emas-2900/shr_rel.txt	os/emas/users/ercm11/emas-2900/shr#rel.txt	candidate	os/emas/users/ercm11/emas-2900/shr#rel.txt	
+os/emas/users/ercm11/emas-a/imp119y/lib11_rel.txt	os/emas/users/ercm11/emas-a/imp119y/lib11#rel.txt	candidate	os/emas/users/ercm11/emas-a/imp119y/lib11#rel.txt	
+os/emas/users/ercm11/emas-a/imp119y/perm11_rel.txt	os/emas/users/ercm11/emas-a/imp119y/perm11#rel.txt	candidate	os/emas/users/ercm11/emas-a/imp119y/perm11#rel.txt	
+os/emas/users/ercm11/emas-a/lib11_rel.txt	os/emas/users/ercm11/emas-a/lib11#rel.txt	candidate	os/emas/users/ercm11/emas-a/lib11#rel.txt	
+os/emas/users/ercm11/emas-a/perm11_rel.txt	os/emas/users/ercm11/emas-a/perm11#rel.txt	candidate	os/emas/users/ercm11/emas-a/perm11#rel.txt	
+os/emas/users/ercs07/emas-2900/ussout.txt		unresolved		
+os/icl7502/hal75.def.txt		exact	os/icl7502/hal75.def.txt	
+os/icl7502/iopack.hal.txt		unresolved		
+os/icl7502/sol75.hal.txt		unresolved		
+os/icl7502/solo.hal.txt		unresolved		
+scans/gordon		exact	scans/gordon	
+sm/README		unresolved		

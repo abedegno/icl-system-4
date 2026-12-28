@@ -1,0 +1,246 @@
+%begin
+%constinteger env=913408,shelf=3670016,code=2100000,gp=32768
+%constinteger perm=1750000
+%integer last,c,d,h,f,p,k,a,b,x,entry,link,top
+%integerarray area(18:21)
+%routine copy(%integer dest,source,len)
+ %while len>=256 %cycle
+  *L_1,DEST
+  *L_2,SOURCE
+  *MVC_0(256,1),0(2)
+  source=source+256
+  dest=dest+256
+  len=len-256
+ %repeat
+ %while len>0 %cycle
+  integer(dest)=integer(source)
+  dest=dest+4
+  source=source+4
+  len=len-4
+ %repeat
+%end
+! Read the program file's linkage heads. The local PACKOBJ writer
+! emits lists 1,2,3,6,7. The linker below still consumes LPUT records.
+%integerfn object(%integer at)
+ %constinteger b=5308416
+ %integer g,l,c,d,j,p,t,r,base,width,first,used,lo,hi,n
+ n=integer(b)
+ %result=0 %unless 64<=n<=131072 %and n&7=0
+ g=integer(b+8)
+ l=integer(b+12)
+ %result=0 %unless 16<g<=n-48 %and g+16<=l<=n-32
+ c=integer(b+g+12)
+ d=integer(b+g+8)
+ %result=0 %unless 0<c<=g-16 %and 16<=d<=l-g
+ %result=0 %if (g!l!c!d)&7#0 %or integer(b+l)#7
+ first=l
+ used=0
+ r=at+24+l-16
+ %result=0 %if r>4194304
+ ! First find the start of the GLA reference lists.
+ %cycle j=2,1,3
+  p=integer(b+l+4*j)
+  %while p#0 %cycle
+   %result=0 %unless d<=p<=l-g-40 %and used<l
+   first=p+g %if p+g<first
+   used=used+40
+   p=integer(b+g+p)
+  %repeat
+ %repeat
+ %result=0 %if first+used#l
+ integer(at)=c
+ integer(at+4)=d
+ integer(at+8)=0
+ integer(at+12)=g-16-c
+ integer(at+16)=first-g-d
+ copy(at+24,b+16,c)
+ copy(at+24+c,b+g,d)
+ copy(at+24+c+d,b+16+c,g-16-c)
+ copy(at+8+g+d,b+g+d,first-g-d)
+ r=at+8+first
+ t=r
+ %cycle j=1,1,7
+  base=l
+  lo=32
+  hi=n-l
+  width=32
+  %if j=2 %or j=3 %then %start
+   base=g
+   lo=d
+   hi=l-g
+   width=40
+  %finish
+  width=16 %if j=7
+  p=integer(b+l+4*j)
+  %if j=6 %then %start
+   %result=0 %if t>4194280
+   integer(t)=16
+   integer(t+4)=0
+   integer(t+8)=p
+   integer(t+12)=0
+   t=t+24
+   p=0
+  %finish
+  %while p#0 %cycle
+   %result=0 %unless lo<=p<=hi-width %and p&7=0 %and t<=4194280
+   %result=0 %if t-r>=98304
+   p=b+base+p
+   %if j=7 %then %start
+    copy(t,p+4,12)
+    integer(t+12)=0
+   %finish %else %start
+    %result=0 %unless j<=3 %and 1<=byteinteger(p+20)<=8
+    integer(t)=j+10
+    copy(t+12,p+20,12)
+    %if j=1 %then %start
+     integer(t+4)=0
+     integer(t+8)=integer(p+12)
+    %finish %else %start
+     integer(t+4)=integer(p+36)
+     integer(t+8)=integer(p+32)
+    %finish
+   %finish
+   t=t+24
+   p=integer(p)
+  %repeat
+ %repeat
+ integer(at+20)=(t-r)//24
+ %result=t
+%end
+%integerfn receive(%string(8) name,%integer at)
+ %integer buf,z
+ buf=env+128
+ *L_3,BUF
+ *STD_0,32(3)
+ *STD_2,40(3)
+ *STD_4,48(3)
+ *STD_6,56(3)
+ *XC_0(32,3),0(3)
+ integer(buf)=169<<16
+ string(buf+12)=name
+ byteinteger(buf+29)=81
+ byteinteger(buf+31)=6
+ *L_3,BUF
+ *LD_0,0(3)
+ *LD_2,8(3)
+ *LD_4,16(3)
+ *LD_6,24(3)
+ *SVC_254
+ *L_3,BUF
+ *STD_2,8(3)
+ z=0
+ %if integer(buf+12)=0 %then %start
+  z=object(at)
+  integer(buf)=170<<16
+  string(buf+12)=name
+  *L_3,BUF
+  *LD_0,0(3)
+  *LD_2,8(3)
+  *LD_4,16(3)
+  *SVC_254
+ %finish
+ *L_3,BUF
+ *LD_0,32(3)
+ *LD_2,40(3)
+ *LD_4,48(3)
+ *LD_6,56(3)
+ %result=z
+%end
+
+%integerfn exported(%string(8) id)
+ %integer j,v
+ v=0
+ j=top
+ %while j<last %cycle
+  %if integer(j)=11 %and string(j+12)=id %then %start
+   %result=0 %if v#0
+   v=integer(j+8)
+   %result=0 %unless 0<=v<c %and v&1=0
+   v=v+code
+  %finish
+  j=j+24
+ %repeat
+ %result=v
+%end
+%integerfn service(%string(8) id)
+ %result=393980 %if id="S#OUTFIL"
+ %result=394098 %if id="DEFINE"
+ %result=393370 %if id="PROMPT"
+ %result=394456 %if id="TESTINT"
+ %result=394252 %if id="S#IOCP"
+ %result=394346 %if id="S#INT"
+ %result=394372 %if id="S#INTPT"
+ %result=394402 %if id="S#FRACPT"
+ ! Unsupported library calls stop if reached.
+ %result=393222
+%end
+! Counted object name returned by the login's command search.
+last=receive(string(env),shelf)
+->bad %if last=0
+c=integer(shelf)
+d=integer(shelf+4)
+h=integer(shelf+12)
+f=integer(shelf+16)
+->bad %unless c+h<=131072 %and d+f<=32768
+p=shelf+24
+copy(code,p,c)
+copy(gp,p+c,d)
+copy(code+c,p+c+d,h)
+copy(gp+d,p+c+d+h,f)
+top=p+c+d+h+f
+->bad %unless top+24*integer(shelf+20)=last
+entry=exported("POP2")
+->bad %if entry=0
+area(18)=code+c
+area(19)=gp+d
+area(20)=code
+area(21)=gp
+p=top
+%while p<last %cycle
+ k=integer(p)
+ a=integer(p+8)
+ %if k#11 %then %start
+  ->bad %unless 0<=a<=d-4 %and a&3=0
+  a=gp+a
+  %if 18<=k<=21 %then %start
+   integer(a)=integer(a)+area(k)
+  %finish
+  %if k=16 %then %start
+   ->bad %if a>gp+d-8
+   integer(a)=1
+   integer(a+4)=950000
+  %finish
+  %if k=12 %then %start
+   ->bad %if a>gp+d-12
+   x=exported(string(p+12))
+   b=code
+   %if x=0 %then %start
+    ->bad %if string(p+12)="EVENT"
+    b=393216
+    x=service(string(p+12))
+    %if string(p+12)="I#PERM" %then b=perm %and x=perm
+   %finish
+   integer(a)=b
+   integer(a+4)=gp
+   integer(a+8)=x
+  %finish
+  ->bad %unless k=12 %or k=16 %or 18<=k<=21
+ %finish
+ p=p+24
+%repeat
+! Separate stack and empty counted command parameter.
+link=env
+integer(link)=code
+integer(link+4)=131072
+integer(link+8)=perm
+integer(link+12)=gp
+integer(link+16)=entry
+integer(link+20)=40
+byteinteger(131136)=0
+integer(3400)=6000000
+integer(3404)=6004096
+*L_1,LINK
+*LM_10,15,0(1)
+*BCR_15,14
+bad: *SVC_255
+%endofprogram

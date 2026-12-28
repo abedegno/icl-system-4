@@ -138,11 +138,17 @@ The emulator uses an instruction clock. P2 counts the runnable jobs including th
 
 | Physical address (hex) | Contents |
 | --- | --- |
+| 3400–35FF | P2 routing, Director page selection and activity admission |
 | 3600 | P3 SWITCH3 and supervisor call gate |
 | 3800 | P2 CPUGIVE, queue operations, clock and operator command words |
 | 3E40 | P2 parent registration, storage release and termination |
-| 3FFC–41FF | Segment table with P1 starting at segment 1 after relocation |
 | 4200–4FFF | 28 process records of 128 bytes each |
+| 6000–6FFF | Terminal Director frame |
+| 7000–7FFF | Page transfer buffer |
+| 8000–8FFF | Activity or program Director frame |
+| 9000–38FFF | Up to 48 pageable frames |
+| 3B000–3B3FF | Segment table, entry zero unused |
+| 3C000–3FFBF | 255 page tables of 64 bytes each |
 
 Each process record begins with the address of its successor and the job number. A zero link ends the list. The [operator console](docs/console.html) reads those links to display the run order. Hold and cancel unlink a job. Admission and resume append it. For a new process the [host](src/timeshare.ts) requests a slot. To resume an existing one it supplies the record address. System 4 instructions update HEAD, TAIL and CURRENT.
 
@@ -152,7 +158,7 @@ One [regression test](test.mjs) stops at WAIT after a clock interrupt and steps 
 
 ### Creating a process
 
-The [P2 queue code](src/runq.ts) accepts local operation 7 at WAIT. CREATEP scans the 28 process records for a zero job number. A compiler handing over to its own program keeps its existing record. INITREC clears the saved state, copies the job number and initial P1 control words and sets up the statistics area. Terminal jobs enter at zero. Only after setup does P2 branch to APPEND.
+The [P2 queue code](src/runq.ts) accepts local operation 7 at WAIT. CREATEP scans the 28 process records for a zero job number. A compiler handing over to its own program keeps its existing record. INITREC clears the saved state, copies the job number and initial P1 control words and sets up the statistics area. Terminal jobs enter at decimal 512. Only after setup does P2 branch to APPEND.
 
 For a terminal RUN, [BUILD](src/build-program.ts) prepares five triples at decimal 1152 in the parent. Each gives a source address, a child address and a byte count. The ranges contain the patched loader, the tables, the staged sections, the low page and MINPERM. While the terminal sleeps, SETUP reads the 60-byte plan and transfers each range in blocks of up to 4 KiB through the physical buffer at X7000.
 
@@ -229,6 +235,8 @@ The [terminal](https://abedegno.github.io/icl-system-4/terminal.html) follows th
 
 ### A resident terminal process
 
+The [basefile trial](SYSTEM-GENERATION.md#repeating-the-trial) runs MANAGR and GUEST1 on one time-sharing machine. The [resident Director](src/basefile-director.ts) holds the public file connections until logoff and checks the reader counts before replacing the default interpreter. The guest resolves addresses at installation. On login the interpreter reads [reports 1 and 6](SYSTEM-GENERATION.md#from-login-to-the-first-command) through Director 217. Each account keeps its own base GLA on the remountable pack for the public interpreter.
+
 The [reconstructed IMP command interpreter](src/bci.ts), IMP 9/18 and the application share one [time-sharing machine](src/timeshare.ts). Job 1 exists from initialisation until the browser reloads the terminal page. Logging off ends the demonstration login session. The terminal returns to the name prompt with its process record intact. A reload starts a fresh machine and restores the saved files.
 
 ### Booting the terminal
@@ -243,6 +251,8 @@ The host mounts the low-page bootstrap, Director service code, directory and bac
 | `#CALL` | Supplies a compiled command caller and the offset of its dynamic reference. |
 | `#BCI` | Supplies the interpreter and its libraries. The System 4 loader installs the sections, applies relocations, binds references and enters MAIN. |
 | `#IMP918` | Supplies a recovery compiler on demand if the user volume has no IMP918. |
+| `#IMPIOBJ` | The [8e terminal](docs/terminal.html?imp=8e) installs a separate library for [`$SENDTO`](IMP8.md#saving-procedures-with-sendto). The default library supplies the [IMP 8d interpreter](IMP8.md#how-the-terminal-reaches-impi), [IMPIP, FAULTS and PAGE](IMP8.md#reading-terminal-files) and [VAGRANCY](IMP8.md#running-the-original-vagrancy-analyser) on demand. Two backing segments start at 1,617,920, the upper limit for new resident command allocations. |
+| `#POPBOOT` | The [POP-2 command bootstrap](EDINBURGH.md#how-pop-2-starts-from-the-system-volume) occupies 16 KiB at 1,966,080. Its directory entry starts at 10,280. The interpreter object and dictionary belong to the login. |
 
 The system directory follows the 80 user entries. Only read connections and disconnects can reach it. System files consume no user slots and stay out of FILES. Alongside user files, the browser can save a generated volume as `#SYS` and a later interpreter installation as `#BCI`. The build boots a guest to create the initial user volume through SAVE and PACKOBJ. The recovery compiler and the initial user compiler share the same published bytes and occupy independent backing segments on the machine.
 
@@ -260,30 +270,103 @@ After invalidating cached commands, the host requests operation 11. [System 4 Us
 
 The host keeps a snapshot before activation. It checks the boot acknowledgement, runs FILES and checks that the replacement can parse INSTALL. Failure restarts the terminal from the snapshot, including any previous replacement. These checks cannot establish that every command works. On success the browser saves the complete guest file as a separate snapshot entry. Reloading mounts it over the packaged file before boot. The packaged volume remains available for recovery.
 
-`npm run verify:bci` runs the [replacement test](verify-bci.mjs) with the eleven host helpers disabled by the cold boot test. It changes DIR to CAT, installs the interpreter, reloads it and rebuilds it again. The test compares both builds byte for byte. The test also breaks the boot acknowledgement, checks rollback and runs SUM before and after restoring the packaged interpreter.
+`npm run verify:bci` runs the [replacement test](verify-bci.mjs) with the thirteen host helpers disabled by the cold boot test. It changes DIR to CAT, installs the interpreter, reloads it and rebuilds it again. The test compares both builds byte for byte. The test also breaks the boot acknowledgement, checks rollback and runs SUM before and after restoring the packaged interpreter.
 
 ### Generating a system volume
 
 IMP 9/18 compiles the [archived assembler](docs/asss.txt) as ASSO in 1,266 statements and produces a 19,224-byte object. The source matches the [Edinburgh copy](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/asss.txt) byte for byte (SHA-256 `ac41bed927fefff6286522339dbea8e6d022966a41375b1e1de729edd126d3da`). The earlier [handwritten subset](docs/assmins.txt) is retained for comparison.
 
-`ASSEMBLE MINPERMS` passes [P. Stephens’s SIM2 listing](docs/minperms.txt) to ASSO through the compiler job. COMREG 46 points at a file with a 24-byte header. The port preserves columns and case, implements counted string output and saves the code address before LPUT processes it. The return path checks the section lengths and MINPERM header, then stages 2,936 bytes including initialised data beyond PEND at address 229376. Before patching, these match the [offline assembly](src/usercode.ts) with SHA-256 `5fb40930ffcdd4e8d0a51790947b44bea43b975401fb94b97a6891c750d2a405`. This port expects MINPERM’s layout. It does not export arbitrary Usercode objects.
+`ASSEMBLE MINPERMS` passes [P. Stephens’s SIM2 listing](docs/minperms.txt) to ASSO through the compiler job. COMREG 46 points at a file with a 24-byte header. The port preserves columns and case, implements counted string output and saves the code address before LPUT processes it. The return path checks the section lengths and MINPERM header, then stages 2,936 bytes including initialised data beyond PEND at address 229376. Before patching, these match the [offline assembly](src/usercode.ts) with SHA-256 `5fb40930ffcdd4e8d0a51790947b44bea43b975401fb94b97a6891c750d2a405`. The port accepts three specific layouts. It does not export arbitrary Usercode objects.
+
+#### Rebuilding the shared runtime
+
+`ASSEMBLE PERMRTS` puts an 8,208-byte file at 245776, clear of the BASELIB and user indexes. After the 16-byte ASSS header, the first 4 KiB page contains the shared high-memory routines. The second holds the RUN loader and code for the four environments. [SYSGEN](docs/sysgens.txt) fills the table of 64 page displacements and combines these routines with MINPERMS.
+
+| Environment | Changes to the shared code |
+| --- | --- |
+| Command | Entry and return through the BCI, warm and cold calls, paged output |
+| RUN | Program termination, paged output, BASEFILE call and its three IMP routines |
+| Ordinary compiler | LPUT adapter for ASSS, listing writer and compiler exit, 128 KiB listing limit |
+| Large compiler | Same code with a 2,000,000-byte listing limit |
+
+[PERMRTS](docs/permrts.txt) is a reconstruction. The array service at P13 adapts [MINPERMS](docs/minperms.txt) lines 176–206 and 219–250 with local limits. The registration routine at P20 adapts [IBM PERM 9/7](https://history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/ibm_iperm97s.txt) lines 642–676. Its presence here does not establish that Edinburgh used this routine on the 4/75. The LPUT buffers, compiler exit, retained CSS bootstrap helper, loader and service handoffs follow the emulator’s existing port. The archived assembler and MINPERMS are unchanged.
+
+The [BASEFS](docs/basefs.txt) build uses BLIST, BRENAME and BDESTROY so a saved BASEFO cannot compete with the command interpreter’s exports during INSTALL. SYSGEN checks the specific PACKOBJ layout and installs LIST, RENAME and DESTROY in the RUN workspace. Six bytes of scratch data after counted names in the initial image become zero padding. The names and executable bytes are unchanged.
+
+The existing system must run the compiler, assembler and SYSGEN. Once the command has been linked, SYSGEN can construct `#PERM`, `#POPBOOT` and [#IMPIOBJ](IMP8.md#rebuilding-impi-in-the-guest) without reading their installed backing files. The offline build still provides the initial machine. [Edinburgh’s installation procedure](SYSTEM-GENERATION.md) distinguished the system RDU from files owned by MANAGR. Here a single browser snapshot holds both areas. The reconstructed generation command is specific to this terminal experiment. The first compiler job needs a working IMP918 or #IMP918.
+
+#### Generating the recovery compiler
+
+After the BCI build, `IMP IMP918S,SYS918` runs IMP 9/18 on the [archived listing](docs/imp918s.txt). The compiler reads the original end-of-program directive and emits five sections totalling 112,048 bytes. The waiting guest command writes the 113,648-byte program file through [PACKOBJ](src/program-file.ts). The working compiler remains available for the rest of the build.
+
+SYSGEN follows the two catalogue slots of SYS918. It checks the file size, section offsets, seven-list header, S#GO entry and references to S#COMREG, S#LPUT and I#PERM before installing the unrelocated program in segments 28 and 29. These checks recognise this particular build. They cannot detect arbitrary code corruption. The name SYS918, installation checks and recovery arrangement are local reconstruction choices. No matching Edinburgh executable has been recovered. The browser supplies the source kit, issues the build commands and attaches the resulting media.
+
+#### Building the POP-2 command
+
+`ASSEMBLE POPRTS` stages a second 2,936-byte listing at 233472. Its 16-byte header describes 2,920 bytes of code with empty GLAP and link sections. [POPRTS](docs/poprts.txt) contains the reconstructed services, register entry, low-page bridges and output routines. The resolution overlay uses lines 335–434 of MINPERMS with local base definitions. Its addresses and the service addresses in [POPLDS](docs/poplds.txt) must agree with the published layout.
+
+The guest compiles POPLDS with IMP 9/18. SYSGEN reads the resulting PACKOBJ file, checks the main entry and the reference to I#PERM, supplies the stack limit and applies two type 20 code relocations. It places code at 12832 and globals at 16928 in the eventual activity. The linker accepts only this structure. The high page starts with the newly assembled command PERM page. SYSGEN overlays the two resolution branches, resolution routine and symbol writer. The directory, offsets, linking procedure and service implementations are reconstruction choices.
+
+Version 3 of the reconstructed volume starts at 1,252,348 in command storage. It adds a 24-byte directory entry and 16,384 bytes for `#POPBOOT` before the version 2 IMPI directory and library at 1,268,756. The completion word at 1,399,876 records the version. The browser can still mount earlier volumes with their original contents. A version 1 or 2 volume has no POP-2 bootstrap.
 
 SYSGEN writes 120 directory bytes at 1,399,880 and a 211,968-byte extent at 1,400,000 in command storage. The terminal flushes cached commands before using that space. The boot addresses in the directory refer to the final locations starting at 1,754,112.
 
 | File | Built by SYSGEN |
 | --- | --- |
-| `#PERM` | Places the assembled listing in the command, program and two compiler environments. Applies the port’s entry, return and output instructions. Retains the loader, support routines and data beyond the listing from the running volume. |
+| `#PERM` | Places the assembled listing in the command, program and two compiler environments. Adds the guest-assembled loader, runtime and compiler supports and the guest-compiled BASEFILE module. |
 | `#CALL` | Converts the compiled [four-statement caller](docs/calls.txt) to loader format. The conversion assumes this specific section layout and five links. It zeroes the unused byte following the counted I#PERM name that held an A in the packaged file. |
-| `#BCI` | Takes the installed guest-linked interpreter and libraries. |
-| `#IMP918` | Copies both backing segments up to the end of the user’s IMP918 program file, following its directory chain. |
+| `#BCI` | Takes the newly linked candidate at 1,179,648. The running interpreter stays in place until trial boot. |
+| `#POPBOOT` | Builds a fresh directory entry and module from POPLDO, the two staged assemblies and the common PERM high page. |
+| `#IMPIOBJ` | Builds two directory entries and a library from the new PERM pages, the S#INT service, assembled INTPERMS, eight compiler outputs and the guest-linked I8LOADO. |
+| `#IMP918` | Installs the new SYS918 program file, including the original compiler’s relocation information. |
 
-The browser mounts the generated directory and extent in a fresh machine. It still supplies the low-page bootstrap, Director service code, supervisor, devices and blank user slots. The trial machine boots through the normal System 4 loader, restores user files, executes FILES and parses an IMP command. The browser compares the user files before switching machines. Assembly or trial boot failure leaves the previous machine mounted. An independent packaged volume remains available for recovery.
+#### Staging the BCI
 
-[`npm run verify:system`](verify-system.mjs) checks the assembled bytes, the four files and the directory with the eleven host shortcuts disabled. It reloads the snapshot and generates a second identical volume, removes the user compiler and runs SUM using the recovery compiler. A separate test changes the branch on line 15 to an unknown mnemonic and checks that the old volume survives.
+The six IMP compilations produce BCIO, FCMDO, PREPO, PACKO, UNPACKO and BUILDO. The local `INSTALL BCIO,STAGE` option calls the same guest [BUILD](src/build-program.ts) routine as INSTALL. The running BCI copies the linked loader, tables and staged sections out of the workspace without entering the replacement. SYSGEN checks the name, header and size and writes the new file. Changing the DIR alias to CAT in BCIS therefore takes effect at trial boot.
+
+#### Version 4 system disc
+
+Three new Usercode decks adapt the existing reconstruction to the [Edinburgh assembler](docs/asss.txt). The short labels, fixed offsets and layout below belong to this experiment. They do not describe a recovered EMAS 729 disc. The original [1969 design](CONTROL4.md) and the separate 729 experiment are unchanged.
+
+| Deck | Staged at | Contents |
+| --- | ---: | --- |
+| [DIRS](docs/dirs.txt) | 1,100,000 | Terminal low page, first-entry mount, terminal Director and ordinary program services |
+| [SUPERS](docs/supers.txt) | 1,110,000 | P3 gate, P2 queue and paging code, routing and processor fault entry |
+| [BOOTS](docs/boots.txt) | 1,120,000 | IPL record, RELOADER, startup process and activity Director |
+
+The first 16,384 bytes of the 376,000-byte image are ordered data fields on the emulated system disc. SYSGEN preserves the BASEPORT area between the two parts of the run queue. The remaining 359,616 bytes hold the six system files and their directory entries. Only the RDU uses the IPL channel. The manager files are attached as virtual backing storage.
+
+| Disc offset | Bytes | Real address (hex) | Purpose |
+| ---: | ---: | --- | --- |
+| 0 | 24 | 000000 | Initial counter, status and Read Data command |
+| 24 | 176 | 002400 | RELOADER and chain template |
+| 200 | 16 | 002800 | NEWSTART |
+| 216 | 496 | 002810 | SETUP and INITIAL |
+| 712 | 64 | 003000 | Startup process record and restart code |
+| 776 | 3,320 | 003300 | Resident Supervisor through 003FF7 |
+| 4,096 | 12,288 | 009000 | Terminal low page, terminal and program services, activity Director |
+
+The [IPL channel](src/ipl.ts) reads the first two fields. RELOADER issues SDV to device 120 hex and reads from index again. It checks the final channel status before branching to NEWSTART. The [time-sharing machine](src/timeshare.ts) retains the transfer pages before assigning the frames to the pager. On first entry PACKIN in DIRS copies the directory slots and file bodies to their working locations. Re-entering BOOT after INSTALL skips PACKIN. Earlier versions still use their original mount path.
+
+The emulator supplies the initial working machine, record boundaries, configuration and cross-module addresses, virtual storage backing, devices and console. It still initialises process structures and supplies activity-specific support such as the IMPI runtime. The activity Director itself comes from BOOTS. The browser sequences commands, validates the image and restores user files. The trial machine runs FILES and parses an IMP command before the browser adopts it. A failed trial leaves the old system mounted.
+
+#### Repeating the build
+
+[`npm run verify:system`](verify-system.mjs) starts without the packaged POP-2 and IMPI files. It edits the candidate BCI, removes the user compiler, erases all six old files in a disposable machine at the last point each can be discarded and checks the generated files. The host assembler, compiler and linking shortcuts are trapped. [Disc checks](verify-system-disc.mjs) break each channel chain in turn and exercise the version 3 fallback.
+
+After cold boot the test removes the previous build outputs and withdraws all packaged system blocks. It recompiles the complete kit with the new #IMP918 and compares the entire second snapshot with the first. The remaining tests exercise POP-2, IMPI, VAGRANCY, BASEFILE, 8e $SENDTO and failed builds.
+
+### Interactive IMP child
+
+[IMPI and IMPIP](IMPI-PROCESS.md) use the terminal's process number and P2 slot. Byte 126 changes from 1 (terminal) to 2 (interactive execution) and back. The statistics byte at +23 distinguishes a returning activity from a standalone interactive job. The activity Director handles SFI, [temporary files](IMP8.md#the-iicode-work-file) and the 8d loader's read-only object connections. The command subsystem and IMPI occupy [different segments in a single address space](IMPI-PROCESS.md#one-virtual-address-space). On return P2 releases only the upper activity pages. VAGRANCY, FAULTS and PAGE retain their child jobs.
+
+For [named output](IMP8.md#writing-a-catalogue-file-from-imp), the parent connects a single text segment in mode 3 before CREATEP. The child writes its stream into that connection through the pager. The parent receives the completion notice at address 640 and issues DISCONNECT. The parent and child use different file headers, so the parent converts the completed stream in Usercode. The shared window and the conversion are local conventions.
+
+An interactive child can remain at input wait (byte 125 equal to 3) while its parent is in child wait (4). When the multi-user system flushes the shared index it preserves the parent's child wait so the completion notice still reaches the correct terminal.
 
 ### Basic Command Interpreter
 
-Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. The interpreter checks thirteen built-in commands and the DIR alias first, then looks up the name among compiled routines. It also accepts the terminal’s space-separated shorthand.
+Section 1.3 of the [Primary Subsystem Reference Manual, 1 May 1970](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=12) describes the BCI reading an external routine name followed by comma-separated arguments in parentheses. The routine returns to the interpreter for the next command. I have not found a System 4 BCI listing. A [selected library](#managrbaselib-and-command-replacement) takes precedence over the resident commands. It also accepts the terminal’s space-separated shorthand.
 
 The resident module contains six objects, the interpreter, its file routines, PREPIMP, PACKOBJ, UNPACK and BUILD. Each command then runs as System 4 instructions in job 1. IMP folds the verb and file names to upper case, checks the operands and preserves the case of program input. For example, `IMP(SUM,SUMOBJ)` places two counted names in the block and requests service 240. `RUN(SUMOBJ)` requests 241. Both numbers are local conventions. Director records the accepted request before returning to the caller.
 
@@ -310,11 +393,105 @@ The IMP service routine uses `BAL 15,256`. The [Usercode at that address](src/te
 
 On a writing disconnect Director copies the source or object marker into byte 15 of the directory entry. This local addition lets FILES list all 80 files with one call. A [test](test.mjs) disables the host file helpers and checks the actual service sequence from NEW through SAVE, LIST, EDIT, RENAME and DESTROY.
 
+### MANAGR.BASELIB and command replacement
+
+[Millard, Rees and Whitfield, *The Standard EMAS Subsystem*, p. 216, figure 5](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=4) describe a dummy head with two branches. The first is the user's chosen library. Search each index before its children, visiting the children in append order. In their example the order is 1, 11, 111, 12. The second branch is MANAGR.BASELIB. It indexes MANAGR.BASEFILE and can have further libraries appended. The paper explicitly allows a user to replace a command by supplying a routine of the same name.
+
+[Page 218](https://www.ancientgeek.org.uk/EMAS/EMAS_Papers/The_Standard_EMAS_Subsystem.pdf#page=6) describes the Director loading a read-shared basefile at process creation. It also describes running a main block whose other routines reside in the current library structure. This reconstruction follows the published 1975 search order. The [earlier subsystem](IMP8.md#which-library-is-searched) describes EPD associations, loaded entries, USERLIB and SYSLIB. The two accounts refer to different stages of EMAS.
+
+#### Try replacing LIST
+
+Use `NEW SRC` to save this routine.
+
+```imp
+%externalroutine list(%string(255) s)
+%printtext 'User '
+printstring(s)
+%end
+%endoffile
+```
+
+Use `NEW CALL` to save a separate main program.
+
+```imp
+%begin
+%dynamicroutinespec list(%string(255) s)
+list("Program")
+%endofprogram
+```
+
+Enter each command separately.
+
+```text
+IMP(SRC,SRCO)
+IMP(CALL,CALLO)
+USERLIB(TOOLS)
+INSERTFILE(SRCO)
+USERLIB(MYLIB)
+APPENDLIB(TOOLS)
+LIST(Mixed case)
+RUN(CALLO)
+REMOVELIB(TOOLS)
+LIST(SRC)
+```
+
+The first LIST prints `User Mixed case`. The compiled call prints `User Program`. Removing TOOLS leaves the files intact and the last LIST prints the source again. To repeat the trial, append TOOLS again. After a reload, select `USERLIB(MYLIB)` first. Change `%dynamicroutinespec` to `%externalroutinespec` and recompile CALL to exercise static binding.
+
+#### Reconstruction boundaries
+
+* The [guest BCI](src/bci.ts) builds a process-local page at X'3A000' from the implemented command set. The 17 command associations point to BASEFILE, represented here by the resident interpreter and its support code. Two additional entries identify the runtime exports I#PERM and S#IOCP in #PERM. The page uses the [local index layout](IMP8.md#which-parts-are-reconstructed) with space for ten-character command names and a dispatch number or runtime offset at +24. The names, offsets and placement describe this build. No original MANAGR.BASELIB image, shared MANAGR account or mathematical library is installed.
+* The [guest library routine](src/file-commands.ts) walks the selected tree into X'3B000' before command dispatch. The two searches implement the dummy head logically. BCI tests the user name before parsing a base command's operands. USERLIB remains available to detach a damaged tree. The DIR alias and the separate #IMPIOBJ command table are local additions. Without a nominated tree the existing terminal keeps its implicit catalogue search for external names.
+* [Service 242](src/terminal-boot.ts) returns the selected object to the command caller and to [BUILD](src/build-program.ts). With a selection, an unindexed object cannot satisfy a missing user reference. BUILD filters exported symbols by the chosen filename, so a lower-priority file loaded for an unrelated routine cannot capture a call. Changing the head clears cached command images and their bound dependencies.
+* Compiled programs can call indexed user routines, the two runtime entries and [three reconstructed BASEFILE commands](#calling-basefile-from-imp). Ordinary RUN stages object bytes during BUILD and defers installation for dynamic calls. The [8d interpreter](IMP8.md#call-a-routine-in-another-catalogue-file) can request the file itself on first use.
+
+### Calling BASEFILE from IMP
+
+The [Edinburgh SOAPS listing](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecslib/emas-a/impis-unpacked/soaps.txt) declares LIST, DESTROY and RENAME as external routines with one `%STRING(63)` argument at lines 219–221. At lines 1068 and 1084–1085 it passes two comma-separated names to RENAME, lists a work file to `.TT` and deletes it. The listing matches the [IMPIS member digest](impi-members.tsv). [SINTS](archive/impis.txt#L793) independently declares RENAME as dynamic and [calls it](archive/impis.txt#L846) with the same argument convention. These are surviving callers. The routines below are reconstructions.
+
+Save a short line of text as `NOTE` and the [example program](examples/basefile-call.imp) as `SHOWSRC`. Start with a fresh login so a user library cannot replace LIST.
+
+```text
+IMP(SHOWSRC,SHOWOBJ)
+RUN(SHOWOBJ)
+```
+
+The program calls LIST twice. The first call specifies the terminal with `.TT`. The second takes the terminal default. Each copy appears between the program's own output and the next statement. Changing `%dynamicroutinespec` to `%externalroutinespec` selects static binding.
+
+| Entry | Argument | Effect in this reconstruction |
+| --- | --- | --- |
+| LIST | `NAME` or `NAME,.TT` | Connect a source file through Director 169, disconnect through 170 and print its contents. |
+| RENAME | `OLD,NEW` | Rename a catalogue file through Director 164. An existing target is refused. |
+| DESTROY | `NAME` | Delete a catalogue file through Director 163. |
+
+RENAME and DESTROY make persistent changes to the guest catalogue. The [regression tests](test.mjs) exercise them in a disposable empty volume. Command errors print a local diagnostic and return to IMP. The original failure state, other output devices, qualified names and internal names such as SP#WORK remain unimplemented. The terminal output buffer holds 2,048 bytes in total.
+
+#### How the call reaches Director
+
+1. The [offline volume builder](make-terminal-volume.mjs) compiles the [three IMP entries](examples/basefile.imp) with IMP 9/18. The 656-byte compiler workspace and its length word fit in the spare tail of the RUN environment in #PERM at offset 3,424 within its low page. For subsequent volumes [SYSGEN](docs/sysgens.txt) rebuilds that area from [BASEFO’s source](docs/basefs.txt).
+2. [BUILD](src/build-program.ts) honours a nominated user entry first. For these three names the base index takes priority over the implicit catalogue search. This matters after a rebuild because FCMDO exports private BCI routines of the same names with a different calling convention. It packs and unpacks the compiler workspace once per linked image using the disconnected file window. Its ordinary linkage tables expose only the requested base names. A user LIST can coexist with a base RENAME. BUILD counts the required base symbols after scanning all dependencies because a later object can introduce another call. Dynamic calls use the same descriptor patching as other compiled routines.
+3. The [RUN port](src/terminal-boot.ts) sends the argument in two 32-byte blocks. [P3](src/paged-imp.ts) accepts local SVC 251 only for a RUN process with a base binding. [P2](src/runq.ts) saves the caller, checks the parent and child identities and passes the block between saved floating-point registers. It puts the recipient on the runnable queue. The two processes may page independently.
+4. The [interpreter](src/bci.ts) checks the requested entry against the bindings from BUILD, parses the argument and invokes the [IMP file routines](src/file-commands.ts). They use the ordinary Director services. P2 returns the reply in blocks of up to 32 bytes. The child prints the valid bytes through IOCP. The console entry preserves R4–R6 because IMP can keep the loop increment in R4 while the output routine uses that register for the character.
+
+#### What the evidence establishes
+
+The [System Reference Manual of 1 September 1971, Z3.1–Z3.1.2](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=61) describes synchronous service calls through SVC 254. The four floating-point registers hold a 12-byte header and 20 bytes of service parameters. The reply returns through those registers. The reconstructed file services use that convention.
+
+The extra parent/child exchange arises because this emulator runs the compiled program in a separate process from the catalogue owner. The surviving SOAPS calls establish the IMP interface. They give no evidence of this extra exchange in Edinburgh's BASEFILE. The guest uses all 32 bytes as data for each transfer, with the operation in R1 on entry. The reply uses R1 for the byte count and R2 for continuation. SVC 251, the acknowledgement via SVC 253 and the local wait state 6 are reconstruction choices. The separate [1969 message recovery experiment](RECOVERY.md) retains its own service queues.
+
+#### Following the exchange
+
+* The adapter keeps its argument and output buffer private at decimal 8192 in the child. The register code at 3160 is part of the RUN environment in #PERM. The parent's entry at 3744 receives the two halves of the counted string, acknowledges the first and enters the interpreter with operation 17 after the second.
+* CPUGIVE saves the floating-point registers at offsets 88–119 of the process record. The P2 code at X'3400' checks the parent slot, parent job number and expected child job number. The parent’s statistics word at +48 identifies the child during an exchange. Only the first request sets the parent's entry address. Later blocks resume after the previous service call. The final reply clears the association. Retirement also clears it if the child is cancelled.
+* TypeScript still emulates the CPU, paging and devices, admits the RUN image and observes completion. The browser reads a change count after RUN to persist catalogue edits. No request bytes, reply bytes or per-block wakeups pass through the TypeScript terminal. [IMPI](IMPI-PROCESS.md) loads its own objects through Director in the login process.
+* The [tests](test.mjs) trap host transfers during the exchange, exercise boundaries at 31, 32 and 33 bytes and verify the 2,048-byte limit with asynchronous paging. Another test runs two pairs using machine slices alone and cancels a third call while the child waits. The [rebuild test](verify-system.mjs) checks two compiled LIST calls after a second-generation boot.
+
+Use the current packaged system or a volume rebuilt with the new interpreter and RUN port. Older saved system images can contain the previous calling convention.
+
 ### External routine linkage
 
 The [IMP 9/18 source](docs/imp918s.txt) records routine definitions in DEFINE EP (lines 4224–4250) and distinguishes static and dynamic references in GXREF (lines 4057–4077). [LPUT](imp-lput.mjs) now keeps type 11 definitions with their code offsets alongside type 12 and 13 references. The counted name `S#GO` at offset zero still identifies a main program. A file of routines ends with `%endoffile`.
 
-For [the GREET example](README.md#make-your-own-terminal-command), UNPACK extracts the exported names on save or reload and Director indexes them by file slot. The guest BCI asks Director to search that index using local service 242. A rename leaves the slot intact. An empty slot is skipped, and a replacement gets a fresh list. Duplicate matches fail. The terminal calls a routine through a small IMP caller in job 1. It supplies the text inside the parentheses as one string of up to 255 ASCII characters. A parameterless routine can ignore it. The terminal has no signature information to marshal other types.
+For [the GREET example](README.md#make-your-own-terminal-command), UNPACK extracts the exported names on save or reload and Director indexes them by file slot. With no USERLIB selection the guest BCI asks Director to search that index using local service 242. A rename leaves the slot intact. An empty slot is skipped, and a replacement gets a fresh list. Duplicate matches fail. The terminal calls a routine through a small IMP caller in job 1. It supplies the text inside the parentheses as one string of up to 255 ASCII characters. A parameterless routine can ignore it. The terminal has no signature information to marshal other types.
 
 [Harry Whitfield’s account of external program linkage](https://history.dcs.ed.ac.uk/archive/docs/EMAS_Linkage/document.html) describes how a caller uses consecutive registers for the code base, global area and entry address. It distinguishes references resolved before entry from those resolved on first call. The [reconstructed loader](src/linkage.ts) follows those conventions. The in-memory loader tables and addresses are local choices. The [program file](#binary-program-files) follows the earlier manual with extensions for IMP 9/18.
 
@@ -322,7 +499,7 @@ For [the GREET example](README.md#make-your-own-terminal-command), UNPACK extrac
 * Type 13 references initially point to a loader record, the symbol table and a System 4 routine called DYNAMIC. On first use it searches by name, saves the caller’s registers and loads any deferred module. It patches the descriptor, restores the call environment and transfers control. Calls through that reference now bypass DYNAMIC. A flag shared by all entries in a module prevents a second copy.
 * On a cache miss LOADOBJ reads each requested file and UNPACK decodes it. BUILD assigns addresses and emits the copy, relocation and symbol tables. The emulated CPU copies code and data, applies relocation records and binds names. A module with any static reference is loaded eagerly. Dynamic loading here defers installation in the execution area. The browser has already staged the file bytes.
 
-The implementation supports routine linkage, MINPERM and IOCP. External data linkage and shared physical code across processes remain outside this reconstruction. [Tests](test.mjs) trace the copy, entry and binding instructions under paging and check that a missing dynamic routine fails only if called.
+The ordinary program loader supports routine linkage, MINPERM and IOCP. The separate [IMPI loader](IMP8.md#loading-in-p1) also resolves external data from raw LPUT records. Sharing physical code across processes remains outside this reconstruction. [Tests](test.mjs) trace the copy, entry and binding instructions under paging and check that a missing dynamic routine fails only if called.
 
 ### Building the loader tables
 
@@ -337,11 +514,11 @@ A [regression test](test.mjs) uses two libraries that import each other. The mai
 
 ### Keeping commands in job 1
 
-Director checks for a unique export before searching a second table at X18000. Each 16-byte entry holds a counted command name and its loader address. On the first call BUILD copies the command and its dependencies between X40000 and MINPERM. It publishes the name and loader address after all three copies finish, terminates the index with a zero byte and advances the allocation cursor. The [loader](src/linkage.ts) uses absolute addresses for that region and leaves the patched descriptors and global data in place. On a hit, System 4 code branches straight to MAIN in the saved loader. This re-enters the IMP caller with a fresh argument. Pages can move between physical memory, drum and disc between calls.
+Director resolves the command name before searching a second table at X18000. Each 16-byte entry holds a counted command name and its loader address. On the first call BUILD copies the command and its dependencies between X40000 and MINPERM. It publishes the name and loader address after all three copies finish, terminates the index with a zero byte and advances the allocation cursor. The [loader](src/linkage.ts) uses absolute addresses for that region and leaves the patched descriptors and global data in place. On a hit, System 4 code branches straight to MAIN in the saved loader. This re-enters the IMP caller with a fresh argument. Pages can move between physical memory, drum and disc between calls.
 
 The BCI and MINPERM both use the low page. While the terminal is asleep, the [host](src/director.ts) saves those 4 KB, installs the command’s runtime page and supplies the new argument at 2048. The console services take the place of the file services for the duration of the call. Both pages use SVC 253 at zero and resume at address 2. The process number, record, address space and scheduler counters survive the switch. The host restores the interpreter page and file services when the command returns.
 
-The cache is per command. Two commands from one file can have separate copies of its globals. Director resets the index and allocation cursor on file changes. Logout, command failure and cancellation request the same operation through local service 243. If the next image does not fit, BUILD drops the cache and retries the layout once from X40000. A page reload restores saved files only. The [scheduler](src/timeshare.ts) limits writes during a command to runtime work areas, command storage, stack and console. On failure it restores the saved waiting state. These measures protect the demonstration from common programming mistakes. Use trusted source in the emulator.
+The cache is per command. Two commands from one file can have separate copies of its globals. Director resets the index and allocation cursor on file changes. Library selection, logout, command failure and cancellation request the same operation through local service 243. If the next image does not fit, BUILD drops the cache and retries the layout once from X40000. A page reload restores saved files only. The [scheduler](src/timeshare.ts) limits writes during a command to runtime work areas, command storage, stack and console. On failure it restores the saved waiting state. These measures protect the demonstration from common programming mistakes. Use trusted source in the emulator.
 
 The [regression tests](test.mjs) run GREET, FIRST and FILES before calling GREET again. They check the current process record at MAIN, BIND and INSTALL, confirm that the second GREET reaches only MAIN, and verify that Director handles the repeat without reopening the object. Other tests stop a loop, attempt a write to the file index and call an unavailable dynamic routine, then compare the saved volume and run another command.
 
@@ -367,6 +544,8 @@ CREATE walks the existing chain and reserves any extra slots before attaching th
 This model omits shared access, ownership transfer, arbitrary page allocation and inter-user permissions. A local length field and source or object marker describe the file contents. The browser saves a compact snapshot in local storage when available. No historical disc image is required.
 
 ### Compiling a saved file
+
+For a debugging session in 8d, compile an external routine with `IMP(SRC,OBJ,MON)` and enter `IMPI(,OBJ)`. The [worked example](IMP8.md#compile-and-debug-a-saved-routine) includes the %CONTROL directives required for breakpoints.
 
 The [resident IMP command](src/file-commands.ts) checks the destination of `IMP TEST,TESTOBJ` and reads TEST into the window at segments 32–38. [PREPIMP](src/compiler-port.ts) folds lower case letters outside quoted text, checks for an end directive and constructs the compiler input starting in segment 39. The input can extend into the beginning of segment 46, which PACKOBJ reuses after the compiler returns. The source connection can also overwrite the loader workspace. The command finishes staging the input before reading the compiler object or decoding its links.
 
@@ -425,7 +604,7 @@ Browser storage still uses a JSON directory. Each object value contains an O fol
 
 ### Verifying the shared machine
 
-[`npm run verify:boot`](verify-terminal-boot.mjs) starts a fresh Node process and replaces eleven host helpers with traps before importing the terminal. The test covers cold startup, compilation, a named routine, a reload, RUN and recovery after removing the user compiler. The [instruction tests](test.mjs) also trace the six file services before the first console wait and check the two runtime transfers for both types of child.
+[`npm run verify:boot`](verify-terminal-boot.mjs) starts a fresh Node process and replaces thirteen host helpers with traps before importing the terminal. The test covers cold startup, compilation, a named routine, a reload, RUN and recovery after removing the user compiler. The [instruction tests](test.mjs) also trace the six file services before the first console wait and check the two runtime transfers for both types of child.
 
 `npm run verify:terminal` writes a 14,001-byte file and starts the compiler self-build and a Hello job. The terminal executes the IMP routines FILES and LIST while compilation is in progress and reads the file again after the build. The test checks the process record address, file contents, channel completions and compiler image. In a 48-frame run, terminal 1 kept its record at hexadecimal 4200 through 115 evictions and 190 page faults. All five compiler sections and 87 link records matched.
 

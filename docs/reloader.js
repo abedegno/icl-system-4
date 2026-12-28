@@ -1,6 +1,6 @@
-import { systemCode } from './system-code.js?v=b074cfe7bf3d';
-import { hex } from './machine.js?v=72ccbd984772';
-import { initialLoad, readChain, startChain } from './ipl.js?v=92b5dc1451ca';
+import { systemCode } from './system-code.js?v=bec710b5d413';
+import { hex } from './machine.js?v=be6e6e5cc262';
+import { initialLoad, readChain, startChain } from './ipl.js?v=5b56dc07dd78';
 // New Usercode for the cold-load path in SPS B1. Addresses, table layout,
 // scratch space and the four-record disc format are experimental.
 export const entry = 0x2400, newstart = 0x2800, deposit = 0x2000;

@@ -62,16 +62,19 @@ function refresh() {
     label.textContent = t.prompt;
     mode.textContent = t.active
       ? 'RUNNING'
-      : t.phase === 'command'
-        ? 'READY'
-        : t.phase === 'edit'
-          ? 'EDIT ' + t.editor
-          : 'LOGIN';
+      : t.phase === 'impi'
+        ? 'IMPI'
+        : t.phase === 'command'
+          ? 'READY'
+          : t.phase === 'edit'
+            ? 'EDIT ' + t.editor
+            : 'LOGIN';
     input.type = t.phase === 'password' ? 'password' : 'text';
     input.disabled = send.disabled = busy || !online;
   });
   const ready = exchange.terminals.every((t) => t.phase === 'command');
-  button('play').disabled = busy || !online || exchange.terminals.some((t) => t.phase === 'edit');
+  button('play').disabled =
+    busy || !online || exchange.terminals.some((t) => t.phase === 'edit' || t.phase === 'impi');
   button('pair').disabled = busy || !ready || !names.includes(object);
   button('pair').textContent = 'Run ' + object + ' on both';
   button('power').disabled = busy || !online;

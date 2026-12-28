@@ -1,10 +1,13 @@
 // Run the published modules in a fresh Node process. Trap each host shortcut
 // before the terminal module or any of its dependencies can initialise.
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const blocked = new Set([
   'assemble',
   'compile918',
+  'compileArchive',
+  'linkObject',
   'compilerTask',
   'compilerSeed',
   'start',
@@ -52,11 +55,35 @@ const restored = new Terminal(t.snapshot());
 await restored.line('GUEST1');
 await restored.line('DEMO');
 assert.equal(await restored.line('GREET(again)'), 'Hello again');
+assert.match(await restored.line('IMPI()'), /IMP Interpreter Version 8d/);
+assert.match(await restored.line('%ENDOFPROGRAM'), /#CLOSE/);
+// Compile in the guest and reuse the saved object after a fresh login.
+const lines = name => readFileSync(new URL('./examples/imp8-frames.' + name, import.meta.url), 'ascii')
+  .trimEnd().split('\n');
+for (const line of ['NEW FRAMES', ...lines('imp'), '.END', 'IMP(FRAMES,FRAMEO,MON)'])
+  await restored.line(line);
+const debug = new Terminal(restored.snapshot());
+let transcript = '';
+for (const line of ['GUEST1', 'DEMO', 'IMPI(,FRAMEO)', ...lines('in')])
+  transcript += await debug.line(line);
+assert.match(transcript, /break: INNER[\s\S]*B = 'GREEN'[\s\S]*A = 88[\s\S]*GREEN 88\n#CLOSE/);
+console.log('Guest compilation, reload and MON across two frames passed');
+for (const [key, file] of [['ADD','plus'], ['CALL','caller']]) {
+  const source = readFileSync(new URL('./examples/imp8-' + file + '.imp', import.meta.url), 'ascii');
+  for (const line of ['NEW ' + key, ...source.trimEnd().split('\n'), '.END', 'IMP(' + key + ',' + key + 'O,MON)'])
+    await debug.line(line);
+}
+for (const line of ['USERLIB(TOOLS)', 'INSERTFILE(ADDO)', 'USERLIB(MYLIB)', 'INSERTFILE(CALLO)', 'APPENDLIB(TOOLS)', 'IMPI']) await debug.line(line);
+await debug.line('%EXTERNALROUTINESPEC DOIT');
+assert.equal(await debug.line('DOIT'), ' 31 62');
+assert.equal(await debug.line('DOIT'), ' 33 64');
+await debug.line('%ENDOFPROGRAM');
+console.log('Archived SINTS dynamic loading passed with separate catalogue objects');
 for (const recovery of [false, true]) {
   if (recovery) await restored.line('DESTROY IMP918');
   assert.match(await restored.line('IMP SUM,OBJ'), /9 STATEMENTS/);
   assert.equal(await restored.line('RUN OBJ'), 'Sum of squares = 385');
 }
 console.log(
-  'Cold boot, external command, reload, compilation, RUN and recovery passed with all eleven host helpers disabled.',
+  'Cold boot, external command, reload, compilation, RUN and recovery passed with all blocked host helpers disabled.',
 );

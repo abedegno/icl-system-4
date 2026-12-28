@@ -1,7 +1,9 @@
+import { count, index } from './terminal-layout.js';
 import { TimeShare, type Process } from './timeshare.js';
 import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js';
 import { compile918 } from './imp-self.js';
 import { supervisor } from './paged-imp.js';
+import { timePage } from './core.js';
 import { q } from './runq.js';
 import { volume } from './terminal-volume.js';
 import { Terminal } from './terminal.js';
@@ -24,10 +26,21 @@ export class MultiSystem extends TimeShare {
     }
     return super.discPage(job, at);
   }
+  protected override prepareActivity(owner: Process) {
+    // Publish shared pages before another login runs. Private console
+    // pages remain eligible for the normal replacement policy.
+    this.unmapFiles(owner, sharedPage);
+  }
   sync(job: Process) {
-    if (job.status !== 'input') throw Error('Session has not returned to its prompt');
+    // IMPI shares the login record. Do not remove a running activity
+    // from the queue at a console boundary.
+    if (job.status === 'activity') return;
+    // A parent blocked on an interactive child still owns shared index pages.
+    // Preserve the child wait across the flush so P2 can deliver its notice.
+    const child = job.status === 'child';
+    if (!child && job.status !== 'input') throw Error('Session has not returned to its prompt');
     this.flush(job);
-    this.cpu.memory[job.record + 125] = 3;
+    this.cpu.memory[job.record + 125] = child ? 4 : 3;
   }
   constructor(
     readonly code: SystemCode,
@@ -50,7 +63,7 @@ export class MultiSystem extends TimeShare {
     // Keep the volatile claim table out of both the disc and child mappings.
     this.mapResident = () => {
       const pt = new DataView(mem.buffer),
-        entry = supervisor.tableEntry(0x39);
+        entry = timePage(0x39);
       const previous = pt.getUint32(entry);
       pt.setUint32(entry, supervisor.present(0x39, 0x31000));
       this.cpu.paging.guard = (address, write) => {
@@ -75,13 +88,12 @@ export class MultiSystem extends TimeShare {
     for (let p = area; p < area + 4096; p += 512) this.cpu.store.storageKey(p, false, 0x20);
     // Only the terminal path changes. Keep child exits, clock and page
     // faults on the normal SWITCH3 paths. P3 R6 is P2's saved counter.
+    new DataView(mem.buffer).setUint32(k('TERMPTR'), gate);
     put(
       mem,
       k('TERMSVC'),
-      ` L 14,${k('TERMSVC') + 8 - k('HERE')}(12)
- BCR 15,14
- ORG 8
- DC F'${gate}'`,
+      ` L 14,${k('TERMPTR') - k('HERE')}(12)
+ BCR 15,14`,
     );
     put(
       mem,
@@ -153,7 +165,7 @@ REGS DC F'${mainCode}'
       (sum, job) =>
         sum +
         (job.resident
-          ? new DataView(job.terminal.buffer).getUint32(service ? 2052 + service * 4 : 2048)
+          ? new DataView(job.terminal.buffer, job.terminal.byteOffset).getUint32(service ? 2052 + service * 4 : 2048)
           : 0),
       0,
     );
@@ -175,7 +187,7 @@ REGS DC F'${mainCode}'
     // Keep the STDs at the page entrance. Branch to a private IMP routine
     // before the Usercode dispatcher, preserving its REL base on return.
     const entry = 65536;
-    const link = 1600;
+    const link = 1728;
     put(
       services,
       0,
@@ -278,12 +290,26 @@ export class Exchange {
   snapshot(): Snapshot {
     if (this.active.size) throw Error('Wait for a command boundary');
     const pages: [number, string][] = [];
-    for (const [p, data] of this.system.pages)
-      if (data.some(Boolean)) pages.push([p, btoa(String.fromCharCode(...data))]);
+    for (const [p, data] of this.system.pages) {
+      let page = data;
+      if (p === index && this.terminals.some((t) => t.pendingOutput)) {
+        // A new reservation has no file type until the guest disconnects.
+        // Do not persist the transient claim across a cold restart.
+        page = data.slice();
+        for (let slot = 0; slot < count * 24; slot += 24) {
+          if (!page[slot] || page[slot + 15]) continue;
+          const name = String.fromCharCode(...page.subarray(slot + 1, slot + 1 + page[slot]));
+          if (this.terminals.some((t) => t.pendingOutput === name)) page.fill(0, slot, slot + 20);
+        }
+      }
+      if (page.some(Boolean)) pages.push([p, btoa(String.fromCharCode(...page))]);
+    }
     return {
       volume: 'EMAS475',
       pages: pages.sort((a, b) => a[0] - b[0]),
-      logins: this.terminals.map((t) => t.phase === 'command' || t.phase === 'edit'),
+      logins: this.terminals.map(
+        (t) => t.phase === 'command' || t.phase === 'edit' || t.phase === 'impi',
+      ),
       completed: [1, 2].map((id) => this.system.mainArea.getInt32(master(id) + 12)),
       pending: this.pending,
     };
@@ -300,7 +326,9 @@ export class Exchange {
     if (!t) throw Error('Unknown terminal');
     if (t.phase === 'command' && /^INSTALL(?:\s|\()/i.test(line.trim()))
       throw Error('Use the standalone terminal for interpreter replacement');
-    const read = t.phase === 'command' && /^RUN(?:\s|\()/i.test(line.trim());
+    const read =
+      (t.phase === 'impi' && !t.pendingOutput) ||
+      (t.phase === 'command' && /^RUN(?:\s|\()/i.test(line.trim()));
     if (this.active.has(id) || (this.active.size && !(read && this.readers)))
       throw Error('Index busy');
     this.active.add(id);

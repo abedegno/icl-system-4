@@ -1,10 +1,10 @@
-import { systemCode } from './system-code.js?v=b074cfe7bf3d';
-import { compilerExit } from './compiler-port.js?v=96e33d2c7817';
-import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=ba766afba2b4';
-import { Machine } from './machine.js?v=72ccbd984772';
+import { systemCode } from './system-code.js?v=bec710b5d413';
+import { compilerExit } from './compiler-port.js?v=988cd64cacc7';
+import { debugInfo, listingCall, ListingError, snapshot, sourceLines, } from './imp-debug.js?v=4c762face33c';
+import { Machine } from './machine.js?v=be6e6e5cc262';
 import { image } from './imp-self-image.js?v=b28553dd7417';
-import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=8357105b30a5';
-import { assemble } from './usercode.js?v=f4890f68e759';
+import { loadObject, unpack, origin, base, gla, frame, file, } from './imp-object.js?v=13a143d520dd';
+import { assemble } from './usercode.js?v=838c9f9ba41c';
 // The terminal gets its compiler and runtime from the guest volume.
 // Decode the flat images only for the standalone tools and the offline build.
 let flat;
@@ -16,16 +16,16 @@ export function compilerSeed() {
 }
 let low, perm;
 const listing = 6000000;
-export function start(object, size, services) {
+export function start(object, size, services, stack = frame) {
     const cpu = new Machine({ bytes: (low ??= unpack(image.low)), codeEnd: 40 }, size);
     cpu.memory.set((perm ??= unpack(image.perm)), base);
-    loadObject(cpu, image, object, services);
+    loadObject(cpu, image, object, services, stack);
     // Browser MINPERM restores R4–R13 on return from its string writer.
     cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
     const v = new DataView(cpu.memory.buffer);
     v.setUint16(base + 76, 0x07ff);
     cpu.pc = cpu.regs[10] = origin;
-    cpu.regs[11] = frame;
+    cpu.regs[11] = stack;
     cpu.regs[12] = base;
     cpu.regs[13] = gla;
     v.setUint32(3400, listing);
@@ -50,16 +50,16 @@ export function compile918(source, compilerImage = flatCompiler()) {
     return step.value;
 }
 // Local archival experiments with sources longer than the browser editor limit.
-export function compileArchive(bytes) {
+export function compileArchive(bytes, options = 0x81007c) {
     if (!bytes.length || bytes.length > file / 3)
         throw Error('Invalid archive size');
-    const result = compileBytes(bytes, flatCompiler(), 80000000, 2000000).next();
+    const result = compileBytes(bytes, flatCompiler(), 80000000, 2000000, Infinity, false, options).next();
     if (!result.done)
         throw Error('Unexpected compiler pause');
     return result.value;
 }
-function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity, printMap = false) {
-    const { cpu, v } = prepareCompiler(bytes, compiler, listingSize, interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e);
+function* compileBytes(bytes, compiler, budget, listingSize, interval = Infinity, printMap = false, options = 0x81007c) {
+    const { cpu, v } = prepareCompiler(bytes, compiler, listingSize, interval === Infinity ? options : printMap ? 0x81807e : 0x81007e);
     const lineAt = sourceLines(bytes);
     const debug = debugInfo(cpu, v, lineAt);
     let next = interval;

@@ -1,0 +1,9 @@
+%begin
+%dynamicroutinespec list(%string(63) s)
+%printtext 'First copy'
+newline
+list("NOTE,.TT")
+%printtext 'Second copy'
+newline
+list("NOTE")
+%endofprogram

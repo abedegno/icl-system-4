@@ -11,6 +11,12 @@ export const frameMap = 0x39000,
 // Place P1 above the unconverted operand window. The backing store,
 // process limits and PTEs use relative addresses throughout.
 export const userBase = 65536;
+// The first 128 segments retain the login's existing relative addresses.
+// IMPI uses the remaining 127 above them. Both use the same P1 tables.
+export const activityBase = 0x800000, loginSize = 0x1000000 - userBase;
+export const segmentTable = 0x3b000, pageTables = 0x3c000;
+export const timePage = (page: number) => pageTables + page * 4;
+export const consoleFrame = 0x6000, directorMap = 0x3530;
 export const coreSource = ` DROP 10
  ORG 640
 PAGETURN2 BALR 12,0
@@ -94,12 +100,8 @@ INVALID IDL 0,0
 READFAIL SR 5,5
  ST 5,0(2)
 IOFAIL IDL 0,0
-MAPCORE L 4,DIRPTE
- SR 5,5
- CLI 124(1),1
- BC 7,SETDIR
- L 5,DIRMAP
-SETDIR ST 5,0(4)
+MAPCORE L 15,MAPCALL
+ BALR 13,15
  L 2,FRAMES
  L 3,NFRAME
 MAPLOOP C 1,0(2)
@@ -135,7 +137,7 @@ SCANPAGE C 1,0(2)
  BC 8,ADVANCE
  LA 4,3
  CR 9,4
- BC 8,FREE
+ BC 8,DROPFRAME
  LA 4,2
  CR 9,4
  BC 8,FLUSH
@@ -153,6 +155,12 @@ SCANPAGE C 1,0(2)
  LA 5,1(5)
  ST 5,12(8)
 FLUSH BAL 13,FROMCORE
+ B FREE
+* Returning from an activity leaves the lower subsystem mappings intact.
+DROPFRAME CLI 13(1),129
+ BNE FREE
+ CLI 5(2),128
+ BL ADVANCE
 FREE SR 5,5
  ST 5,0(2)
 ADVANCE LA 2,32(2)
@@ -188,11 +196,10 @@ CURADDR DC A(CURRENT+14336)
 FRAMES DC F'${frameMap}'
 STATOFF DC F'${statsOffset}'
 BUFFER DC F'${staging}'
-PTBASE DC X'00005000'
+PTBASE DC F'${pageTables}'
 RELOC DC F'${userBase}'
 DIRPAGE DC X'00010000'
-DIRPTE DC X'00005040'
-DIRMAP DC X'80000008'
+MAPCALL DC F'${directorMap}'
 MAX DC X'7FFFFFFF'
 VALIDBIT DC X'80000000'
 PAGEMASK DC X'0000F000'

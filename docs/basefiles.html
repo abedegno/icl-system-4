@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'">
+<title>System 4/75 · Testing a basefile</title>
+<link rel="stylesheet" href="emulator.css?v=511bb426cd66">
+<script type="module" src="basefile-panel.js?v=96b1be743dc0"></script>
+<header><a href="./">ICL System 4</a><span>EMAS / BASEFILE</span><a href="terminal.html">Terminal</a></header>
+<main class="tty">
+<div class="title"><h1>Testing a <em>basefile</em></h1></div>
+<p>Follow the Edinburgh procedure with two accounts on one time-sharing machine. Each step runs the guest commands shown in the transcript. Reload to start again. Your saved terminal files stay separate.</p>
+<div class="grid">
+<section class="deck">
+<div class="rack"><b>MANAGR / GUEST1</b><span id="status" role="status">Ready</span></div>
+<pre id="metrics" aria-live="polite">No active processes</pre>
+<pre id="paper" role="log" aria-label="Trial transcript"></pre>
+<div class="controls"><button id="step">Build both interpreters</button></div>
+</section>
+<div class="right">
+<section><h2>What to look for</h2>
+<p>The replacement understands <code>CAT</code> in place of <code>DIR</code>. The first build compiles six modules and a second command dispatcher. Allow a few minutes.</p>
+<p>Watch when <code>CAT</code> starts working. <code>#LISTSFI</code> shows the selected files. The running interpreter stays in use until logoff.</p>
+<p>The manager keeps a private interpreter running while replacing the public one. The guest must log off first. The last step mounts the disc pack on a fresh machine with four shared frames. CAT should still work with zero installation jobs on the fresh machine.</p>
+</section>
+<section><h2>Historical scope</h2>
+<p>The three switch cases come from Edinburgh’s 1977 NPROC19S. The reconstructed Director manages a two-file directory. RDU addresses are byte offsets on the reconstructed disc pack. Entry addresses are virtual. The guest enters compiled IMP at file offset 16 with the private GLA address in R0. The 1971 manual describes Reports 1 and 6. Their delivery together, the installer and disc layout are reconstruction choices.</p>
+<a href="https://github.com/abedegno/icl-system-4/blob/main/SYSTEM-GENERATION.md">Evidence and limitations ↗</a></section>
+</div></div></main></html>

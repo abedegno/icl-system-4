@@ -14,6 +14,7 @@ export const flags = {
   clock: 1 << 18,
   svc: 1 << 20,
   privileged: 1 << 21,
+  illegal: 1 << 22,
   address: 1 << 23,
   divide: 1 << 26,
   fixedOverflow: 1 << 30,
@@ -23,6 +24,7 @@ export class StateMachine extends Machine {
   readonly scratch = new Int32Array(128);
   readonly paging = new Paging(this.memory, this.scratch, this.store);
   opcode = 0;
+  operandByte = 0;
   pageFault?: PageTurn;
   paged = false;
   state: State = 3;
@@ -293,13 +295,20 @@ export class StateMachine extends Machine {
       op = m[p],
       imm = m[p + 1];
     this.opcode = op;
+    this.operandByte = imm;
     const length = op >= 0xc0 ? 6 : op >= 0x40 ? 4 : 2;
     this.instructionLength = length;
     if (p < 0 || p % 2 || p + length > (this.mapped?.length ?? this.memory.length))
       throw Error('Invalid instruction address');
     const test = this.testPending;
     this.testPending = false;
-    if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
+    // SINTS deliberately emits a zero halfword after a failed external
+    // call. Other unimplemented instructions still report emulator errors.
+    if (op === 0 && imm === 0 && this.restricted && (this.scratch[control[this.state]] & flags.illegal)) {
+      this.pc += length;
+      this.steps++;
+      this.request(flags.illegal);
+    } else if (this.restricted && [0x08, 0x09, 0x80, 0x82, 0x9c, 0x9d, 0xd0, 0xd8].includes(op)) {
       this.pc += length;
       this.steps++;
       this.request(flags.privileged);

@@ -8,8 +8,8 @@
     content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
   />
   <title>System 4/75 · EMAS terminal</title>
-  <link rel="stylesheet" href="emulator.css?v=91a78794bfbe" />
-  <script type="module" src="terminal-panel.js?v=7da7db9c3972"></script>
+  <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
+  <script type="module" src="terminal-panel.js?v=e140c271aaba"></script>
   <header>
     <a href="./">ICL System 4</a><span>EMAS / TERMINAL</span
     ><a href="https://github.com/abedegno/icl-system-4">Source ↗</a>
@@ -43,7 +43,7 @@
           <textarea id="editor" spellcheck="false" aria-label="IMP source" hidden></textarea>
         </div>
         <div class="controls">
-          <button id="enter">Enter</button><button id="abort" hidden>Cancel</button
+          <button id="enter">Enter</button><button id="interrupt" hidden>Esc · INT:</button><button id="abort" hidden>Cancel</button
           ><button id="demo">Run example session</button>
         </div>
         <div id="resident"></div>
@@ -52,7 +52,32 @@
       <div class="right">
         <section>
           <h2>Try the terminal</h2>
+          <p>After login, load <a href="skimp.html">SKIMP</a>. Enter <code>.SKIMPS</code> to compile
+            SKIMPI into SKIMPO, then <code>.SKIMPAIS 10</code> to run the loop. The example prints 55.
+            Use <code>.SKIMPS REPLACE</code> to recompile over the saved listing.</p>
+          <button id="load-skimp" disabled>Load SKIMP sources</button>
+          <p>For <a href="skimp-mk2.html">Mk II</a>, load the sources once. Enter <code>.SKIMP HANOI</code>
+            to save MK2OUT, then <code>.SKIMPAI 3 1 3 0</code> for seven moves.
+            Try <code>.SKIMP TEST REPLACE</code> and <code>.SKIMPAI</code> for the monitor example.</p>
+          <button id="load-mk2" disabled>Load SKIMP Mk II</button>
+          <p>Load Dewar’s POP-2 and the reconstructed POPSET11 once. Compile with <code>IMP POP2V11S,POP2OBJ</code>. Enter <code>POP2</code>,
+            then <code>rev([1 2 3]) =&gt;</code>. Return with <code>.END</code>.</p>
+          <button id="load-pop2" disabled>Load POP-2 + reconstructed dictionary</button>
+          <p>After login, load the LOGO sources once. Enter <code>.AI2LOGO</code> for 7.2 or
+            <code>.OLDLOGO</code> for 2.7. Try <code>PRINT 6 * 7</code>. Return with <code>.END</code>.</p>
+          <button id="load-logo" disabled>Load LOGO sources</button>
+          <p>These local commands run the text interpreters under paging.
+            The <a href="edinburgh.html">GT42 graphics example</a> uses the standalone emulator.</p>
           <p>Enter <code>FILES</code> to see the compiler. On new volumes, <code>IMP</code> loads it from the 32-page file <code>IMP918</code>.</p>
+          <p>Choose <a href="terminal.html">8d for tracing</a> or
+            <a href="terminal.html?imp=8e">8e for <code>$SENDTO</code></a>.
+            Each has separate browser storage. Enter <code>IMPI</code> to see the version.
+            Try <code>WRITE(6*7,2)</code>, then <code>NEWLINE</code> and
+            <code>%ENDOFPROGRAM</code> on separate lines.</p>
+          <p>During IMPI, press <kbd>Esc</kbd> for <code>INT:</code>. Enter
+            <code>Q</code> to interrupt a running program with diagnostics,
+            <code>H</code> for a quiet return, <code>A</code> for the outer
+            handler or <code>NO</code> to suppress a listing.</p>
           <div id="shortcuts">
             <button>FILES</button><button>LIST SUM</button><button>IMP SUM,SUMOBJ</button
             ><button>RUN SUMOBJ</button><button>JOBS</button>
@@ -78,17 +103,24 @@
             <button id="bci-source">Load BCI sources</button>
             <p>Try <code>EDIT BCIS</code> and change the alias <code>"DIR"</code> to <code>"CAT"</code>. Save, rebuild and enter <code>CAT</code> to list the files.</p>
             <p>The build writes BCIO, FCMDO, PREPO, PACKO, UNPACKO and BUILDO, replacing any previous versions. It then runs <code>INSTALL BCIO</code>.</p>
+            <button id="bci-compile">Compile only</button>
+            <p>For a private trial, compile only and enter <code>#SETBASE(BCIO)</code>, then <code>LOGOFF</code> and log in again. Use <code>#BASE</code> and log off to switch back. The <a href="basefiles.html">two-account trial</a> also provides a manager’s <code>#NEWBASE</code> candidate.</p>
             <button id="bci-build">Build and install BCI</button>
             <p>Restoring the packaged interpreter restarts the terminal and keeps your files.</p>
             <button id="bci-restore">Restore packaged BCI</button>
           </details>
           <details>
             <summary>Rebuild the system volume</summary>
-            <p>First build and install BCI above. Keep IMP918 in your files. Allow seven more free segments.</p>
+            <p>Choose Load BCI sources above, then load the system sources here. No separate INSTALL is needed on a fresh terminal. Allow 62 free segments for the complete build. An existing IMP918S can be reused if it matches the archive.</p>
             <button id="sys-source" disabled>Load system sources</button>
-            <p>The guest compiles the original EMAS assembler ASSS, SYSGENS and CALLS, replacing ASSO, SYSGENO and CALLO. ASSS assembles MINPERMS. SYSGEN builds a new volume with the active interpreter and a recovery copy of IMP918.</p>
+            <p>The guest recompiles the six BCI modules and IMP 9/18, assembles the Supervisor and Director, and builds all six system files. The new BCI takes effect at trial boot. Your IMP918 stays untouched. Allow several minutes. The disc layout is a reconstruction.</p>
             <button id="sys-build" disabled>Build and boot volume</button>
             <p id="sys-state"></p>
+            <details id="ipl-trace" hidden>
+              <summary>System disc reads at boot</summary>
+              <p>The first two reads load RELOADER. Its SDV instruction starts again at index on device 120 hex.</p>
+              <pre id="ipl-reads" style="white-space: pre-wrap"></pre>
+            </details>
             <p>To return to the packaged system and keep your files, use the restore button above.</p>
           </details>
           <details>
@@ -98,6 +130,96 @@
     %printtext 'Hello!'
 %endofprogram</pre
             >
+          </details>
+          <details>
+            <summary>Debug a compiled routine in 8d</summary>
+            <p>Enter <code>NEW TRIAL</code> and save these lines. Keep the line breaks so the addition is on line 5.</p>
+            <pre>%EXTERNALROUTINE STEP
+%INTEGER X
+X=17
+%CONTROL X'FFFFFF3F'
+X=X+1
+%CONTROL X'FFFFFF1F'
+WRITE(X,1)
+NEWLINE
+%END
+%ENDOFFILE</pre>
+            <p>Enter each command separately.</p>
+            <pre>IMP(TRIAL,OBJ,MON)
+IMPI(,OBJ)
+%EXTERNALROUTINESPEC STEP
+$TRAP 5
+STEP
+WRITE(MON_X,1)
+NEWLINE
+MON_X=42
+$MONITOR
+$RESUME
+%ENDOFPROGRAM</pre>
+            <p>The trap stops before the addition. X starts at 17. The monitor shows 42 and the resumed routine prints 43.</p>
+          </details>
+          <details>
+            <summary>Call a second file in 8d</summary>
+            <p>Enter <code>NEW ADD</code> and save this routine.</p>
+            <pre>%EXTERNALROUTINE PLUS(%INTEGER N)
+%OWNINTEGER COUNT=0
+COUNT=COUNT+1
+WRITE(N+COUNT,1)
+%END
+%ENDOFFILE</pre>
+            <p>Enter <code>NEW CALL</code> and save the caller separately.</p>
+            <pre>%EXTERNALROUTINE DOIT
+%DYNAMICROUTINESPEC PLUS(%INTEGER N)
+PLUS(30)
+PLUS(60)
+%END
+%ENDOFFILE</pre>
+            <p>Compile both files, put them in separate libraries and append TOOLS to MYLIB.</p>
+            <pre>IMP(ADD,ADDO)
+IMP(CALL,CALLO)
+USERLIB(TOOLS)
+INSERTFILE(ADDO)
+USERLIB(MYLIB)
+INSERTFILE(CALLO)
+APPENDLIB(TOOLS)
+IMPI
+%EXTERNALROUTINESPEC DOIT
+DOIT
+DOIT
+%ENDOFPROGRAM</pre>
+            <p>After logging back in, enter <code>USERLIB(MYLIB)</code> and start again at <code>IMPI</code>. The first call loads PLUS. Its counter survives the second DOIT. Expect <code>31 62</code> and then <code>33 64</code>.</p>
+          </details>
+          <details>
+            <summary>Call LIST from a compiled program</summary>
+            <p>In a fresh session use <code>NEW NOTE</code> to save a short line of text. Use <code>NEW SHOWSRC</code> to save this program.</p>
+            <pre>%begin
+%dynamicroutinespec list(%string(63) s)
+%printtext 'First copy'
+newline
+list("NOTE,.TT")
+%printtext 'Second copy'
+newline
+list("NOTE")
+%endofprogram</pre>
+            <pre>IMP(SHOWSRC,SHOWOBJ)
+RUN(SHOWOBJ)</pre>
+            <p>Both calls print NOTE. The first names the terminal explicitly. The second uses the default. The reconstructed LIST entry follows the call used in Edinburgh’s SOAPS listing.</p>
+          </details>
+          <details>
+            <summary>Replace a command through USERLIB</summary>
+            <p>Save this as <code>NEW SRC</code>. The guest searches the selected library before its reconstructed MANAGR.BASELIB.</p>
+            <pre>%externalroutine list(%string(255) s)
+%printtext 'User '
+printstring(s)
+%end
+%endoffile</pre>
+            <pre>IMP(SRC,SRCO)
+USERLIB(TOOLS)
+INSERTFILE(SRCO)
+LIST(Mixed case)
+USERLIB()
+LIST(SRC)</pre>
+            <p>The first LIST prints <code>User Mixed case</code>. Clearing the selection restores the standard LIST and the second call prints your source. RUN uses the same user index for compiled references.</p>
           </details>
           <details>
             <summary>Make your own command</summary>
@@ -121,7 +243,8 @@
           <summary>About the reconstruction</summary>
           <p>
             The terminal follows the 1971 login dialogue. The terminal, compiler and applications
-            share one emulated CPU. The terminal sleeps between requests. The browser manages
+            share one emulated CPU. IMPI runs in the login process and yields the CPU
+            while it waits for input. The browser manages
             prompts, editing and job submission. The sample account provides no security.
           </p>
           <a

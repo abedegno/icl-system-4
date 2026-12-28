@@ -161,9 +161,11 @@ test('F3.4 and F3.5 keep the mode until the last VM releases its claim', async (
   assert.equal(open(a, 2), 0);
   assert.equal(open(a, 2), 5);
   assert.equal(open(b, 6), 4);
+  assert.throws(() => b.streamInput('HELLO'), /Incompatible file claim/);
   assert.equal(b.call(163, 'HELLO'), 3);
   assert.equal(a.call(170, 'HELLO'), 0);
   assert.equal(open(a, 6), 0);
+  assert.equal(b.streamInput('HELLO').name, 'HELLO');
   assert.equal(open(b, 6), 0);
   assert.equal(a.call(170, 'HELLO'), 0);
   assert.equal(open(a, 3), 4);
@@ -188,13 +190,75 @@ test('F1.1 checks each Director mask before entering a unit and retains eight en
   const page = a.process.terminal;
   const sequence = [172, 173, 172, 173, 173, 172, 172, 173, 172];
   for (const service of sequence) assert.equal(a.call(service, 'HELLO'), 0);
-  const count = new DataView(page.buffer).getUint32(2048);
+  const service = new DataView(page.buffer, page.byteOffset, page.byteLength);
+  const count = service.getUint32(2048);
   assert.deepEqual(
     Array.from({ length: 8 }, (_, i) => page[3080 + ((count + i) & 7)]),
     sequence.slice(-8),
   );
   page[3200 + 172] = 0;
   assert.equal(a.call(172, 'HELLO'), 1);
-  assert.equal(new DataView(page.buffer).getUint32(2048), count);
+  assert.equal(service.getUint32(2048), count);
   assert.equal(b.call(172, 'HELLO'), 0);
+});
+
+test('two terminals can enter IMPI and retain separate variables', async () => {
+  const x = await boot();
+  for (const id of [1, 2]) {
+    assert.match(await x.line(id, 'IMPI'), /Version 8d/);
+    await x.line(id, '%INTEGER N');
+    await x.line(id, 'N=' + id);
+  }
+  for (const id of [1, 2]) {
+    assert.equal((await x.line(id, 'WRITE(N,1)')).trim(), String(id));
+    assert.match(await x.line(id, '%ENDOFPROGRAM'), /#CLOSE/);
+  }
+});
+
+test('both paged IMPIs get CPU time during overlapping loops', async () => {
+  const x = await boot();
+  for (const id of [1, 2]) {
+    for (const line of ['IMPI', '%INTEGER I,S', 'S=0', '%CYCLE I=1,1,20000', 'S=S+I*' + id])
+      await x.line(id, line);
+  }
+  const jobs = x.terminals.map((t) => t.last);
+  const clocks = jobs.map((j) => j.clock);
+  const turns = [];
+  const slice = x.system.runSlice.bind(x.system);
+  x.system.runSlice = () => {
+    const j = slice();
+    if (j && jobs.includes(j) && jobs.every((job) => job.status === 'ready')) turns.push(j.id);
+    return j;
+  };
+  await Promise.all([1, 2].map((id) => x.line(id, '%REPEAT')));
+  assert.deepEqual(new Set(turns), new Set(jobs.map((job) => job.id)));
+  for (const id of [1, 2]) {
+    assert.ok(jobs[id - 1].clock > clocks[id - 1]);
+    assert.equal((await x.line(id, 'WRITE(S,1)')).trim(), String(id * 200010000));
+    assert.match(await x.line(id, '%ENDOFPROGRAM'), /#CLOSE/);
+  }
+  assert.deepEqual(x.system.runQueue, []);
+});
+
+test('IMPIP can read a file saved by the other terminal on the shared disc', async () => {
+  const x = await boot();
+  await enter(x, ['NEW DECK', 'WRITE(81,1)', '%ENDOFFILE', '.END']);
+  assert.match(await x.line(2, 'IMPIP(DECK)'), / 81/);
+  assert.ok(x.terminals[1].last.temporary.catalogueReads > 0);
+  assert.equal((await x.line(2, 'WRITE(7,1)')).trim(), '7');
+  assert.match(await x.line(2, '%ENDOFPROGRAM'), /#CLOSE/);
+  assert.equal(await x.line(1, 'LIST DECK'), 'WRITE(81,1)\n%ENDOFFILE\n');
+});
+
+test('guest output holds a write claim until completion and survives restart only once closed', async () => {
+  const x = await boot();
+  await enter(x, ['IMPI(/TABLE)', 'SELECTOUTPUT(9)', 'WRITE(777,1)', 'NEWLINE', 'SELECTOUTPUT(0)']);
+  const disconnected = new Exchange(code, x.snapshot());
+  assert.doesNotMatch(await disconnected.line(2, 'FILES'), /TABLE/);
+  const b = x.terminals[1].director;
+  assert.equal(b.call(169, 'TABLE', '', 6), 4);
+  assert.match(await x.line(1, '%ENDOFPROGRAM'), /TABLE saved/);
+  assert.equal(await x.line(2, 'LIST TABLE'), ' 777\n');
+  const again = new Exchange(code, x.snapshot());
+  assert.equal(await again.line(2, 'LIST TABLE'), ' 777\n');
 });

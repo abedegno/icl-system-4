@@ -1,5 +1,8 @@
+import { Basefiles } from './basefiles.js';
 import { reportTo } from './compiler-port.js';
 import { workspace, loaderObject, type CompilerOutput } from './program-file.js';
+import { activityBase, loginSize } from './core.js';
+import { impiDirector } from './impi-runtime.js';
 import { base, origin, unpack } from './imp-object.js';
 import { TimeShare, type Process } from './timeshare.js';
 import {
@@ -12,6 +15,7 @@ import {
   objectAt,
   workspaceAt,
 } from './terminal-layout.js';
+import { impiAt, popAt, popSize, popSlot } from './terminal-layout.js';
 import { volume } from './terminal-volume.js';
 export const sourceLimit = 7 * segment - 5;
 const words = [
@@ -29,6 +33,7 @@ const words = [
   'EXTERNAL',
   'INSTALL',
   'ASSEMBLE',
+  'USERLIB', 'INSERTFILE', 'APPENDLIB', 'REMOVELIB', '', 'HASH',
 ];
 const ascii = new TextEncoder();
 const text = new TextDecoder();
@@ -61,39 +66,90 @@ const firstFile = 1754112,
   directorySize = 5 * 24;
 const volumeSize = directorySize + 30 * segment - firstFile;
 const staging = 1400000 - directorySize;
-function mountSystem(space: Uint8Array, encoded: string) {
-  if (encoded.length !== 4 * Math.ceil(volumeSize / 3)) throw Error('Invalid system volume length');
-  const bytes = unpack(encoded);
-  if (bytes.length !== volumeSize) throw Error('Truncated system volume');
-  space.set(bytes.subarray(0, directorySize), directory);
-  space.set(bytes.subarray(directorySize), firstFile);
-  const v = new DataView(space.buffer);
+const librarySize = 48 + 2 * segment;
+// Version 3 prepends the command directory slot and its 16 KiB module.
+// Older saved packs retain their original contents, including omissions.
+const commandSize = 24 + popSize;
+const discSize = 16384;
+const v3Size = volumeSize + librarySize + commandSize;
+export function bootDisc(encoded?: string) {
+  if (encoded?.length !== 4 * Math.ceil((discSize + v3Size) / 3)) return;
+  const raw = unpack(encoded);
+  if (raw.length !== discSize + v3Size) throw Error('Truncated system disc');
+  return raw.subarray(0, discSize);
+}
+// Earlier volumes have no resident pack reader, so retain their legacy mount.
+const packStart = staging - 4 - librarySize - commandSize;
+function mountSystem(space: Uint8Array, encoded: string, guest: boolean) {
+  const packed = unpack(encoded);
+  if ((packed.length === discSize + v3Size) !== guest) throw Error('System disc IPL required');
+  const raw = guest ? packed.subarray(discSize) : packed;
+  const extra = [0,librarySize,librarySize + commandSize].find(n =>
+    raw.length === volumeSize + n);
+  if (extra === undefined) throw Error('Invalid system volume length');
+
+  if (extra > librarySize) {
+    const header = new DataView(raw.buffer, raw.byteOffset);
+    if (header.getUint32(20) !== popAt || header.getUint32(16) !== 16 ||
+        raw[0] !== 8 || text.decode(raw.subarray(1,9)) !== '#POPBOOT' ||
+        !raw.subarray(0,9).every((b,i) => b === raw[24+i]) || header.getUint32(36) !== popSize-16)
+      throw Error('Invalid #POPBOOT system file');
+    if (!guest) space.set(raw.subarray(0,24),popSlot);
+    if (!guest) space.set(raw.subarray(24,commandSize),popAt);
+  }
+  if (extra) {
+    const offset = extra - librarySize;
+    // Validate the chain independently of any packaged library directory.
+    const slots = new Uint8Array(48);
+    const header = new DataView(slots.buffer);
+    slots.set([8, ...ascii.encode('#IMPIOBJ')]);
+    header.setUint16(10, directory + directorySize + 24);
+    header.setUint32(16, 32);
+    header.setUint32(20, impiAt);
+    slots[33] = 1;
+    header.setUint32(44, impiAt + segment);
+    if (!slots.every((b, i) => raw[offset+i] === b)) throw Error('Invalid library directory');
+    if (!guest) space.set(raw.subarray(offset, offset+48), directory + directorySize);
+    if (!guest) space.set(raw.subarray(offset+48, extra), impiAt);
+  }
+  const bytes = raw.subarray(extra);
+  // Validate in file coordinates, before starting the login process.
+  const v = new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  const fileOffset = (address: number) => directorySize + address - firstFile;
   const files = ['#PERM', '#CALL', '#BCI', '#IMP918'];
   for (const [i, addr] of [firstFile, 1787648, volume.bciAt, 28 * segment].entries()) {
-    const e = directory + i * 24;
+    const e = i * 24;
     if (
-      text.decode(space.subarray(e + 1, e + 1 + space[e])) !== files[i] ||
+      text.decode(bytes.subarray(e + 1, e + 1 + bytes[e])) !== files[i] ||
       v.getUint32(e + 20) !== addr ||
       v.getUint32(e + 16) !== (i === 3 ? 32 : 16)
     )
       throw Error('Invalid system directory');
-    if (i < 3 && !space.subarray(e, e + 9).every((b, j) => b === space[addr + j]))
+    if (i < 3 && !bytes.subarray(e, e + 9).every((b, j) => b === bytes[fileOffset(addr) + j]))
       throw Error('Invalid system file name');
   }
   if (
-    v.getUint32(firstFile + 12) !== 33280 ||
-    v.getUint32(1787648 + 12) !== 352 ||
-    v.getUint32(directory + 80) !== directory + 96 ||
-    space[directory + 87] !== 79 ||
-    space[directory + 105] !== 1 ||
-    v.getUint32(directory + 116) !== 29 * segment ||
-    v.getUint32(28 * segment) <= segment ||
-    v.getUint32(28 * segment) > 2 * segment
+    v.getUint32(fileOffset(firstFile) + 12) !== 33280 ||
+    v.getUint32(fileOffset(1787648) + 12) !== 352 ||
+    v.getUint32(80) !== directory + 96 ||
+    bytes[87] !== 79 ||
+    bytes[105] !== 1 ||
+    v.getUint32(116) !== 29 * segment ||
+    v.getUint32(fileOffset(28 * segment)) <= segment ||
+    v.getUint32(fileOffset(28 * segment)) > 2 * segment
   )
     throw Error('Invalid system file layout');
   checkInterpreter(
-    space.subarray(volume.bciAt, volume.bciAt + 16 + v.getUint32(volume.bciAt + 12)),
+    bytes.subarray(fileOffset(volume.bciAt), fileOffset(volume.bciAt) + 16 + v.getUint32(fileOffset(volume.bciAt) + 12)),
   );
+  if (guest) {
+    // One contiguous backing with the four-byte SYSGEN completion word skipped.
+    space.set(raw.subarray(0,extra),packStart);
+    space.set(bytes,staging);
+  } else {
+    space.set(bytes.subarray(0, directorySize), directory);
+    space.set(bytes.subarray(directorySize), firstFile);
+  }
 }
 export class Director {
   readonly process: Process;
@@ -107,36 +163,65 @@ export class Director {
     userBlocks: [number, string][] = [],
     interpreter?: string,
     systemImage?: string,
+    sints: '8d' | '8e' = '8d',
+    names?: string[],
   ) {
-    const space = new Uint8Array(128 * segment);
-    for (const [at, data] of volume.blocks) {
+    const space = new Uint8Array(loginSize);
+    const pages = system.systemPages;
+    if (pages) space.set(pages.subarray(0,4096));
+    else for (const [at, data] of volume.blocks) {
       if (systemImage === undefined || at === 0) space.set(unpack(data), at);
     }
     if (systemImage !== undefined) {
       const v = new DataView(space.buffer);
       for (let i = 0; i < count; i++) v.setUint32(index + 24 * i + 20, (48 + i) * segment);
-      mountSystem(space, systemImage);
+      mountSystem(space, systemImage, !!pages);
+    } else if (sints === '8e') {
+      space.fill(0, impiAt, impiAt + 2 * segment);
+      space.set(unpack(volume.impi8e), impiAt);
     }
     for (const [at, data] of userBlocks) space.set(unpack(data), at);
     if (interpreter !== undefined) {
       const bytes = unpack(interpreter);
       checkInterpreter(bytes);
-      space.fill(0, volume.bciAt, volume.bciAt + bciCapacity);
-      space.set(bytes, volume.bciAt);
+      const at = pages ? staging + directorySize + volume.bciAt - firstFile : volume.bciAt;
+      space.fill(0, at, at + bciCapacity);
+      space.set(bytes, at);
     }
-    this.process = system.attachTerminal({ space, services: unpack(volume.services) });
-    if (new DataView(this.get(loc('BOOTED'), 4).buffer).getUint32(0) !== 1)
+    space.set(system.activityDirector ?? impiDirector.bytes, activityBase + segment);
+    const services = pages ? pages.slice(4096, 4096+1706) : unpack(volume.services);
+    // Populate this process's Director table before its first entry to MAIN.
+    if (names) {
+      if (names.length !== 8 || !/^[A-Z0-9]{6}$/.test(names[0])) throw Error('Invalid account');
+      names.forEach((name, i) => {
+        if (!/^[ -~]{0,15}$/.test(name)) throw Error('Invalid system file name');
+        const at = loc('SYSNAMES') - loc('SUPERV') + 16 * i;
+        services.fill(0, at, at + 16);
+        services[at] = name.length;
+        services.set(ascii.encode(name), at + 1);
+      });
+    }
+    this.process = system.attachTerminal({ space, services });
+    if (new DataView(this.get(loc('BOOTED'), 4).buffer).getUint32(0) !== 1) {
+      if (this.system instanceof Basefiles) this.system.disconnect(this);
       throw Error('Terminal system volume failed to boot');
+    }
   }
-  compilerReport(assembly = false) {
+  compilerReport(assembly = false, source = '') {
     const v = new DataView(this.get(reportTo, 16).buffer);
     const n = v.getUint32(0);
     if (n === 1) throw Error('File exceeds two segments');
     if (n === 2) throw Error('Invalid compiler output');
     if (n > 0 && n <= 180) throw Error(text.decode(this.get(reportTo + 16, n)).trim());
     if (assembly) {
-      if (v.getUint32(8) !== 2936 || new DataView(this.get(229372, 4).buffer).getUint32(0) !== 2936)
-        throw Error('MINPERM was not staged');
+      const deck = ['DIRS', 'SUPERS', 'BOOTS'].indexOf(source);
+      const pop = source === 'POPRTS', runtime = source === 'PERMRTS' || deck >= 0;
+      const intperm = source === 'INTPERMS';
+      const size = intperm ? 1696 : runtime ? 8208 : 2936;
+      const staged = new DataView(this.get(deck >= 0 ? 1099996 + deck * 10000 : intperm ? 253996 : runtime ? 245772 : pop ? 233468 : 229372, 8).buffer);
+      if (v.getUint32(8) !== size || staged.getUint32(0) !== size ||
+          staged.getUint32(4) !== (intperm || runtime || pop ? size : 1824))
+        throw Error(source + ' was not staged');
     } else if (!this.response().changed) throw Error('Object save failed');
     return { count: v.getUint32(4), size: v.getUint32(8) };
   }
@@ -153,9 +238,12 @@ export class Director {
       const request = this.interpret('SYSGEN()');
       if (request.job !== 242 || request.name !== 'SYSGEN') throw Error('Missing SYSGEN command');
       const output = await this.invoke(request.name, request.input, run);
-      if (new DataView(this.get(staging - 4, 4).buffer).getUint32(0) !== 1)
-        throw Error(output || 'SYSGEN failed');
-      const bytes = this.get(staging, volumeSize);
+      const version = new DataView(this.get(staging - 4, 4).buffer).getUint32(0);
+      if (![1,2,3,4].includes(version)) throw Error(output || 'SYSGEN failed');
+      const extra = [0,0,librarySize,librarySize+commandSize,discSize+librarySize+commandSize][version];
+      const bytes = new Uint8Array(volumeSize + extra);
+      if (extra) bytes.set(this.get(staging - 4 - extra, extra));
+      bytes.set(this.get(staging, volumeSize), extra);
       let raw = '';
       for (let i = 0; i < bytes.length; i += 32768)
         raw += String.fromCharCode(...bytes.subarray(i, i + 32768));
@@ -163,6 +251,33 @@ export class Director {
     } finally {
       this.forgetCommands();
     }
+  }
+  trialAvailable(available: boolean) {
+    this.put(1528, Uint8Array.of(0, 0, 0, Number(available)));
+  }
+  baseRequest(service: 244 | 245 | 246 | 170) {
+    const m = new Uint8Array(32);
+    new DataView(m.buffer).setUint16(0, service);
+    if (service === 170) m.set([4,35,66,67,73], 12);
+    const v = this.exchangeBlock(m);
+    return {flag:v.getUint32(12), standard:v.getUint32(16), trial:v.getUint32(20),
+      private:v.getUint32(24), available:!!m[28]};
+  }
+  stageBase(name: string) {
+    return btoa(String.fromCharCode(...this.linkBase(name)));
+  }
+  linkBase(name: string) {
+    const at = 1179648; // INSTALL ...,STAGE buffer also used by SYSGEN
+    this.forgetCommands();
+    // Director stages 181 complete blocks. Clear unused bytes before sharing.
+    this.put(at, new Uint8Array(181 * 256));
+    const request = this.interpret('INSTALL ' + simple(name) + ',STAGE');
+    if (request.action !== 'INSTALL' || request.install) throw Error('Cannot stage basefile');
+    const size = 16 + new DataView(this.get(at, 16).buffer).getUint32(12);
+    if (size > bciCapacity) throw Error('Oversized basefile');
+    const image = this.get(at, size);
+    checkInterpreter(image);
+    return image;
   }
   activateInterpreter() {
     this.forgetCommands();
@@ -246,6 +361,20 @@ export class Director {
     const large = new DataView(this.get(loc('RANGES') + 8, 4).buffer).getUint32(0) > 16025;
     return { imageParent: this.process, compiler: true, stored, large };
   }
+  get userLibrary() {
+    const raw = this.get(1310, 9);
+    return text.decode(raw.slice(1, 1 + raw[0]));
+  }
+  clearLibrary() {
+    this.put(1310, new Uint8Array(9));
+  }
+  prepareInterpreterLibrary(name: string) {
+    const key = name ? ascii.encode(simple(name)) : new Uint8Array();
+    this.put(loc('LINE'), Uint8Array.of(key.length, ...key));
+    this.enter(16);
+    this.response();
+    if (this.get(loc('OBJVERSION'), 1)[0] !== 3) throw Error('Use a current system volume for IMPI libraries');
+  }
   library(name: string) {
     this.exchange(5, name);
     return loaderObject((at, n) => this.get(at, n), workspaceAt);
@@ -308,6 +437,8 @@ export class Director {
     if (status === 9) throw Error('Missing %ENDOFPROGRAM or %ENDOFFILE');
     if (status === 4) throw Error('Invalid System 4 program file');
     if (status === 5) throw Error('Too many external entries');
+    if (status === 14) throw Error('Missing or invalid #POPBOOT on this system volume');
+    if (status === 13) throw Error('Expected an external routine');
     if (status === 12) throw Error('Interpreter must import BUILD');
     if (status === 6) throw Error('Invalid or oversized linked object');
     if (status === 7 || status === 8) {
@@ -350,6 +481,64 @@ export class Director {
     if (reply.getUint32(12)) throw Error('Invalid system name request');
     return text.decode(m.subarray(17, 17 + m[16]));
   }
+  // Service 172 leaves the matching directory address in local scratch.
+  // Follow its links, including non-contiguous allocations. Never open the
+  // parent's copy window or expose another file to the child.
+  streamInput(name: string) {
+    name = simple(name);
+    const { pages, segment: connected } = this.fileInfo(name);
+    if (connected || pages < 16 || pages > 112 || pages % 16)
+      throw Error('Invalid file allocation');
+    let slot = new DataView(this.get(loc('INFOHEAD'), 4).buffer).getUint32(0);
+    if (!slot) throw Error('Incompatible file claim');
+    const extents: number[] = [];
+    for (let i = 0; i < pages / 16; i++) {
+      const id = (slot - index) / 24;
+      if (!Number.isInteger(id) || id < 0 || id >= count) throw Error('Invalid catalogue link');
+      const entry = this.get(slot, 24);
+      const view = new DataView(entry.buffer);
+      if (!i) {
+        if (entry[15] !== 83) throw Error('Expected a text file');
+        if (text.decode(entry.subarray(1, 1 + entry[0])) !== name)
+          throw Error('Wrong catalogue entry');
+      } else if (entry[0] || !entry[9]) throw Error('Invalid continuation');
+      const address = view.getUint32(20);
+      if (address !== (48 + id) * segment || extents.includes(address))
+        throw Error('Invalid backing extent');
+      extents.push(address);
+      slot = view.getUint16(10);
+    }
+    if (slot) throw Error('Extra catalogue link');
+    const header = this.get(extents[0], 5);
+    const length = new DataView(header.buffer).getUint32(0);
+    if (!length || length > pages * 4096 - 4 || header[4] !== 83)
+      throw Error('Invalid text header');
+    return { name, owner: this.process, extents };
+  }
+  // The parent holds the actual mode-3 connection. RECEIVE handles both
+  // publication and cancellation when P2 delivers the completion notice.
+  openOutput(name: string, replace: boolean) {
+    name = simple(name);
+    const control = new Uint8Array(10);
+    control[0] = Number(replace);
+    control[1] = name.length;
+    control.set(ascii.encode(name), 2);
+    this.put(loc('WRSTATUS'), control);
+    this.enter(13);
+    const [active, status] = this.get(loc('WRITING'), 2);
+    if (status === 3) throw Error(name + ' already exists');
+    if (status === 4) throw Error('Expected a single-segment text file');
+    if (!active || status) throw Error('Cannot open output ' + name);
+    return name;
+  }
+  abortOutput() {
+    if (this.process.status === 'input' && this.get(loc('WRITING'), 1)[0]) this.enter(12);
+  }
+  outputCommitted() {
+    const [active, status] = this.get(loc('WRITING'), 2);
+    if (active || status > 1) throw Error('Output disconnect failed');
+    return status === 1;
+  }
   fileInfo(name: string) {
     const m = new Uint8Array(32),
       key = ascii.encode(simple(name));
@@ -379,7 +568,7 @@ export class Director {
       param = 12;
     v.setUint16(0, service);
     function put(at: number, key: string) {
-      const n = simple(key);
+      const n = key === '#IMPIOBJ' || key === '#POPBOOT' ? key : simple(key);
       m[at] = n.length;
       m.set(ascii.encode(n), at + 1);
     }
@@ -393,7 +582,10 @@ export class Director {
     }
     return this.exchangeBlock(m).getUint32(param);
   }
-  buildProgram(): { imageParent: Process };
+  catalogueChanges() {
+    return new DataView(this.get(loc('CHANGES'), 4).buffer).getUint32(0);
+  }
+  buildProgram(): { imageParent: Process; basefile: number };
   buildProgram(name: string): number;
   buildProgram(name?: string) {
     if (name) {
@@ -412,7 +604,7 @@ export class Director {
       );
     this.response();
     if (status) throw Error('Invalid or oversized linked object');
-    return name ? v.getUint32(0) : { imageParent: this.process };
+    return name ? v.getUint32(0) : { imageParent: this.process, basefile: v.getUint32(0) & 0xe0 };
   }
   files() {
     this.call(173);
@@ -432,10 +624,29 @@ export class Director {
     const flag = this.call(169, name, '', mode);
     if (flag) throw Error(flag === 3 ? 'File not found · ' + name : 'Connect failed · ' + flag);
   }
+  get hasImpi() {
+    return this.get(directory + directorySize, 1)[0] === 8;
+  }
+  interpreterFile(name: string) {
+    if (name !== '#IMPIOBJ') throw Error('Unknown system library');
+    this.connect(name, 2);
+    try {
+      const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+      if (size < 16 || size > 2 * segment) throw Error('Invalid IMPI file length');
+      return this.get(windowAt, size);
+    } finally {
+      if (this.call(170, name)) throw Error('IMPI disconnect failed');
+    }
+  }
   read(name: string, snapshot = false) {
     this.connect(name, 2);
     try {
       const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+      if (this.get(block + 21, 1)[0] === 76) {
+        if (size !== 4096) throw Error('Invalid library file');
+        if (!snapshot) throw Error('Expected a text file');
+        return 'L' + btoa(String.fromCharCode(...this.get(windowAt, size)));
+      }
       if (snapshot && this.get(block + 21, 1)[0] === 79) {
         if (size > 2 * segment) throw Error('Invalid file length');
         const bytes = this.get(windowAt, size);
@@ -449,6 +660,24 @@ export class Director {
     } finally {
       this.call(170, name);
     }
+  }
+  restoreLibrary(name: string, page: Uint8Array) {
+    const v = new DataView(page.buffer, page.byteOffset, page.length);
+    if (page.length !== 4096 || v.getUint32(0) !== 4096 || v.getUint32(4) !== 0x4c343735 ||
+        v.getUint32(8) > 126 || v.getUint32(12) > 5) throw Error('Invalid library file');
+    const key = (at: number) => {
+      if (!page[at] || page[at] > 8) throw Error('Invalid library name');
+      simple(text.decode(page.slice(at + 1, at + 1 + page[at])));
+    };
+    for (let i=0; i<v.getUint32(12); i++) key(16+i*9);
+    for (let i=0; i<v.getUint32(8); i++) {
+      key(64+i*32);
+      key(76+i*32);
+    }
+    if (this.call(162, name)) throw Error('Cannot restore library');
+    this.connect(name, 3);
+    this.put(windowAt, page);
+    if (this.call(170, name)) throw Error('Cannot close library');
   }
   write(name: string, content: string) {
     const data = ascii.encode(content);

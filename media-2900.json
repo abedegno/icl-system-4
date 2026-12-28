@@ -1,0 +1,1645 @@
+[
+  {
+    "file": "dcs-boot.bin",
+    "bytes": 2654208,
+    "sha256": "b158c9d82588958438ed9bd112bec6978b1281878991944a42b76bc359f51ce1",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x150000",
+        "owner": "ERCC08",
+        "surname": "P.D.STEPHENS",
+        "files": [
+          "#MSG",
+          "CFIX5FS",
+          "CHOP20FS",
+          "CHOPER24S",
+          "GPC25S",
+          "GPC25Y",
+          "OPER26S",
+          "OPER26Y",
+          "CHOP21L",
+          "CHOPER24Y",
+          "CHOPER32S",
+          "CHOPSUP20G",
+          "DBOOT12S",
+          "DBOOT12Y",
+          "GPC26Y",
+          "GROPE15Y",
+          "GROPE16S",
+          "PCOMF",
+          "TAPE64Y",
+          "OMFFILE",
+          "CHOPZ",
+          "CHOP20Z",
+          "CHOPD",
+          "CHOPIPL",
+          "SS#JOURNAL",
+          "OLDDBOOTZ",
+          "DBOOTZ",
+          "DBOOT13L",
+          "DBOOTZT",
+          "#ARCH",
+          "CFIX5GS",
+          "CFIX5Z",
+          "CHOP20GS",
+          "CHOP20HS",
+          "CHOP20IS",
+          "CHOP20L",
+          "CHOPER32Y",
+          "CHOPG16",
+          "DBOOT",
+          "DBOOT13S",
+          "DBOOT13Y",
+          "DBOOT14S",
+          "DBOOT14Y",
+          "DBOOT15S",
+          "DBOOT15Y",
+          "DISC17Z",
+          "DISC18S",
+          "FORM13Z",
+          "GPC27Y",
+          "GROPE16Y",
+          "MAPLE",
+          "MINDIAGZ",
+          "OCPMPRG",
+          "SOTONMPRG",
+          "SS#DIR",
+          "SS#OPT",
+          "DISC18Z",
+          "#STK0",
+          "#LCSTK0",
+          "#DGLA0",
+          "#UINFI0",
+          "#SIGSTK0",
+          "#BGLA0",
+          "T#UGLA0",
+          "T#US0"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x15d000",
+        "owner": "ERCC07",
+        "surname": "P.D.STEPHENS",
+        "files": [
+          "#MSG",
+          "GPC26MY",
+          "OPER26Y",
+          "SUP26ML",
+          "SUP26Z",
+          "ALG1",
+          "ALGOL50X",
+          "ALGOL51X",
+          "COM26MZ",
+          "COM26S",
+          "COMMS40MZ",
+          "ENTER03S",
+          "FAST25Z",
+          "FAST26MZ",
+          "FAST26S",
+          "IMPTESTS",
+          "KENTBUG",
+          "NRALG06S",
+          "PPROF01Y",
+          "SUP26L",
+          "SUP26MZ",
+          "SS#JOURNAL",
+          "#ARCH",
+          "AROUT25S",
+          "COM26Z",
+          "COM29S",
+          "COMMS42MZ",
+          "COMMS42S",
+          "CTOPT",
+          "CTOPTA",
+          "CTOPTB",
+          "CTOPTC",
+          "ENTER03Y",
+          "ENTER04S",
+          "ENTER04Y",
+          "FAST26Z",
+          "FAST27S",
+          "GPC28MY",
+          "GPC28S",
+          "IMPALGS",
+          "NDIAG06Z",
+          "NEWPACKDTS",
+          "NRALG07S",
+          "NRIMP08S",
+          "NRIMP09S",
+          "NRIMP09Y",
+          "NRIMPC9Y",
+          "NRSRCE",
+          "OPER31S",
+          "OPER31Y",
+          "PRINT04MY",
+          "PRINT04S",
+          "PRINT04Y",
+          "SS#DIR",
+          "SS#OPT",
+          "SUP26BS",
+          "SUP26BSRCE",
+          "SUP26CS",
+          "SUP26WL",
+          "TAPE64S",
+          "TAPE64Y",
+          "WICHTESTS",
+          "FAST27MZ",
+          "COM29MZ",
+          "Y",
+          "NRALGC7Y",
+          "OLD26T",
+          "SUP26T",
+          "CLKTESTS",
+          "CLKTESTY",
+          "#STK0",
+          "#LCSTK0",
+          "#DGLA0",
+          "#UINFI0",
+          "#SIGSTK0",
+          "#BGLA0",
+          "T#UGLA0",
+          "T#US0"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x189000",
+        "owner": "SUBSYS",
+        "surname": "R.R.MCLEOD",
+        "files": [
+          "#ARCH",
+          "#MSG",
+          "ALERTINF",
+          "ALGOL50X",
+          "BASEDIR",
+          "ETEMP01S",
+          "FMESSAGE",
+          "FORT5010X",
+          "FORT5011X",
+          "HELPFILE",
+          "INSERT",
+          "IROUT28S",
+          "NRIMP82410Y",
+          "SS#DIR",
+          "SS#JOURNAL",
+          "SS#OPT",
+          "SUGGESTION",
+          "SYSTEM"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x11f9f5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x11fa2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1733a2",
+        "term": "F1SCRIPT"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1733b3",
+        "term": "TESTOBEY"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1cb9f5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1cba2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1e09f5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1e0a2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "cp037",
+        "offset": "0x28057a",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "hunt/raw.tar",
+    "bytes": 3174400,
+    "sha256": "49306cf33aa75389fb339d1f1bfe7e409d49c1f2a251719792e969fc6aa10e21",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x1cc400",
+        "owner": "ERCC08",
+        "surname": "P.D.STEPHENS",
+        "files": [
+          "#MSG",
+          "CFIX5FS",
+          "CHOP20FS",
+          "CHOPER24S",
+          "GPC25S",
+          "GPC25Y",
+          "OPER26S",
+          "OPER26Y",
+          "CHOP21L",
+          "CHOPER24Y",
+          "CHOPER32S",
+          "CHOPSUP20G",
+          "DBOOT12S",
+          "DBOOT12Y",
+          "GPC26Y",
+          "GROPE15Y",
+          "GROPE16S",
+          "PCOMF",
+          "TAPE64Y",
+          "OMFFILE",
+          "CHOPZ",
+          "CHOP20Z",
+          "CHOPD",
+          "CHOPIPL",
+          "SS#JOURNAL",
+          "OLDDBOOTZ",
+          "DBOOTZ",
+          "DBOOT13L",
+          "DBOOTZT",
+          "#ARCH",
+          "CFIX5GS",
+          "CFIX5Z",
+          "CHOP20GS",
+          "CHOP20HS",
+          "CHOP20IS",
+          "CHOP20L",
+          "CHOPER32Y",
+          "CHOPG16",
+          "DBOOT",
+          "DBOOT13S",
+          "DBOOT13Y",
+          "DBOOT14S",
+          "DBOOT14Y",
+          "DBOOT15S",
+          "DBOOT15Y",
+          "DISC17Z",
+          "DISC18S",
+          "FORM13Z",
+          "GPC27Y",
+          "GROPE16Y",
+          "MAPLE",
+          "MINDIAGZ",
+          "OCPMPRG",
+          "SOTONMPRG",
+          "SS#DIR",
+          "SS#OPT",
+          "DISC18Z",
+          "#STK0",
+          "#LCSTK0",
+          "#DGLA0",
+          "#UINFI0",
+          "#SIGSTK0",
+          "#BGLA0",
+          "T#UGLA0",
+          "T#US0"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1d9400",
+        "owner": "ERCC07",
+        "surname": "P.D.STEPHENS",
+        "files": [
+          "#MSG",
+          "GPC26MY",
+          "OPER26Y",
+          "SUP26ML",
+          "SUP26Z",
+          "ALG1",
+          "ALGOL50X",
+          "ALGOL51X",
+          "COM26MZ",
+          "COM26S",
+          "COMMS40MZ",
+          "ENTER03S",
+          "FAST25Z",
+          "FAST26MZ",
+          "FAST26S",
+          "IMPTESTS",
+          "KENTBUG",
+          "NRALG06S",
+          "PPROF01Y",
+          "SUP26L",
+          "SUP26MZ",
+          "SS#JOURNAL",
+          "#ARCH",
+          "AROUT25S",
+          "COM26Z",
+          "COM29S",
+          "COMMS42MZ",
+          "COMMS42S",
+          "CTOPT",
+          "CTOPTA",
+          "CTOPTB",
+          "CTOPTC",
+          "ENTER03Y",
+          "ENTER04S",
+          "ENTER04Y",
+          "FAST26Z",
+          "FAST27S",
+          "GPC28MY",
+          "GPC28S",
+          "IMPALGS",
+          "NDIAG06Z",
+          "NEWPACKDTS",
+          "NRALG07S",
+          "NRIMP08S",
+          "NRIMP09S",
+          "NRIMP09Y",
+          "NRIMPC9Y",
+          "NRSRCE",
+          "OPER31S",
+          "OPER31Y",
+          "PRINT04MY",
+          "PRINT04S",
+          "PRINT04Y",
+          "SS#DIR",
+          "SS#OPT",
+          "SUP26BS",
+          "SUP26BSRCE",
+          "SUP26CS",
+          "SUP26WL",
+          "TAPE64S",
+          "TAPE64Y",
+          "WICHTESTS",
+          "FAST27MZ",
+          "COM29MZ",
+          "Y",
+          "NRALGC7Y",
+          "OLD26T",
+          "SUP26T",
+          "CLKTESTS",
+          "CLKTESTY",
+          "#STK0",
+          "#LCSTK0",
+          "#DGLA0",
+          "#UINFI0",
+          "#SIGSTK0",
+          "#BGLA0",
+          "T#UGLA0",
+          "T#US0"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x205400",
+        "owner": "SUBSYS",
+        "surname": "R.R.MCLEOD",
+        "files": [
+          "#ARCH",
+          "#MSG",
+          "ALERTINF",
+          "ALGOL50X",
+          "BASEDIR",
+          "ETEMP01S",
+          "FMESSAGE",
+          "FORT5010X",
+          "FORT5011X",
+          "HELPFILE",
+          "INSERT",
+          "IROUT28S",
+          "NRIMP82410Y",
+          "SS#DIR",
+          "SS#JOURNAL",
+          "SS#OPT",
+          "SUGGESTION",
+          "SYSTEM"
+        ]
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x5905e",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x19bdf5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x19be2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1ef7a2",
+        "term": "F1SCRIPT"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1ef7b3",
+        "term": "TESTOBEY"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x247df5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x247e2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x25cdf5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x25ce2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "cp037",
+        "offset": "0x2fc97a",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "hunt/rx02a.bin",
+    "bytes": 512512,
+    "sha256": "7ffdef6244a5ce8e019c5316364023389c449dc2d0722ad898638bfc9c717a68",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02b.bin",
+    "bytes": 512512,
+    "sha256": "cfd6e7ce9f6ce639cc3ffc14e010f5b210ab6db10cffd89126708a6dac612244",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02c.bin",
+    "bytes": 512512,
+    "sha256": "d5a6dfed9a23d0d0c4291d839b9a62d6adc437fff61c03080b9dba24cb6bc99d",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02d.bin",
+    "bytes": 512512,
+    "sha256": "123430a65c880fe687a248ddff38b113269455e97d7af4a829becd51a52e5711",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02a.emas",
+    "bytes": 524288,
+    "sha256": "3a4d1ddac2980ce7f953f824a2209c2161e9e2d5b91a458f3a59b0be0329fae4",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02b.emas",
+    "bytes": 524288,
+    "sha256": "727dd1115fc1e48a2d3ad12f4b5d52d30a0cde29d4ad0d1702390561e4e0ecd2",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02c.emas",
+    "bytes": 524288,
+    "sha256": "0b3d2a9f058a628b764a0390b6cb3d2c4d75d0a99430c3ce95ca413c2578f673",
+    "hits": []
+  },
+  {
+    "file": "hunt/rx02d.emas",
+    "bytes": 524288,
+    "sha256": "2655d15b2cceac6c5c0240f912c527fbaf199b2a2b5e75892c00c3d71212a59b",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/(undecipherable).bin",
+    "bytes": 10165,
+    "sha256": "36593698ecb740c8ff78328d35ca0e2a01e3c9b310292ebc9d1c9808f90a9ad2",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20PS%20table.bin",
+    "bytes": 11116,
+    "sha256": "bfe48d508549ee786c88ad6668cba028d70ac9a06d2f6e4f4843d08eee3b7e4d",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20dump%2025%20July%2068.bin",
+    "bytes": 3016,
+    "sha256": "cc754e78adf4b1df81125a21c840968d6c2f7d66c24a2f59c4c43daefe5c8620",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20phrase%20structure%20+%20N.bin",
+    "bytes": 8432,
+    "sha256": "750770bbcdae1829c44b7f48e52bacba0ebc02116a5383beb671480ed912ff80",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20progs%205%20may%2068.bin",
+    "bytes": 3016,
+    "sha256": "f6df8fcef8252f2c75e4e3eadd02149d9546349fe8b11c91253de1f5bb313752",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20tests%201.bin",
+    "bytes": 9312,
+    "sha256": "a91fc42c096ec4248375aa9376676c8af88bdbb819c5735a356331fa42a92cb8",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABC%20tests%202%20(PDS).bin",
+    "bytes": 11576,
+    "sha256": "7c9bfeb16609ab9b633a75abc2eeea3d2e69623808f07ece038998bfb5090039",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/ABCD%20Ph%20SG.bin",
+    "bytes": 11307,
+    "sha256": "4e9a31bd4d710594452989e6fc3b2a2495ba51d7cc64802eca2a1e17159f9c81",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/AP%20Call%20Mk7%20AL%20and%20ABC.bin",
+    "bytes": 1688,
+    "sha256": "6c3f2a018eab0f9d6b37d0990857870e467e9aaaebdeb6d33a1472019d16a024",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/Atlas%20Autocode%20ABC%20Phrase%20Structure.bin",
+    "bytes": 5717,
+    "sha256": "4546e86f7afdf5432399a592f48bd61921e0c00f04a9a01575257c9b669b1bdb",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP%20PS%20structures%206.bin",
+    "bytes": 8909,
+    "sha256": "6a96a995cfb3727e26bbe75c8d9e8c4b9f150a91d7e1f2b0305f8915a15a30b1",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP%20PS%20structures%207.bin",
+    "bytes": 8875,
+    "sha256": "44d87fff9bc41ff18971408ebb19e331e19c248b9dc3c51034f023fa7cfecce0",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP%20compiler%20-%20Phrase%20structure.bin",
+    "bytes": 6195,
+    "sha256": "ca6e1b938a594214646290fe0b5b17637256d92541c0f1345642bb6274991b14",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP50%20Table%20PS%20part%201.bin",
+    "bytes": 2024,
+    "sha256": "9badb8fa0bb43dfef1da1065d169b6b93d5b242775e96be234cf61f4ca7f9273",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP50%20Table%20PS%20part%202.bin",
+    "bytes": 3739,
+    "sha256": "65d915c0968f6e79b3e487297302bae8522481f888215c2656271874b8c32854",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20PS%20Program.bin",
+    "bytes": 4833,
+    "sha256": "07ad7962e009b461b4543b7bab5fc4bb23d256496ef0fcda08637c2e001354e2",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20bin%20PS.bin",
+    "bytes": 7766,
+    "sha256": "1054291552fd15fc9426b69add55ba32ce24cc75a5e41058bedf99dc69c2fcd7",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20compiler%20tape%201%20imp.bin",
+    "bytes": 31765,
+    "sha256": "4a62442db70a6595dc910b3c6cc05e105be558496ef1e125220b98e4605e59bf",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20compiler%20tape%202%20imp.bin",
+    "bytes": 34676,
+    "sha256": "89df22972c330c477c41c6c955f0b28c2bb315d4885b337fc4eb6d516bdb90ef",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20compiler%20tape%203%20imp.bin",
+    "bytes": 37506,
+    "sha256": "4b6724d37641b79c8352b836525dba07e6b29c25b7cabe98c07d5b7bd2ac7502",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20perm%20tape%201%20imp.bin",
+    "bytes": 33669,
+    "sha256": "1eae4a7ec560963832787a34bac95b0536370f233f549b4714b523d82516e449",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/IMP9%20perm%20tape%202%20imp.bin",
+    "bytes": 28580,
+    "sha256": "cf2a2bb87f2b7b86b26150c9d36156df4bebb5804a3ac5ff4027625812d33e34",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/L%20new%20comp%20bin%202%20readers.bin",
+    "bytes": 784,
+    "sha256": "3842691fb999bf6d57139ec0442988f3efee31404854e3f2a21dddda5a155df2",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/LOAD%20ANY%20TO%20SYSTAPE%20BIN.bin",
+    "bytes": 664,
+    "sha256": "1e342aa8a5ff0bcbc53229bfe6c7547fcd67c831716245e18b4fbd6fa532c684",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/MT%20to%20PT.bin",
+    "bytes": 768,
+    "sha256": "4bf1c1d0836fa889aa3de205dbf6f87b57ac7156e9ecb1cf2bd8c4315939c210",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/PPS%20ISO%20ABC.bin",
+    "bytes": 10854,
+    "sha256": "553fb25b8e7f1b8f650ffdf58cdb060637a3bc5fc7ac2e881c03cac5bd3ede58",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/PTFC%20ABCD%205%20may.bin",
+    "bytes": 1368,
+    "sha256": "5b4a47196940643e7ca0c491515eab0dae2d47d7e50b2ef921d3e58de7f5dccf",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/Prog%20Else%20IMP%20PS.bin",
+    "bytes": 9800,
+    "sha256": "cf026c7866aec3d4f1cc0ceed2ed677e13a57cd0f64afa04a6a37038018ccece",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/Table%20B%20for%20records.bin",
+    "bytes": 7770,
+    "sha256": "86064282ce0ee316f9cbcac83d3be83f9851294863b696f2c6f8ea8804fbc29e",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/bin%20loader%20abcd.bin",
+    "bytes": 1032,
+    "sha256": "2416628caac018d5f07b75332605a034dc6b9fe35ac65b57ae00656c21194a3d",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/define%20KWK17.bin",
+    "bytes": 41,
+    "sha256": "4f11102d976ccfb52e5a0a293e78227cdf42441e2eab6d24091281f3b49bd921",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/define%20RBIM%20P7WS.bin",
+    "bytes": 30,
+    "sha256": "8aec88c00d84fdb010402ba44a9cdd83e600013c54099d897066fe0ebf0ef73c",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/diags%20abcd%2010%20may.bin",
+    "bytes": 3016,
+    "sha256": "84901ab441c7404b1f113eb45849288663bf6b4783c9f0d07d3f9ecc5a80bc48",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/faulty%20in%20imp.bin",
+    "bytes": 1805,
+    "sha256": "9df9218d79f2d18db8361fce6619302b372635493a2021526da5e358a0322933",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/list%20begin.bin",
+    "bytes": 59,
+    "sha256": "71e1a1e731c047b38c87f04307516ba21d8ef36b6690d824190f6ab58880cbd7",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/load%20any.bin",
+    "bytes": 672,
+    "sha256": "bcb51ab3d00936b5463a371c2547e531f524b9e0c46a333f8bd0ccf4c41acaab",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/no%20label.bin",
+    "bytes": 6292,
+    "sha256": "5754f15b64f4dbd1d34e0f74de0dd71e3a27091fec94aa769ccfae8e2fe221bc",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/patch%20MT%20to%20PT.bin",
+    "bytes": 768,
+    "sha256": "4bf1c1d0836fa889aa3de205dbf6f87b57ac7156e9ecb1cf2bd8c4315939c210",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/star%20star%20t.bin",
+    "bytes": 22,
+    "sha256": "d279317f9ce42d1899642fca84b7e18837ca80b073b1a602aee871739a46c6ff",
+    "hits": []
+  },
+  {
+    "file": "hunt/extra/start%20imp%20not%20from%20system%20tape.bin",
+    "bytes": 2824,
+    "sha256": "4d1395acd3ba2a9f3d0fe58cae19530eccf805759888f28ecc256641943d6716",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_1077.dta",
+    "bytes": 589824,
+    "sha256": "514a0c3d0a7c441f0997df217197569dc77b565c759fb78dbdefb4104d29ecb2",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_153.dta",
+    "bytes": 589824,
+    "sha256": "0ca3a5bead3dc066d62ac80ac907bf5003c52fca064d40a5d2065cd84fd9b9a1",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_153.tar",
+    "bytes": 194560,
+    "sha256": "b526cfb65c8aee5cb0a6da1c07e16a489d9be03a80bc5d7ab94ab0e7b6dcec0f",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file03",
+    "bytes": 3533,
+    "sha256": "2476480fd09f439f3dbd28f762d8404dc7a3cdd7ba579dc22ef9e0782690ea10",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file04",
+    "bytes": 20,
+    "sha256": "b8208cceb3bc1af50d60a950188ffebfef18581cc8a58fc54acffb51c2e09c8b",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file05",
+    "bytes": 26,
+    "sha256": "09df0037ac0e3422b92c4212b1a45119a6d6fc31b2d57e14f0a087ff4c4d6094",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file11",
+    "bytes": 3536,
+    "sha256": "07d173258465e936b24863d0c712d81df98ddc6835f9d566cd297dd0a7e7480d",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file12",
+    "bytes": 3536,
+    "sha256": "07d173258465e936b24863d0c712d81df98ddc6835f9d566cd297dd0a7e7480d",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file21",
+    "bytes": 451,
+    "sha256": "92646604aa0df4a481af07165a3ad291b043f5c1aef74e62f144d5725b863201",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file33",
+    "bytes": 826,
+    "sha256": "fed02d1047a5ddb27f68a99d8a25e3a9f8f41da0d47a3c82da99eff91a0be9d7",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file34",
+    "bytes": 379,
+    "sha256": "ad38f7ecfdcd388229b9419ee48efa9b17182ab8a32f8f3e8066bd5ba05517b5",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file41",
+    "bytes": 56,
+    "sha256": "0331bb09615eef5bec01a750bbd70af2ab743827c0f58f81700000d691520c27",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file42",
+    "bytes": 105,
+    "sha256": "ea78cf9c62a15d903144d7ad54cc9003cd5a33de7f9c4dc99fa91bff6a24b570",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file43",
+    "bytes": 3414,
+    "sha256": "46de87f1a5bffddae02fbee7c635480009b7ed0321a1358223828b8588c01776",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_file46",
+    "bytes": 393,
+    "sha256": "6c71c9c7d9ee0250a67652f2c2b3db59d7613182968510ea994f3c33330269eb",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_frag47",
+    "bytes": 3049,
+    "sha256": "6e155dfff6f24633d1e3ea61144852c79ea03f12238b6c9d6ee0cb515653e422",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_skimpp",
+    "bytes": 1955,
+    "sha256": "8858cdc53c50fa5e16cf21ab691f89b9fc6a8d6db2dce21f4febaaedd5de4520",
+    "hits": []
+  },
+  {
+    "file": "media/dectapes_tape02_skimps",
+    "bytes": 79167,
+    "sha256": "0ced3ad1679a9b102fb8b3280946ddca2ec30a9c9ffaa40346fa804f712a89ec",
+    "hits": []
+  },
+  {
+    "file": "media/Whitfield_Ecce_Header.bin",
+    "bytes": 311,
+    "sha256": "35633c8d56cfce8bd4a4bcee0178a81f22d4ae0a73cf91d4e8d8ab1e418fb6de",
+    "hits": []
+  },
+  {
+    "file": "media/Whitfield_Ecce_in_CAL.bin",
+    "bytes": 65576,
+    "sha256": "d0a41f7b33909457f16e028d15451e98b42875409851291436e12402de13f7a3",
+    "hits": []
+  },
+  {
+    "file": "media/Whitfield_MSc_Thesis.bin",
+    "bytes": 86606,
+    "sha256": "4e32fb837b54e46ade1e5fb13f402b4d218b794a8d6d8b060238bb00ecb032b6",
+    "hits": []
+  },
+  {
+    "file": "media/fred1.lis",
+    "bytes": 22138,
+    "sha256": "797798881a18a127ccc38090d23f8ef0a309d84de27d879a73a3341239fb757f",
+    "hits": []
+  },
+  {
+    "file": "media/fred2.lis",
+    "bytes": 22466,
+    "sha256": "d4882cdf44024c3ef1bdfeac19141a5741e95f4dca1e5b4118662b7aad9630ab",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x2551",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "media/ecmi05_elgnames",
+    "bytes": 5843,
+    "sha256": "895566e4efdb6f1d09af929b430b1001b9a44a05a63e0737fb8b8ae6897a15b4",
+    "hits": []
+  },
+  {
+    "file": "media/ecmi05_oldnames",
+    "bytes": 2906,
+    "sha256": "6848f604832800e1898c67592a16f5568ffa7439ee91ba18406e6e72fa83f068",
+    "hits": []
+  },
+  {
+    "file": "media/ecsc01_utilss_usnames",
+    "bytes": 249,
+    "sha256": "44243ebfb6d9cc881c3238b8a08d407a25e9a064aaa5f8c08998ecb7c95d05db",
+    "hits": []
+  },
+  {
+    "file": "media/ecslib_emas-2900_generals_usnames",
+    "bytes": 880,
+    "sha256": "8e1cf1609123d3ac023a1e7ba0fda3555b22c279a5eb10f15b89019f147df7a4",
+    "hits": []
+  },
+  {
+    "file": "media/ercm09_emas-2900_myusers",
+    "bytes": 4682,
+    "sha256": "9110e1111ef3d5cdb26bf7ede1cc49bfe88d7343f4bb55c70c1f100378b0fe13",
+    "hits": []
+  },
+  {
+    "file": "media/ercm09_emas-a_myusers",
+    "bytes": 7711,
+    "sha256": "c2494ccfe0e0ad092655a9f6c0018bdf79f2ef8665626fcc68a611e4a0cab7e1",
+    "hits": []
+  },
+  {
+    "file": "media/ercm11_emas-a_myusers",
+    "bytes": 7632,
+    "sha256": "19f60b9cd7f390a75e77aa0c4607acaa29455e8a0a74964bb8169f6710cc2b8d",
+    "hits": []
+  },
+  {
+    "file": "media/users_allfiles.html",
+    "bytes": 4676416,
+    "sha256": "87989b030dcef7272e503530812777ce178d51ccbb0dae3b99e72bd3b76e0af2",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x347c3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x347eb",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x9e3a9",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x9e3c3",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20d62d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20d8e4",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20df32",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20e286",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20e634",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x20e987",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x22ec88",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x22eca3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2381ac",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2381cc",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2381f0",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238230",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238441",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238466",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2384f5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2386fe",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238723",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2387b2",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2389ba",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2389de",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238b2d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238b51",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238bdf",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238ed2",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x238ef5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2390d8",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2390fb",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2392d1",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2392d7",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2392f7",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2392fd",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239430",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239436",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239456",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x23945c",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239593",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2395b9",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2397ad",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2397b3",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2397d2",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2397d8",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2397f4",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239910",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239916",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239935",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x23993b",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239957",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239a5e",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239a64",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239a83",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239a89",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239aa5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239bbc",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239bc2",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239be1",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239be7",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239c03",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239cdd",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239ce3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239d02",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239d08",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x239d24",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x252038",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e7b7b",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e7b81",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e7ba3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e7ba9",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e96c3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e96c9",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e96eb",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e96f1",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e9d3f",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e9d45",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e9d67",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2e9d6d",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ea5b7",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ea5bd",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ea5df",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ea5e5",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ead71",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ead77",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ead99",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x2ead9f",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x3a9e0a",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x3a9e32",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x3a9ec4",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x3a9eec",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x41a9c0",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4269c6",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "media/users_index.txt",
+    "bytes": 521564,
+    "sha256": "c0c68bf9287cbe1634cfb22ceedecb8e845969fe030c16fc60c6d72e4b0cc3df",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x16f77",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x3c58b",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x43699",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x43832",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4387a",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x438c1",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x43909",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x43950",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x43997",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x439de",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d631",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d637",
+        "term": "BENCH1"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d67e",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d684",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d6cb",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d6d1",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d718",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d71e",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d765",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d76b",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d7b2",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x4d7ff",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "media/apm",
+    "bytes": 518051,
+    "sha256": "7bb94d9825129dd5336e8c273a2390828938b6753716aa81845d67fe2138cd31",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0x13994",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x198f4",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1adda",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x1adfe",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x269ce",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x28360",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x28378",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x283b3",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x35eb0",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x37984",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x379a8",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x436c4",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x44b82",
+        "term": "BENCH"
+      },
+      {
+        "codec": "ascii",
+        "offset": "0x44ba6",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "media/JHB_ls-lR.txt",
+    "bytes": 46861,
+    "sha256": "b2f74429380aa712b96c628c301f34d61a39c8cb8d476f3811b22af0ee84c009",
+    "hits": [
+      {
+        "codec": "ascii",
+        "offset": "0xa30e",
+        "term": "BENCH"
+      }
+    ]
+  },
+  {
+    "file": "ercc04_emas-2900",
+    "bytes": 33219,
+    "sha256": "a946d8b5ffb5df342f253bf1fcedbb5b6a2fdca636ddc4aac711ca21a8772a3c",
+    "hits": []
+  },
+  {
+    "file": "ercc04_emas-a",
+    "bytes": 3161,
+    "sha256": "6af98fe7c482bfb547f407557727b98b67b48dbb85d684b4afeb2199755e59cb",
+    "hits": []
+  }
+]

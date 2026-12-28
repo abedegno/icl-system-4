@@ -1,0 +1,193 @@
+! Reconstructed interfaces for the SINTS listing with the 8e banner.
+! This module is separate from all seven archived compilation units.
+%TRUSTEDPROGRAM
+%RECORDFORMAT AGFM(%INTEGER EP, %STRING (17) NAME,  %C
+          %INTEGER P1, P2, %INTEGERNAME FLAG)
+%SYSTEMINTEGERFNSPEC COMREG(%INTEGER N)
+%SYSTEMROUTINESPEC AGENCY(%INTEGER P1, %RECORDNAME P)
+%SYSTEMROUTINESPEC IIGEN(%STRING(8) FILE, %INTEGERNAME CON, FLAG)
+! Storage required by INTEXTS. No 8e monitor implementation is known.
+%EXTERNALINTEGER MONFRAME, MONINFO, BRKR9AD
+
+! INTSYSS local SIGNAL exposed as a system entry for SINTS.
+%SYSTEMROUTINE SIGNAL(%INTEGER J, K, L, %INTEGERNAME FLAG)
+%RECORD P(AGFM)
+          P_EP = J
+          P_P1 = K
+          P_P2 = L
+          P_FLAG == FLAG
+          AGENCY(2,P)
+%END
+
+! SINTS passes page-aligned bytes. The archived IIGEN takes pages
+! and overwrites CON with the connection address.
+%SYSTEMROUTINE IGBYTE(%STRING(8) FILE, %INTEGERNAME CON, FLAG)
+          FLAG = 1
+          %RETURN %IF CON <= 0 %OR CON&4095 # 0
+          CON = CON>>12
+          IIGEN(FILE,CON,FLAG)
+%END
+
+! Millard, Rees and Whitfield, p216. Local page format and grouping.
+! Root, user, interpreter and base. Each page holds counts at 0,4,
+! up to eight child addresses at 8, and 126 name/file pairs at 64.
+%CONSTINTEGER ROOT=3407872, USER=3411968, LIB=3416064, BASE=3420160
+%OWNINTEGER READY=0
+%STRING(15)%FN OWNER(%INTEGER P)
+%INTEGER X
+          X=INTEGER(P+12)
+          %IF INTEGER(P+24)=14 %START
+             %RESULT='IMPI' %IF 327680<=X<393216
+          %FINISH %ELSE %START
+             %RESULT='IMPI' %IF 2097152<=X<3145728
+          %FINISH
+          %RESULT='BASEFILE'
+%END
+
+%ROUTINE APPEND(%INTEGER PAGE, CHILD)
+%INTEGER N
+          N=INTEGER(PAGE+4)
+          INTEGER(PAGE+8+4*N)=CHILD
+          INTEGER(PAGE+4)=N+1
+%END
+
+%ROUTINE MOUNT
+%INTEGER P,Q,N,J
+%STRING(15) F
+          %CYCLE J=ROOT,4096,BASE
+             INTEGER(J)=0
+             INTEGER(J+4)=0
+          %REPEAT
+          APPEND(ROOT,USER)
+          APPEND(USER,LIB)
+          APPEND(ROOT,BASE)
+          P=917504
+          %WHILE P<933504 %CYCLE
+             READY=1 %AND %RETURN %IF BYTEINTEGER(P)=0
+             F=OWNER(P)
+             Q=LIB
+             Q=BASE %IF F='BASEFILE'
+             N=INTEGER(Q)
+             %RETURN %IF N>=126
+             J=Q+64+32*N
+             STRING(J)=STRING(P)
+             STRING(J+12)=F
+             INTEGER(Q)=N+1
+             P=P+28
+          %REPEAT
+%END
+
+%STRING(15)%FN SEARCH(%INTEGER PAGE,DEPTH,%STRING(15) NAME)
+%INTEGER I,N,J
+%STRING(15) FOUND
+          %RESULT='' %UNLESS ROOT<=PAGE<=BASE %AND PAGE&4095=0
+          %RESULT='' %IF DEPTH>4
+          N=INTEGER(PAGE)
+          %RESULT='' %UNLESS 0<=N<=126
+          I=0
+          %WHILE I<N %CYCLE
+             J=PAGE+64+32*I
+             %RESULT=STRING(J+12) %IF STRING(J)=NAME
+             I=I+1
+          %REPEAT
+          N=INTEGER(PAGE+4)
+          %RESULT='' %UNLESS 0<=N<=8
+          I=0
+          %WHILE I<N %CYCLE
+             FOUND=SEARCH(INTEGER(PAGE+8+4*I),DEPTH+1,NAME)
+             %RESULT=FOUND %IF FOUND#''
+             I=I+1
+          %REPEAT
+          %RESULT=''
+%END
+
+! Only resident files have descriptors. SINTS never reads L or U.
+%SYSTEMROUTINE LOAD(%STRING(15) S, %INTEGER T, A, %INTEGERNAME L,U,FLAG)
+%INTEGER P,K
+%STRING(15) F
+          FLAG = 1
+          %RETURN %UNLESS T='E' %OR T='D'
+          MOUNT %IF READY=0
+          %RETURN %IF READY=0
+          F=SEARCH(ROOT,1,S)
+          %RETURN %IF F=''
+! Mounted data exports belong to the interpreter. Resolve the
+! address through the common data list after library selection.
+          %IF T='D' %START
+             %RETURN %UNLESS F='IMPI'
+             P=INTEGER(COMREG(5))
+             %CYCLE K=1,1,512
+                %RETURN %UNLESS 933888<=P<=950240 %AND P&31=0
+                %IF STRING(P+20)=S %START
+                   INTEGER(A)=INTEGER(P+4)
+                   FLAG=0
+                   %RETURN
+                %FINISH
+                P=INTEGER(P)
+             %REPEAT
+             %RETURN
+          %FINISH
+          P = 917504
+          %WHILE P < 933504 %CYCLE
+             %RETURN %IF BYTEINTEGER(P)=0
+             %IF INTEGER(P+24)=11 %AND STRING(P)=S %START
+                %RETURN %IF OWNER(P)#F
+                INTEGER(A) = INTEGER(P+12)
+                INTEGER(A+4) = INTEGER(P+16)
+                INTEGER(A+8) = INTEGER(P+20)
+                FLAG = 0
+                %RETURN
+             %FINISH
+             P = P+28
+          %REPEAT
+%END
+! Reconstructed IMPI path only. INTSYSS ERMESS needs a real MDIAG
+! stack frame with the saved program counter address at offset 64.
+%SYSTEMROUTINE MDIAG(%INTEGER PC,FAULT,EXTRA)
+%EXTRINSICINTEGER REG9, INTGLA
+%SYSTEMROUTINESPEC ERMESS(%INTEGER FAULT,EXTRA)
+%INTEGERARRAY REGS(4:15)
+%RECORDFORMAT DIAGFM(%INTEGER DICT, R9, %INTEGERNAME DIAG)
+%RECORDNAME INFO(DIAGFM)
+%INTEGER I, G, TAG, FRAME
+! ERMESS removes the monitor contingency. Follow PDIAGS' convention.
+          *LA_15,<MDERROR>
+          *L_1,REGS
+          *STM_4,15,16(1)
+          SIGNAL(0,ADDR(REGS(4)),0,I)
+! SIGAREA+4 points at the counter, followed by R0 through R15.
+! This reconstruction recognises the interpreter language only.
+          G=INTEGER(PC+56)&X'FFFFFF'
+          -> BAD %UNLESS G=INTGLA
+          TAG=INTEGER(G+4)
+          -> BAD %UNLESS TAG>>24=X'60'
+          INFO==RECORD(TAG&X'FFFFFF')
+          FRAME=INFO_R9
+          -> BAD %UNLESS FRAME=REG9 %AND FRAME=INTEGER(PC+40)
+          -> BAD %IF INFO_DICT=0 %OR INFO_DIAG=0
+          %IF FAULT=35 %START
+             FAULT=17 %IF EXTRA=104
+             FAULT=13 %IF EXTRA=128
+             FAULT=34 %IF EXTRA=92
+             FAULT=1 %IF EXTRA=120
+          %FINISH
+! SINTS changed COMREG(36) to MONITOR CONTEXT before calling us.
+! Redirect the 8d FAST BACK exit to RECOVER. Use the same saved
+! register range as EXECUTE CODE, leaving the prompt words alone.
+          I = INTEGER(COMREG(36))
+          *L_1,FRAME
+          *L_2,I
+          *MVC_24(40,1),24(2)
+          ERMESS(FAULT,EXTRA)
+          %RETURN
+! Director has already removed this contingency on a second fault.
+BAD:      SIGNAL(1,0,0,I)
+MDERROR:  %PRINTTEXT '
+*** DIAGS FAILURE ***
+'
+          I=INTEGER(COMREG(36))
+          *L_1,I
+          *LM_4,15,16(1)
+          *BCR_15,15
+%END
+%ENDOFFILE

@@ -1,0 +1,21 @@
+%routine command(%integer op,%string(63) s)
+%integer i
+string(8192)=s
+integer(8256)=op
+*BAL_15,3160
+i=0
+%while i<integer(8256) %cycle
+ printsymbol(byteinteger(8260+i))
+ i=i+1
+%repeat
+%end
+%externalroutine blist(%string(63) s)
+command(5,s)
+%end
+%externalroutine brename(%string(63) s)
+command(6,s)
+%end
+%externalroutine bdestroy(%string(63) s)
+command(7,s)
+%end
+%endoffile

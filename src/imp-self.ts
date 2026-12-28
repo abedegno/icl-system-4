@@ -33,16 +33,16 @@ export function compilerSeed() {
 }
 let low: Uint8Array | undefined, perm: Uint8Array | undefined;
 const listing = 6000000;
-export function start(object: ImpObject, size: number, services?: ReadonlyMap<string, number>) {
+export function start(object: ImpObject, size: number, services?: ReadonlyMap<string, number>, stack = frame) {
   const cpu = new Machine({ bytes: (low ??= unpack(image.low)), codeEnd: 40 }, size);
   cpu.memory.set((perm ??= unpack(image.perm)), base);
-  loadObject(cpu, image, object, services);
+  loadObject(cpu, image, object, services, stack);
   // Browser MINPERM restores R4–R13 on return from its string writer.
   cpu.memory.set(assemble(' STM 4,13,3272').bytes, base + 1792);
   const v = new DataView(cpu.memory.buffer);
   v.setUint16(base + 76, 0x07ff);
   cpu.pc = cpu.regs[10] = origin;
-  cpu.regs[11] = frame;
+  cpu.regs[11] = stack;
   cpu.regs[12] = base;
   cpu.regs[13] = gla;
   v.setUint32(3400, listing);
@@ -71,9 +71,9 @@ export function compile918(source: string, compilerImage: ImpObject = flatCompil
 }
 
 // Local archival experiments with sources longer than the browser editor limit.
-export function compileArchive(bytes: Uint8Array) {
+export function compileArchive(bytes: Uint8Array, options = 0x81007c) {
   if (!bytes.length || bytes.length > file / 3) throw Error('Invalid archive size');
-  const result = compileBytes(bytes, flatCompiler(), 80000000, 2000000).next();
+  const result = compileBytes(bytes, flatCompiler(), 80000000, 2000000, Infinity, false, options).next();
   if (!result.done) throw Error('Unexpected compiler pause');
   return result.value;
 }
@@ -85,12 +85,13 @@ function* compileBytes(
   listingSize: number,
   interval = Infinity,
   printMap = false,
+  options = 0x81007c,
 ) {
   const { cpu, v } = prepareCompiler(
     bytes,
     compiler,
     listingSize,
-    interval === Infinity ? 0x81007c : printMap ? 0x81807e : 0x81007e,
+    interval === Infinity ? options : printMap ? 0x81807e : 0x81007e,
   );
   const lineAt = sourceLines(bytes);
   const debug = debugInfo(cpu, v, lineAt);

@@ -1,6 +1,7 @@
+import { flags } from './states.js';
 import { systemCode } from './system-code.js';
 import { reportAt, reportTo } from './compiler-port.js';
-import { coreSource, staging, statsOffset } from './core.js';
+import { coreSource, staging, statsOffset, activityBase, segmentTable, directorMap, timePage, consoleFrame } from './core.js';
 import { supervisor } from './paged-imp.js';
 
 // A reconstruction of MAIN's runnable list. All links are physical addresses.
@@ -15,7 +16,9 @@ const saved = kernel.symbols.get('SAVED')!,
 
 // OP 7 asks CREATEP to allocate a slot, or reuse ARG for compiler handoff.
 // NEWID and INITIAL are adjacent for the 20-byte copy into record+4.
-// NEWSTAT bytes 20..22 select Director space, resident entry and image I/O.
+// NEWSTAT bytes 20..22 select Director space, process kind and image I/O.
+// Record+126 distinguishes a batch job (0), terminal (1), interactive
+// child (2) and RUN with a BASEFILE binding (3). Only a terminal starts at BOOT and rejects SVC 2.
 // No slot is published until all five ranges have transferred. ARG returns
 // zero on exhaustion or one on a failed device command.
 //
@@ -27,6 +30,8 @@ const saved = kernel.symbols.get('SAVED')!,
 // P3 enters CPUGIVE on weight 72. Save the outgoing process, then use
 // the same append path as admission. The console may stop at WAIT between
 // slices. With no operator command pending, RUN removes the head and returns via P3 to check pending interrupts.
+export const routeAt = 0x3400;
+const admissionAt = routeAt + 424;
 export const runSource = `CPUGIVE BALR 10,0
 SAVEBASE EQU *
  USING SAVEBASE,10
@@ -56,9 +61,9 @@ SAVEBASE EQU *
 SAMPLE BAL 14,COREMEM
  B APPEND
 SLEEP BAL 14,UNMAP
- SR 4,4
- ST 4,CURRENT
- BCR 15,11
+ L 15,ROUTE
+ BCR 15,15
+ DS 2C
  DROP 10
 WAIT BALR 10,0
 BASE EQU *
@@ -191,6 +196,11 @@ INITIAL DS 4F
 NEWSTAT DS 6F
 SLOTS DC F'${records}'
 ENDREC DC F'${supervisor.pt}'
+PAGESIZE DC F'4096'
+XFAIL LA 1,1
+ ST 1,ARG
+ BCR 15,11
+ROUTE DC F'${routeAt}'
 ${coreSource}
  DROP 12
  USING BASE,10
@@ -240,14 +250,13 @@ INITREC XC 0(${stride},1),0(1)
  CLI NEWSTAT+21,1
  BC 7,READY
  MVC 16(4,1),BOOTPC
- MVI 126(1),1
-READY ST 1,ARG
+READY MVC 126(1,1),NEWSTAT+21
+ ST 1,ARG
  B REGISTER
-PAGESIZE DC F'4096'
+ENDINIT EQU *
  ORG 1600
-REGISTER MVC 44(4,8),STROBE
- MVC 32(4,8),PARENT
- L 2,PARENT
+REGISTER L 15,ADMITPTR
+ BALR 14,15
  LTR 2,2
  BC 8,APPEND
  MVC 36(4,8),4(2)
@@ -316,9 +325,12 @@ RETIRE MVI OP,0
  L 3,4(1)
  LR 8,1
  A 8,STATOFF
+ CLI 23(8),2
+ L 15,ROUTE
+ BCR 8,15
  L 2,32(8)
  L 5,36(8)
- XC 32(8,8),32(8)
+ XC 32(20,8),32(8)
  XC 0(${stride},1),0(1)
  XC CURRENT(4),CURRENT
  LTR 2,2
@@ -333,7 +345,7 @@ RETIRE MVI OP,0
  A 4,STATOFF
  C 3,40(4)
  BCR 7,11
- XC 40(4,4),40(4)
+ XC 40(12,4),40(4)
 NOTIFY ST 3,28(2)
  MVC 32(4,2),OUTCOME
  MVC 16(4,2),MAILPC
@@ -341,6 +353,7 @@ NOTIFY ST 3,28(2)
  LR 1,2
  B APPEND
 BADEXIT IDL 0,0
+BOOTPC DC F'512'
 QBASEPTR DC A(BASE+${queueBase})
 PARENT DS F
 OUTCOME DS F
@@ -348,11 +361,151 @@ RETURNLEN DS F
 REPORT DC F'${reportAt}'
 DEST DC F'${reportTo}'
 MAILPC DC F'640'
+ADMITPTR DC F'${admissionAt}'
 PLAN DS 15F
-XFAIL LA 1,1
- ST 1,ARG
- BCR 15,11
-BOOTPC DC F'512'
 `;
 export const queue = systemCode('queue', runSource);
 export const q = (name: string) => queueBase + queue.symbols.get(name)!;
+
+// P2 extension after the P3 fault gate. CPUGIVE has saved the caller
+// and unmapped it. R1 is its record, R11 the normal WAIT return.
+// A blocked parent has only one child. Its statistics word +48 holds
+// that child's slot between the first request block and final reply.
+export const route = systemCode('baseRoute', `ROUTE BALR 13,0
+HERE EQU *
+ USING HERE,13
+ L 9,CU
+ SR 4,4
+ ST 4,0(9)
+ CLI 125(1),0
+ BE RESIDENT
+ CLI 125(1),3
+ BCR 7,11
+ LR 8,1
+ A 8,OFFSET
+ CLI 126(1),3
+ BE REQUEST
+ CLI 126(1),1
+ BCR 7,11
+ L 2,48(8)
+ LTR 2,2
+ BCR 8,11
+ CLI 125(2),6
+ BNE BAD
+ L 3,4(2)
+ C 3,40(8)
+ BNE BAD
+ MVI 125(1),4
+ MVC 28(8,2),28(1)
+ L 3,32(1)
+ LTR 3,3
+ BNE SEND
+ XC 48(4,8),48(8)
+ B SEND
+REQUEST L 2,32(8)
+ LTR 2,2
+ BE BAD
+ CLI 126(2),1
+ BNE BAD
+ CLI 125(2),4
+ BNE BAD
+ L 3,4(2)
+ C 3,36(8)
+ BNE BAD
+ LR 8,2
+ A 8,OFFSET
+ L 3,4(1)
+ C 3,40(8)
+ BNE BAD
+ MVI 125(1),6
+ L 3,48(8)
+ LTR 3,3
+ BNE MORE
+ ST 1,48(8)
+ MVC 16(4,2),SERVICE
+ MVC 28(4,2),28(1)
+ B SEND
+MORE CR 3,1
+ BNE BAD
+SEND MVC 88(32,2),88(1)
+ MVI 125(2),0
+ LR 1,2
+ L 15,JOIN
+ BCR 15,15
+* DRAIN on activity return leaves state zero. Keep the login slot.
+RESIDENT LR 2,1
+ MVI 126(1),1
+ MVI 23(8),0
+ XC 120(5,1),120(1)
+ L 9,INITPTR
+ MVC 8(16,1),0(9)
+ MVC 16(4,8),LOWSIZE
+ L 15,RETURNPC
+ BCR 15,15
+LOWSIZE DC F'${activityBase}'
+INITPTR DC F'${q('INITIAL')}'
+RETURNPC DC F'${q('NOTIFY')}'
+BAD IDL 0,0
+OFFSET DC F'${statsOffset}'
+CU DC F'${q('CURRENT')}'
+JOIN DC F'${q('APPEND')}'
+SERVICE DC F'3744'
+* Pagetable words for the two sections of Director. SWITCH3 exposes
+* only the selected service page during a call. R13 is the return link.
+ DROP 13
+ ORG ${directorMap - routeAt}
+SELECTDIR BALR 15,0
+DIRBASE EQU *
+ USING DIRBASE,15
+ L 4,LOWPTE
+ L 5,NORMAL
+ CLI 126(1),1
+ BNE NOTTTY
+ L 5,CONSOLE
+ B FULL
+NOTTTY CLI 13(1),129
+ BE HIGH
+* Ordinary jobs retain the original 128-segment limit.
+ LSP 0(1),SHORTST
+ B SETDIR
+HIGH L 4,HIGHPTE
+FULL LSP 0(1),LOGINST
+SETDIR L 6,GATEPTR
+ ST 4,${kernel.symbols.get('DPTE')}(6)
+ ST 5,${kernel.symbols.get('DMAP')}(6)
+ CLI 124(1),1
+ BE EXPOSE
+ SR 5,5
+EXPOSE ST 5,0(4)
+ BCR 15,13
+SHORTST DC F'${(128 << 24) | segmentTable}'
+LOGINST DC F'${(255 << 24) | segmentTable}'
+LOWPTE DC F'${timePage(16)}'
+HIGHPTE DC F'${timePage((activityBase >>> 12) + 16)}'
+NORMAL DC X'80000008'
+CONSOLE DC F'${(0x80000000 | (consoleFrame >>> 12))}'
+GATEPTR DC F'${gateAt}'
+ENDDIR EQU *
+ DROP 15
+ ORG ${admissionAt - routeAt}
+ADMIT BALR 15,0
+ABASE EQU *
+ USING ABASE,15
+ L 2,STROBEP
+ MVC 44(4,8),0(2)
+ L 2,PARENTP
+ L 2,0(2)
+ ST 2,32(8)
+ CLI 126(1),2
+ BCR 7,14
+ L 3,8(1)
+ O 3,TRAPS
+ ST 3,8(1)
+ CLI 23(8),2
+ BCR 7,14
+ MVI 13(1),129
+ BCR 15,14
+STROBEP DC F'${q('STROBE')}'
+PARENTP DC F'${q('PARENT')}'
+TRAPS DC F'${flags.illegal | flags.divide | flags.address | flags.fixedOverflow}'`);
+if (routeAt + route.symbols.get('ENDDIR')! > admissionAt) throw Error('Overlapping P2 admission code');

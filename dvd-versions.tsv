@@ -1,0 +1,19 @@
+archive-relative path	bytes	SHA-256 (Graham and Edinburgh)	Bob emas2.tgz	surviving contents
+os/emas/emas2/compilers/imp80/doc/changes/preface.txt	614	e3fb93733998f49893b1c6844ff467bb88f084b65f623bdd7a2c13d8bd974768	identical	IMP80 versus IMP9 on EMAS 2900, February 1982
+os/emas/emas2/compilers/imputils/impalgs/cputimes.imp	113	4e80dbb7a4fb2e70a49a9a396047584b8d17c0238e5365e2b1182afac37de4e0	identical	REALCPUTIME converts DCPUTIME by dividing by 1000
+os/emas/emas2/compilers/imputils/impalgs/outreals.imp	97	7ad609cf78aeec596777d607546944f5c66bab43be7049db6a08359a0c93109b	identical	OUTREAL calls PRINTFL and NEWLINE
+os/emas/emas2/compilers/imputils/impalgs/pprof01s.imp	801	37808a03b3ceda35ff126ced02bfed9570661674ea7a87d0e0cb5a36b41e9099	identical	PPROFILE reports execution counts and clears counters
+os/emas/emas2/compilers/imputils/trimp/emasponeas.imp	13070	7b0f200b3f72a76d01542f4500820efcde980a32d1748ae439691d8c14ab059f	identical	TRIMP EMAS 2900 tables generated 06/12/83
+os/emas/emas2/compilers/imputils/trimp/emasptwoas.imp	5507	fbec65f8a2d5fbfd4293561128df48ca785337ebba5caee4d1c7d37244ad1105	identical	ICL9CEZIOPT release 4, 2900 frame alignment
+os/emas/emas2/compilers/imputils/trimp/perqponeas.imp	12654	d90b134fc7a51477c8981b19903a95422d61621cb0792c8edb4fb2fdb81077a2	identical	TRIMP PERQ tables generated 06/09/83
+os/emas/emas2/compilers/prolog/doc/ch2/s1/preface.txt	1970	1788e1107b4bb769eaa36cea606e65f1397d7a258055167a4c38114c61730fc0	same help body in preface.ems	Prolog input and output help rendered as HTML
+os/emas/users/allfiles.html	4676416	87989b030dcef7272e503530812777ce178d51ccbb0dae3b99e72bd3b76e0af2	outside compiler comparison	User catalogue with previews of the 4/75 IMP8 interpreter
+os/emas/users/ecslib/emas-2900/generals_newuserss.txt	9451	4b439266d7e041662948d0444658fb97121880bb6d611577a56378e89a52500a	outside compiler comparison	NEWUSERS user listing with 2980 option
+os/emas/users/ecslib/emas-2900/generals_userutils.txt	5119	981ec55129b02669feb50fc6d41ea32df775157f136fc053f627c1b026dfcfa3	outside compiler comparison	FORALL USERS and system communication record
+os/emas/users/ecslib/emas-2900/generals_widelists.txt	6749	de647cc68aa2987943c7345ec024c2ce38847dba5d5521ed75b5246704f3a9ff	outside compiler comparison	WIDELIST listing utility
+os/emas/users/ercm11/emas-2900/impview_impbugs_s1.txt	778	a66f7c9ecd860ffcda8ceec8a9f050d1b70efaa7afb44e17ddd60ca9d0b017b1	outside compiler comparison	IMP bug in stack reclamation, fixed 27 May 1982
+os/emas/users/ercm11/emas-2900/impview_impbugs_s4.txt	370	f00b1c62cc3081c07e764772a49335a1ca2e8304c0504a2ac6a914d28960d192	outside compiler comparison	MAPABS shared library conflict
+os/emas/users/ercm11/emas-2900/impview_impbugs_s5.txt	177	8b15d33530afc2a2977f88adde661bdf242a4c70d1d08e529e17189f481bade3	outside compiler comparison	Segment zero loading restriction
+os/emas/users/ercm11/emas-2900/impview_impbugs_s6.txt	128	ffc79341d5baa2e5c6d816e78c74b338570fd7a1767da27e5b4431bc28243ba2	outside compiler comparison	Compiler pass 3 loop
+os/emas/users/ercm11/emas-2900/impview_impbugs_s7.txt	190	73f4f108a2312f8421c60960a73b4d460e72f12d58870cfba6beef3a78ae83cd	outside compiler comparison	Missing record array assignment code
+os/emas/users/ercm11/emas-2900/impview_impbugs_s8.txt	160	edb50d905122eb5b48a20e3c6d009d0cd78a9023b408727f62a1c3e911619516	outside compiler comparison	Wrong code for string comparison

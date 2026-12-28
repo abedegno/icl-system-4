@@ -1,7 +1,10 @@
 ! Construct a separate terminal volume in command storage.
 %externalroutine sysgen(%string(255) args)
 %constinteger dir=1399880,disk=1400000,min=229376,first=1754112
-%integer i,k,p,q,old,new,src,caller,compiler,next,n,bci
+%integer i,k,p,q,j,new,src,caller,compiler,next,n,bci
+%constinteger high=245792,low=249888
+%constinteger rt=233488,pc=12832,gp=16928
+%integer gla,ld,ref,off,lim,node,extent,obj
 %integerfn slot(%string(8) name,%integer kind)
  %integer j
  %cycle j=8192,24,10088
@@ -28,10 +31,248 @@
  string(h)=name
  integer(h+12)=len
 %end
+! Convert the three BASEFILE entries back to the RUN workspace.
+! PACKOBJ retains counted names but discards unused name padding.
+%integerfn buildbase(%integer dest)
+ %integer b,w,r,m
+ b=slot("BASEFO",79)
+ %result=0 %if b=0
+ b=integer(b+20)
+ %result=0 %unless integer(b)=688 %and integer(b+8)=312
+ %result=0 %unless integer(b+12)=528 %and integer(b+528)=7
+ %result=0 %unless integer(b+320)=136 %and integer(b+324)=288
+ %result=0 %unless string(b+468)="S#IOCP"
+ %result=0 %unless string(b+508)="I#PERM"
+ ! Private build names avoid collisions with BCI while installing.
+ %result=0 %unless string(b+580)="BLIST"
+ %result=0 %unless string(b+612)="BRENAME"
+ %result=0 %unless string(b+644)="BDESTROY"
+ %result=0 %unless integer(b+660)=20 %and integer(b+676)=20
+ integer(dest)=656
+ w=dest+4
+ integer(w)=288
+ integer(w+4)=136
+ integer(w+12)=8
+ integer(w+20)=8
+ copy(w+32,b+16,288)
+ copy(w+320,b+312,136)
+ copy(w+456,b+304,8)
+ r=w+464
+ integer(r)=12
+ integer(r+8)=integer(b+480)
+ string(r+12)=string(b+468)
+ %cycle m=560,32,624
+  r=r+24
+  integer(r)=11
+  integer(r+8)=integer(b+m+12)
+  string(r+12)="LIST" %if m=560
+  string(r+12)="RENAME" %if m=592
+  string(r+12)="DESTROY" %if m=624
+ %repeat
+ copy(r+24,b+660,12)
+ copy(r+48,b+676,12)
+ integer(r+72)=12
+ integer(r+80)=integer(b+520)
+ string(r+84)=string(b+508)
+ integer(r+96)=16
+ integer(r+104)=integer(b+552)
+ %result=1
+%end
+! Local two-segment distribution format. Keep raw IMP 9/18 records.
+%integerfn buildimpi
+ %constinteger base=3145728,entry=122640,intperm=254000
+ %conststring(8)%array parts(1:8)="SINTR","INTSYSR","INTEXTR",%c
+  "NEWEDR","PDIAGR","VAGRENR","UTILITR","I8EXTR"
+ %integer f,t,u,v,z,m,o,g,h,d,e,r,s,w,c,b,pp,yy,found
+ %integerfn member(%string(8) id)
+  %integer a,l,j,left,count,start,x,y,half,addr,end,k,links
+  a=slot(id,83)
+  %result=0 %if a=0
+  addr=integer(a+20)
+  %result=0 %unless integer(addr+4)=x'534C5055'
+  %result=0 %unless byteinteger(addr+8)=84
+  left=integer(addr)-5
+  %result=0 %unless 48<=left<=2*(122588-t) %and left&15=0
+  start=f+t
+  j=start
+  half=0
+  k=9
+  %while left>0 %cycle
+   end=65536
+   end=k+left %if k+left<end
+   left=left-end+k
+   %while k<end %cycle
+    x=byteinteger(addr+k)-65
+    %result=0 %unless 0<=x<=15
+    %if half=0 %then y=x<<4 %else %start
+     byteinteger(j)=y!x
+     j=j+1
+    %finish
+    half=1-half
+    k=k+1
+   %repeat
+   %if left>0 %then %start
+    a=integer(a+8)&65535
+    %result=0 %unless 8192<=a<=10088 %and (a-8192)//24*24=a-8192
+    addr=integer(a+20)
+    k=0
+   %finish
+  %repeat
+  l=start+24
+  %cycle k=0,4,16
+   count=integer(start+k)
+   %result=0 %unless 0<=count<=j-l %and count&7=0
+   l=l+count
+  %repeat
+  links=integer(start+20)
+  %result=0 %unless 0<links<=4096 %and l+24*links=j
+  %cycle k=1,1,links
+   x=integer(l)
+   %result=0 %unless 11<=x<=16 %or 18<=x<=21
+   %if x=11 %then %start
+    found=found!1 %if string(l+12)="IMPI"
+    found=found!2 %if string(l+12)="VAGRANCY"
+    found=found!4 %if string(l+12)="FAULTS"
+    found=found!8 %if string(l+12)="PAGE"
+    found=found!16 %if string(l+12)="IMPIP"
+   %finish
+   l=l+24
+  %repeat
+  t=j-f
+  %result=1
+ %end
+ %routine emit(%integer kind,to,from,len)
+  integer(r)=kind
+  integer(r+4)=to
+  integer(r+8)=from
+  integer(r+12)=len
+  r=r+24
+ %end
+ %result=0 %unless integer(intperm-4)=1696
+ %result=0 %unless integer(intperm)=1696
+ f=dir-131076
+ %cycle u=f-48,4,f+131068
+  integer(u)=0
+ %repeat
+ string(f-48)="#IMPIOBJ"
+ shortinteger(f-38)=10256
+ integer(f-32)=32
+ integer(f-28)=1617920
+ byteinteger(f-15)=1
+ integer(f-4)=1683456
+ string(f+4)="IMPI"
+ ! Compress the newly assembled pair of bootstrap pages.
+ pp=dir-147532+24+8192
+ t=16
+ u=0
+ %while u<8192 %cycle
+  %if byteinteger(pp+u)=0 %then %start
+   u=u+1
+  %finish %else %start
+   v=u
+   u=u+1
+   z=u
+   %while u<8192 %and u-z<12 %cycle
+    u=u+1
+    z=u %if byteinteger(pp+u-1)#0
+   %repeat
+   %result=0 %if t+8+z-v>4120
+   shortinteger(f+t)=v
+   shortinteger(f+t+2)=z-v
+   t=t+4
+   %while v<z %cycle
+    byteinteger(f+t)=byteinteger(pp+v)
+    v=v+1
+    t=t+1
+   %repeat
+  %finish
+ %repeat
+ integer(f+4368)=48
+ integer(f+4372)=44
+ copy(f+4376,low+848,48)
+ copy(f+4424,intperm,1696)
+ t=6120
+ found=0
+ %cycle m=1,1,8
+  %result=0 %if member(parts(m))=0
+ %repeat
+ %result=0 %unless found=31
+ integer(f+12)=t
+ ! Read the counted banner from SINTS to select the loader layout.
+ e=0
+ %cycle m=f+6144,1,f+10000
+  %if byteinteger(m)=11 %then %start
+   e=68 %if string(m)=" Version 8d"
+   e=69 %if string(m)=" Version 8e"
+  %finish
+ %repeat
+ %result=0 %if e=0
+ string(f+122588)="IMPIP"
+ string(f+122600)="PAGE"
+ string(f+122612)="FAULTS"
+ string(f+122624)="VAGRANCY"
+ byteinteger(f+122635)=3 %if e=68
+ integer(f+122636)=x'02000810'!(e<<16)
+ ! Link the local bootstrap main from its PACKOBJ file.
+ b=slot("I8LOADO",79)
+ %result=0 %if b=0
+ b=integer(b+20)
+ g=integer(b+8)
+ h=integer(b+12)
+ %result=0 %unless 16<g<=8192 %and g&7=0
+ %result=0 %unless g+144<=h<=g+1024 %and h&7=0
+ %result=0 %unless integer(b)=h+96 %and integer(b+h)=7
+ %result=0 %unless string(b+h-20)="I#PERM"
+ %result=0 %unless string(b+h+52)="S#GO"
+ c=integer(b+g+12)
+ d=integer(b+g+8)
+ %result=0 %unless 0<c<g-16 %and d=h-g-40
+ %result=0 %unless integer(b+h+68)=20 %and integer(b+h+84)=20
+ r=4120
+ s=entry+328
+ w=s+88
+ %if e=69 %then %start
+  r=s
+  s=r+264
+  w=s+224
+ %finish
+ t=w+g-16+d
+ %result=0 %if t>131072
+ integer(f)=t
+ o=f+entry
+ copy(o,low,328)
+ integer(o+208)=base+r
+ integer(o+212)=base+s
+ integer(o+220)=32768
+ integer(o+224)=base+t
+ yy=base+t+g-16
+ integer(o+236)=yy
+ integer(o+324)=base+entry
+ s=s+f
+ string(s)="I#PERM"
+ integer(s+12)=1750000
+ integer(s+16)=yy
+ integer(s+20)=1750000
+ string(s+28)="S#IOCP"
+ integer(s+40)=1750000
+ integer(s+44)=yy
+ integer(s+48)=1751512
+ copy(f+w,b+16,g-16+d)
+ r=f+r
+ emit(1,base+t,base+w,c)
+ emit(1,base+t+c,base+w+c,g-16-c)
+ emit(1,yy,base+w+g-16,d)
+ emit(20,yy+integer(b+h+76),base+t,0)
+ emit(20,yy+integer(b+h+92),base+t,0)
+ emit(12,yy+integer(b+h-8),0,0)
+ string(r-12)="I#PERM"
+ emit(16,yy+integer(b+h+24),0,0)
+ %result=1
+%end
 integer(dir-4)=0
 src=slot("MINPERMS",83)
 caller=slot("CALLO",79)
-compiler=slot("IMP918",79)
+compiler=slot("SYS918",79)
 ->missing %if src=0 %or caller=0 %or compiler=0
 src=integer(src+20)
 ->missing %unless 1<integer(src)<=65536
@@ -42,13 +283,14 @@ src=integer(src+20)
 %cycle i=dir,4,disk+211964
  integer(i)=0
 %repeat
-! Replace the MINPERM listing in all four runtime environments.
-! Retain the port's entry, exit and BETA handoff and the support code.
+! PERMRTS has a high-page template and a page of local port code.
+->permfile %unless integer(high-20)=8208 %and integer(high-16)=8208
+->permfile %unless integer(min)=1824
+! No input from the installed #PERM file.
 entry(0,first,33280,"#PERM")
 %cycle i=0,1,3
  k=0
  k=8704+(i-1)*8192 %if i>0
- old=first+16+k
  new=disk+16+k
  copy(new,min,2936)
  ! Port entry SVC 253, command return and output handoff.
@@ -61,9 +303,32 @@ entry(0,first,33280,"#PERM")
  integer(new+40)=x'47F00000' %if i=0
  integer(new+40)=x'0A02C230' %if i=1
  integer(new+476)=x'47F00C1C'
- copy(new+2936,old+2936,8192-2936)
+ copy(new+3000,low+3000,160)
+ copy(new+3400,low+3400,8)
+ copy(new+4096,high,4096)
+ %cycle j=0,1,63
+  integer(new+4352+j*4)=j*4096
+ %repeat
+ %if i<2 %then %start
+  ! Paged IOCP and string output for the BCI and RUN.
+  copy(new+3100,low+768,12)
+  copy(new+5608,low+736,16)
+  copy(new+3500,low+800,20) %if i=0
+  %if i=1 %then %start
+   copy(new+3160,low+3160,96)
+   ->baseerr %if buildbase(new+3424)=0
+  %finish
+ %finish %else %start
+  ! Compiler exit, ASSS LPUT adapter and listing service.
+  copy(new+3500,low+3500,596)
+  copy(new+5528,low+512,20)
+  copy(new+5608,low+544,4)
+  copy(new+5944,low+560,152)
+  integer(new+3404)=6131072
+  integer(new+3404)=8000000 %if i=3
+ %finish
 %repeat
-copy(disk+8208,first+8208,512)
+copy(disk+8208,low,512)
 ! CALLO is the four-statement dynamic command caller. Repack its
 ! code, globals, shared section and five links for the BCI loader.
 p=integer(caller+20)
@@ -96,21 +361,32 @@ integer(q+312)=integer(p+280)
 string(q+316)="I#PERM"
 integer(q+328)=16
 integer(q+336)=integer(p+312)
-! Copy the active guest-linked BCI, excluding unused space.
-bci=1788416
+! INSTALL BCIO,STAGE preserves the new link without activating it.
+bci=1179648
+->install %unless string(bci)="#BCI"
 n=integer(bci+12)
 ->install %if integer(bci+8)#1
 ->install %unless 0<n<=46080
-entry(2,bci,n,"#BCI")
-q=disk+bci-first
+entry(2,1788416,n,"#BCI")
+q=disk+1788416-first
 integer(q+8)=1
 copy(q+16,bci+16,n)
-! The recovery compiler comes from the user file, including its link records.
+! Install the separate IMP918S compilation. Leave the running compiler alone.
+! Check both catalogue slots and the 9/18 PACKOBJ entry and references.
 p=integer(compiler+20)
 next=integer(compiler+8)&65535
 n=integer(p)
-->missing %unless 65536<n<=131072
-->missing %unless 8192<=next<=10088
+->badimp %unless 65536<n<=131072 %and n&7=0
+->badimp %unless 8192<=next<=10088 %and (next-8192)//24*24=next-8192
+->badimp %unless byteinteger(next+9)=1 %and shortinteger(next+10)=0
+->badimp %unless integer(p+4)=0 %and integer(p+8)=109280
+->badimp %unless integer(p+12)=112304 %and n=113648
+ref=integer(next+20)+112304-65536
+->badimp %unless integer(ref)=7 %and integer(ref+4)=32
+->badimp %unless string(ref+52)="S#GO"
+->badimp %unless string(ref-220)="S#COMREG"
+->badimp %unless string(ref-140)="S#LPUT"
+->badimp %unless string(ref-20)="I#PERM"
 entry(3,1835008,n,"#IMP918")
 integer(dir+80)=10208
 byteinteger(dir+87)=79
@@ -120,13 +396,124 @@ integer(dir+116)=1900544
 q=disk+1835008-first
 copy(q,p,65536)
 copy(q+65536,integer(next+20),n-65536)
-integer(dir-4)=1
+! Construct the command file without opening the previous #POPBOOT.
+->popfile %unless integer(rt-20)=2936 %and integer(rt-16)=2936
+->popfile %unless integer(min)=1824
+q=dir-147532
+%cycle i=q,4,q+16404
+ integer(i)=0
+%repeat
+string(q)="#POPBOOT"
+integer(q+16)=16
+integer(q+20)=1966080
+q=q+24
+string(q)="#POPBOOT"
+integer(q+12)=16368
+copy(q+256,rt+2056,32)
+copy(q+4864,rt,2056)
+! Low MINPERM, bridges, string writer and output limits.
+new=q+8192
+copy(new,min,2936)
+integer(new+40)=x'47F0C230'
+integer(new+476)=x'47F00C1C'
+copy(new+3000,rt+2544,164)
+copy(new+3400,rt+2712,8)
+! Share the command PERM high page except resolution and IOCP.
+new=new+4096
+copy(new,disk+4112,4096)
+copy(new+112,rt+2480,8)
+copy(new+944,rt+2088,376)
+copy(new+1512,rt+2488,44)
+! Link the single PACKOBJ main program directly from the catalogue.
+obj=slot("POPLDO",79)
+->poplink %if obj=0
+p=integer(obj+20)
+extent=integer(p)
+->poplink %unless 152<=extent<=65536
+gla=integer(p+8)
+ld=integer(p+12)-40
+->poplink %unless 16<gla<=4112 %and gla&7=0
+->poplink %unless gla+104<=ld<=gla+480 %and ld&7=0
+->poplink %unless ld+136=extent
+! One external routine reference followed by list seven.
+ref=p+ld
+lim=ref+40
+->poplink %unless integer(lim)=7 %and integer(lim+4)=32
+->poplink %unless string(lim+52)="S#GO" %and integer(lim+44)=0
+->poplink %unless integer(lim+8)=ld-gla %and integer(lim+12)=0
+->poplink %unless integer(ref)=0 %and string(ref+20)="I#PERM"
+copy(q+288,p+16,gla-16)
+new=q+4384
+copy(new,p+gla,ld-gla)
+off=integer(ref+32)
+->poplink %unless 0<=off<=ld-gla-12 %and off&3=0
+integer(new+off)=1750000
+integer(new+off+4)=gp
+integer(new+off+8)=1750000
+off=integer(lim+24)
+->poplink %unless 0<=off<=ld-gla-8 %and off&3=0
+integer(new+off)=1
+integer(new+off+4)=950000
+! Two type 20 code relocations in reverse insertion order.
+node=integer(lim+28)
+%cycle i=80,-16,64
+ ->poplink %unless node=i
+ ->poplink %unless integer(lim+i+4)=20
+ off=integer(lim+i+12)
+ ->poplink %unless 0<=off<=ld-gla-4 %and off&3=0
+ integer(new+off)=integer(new+off)+pc
+ node=integer(lim+i)
+%repeat
+->poplink %unless node=0
+->library %if buildimpi=0
+! Local system disc. BOOTS supplies IPL and the channel commands.
+! The six subsequent reads after RELOADER include the P2/P3 overlay.
+%cycle p=1100000,10000,1120000
+ ->nordu %unless integer(p-4)=8208 %and integer(p)=8208
+%repeat
+q=dir-147532-16384
+%cycle i=q,4,q+16380
+ integer(i)=0
+%repeat
+p=1120016
+copy(q,p+2048,24)
+copy(q+24,p,176)
+copy(q+200,p+1024,512)
+copy(q+712,p+1536,16)
+copy(q+728,p+3584,48)
+copy(q+12288,p+4096,4096)
+! Assemble the physical range X'3300' to X'3FF7'.
+p=1110016
+q=q+776
+copy(q,p+4672,156)
+copy(q+256,p+4160,492)
+copy(q+768,p,2112)
+! Leave BASEPORT in the gap before REGISTER.
+copy(q+1280,p+2112,1536)
+copy(q+2880,p+3712,436)
+copy(q+3320,1100016,4096)
+copy(q+7416,1104112,4096)
+integer(dir-4)=4
 printstring("SYSGEN complete")
 %return
-missing:printstring("Need MINPERMS, CALLO and a two-segment IMP918")
+baseerr:printstring("Missing or incompatible BASEFO")
+%return
+permfile:printstring("Assemble PERMRTS and MINPERMS first")
+%return
+poplink:printstring("Missing or incompatible POPLDO")
+%return
+popfile:printstring("Assemble POPRTS and MINPERMS first")
+%return
+library:printstring("Check INTPERMS, LPUT files and I8LOADO")
+%return
+nordu:printstring("Assemble DIRS, SUPERS and BOOTS first")
+%return
+badimp:printstring("Invalid SYS918 compiler object")
+%return
+missing:printstring("Need MINPERMS, CALLO and SYS918")
 %return
 shape:printstring("Incompatible command caller")
 %return
-install:printstring("Install BCIO first")
+install:printstring("Use INSTALL BCIO,STAGE first")
 %end
 %endoffile

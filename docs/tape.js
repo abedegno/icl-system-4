@@ -1,9 +1,9 @@
 // System 4 tape experiment. Only commands used by MAGIPLS and DUMPSRCE.
 // Tape marks are null, position is the gap before the next record.
-import { StateMachine } from './states.js?v=dd73ae842f3a';
-import { startChain } from './ipl.js?v=92b5dc1451ca';
+import { StateMachine } from './states.js?v=1aa6326ac2b2';
+import { startChain } from './ipl.js?v=5b56dc07dd78';
 import { channelFlag } from './store.js?v=eae08d4bb914';
-import { assemble } from './usercode.js?v=f4890f68e759';
+import { assemble } from './usercode.js?v=838c9f9ba41c';
 export class Tape4 {
     cpu;
     records;

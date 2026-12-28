@@ -1,12 +1,12 @@
-import { systemCode } from './system-code.js?v=b074cfe7bf3d';
-import { stageProgram } from './linkage.js?v=2d534283dd0e';
-import { StateMachine } from './states.js?v=dd73ae842f3a';
-import { compile918, start } from './imp-self.js?v=2031618902aa';
-import { base, origin, gla, frame } from './imp-object.js?v=8357105b30a5';
-import { processDisc, supervisorSource } from './process.js?v=b4f93fb32068';
-import { entry, coldBoot, listing } from './reloader.js?v=ec00c9f3e4e7';
-import { assemble, mnemonic } from './usercode.js?v=f4890f68e759';
-import { hex } from './machine.js?v=72ccbd984772';
+import { systemCode } from './system-code.js?v=bec710b5d413';
+import { stageProgram } from './linkage.js?v=13e2a3938f77';
+import { StateMachine } from './states.js?v=1aa6326ac2b2';
+import { compile918, start } from './imp-self.js?v=546f3c37346d';
+import { base, origin, gla, frame } from './imp-object.js?v=13a143d520dd';
+import { processDisc, supervisorSource } from './process.js?v=11d2e1c25c45';
+import { entry, coldBoot, listing } from './reloader.js?v=d3502a46a3cd';
+import { assemble, mnemonic } from './usercode.js?v=838c9f9ba41c';
+import { hex } from './machine.js?v=be6e6e5cc262';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
 export const archived = {
     prstring: `%BEGIN
@@ -25,8 +25,19 @@ NEWLINE
 %ENDOFPROGRAM
 `,
 };
+// Shared interrupt counter in the interactive child's Director frame.
+export const directorCounter = 3996;
+const dirFrame = 0x8000;
+export const faultAt = 0x3300;
+export const signalWeight = 3480;
+export const consoleRequest = signalWeight + 4;
 // A small unpaged CONTROL3 extension. P1's saved counter includes CC and PM.
 // SVC 3 enters Director, 4 restores the caller, 2 finishes the job.
+// REQUEST lets an interactive child use SVC 253/254 without invoking
+// the multi-user terminal's MAIN entry, which assumes a terminal record.
+// BASEPORT accepts local SVC 251 only for a linked RUN child.
+// CHILD publishes the interrupt PC in the Director frame.
+// Interactive SVC 252 returns via that word and the normal unmap path.
 const gate = `SWITCH3 BALR 12,0
 HERE EQU *
  USING HERE,12
@@ -46,7 +57,7 @@ HERE EQU *
  BC 8,RETURNP1
  LA 14,80
  CR 13,14
- BC 7,TERMSVC
+ BC 7,REQUEST
 RETURNP1 CLI ACTIVE,1
  BC 7,FAIL
  L 14,DPTE
@@ -72,6 +83,8 @@ DIRECTOR DC F'65536'
 DPTE DC X'00005040'
 DMAP DC X'80000008'
 ACTIVE DC X'00'
+ ORG 156
+TERMPTR DC F'0'
  ORG 160
 OTHER LA 13,72
  CR 15,13
@@ -93,11 +106,17 @@ QBASE EQU *
  ST 13,0(14)
  L 6,WAITPC
  PC BACK,4
-BACK PC 3582(11),6
+BACK B ${faultAt - 0x2802}(11)
 GIVEPC DS F
 WAITPC DS F
 TIMER DS F
 CURPTR DS F
+ DROP 12
+ ORG 240
+ USING HERE,12
+RESUMEPC L 15,PCWORD
+ MVC SAVED(4),0(15)
+ B RETURNP1
  DROP 12
  ORG 256
 PAGEFLT LA 6,3902(11)
@@ -112,6 +131,16 @@ ENDPC DS F
  DROP 12
  ORG 288
 RETRY PC 3582(11),6
+ ORG 292
+ USING HERE,12
+REQUEST L 14,CURPTR
+ LTR 14,14
+ BC 8,FAIL
+ L 14,0(14)
+ CLI 126(14),2
+ BC 8,CHILD
+ B BASEPORT
+ DROP 12
  ORG 320
 PAGETURN BALR 10,0
 WORK EQU *
@@ -123,9 +152,22 @@ COPY MVC 0(256,2),0(1)
  BCT 3,COPY
  ST 5,0(4)
  PC WORK,2
+ ORG 352
+ DROP 10
+ USING HERE,12
+CHILD LA 15,252
+ CR 13,15
+ BE RESUMEPC
+ LA 15,254
+ CR 13,15
+ BNE INTERACTIVE
+ L 15,PCWORD
+ ST 2,0(15)
+ B CALL
  ORG 384
 PARAMS DS 5F
- DROP 10
+PCWORD DC F'${dirFrame + directorCounter}'
+ DROP 12
  ORG 416
 PAGEIN BALR 12,0
 PFBASE EQU *
@@ -134,11 +176,15 @@ PFBASE EQU *
  PC 3870(11),4
 TURNPC DS F
  DROP 12
- ORG 448
+ ORG 432
  USING HERE,12
+TRAP L 14,TRAPADR
+ BR 14
+TRAPADR DC F'${faultAt + 2}'
+ ORG 448
 CHANNEL LA 13,16
  CR 15,13
- BC 7,FAIL
+ BC 7,TRAP
  L 13,IOJOB
  MVI 125(13),2
  L 14,QADDR
@@ -152,17 +198,17 @@ NOTEMPTY ST 13,0(15)
 IOJOB DS F
 QADDR DS F
  ORG 2048
-TERMSVC L 14,CURPTR
- LTR 14,14
- BC 8,FAIL
- L 14,0(14)
- CLI 126(14),1
+BASEPORT CLI 126(14),3
+ BNE TERMSVC
+ LA 15,251
+ B CHKSVC
+TERMSVC CLI 126(14),1
  BC 7,FAIL
- LA 15,254
+INTERACTIVE LA 15,254
  CR 13,15
  BC 8,CALL
  LA 15,253
- CR 13,15
+CHKSVC CR 13,15
  BC 7,FAIL
  CLI ACTIVE,0
  BC 7,FAIL
@@ -239,8 +285,56 @@ RESTART BALR 1,0
  ORG 3632`;
 const bootText = supervisorSource(true) + '\n' + bootstrap;
 const boot = systemCode('boot', bootText), kernel = systemCode('gate', gate), support = systemCode('director', director);
-const gateAt = 0x3600, dirFrame = 0x8000, dirVirtual = 0x10000, st = 0x4000, pt = 0x5000;
+const gateAt = 0x3600, dirVirtual = 0x10000, st = 0x4000, pt = 0x5000;
 const k = (label) => gateAt + kernel.symbols.get(label);
+// Weight in P3 R15, interrupted P1 counter in R2. Only an interactive
+// child outside Director can use this reconstructed recovery path.
+export const faultGate = systemCode('faultGate', ` SR 15,15
+ BALR 12,0
+FBASE EQU *
+ USING FBASE,12
+ L 14,ROOT
+ CLI ${kernel.symbols.get('ACTIVE')}(14),0
+ BNE REJECT
+ L 13,${kernel.symbols.get('CURPTR')}(14)
+ LTR 13,13
+ BE REJECT
+ L 13,0(13)
+ CLI 126(13),2
+ BNE REJECT
+ LTR 15,15
+ BNE HARDWARE
+ L 13,FRAME
+ CLI ${consoleRequest}(13),0
+ BE CONTINUE
+ LA 15,128
+ B POST
+HARDWARE LA 13,104
+ CR 15,13
+ BE POST
+ LA 13,120
+ CR 15,13
+ BE POST
+ LA 13,84
+ CR 15,13
+ BE POST
+ LA 13,88
+ CR 15,13
+ BE POST
+ LA 13,92
+ CR 15,13
+ BNE REJECT
+POST L 13,FRAME
+ ST 15,${signalWeight}(13)
+ ST 2,${directorCounter}(13)
+ LA 12,${kernel.symbols.get('HERE')}(14)
+ B ${kernel.symbols.get('CALL')}(14)
+REJECT LTR 15,15
+ BNE BADFAULT
+CONTINUE PC 3582(11),6
+BADFAULT B ${kernel.symbols.get('FAIL')}(14)
+ROOT DC F'${gateAt}'
+FRAME DC F'${dirFrame}'`);
 const d = (label) => dirFrame + support.symbols.get(label);
 const bootProgram = {
     instructions: listing(bootText, boot.instructions),
@@ -266,7 +360,8 @@ export function programMemory(object) {
 }
 export function installConsole(bytes) {
     bytes.set(assemble(' LA 0,6\n SVC 3\n LM 4,13,3272\n BCR 15,15').bytes, 3100);
-    bytes.set(assemble(' ST 15,60(11)\n SVC 3\n LM 7,15,28(11)\n BCR 15,15').bytes, base + 1512);
+    // IMP can keep loop state in R4-R6 across IOCP. Director uses all three.
+    bytes.set(assemble(' ST 15,60(11)\n STM 4,6,16(11)\n SVC 3\n LM 4,15,16(11)\n BCR 15,15').bytes, base + 1512);
 }
 export const supervisor = {
     boot,
@@ -333,6 +428,7 @@ export class ImpJob {
                 cpu.memory.set(bytes.subarray(page * 4096, page * 4096 + 4096), slot);
             }
         cpu.memory.set(kernel.bytes, gateAt);
+        cpu.memory.set(faultGate.bytes, faultAt);
         cpu.memory.set(support.bytes, dirFrame);
         cpu.memory.set(new TextEncoder().encode(input), dirFrame + 1024);
         view.setUint32(d('ENDIN'), 66560 + input.length);

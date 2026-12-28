@@ -10,6 +10,52 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
+## Run SKIMP
+
+[Open SKIMP Mk II](https://abedegno.github.io/icl-system-4/skimp-mk2.html) to compile and run Rees’s Towers of Hanoi. The five ECSC04 modules produce the assembly listing. A port of the 1979 SKIMPAI listing assembles and interprets it. Choose **Run TEST** to reproduce the trace and stack dump from Appendix 3. The [source notes](SKIMP.md#recovering-skimpai) document five differences between the scan and the online transcription.
+
+[Open SKIMP](https://abedegno.github.io/icl-system-4/skimp.html) and choose **Compile and run**. Edinburgh’s compiler and assembler/interpreter run together on the emulated 4/75. Select **Load Hanoi** to try D. J. Rees’s recursion exercise. The two panes show the bytes SKIMPS wrote and the characters SKIMPAIS read. The [stream notes](SKIMP.md) explain why they differ and link to the 1974 manual.
+
+At the [paged terminal](https://abedegno.github.io/icl-system-4/terminal.html), log in with `GUEST1` and `DEMO`. Select **Load SKIMP Mk II**, enter `.SKIMP HANOI` and then `.SKIMPAI 3 1 3 0`. The guest saves MK2OUT in the login catalogue so you can run it again after reloading. See the [terminal notes](SKIMP.md#paged-emas-terminal) for tracing, replacement and reconstruction limits.
+
+For the earlier compiler, select **Load SKIMP sources** and enter `.SKIMPS`. The guest saves the assembly listing as SKIMPO. Run `.SKIMPAIS 10` to print 55, even after logging in again.
+
+## Edinburgh LOGO and POP2
+
+[Try LOGO in the browser](https://abedegno.github.io/icl-system-4/edinburgh.html). The emulator compiles the 1975 and 1979 Edinburgh interpreters from the archived IMP source. Type `PRINT FIRST [EDINBURGH LOGO]` or choose **Run GT42 example** to draw a rosette with LOGO 7.2. The display service is a reconstruction. Both releases also run in text mode in the paged terminal. After login choose **Load LOGO sources** and enter `.AI2LOGO` or `.OLDLOGO`. Return with `.END`.
+
+At the [paged EMAS terminal](https://abedegno.github.io/icl-system-4/terminal.html), log in with `GUEST1` and `DEMO`. Choose **Load POP-2 + reconstructed dictionary**. Compile once with `IMP POP2V11S,POP2OBJ`, then enter `POP2`. On subsequent logins, enter `POP2`. The guest loads the runtime from `#POPBOOT` on the system volume and the saved object from your catalogue. Try `rev([1 2 3]) =>` and return to EMAS with `.END`. The [paged login notes](EDINBURGH.md#pop-2-in-a-paged-login) describe the guest file connections and time-sharing tests.
+
+Hamish Dewar’s original 1978 POP2 V1.1 runs with an experimental reconstruction of the missing `ECMI05.POPSET11`. In the [browser](https://abedegno.github.io/icl-system-4/edinburgh.html), select **Start POP2 · reconstruction**, then **Run example**. The 1968 factorial example prints `** 720`. The [source notes](EDINBURGH.md#running-with-the-reconstructed-dictionary) explain how the dictionary was inferred and what remains unknown.
+
+## Run the original IMP8 interpreter
+
+Log in to the [EMAS terminal](https://abedegno.github.io/icl-system-4/terminal.html) as `GUEST1` with password `DEMO` and type `IMPI`. The guest loads and links the interpreter and its companion modules from the system volume. Director connects the temporary `II#CODE` file that holds the generated program. IMPI shares the emulated CPU with other jobs. After leaving the interpreter, type `JOBS` to see its instruction count and page faults. You can also run `npm run imp8` locally. When the interpreter supplies `%BEGIN`, enter `WRITE(6*7,2)`, then `NEWLINE` and `%ENDOFPROGRAM` on separate lines. The original Edinburgh interpreter compiles each statement into System 4 instructions as you type. [Try a loop and see which parts of Version 8d are reconstructed](IMP8.md).
+
+To stop a compiled routine before a line executes, change its local variables and resume it, try [MON in 8d](IMP8.md#change-a-suspended-program-with-mon). You can also [compile and debug your own routine](IMP8.md#compile-and-debug-a-saved-routine) with `IMP(SRC,OBJ,MON)` and `IMPI(,OBJ)`.
+
+The [two-file example](IMP8.md#call-a-routine-in-another-catalogue-file) uses the archived 8d dynamic loader to call a separately compiled routine. The guest saves two library indexes in the catalogue. After a reload, select `USERLIB(MYLIB)` and start `IMPI`. IMPI [shares the login’s virtual memory](IMPI-PROCESS.md#one-virtual-address-space) with the command interpreter and Director. The console stays in place while IMPI runs. On the first call, its Director maps the second object file for the guest loader. You can stop inside the callee, change an argument and resume. The index layout and activity entry are reconstructed.
+
+To inspect variables without causing a fault, enter `%MONITOR` in IMPI. The [recursive example](IMP8.md#explicit-monitors-and-faults-inside-diagnostics) shows how it unwinds calls.
+
+To try the [IMP monitor](IMP8.md#processor-exceptions-and-console-interrupts), enter `%INTEGER N`, `N=0` and `WRITE(42//N,1)` on separate lines in IMPI. Both builds report `DIVIDE ERROR` and show `N = 0`. Declare `%EXTRINSICINTEGER INTSIZE` before the fault to see [external variables](IMP8.md#external-variables) alongside the locals. The [8e monitor entry and recovery](IMP8.md#local-variables-in-8e) are reconstructed. To interrupt a running loop, press **Esc**, then type **Q** and press Enter. The [console guide](IMP8.md#using-the-console-interrupt) covers H, A and NO.
+
+In IMPI, try `$CANCEL` followed by `$RESTART`. Both versions use [Director service 218](IMP8.md#signal-delivery) to enter the interpreter’s own recovery routine. Restart prints the banner again.
+
+Use `IMPIP(PROG)` to read IMP statements from a saved text file. The original Edinburgh utilities `FAULTS(NOTES)` and `PAGE(NOTES)` extract diagnostics and paginate a listing. [Try both examples in the terminal](IMP8.md#reading-terminal-files).
+
+To [write a persistent text file from IMP](IMP8.md#writing-a-catalogue-file-from-imp), enter `IMPI(/RESULT)`, type the [stream 9 example](examples/imp8-writer.in), then enter `LIST RESULT`. Use `IMPI(/RESULT,REPLACE)` to repeat it with the same file.
+
+To [save procedures with `$SENDTO`](IMP8.md#saving-procedures-with-sendto), open the [8e terminal](https://abedegno.github.io/icl-system-4/terminal.html?imp=8e), start `IMPI(/DECLS)` and enter the [two-routine example](examples/imp8-sendto.in). After `#CLOSE`, use `IMPIP(DECLS)` to load them again. The surviving 8e listing allows room for the full stream name. Both versions run without instruction patches and keep their browser files separate.
+
+The [1977 interpreter experiment](IMP85.md) runs a surviving 8.5 listing with two omitted sections supplied from 8e. Run `npm run verify:imp85` to see where the unmodified listing fails and test the reconstruction in a disposable terminal.
+
+Run `node examples/imp8-trace.mjs` to see the [routine trace recorded by INTPERMS](IMP8.md#tracing-through-intperms-and-meter). After IMPI exits, the original [VAGRANCY analyser](IMP8.md#running-the-original-vagrancy-analyser) opens II#DATA and reports calls, exits, estimated CPU time and page turns. In the terminal, run the [trace example](examples/imp8-trace.in) inside IMPI and type `VAGRANCY` after `#CLOSE`. To [save the report](IMP8.md#saving-a-vagrancy-report), use `VAGRANCY(PROFILE)` and read it with `LIST PROFILE`.
+
+## Search EMAS archives
+
+[Inspect a tape, binary export or archive index](VOLUMES.md) with the read-only VOLUMS reader. [The 2002 recovery](EUCS.md) traces the transfer from tape to optical disc and explains how to read the surviving FTP catalogues.
+
 ## Run the Edinburgh tape programs
 
 [Load a tape or dump core](https://abedegno.github.io/icl-system-4/tape.html). The emulator assembles the complete MAGIPLS and DUMPSRCE listings. Try both tape formats, or compare dumps at 768 KiB and 1 MiB. The missing tape Supervisor is represented by a two-page diagnostic. [Source evidence and record layout](TAPE.md).
@@ -87,6 +133,14 @@ The [file commands](src/file-commands.ts) are external IMP routines linked to th
 
 Type `HELP` for the other commands. Edits are local to the browser. The [implementation notes](EMAS.md#terminal-and-file-services) explain the reconstructed commands and the services documented in 1971.
 
+### Call a subsystem command from IMP
+
+[Try a compiled call to LIST](EMAS.md#calling-basefile-from-imp) with a short text file and [this program](examples/basefile-call.imp). The reconstructed LIST, RENAME and DESTROY entries follow the argument conventions in Edinburgh’s SOAPS listing. The [guest Supervisor passes requests and replies](EMAS.md#following-the-exchange) between RUN and the terminal process. Both use the same Director file services. The register transfer between processes is a reconstruction.
+
+### Replace a command with your own IMP routine
+
+The [MANAGR.BASELIB example](EMAS.md#managrbaselib-and-command-replacement) replaces LIST for one library selection. Try the replacement at the terminal and from a separately compiled program. Remove the library reference to restore the usual LIST command. The guest follows the library search order documented in 1975. Its base index is reconstructed from the commands available here.
+
 ### Rebuild the command interpreter
 
 Log in as `GUEST1` with password `DEMO`. Expand **Rebuild the command interpreter** and choose **Load BCI sources**. Allow twelve free file slots for the six IMP sources and their object files. The import stops if any of those names are already in use.
@@ -109,25 +163,58 @@ Try `CAT`, reload the page, log in and try it again. The installed interpreter i
 
 ### Rebuild and boot the system volume
 
-After installing BCI, expand **Rebuild the system volume** and choose **Load system sources**. Keep a working two-segment `IMP918` in your directory. The four sources and three objects need seven more free segments.
+On a fresh terminal, choose **Load BCI sources** under **Rebuild the command interpreter**. Skip the separate build and install. Expand **Rebuild the system volume** and choose **Load system sources**. Allow 62 free segments for the 28 sources and 21 outputs. The terminal checks the archived IMP918S and reuses an identical copy if you already loaded it. The build uses your working `IMP918` or, if absent, the current recovery compiler.
 
-Choose **Build and boot volume**. The terminal runs the following commands, replacing the three named objects.
+Choose **Build and boot volume**. The default 8d terminal runs these commands and replaces the named outputs. Compiling IMP918S and SINTS can take several minutes.
 
 ```text
+IMP BCIS,BCIO
+IMP FCMDS,FCMDO
+IMP PREPS,PREPO
+IMP PACKS,PACKO
+IMP UNPACKS,UNPACKO
+IMP BUILDS,BUILDO
+IMP IMP918S,SYS918
 IMP ASSS,ASSO
 IMP SYSGENS,SYSGENO
 IMP CALLS,CALLO
+IMP POPLDS,POPLDO
+IMP BASEFS,BASEFO
+IMP I8LOADS,I8LOADO
+IMP(SINTS,SINTR,LPUT)
+IMP(INTSYSS,INTSYSR,LPUT)
+IMP(INTEXTS,INTEXTR,LPUT)
+IMP(NEWEDS,NEWEDR,LPUT)
+IMP(PDIAGS,PDIAGR,LPUT)
+IMP(VAGRENS,VAGRENR,LPUT)
+IMP(UTILITS,UTILITR,LPUT)
+IMP(I8EXTS,I8EXTR,LPUTMON)
+ASSEMBLE DIRS
+ASSEMBLE SUPERS
+ASSEMBLE BOOTS
+ASSEMBLE INTPERMS
+ASSEMBLE PERMRTS
+ASSEMBLE POPRTS
 ASSEMBLE MINPERMS
+INSTALL BCIO,STAGE
 SYSGEN()
 ```
 
-Edinburgh’s [ASSS](docs/asss.txt) assembles the original [MINPERM listing](docs/minperms.txt). The terminal accepts the specific output layout of MINPERM. SYSGEN uses that staged image to prepare a new system directory and four files. The button then boots a fresh terminal from the result. Running `SYSGEN()` by hand only stages the volume. After the boot, reload the page and try `IMP SUM,OBJ` and `RUN OBJ`. If you changed the interpreter alias earlier, `CAT` should still work.
+Edinburgh’s [ASSS](docs/asss.txt) assembles the original [MINPERM listing](docs/minperms.txt), the [shared runtime](docs/permrts.txt) and the [POP-2 services](docs/poprts.txt). IMP 9/18 compiles the [BASEFILE routines](docs/basefs.txt) and [POP-2 loader](docs/poplds.txt). SYSGEN installs the newly compiled `SYS918` as `#IMP918` and leaves the user compiler alone. It builds `#PERM`, [#POPBOOT](EDINBURGH.md#how-pop-2-starts-from-the-system-volume) and [#IMPIOBJ](IMP8.md#rebuilding-impi-in-the-guest) without copying the installed files. The 8e terminal loads four different source files and uses LPUTOPT for SINTS and LPUT for I8EXTS.
 
-If a saved interpreter predates `ASSEMBLE`, use a fresh browser profile for these steps to preserve your existing work.
+The guest linker stages a new `#BCI` without changing the running interpreter. The button boots a fresh machine from the generated system disc. Expand **System disc reads at boot** to inspect the channel transfers that load the Supervisor and Director. The guest then mounts the six system files, including the staged interpreter. The POP-2 interpreter and dictionary remain separate user files.
+
+[How Edinburgh installed a new EMAS system](SYSTEM-GENERATION.md) explains why the distinction matters. Edinburgh could test a different basefile by starting a fresh process. This terminal combines the subsystem build and a system restart in one experiment. Its disc records and build commands are reconstructions.
+
+The [basefile trial](https://abedegno.github.io/icl-system-4/basefiles.html) follows the separate installation procedure with MANAGR and GUEST1 on one machine. Watch each login enter compiled IMP at byte 16 and receive the process and console reports. Both accounts share code pages and keep separate writable files for their globals. The last step remounts the replacement on a fresh machine with four shared frames. See [entry and demand paging](SYSTEM-GENERATION.md#entry-and-demand-paging) for the evidence and the limits of the reconstruction.
+
+Running `SYSGEN()` by hand only stages the volume. After the boot, reload the page and try `IMP SUM,OBJ` and `RUN OBJ`. If you changed the interpreter alias earlier, `CAT` should still work.
+
+If your saved volume predates `INSTALL BCIO,STAGE`, use a fresh browser profile for these steps to preserve your existing work.
 
 **Restore packaged system** returns to the supplied volume with your user files intact. The [recovery link](https://abedegno.github.io/icl-system-4/terminal.html#rescue) also bypasses a saved system volume.
 
-The [system generation notes](EMAS.md#generating-a-system-volume) describe the parts inherited from the running system. To include your own build of IMP 9/18 as the recovery compiler, follow the next section first.
+The [system generation notes](EMAS.md#generating-a-system-volume) describe how the recovery compiler reproduces itself. The separate exercise below lets you replace the user compiler without rebuilding the system volume.
 
 ### Rebuild the compiler at the terminal
 

@@ -1383,7 +1383,7 @@ test('a single drum site can be reused without corrupting a completed read',()=>
 });
 
 import {Director} from './docs/director.js';
-import {Terminal} from './docs/terminal.js';
+import {Terminal,systemSources,systemCommands} from './docs/terminal.js';
 
 test('file calls enter P3 through SVC 254 with the DSN in FPR0 and parameters at byte 12',()=>{
   const d=new Director(),cpu=d.cpu,step=cpu.step.bind(cpu);
@@ -1743,7 +1743,7 @@ import {fileCommands} from './docs/file-commands.js';
 import {bciSource} from './docs/bci.js';
 
 test('IMP file commands use real external entries and return through Director in job 1',async()=>{
-  const expected=['DESTROY','EDIT','FILES','IMP','LIST','LOADOBJ','NEW','RENAME','RUN','SAVE'];
+  const expected=['DESTROY','EDIT','FILES','IMP','LIBRARY','LIST','LOADOBJ','NEW','RENAME','RUN','SAVE'];
   assert.deepEqual(compile918(fileCommands).links.filter(l=>l.kind===11).map(l=>l.name).sort(),expected);
   assert.deepEqual(compile918(bciSource).links.filter(l=>l.kind===12&&!l.name.includes('#')).map(l=>l.name).sort(),['BUILD',...expected]);
   const t=new Terminal('[]'),d=t.director,tty=d.process;
@@ -2433,13 +2433,52 @@ test('BCI source import protects existing files and rescue bypasses a damaged in
   assert.equal(await t.line('DIR'),await t.line('FILES'));
 });
 
+test('system source import checks IMP918S and reuses the standalone listing',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const kit=Object.fromEntries(systemSources.map(name=>[name,
+    readFileSync(new URL('docs/'+name.toLowerCase()+'.txt',import.meta.url),'utf8')]));
+  assert.ok(systemCommands.includes('IMP IMP918S,SYS918'));
+  await assert.rejects(t.importSystemSources({...kit,IMP918S:kit.IMP918S+' '}),/digest mismatch/);
+  assert.deepEqual(t.director.files(),[]);
+  t.director.saveSource('IMP918S','local changes');
+  await assert.rejects(t.importSystemSources(kit),/differs from the archive/);
+  assert.equal(t.director.read('IMP918S'),'Slocal changes');
+  await t.line('DESTROY IMP918S');
+  await t.importCompilerSource(Buffer.from(kit.IMP918S));
+  await t.importSystemSources(kit);
+  assert.deepEqual(t.director.files().sort(),[...systemSources].sort());
+  assert.ok(t.director.read('IMP918S')==='S'+kit.IMP918S);
+});
+
+test('system source import protects the recovery build target',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  t.director.saveSource('SYS918','keep this file');
+  const before=t.snapshot();
+  await assert.rejects(t.importSystemSources({}),/already exist for SYS918/);
+  assert.equal(t.snapshot(),before);
+});
+
+test('system source import leaves an existing SINTS record file intact',async()=>{
+  const t=new Terminal('[]');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  t.director.saveSource('SINTR','keep this file');
+  const before=t.snapshot();
+  await assert.rejects(t.importSystemSources({}),/already exist for SINT/);
+  assert.equal(t.snapshot(),before);
+});
+
 test('system source import protects existing output names and rescue ignores both boot overrides',async()=>{
   const t=new Terminal('[]');
   await t.line('GUEST1');
   await t.line('DEMO');
   t.director.saveSource('CALLO','keep this file');
   const before=t.snapshot();
-  assert.throws(()=>t.importSystemSources({}),/already exist for CALL/);
+  await assert.rejects(t.importSystemSources({}),/already exist for CALL/);
   assert.equal(t.snapshot(),before);
   const damaged=JSON.stringify([...JSON.parse(before),['#SYS','VAAAA'],['#BCI','BAAAA']]);
   assert.throws(()=>new Terminal(damaged),/system volume length/);
@@ -2976,4 +3015,330 @@ test('E8.6 samples at strobe boundaries and prunes with the supplied mask', () =
     sys.runSlice();
     assert.equal(sys.frames.find(f => f?.page === 3)?.history, expected);
   }
+});
+
+test('MANAGR.BASELIB follows the selected tree for commands and compiled references', async () => {
+  const t = new Terminal('[]'), d = t.director;
+  d.saveSource('TEXT', 'original');
+  for (const tag of ['ONE','TWO']) {
+    d.saveObject(tag, compile918(`%externalroutine list(%string(255) s)
+%printtext '${tag}'
+printstring(s)
+%end
+%externalroutine extra${tag}
+%printtext '+'
+%end
+%endoffile`));
+  }
+  for (const mode of ['external','dynamic']) {
+    d.saveObject(mode.toUpperCase(), compile918(`%begin
+%${mode}routinespec list(%string(255) s)
+%externalroutinespec extraone
+extraone
+list("ABC")
+%endofprogram`));
+  }
+  for (const s of ['GUEST1','DEMO','USERLIB(A)','INSERTFILE(ONE)']) await t.line(s);
+  const page = Buffer.alloc(4096);
+  t.system.transfer(d.process, 0x3a000, page);
+  const read = at => page.toString('ascii', at+1, at+1+page[at]);
+  const pairs = Array.from({length:page.readUInt32BE(8)}, (_,i) =>
+    [read(64+32*i),read(76+32*i)]);
+  assert.equal(new Map(pairs).get('LIST'), 'BASEFILE');
+  assert.equal(new Map(pairs).get('S#IOCP'), '#PERM');
+  assert.equal(await t.line('LIST(Mixed Case)'), 'ONEMixed Case');
+  assert.equal(await t.line('RUN EXTERNAL'), '+ONEABC');
+  await t.line('USERLIB(B)');
+  assert.equal(await t.line('LIST(TEXT)'), 'original');
+  await assert.rejects(t.line('EXTRAONE()'), /Unknown command/);
+  await assert.rejects(t.line('RUN EXTERNAL'), /Unresolved external/);
+  await t.line('INSERTFILE(TWO)');
+  await t.line('APPENDLIB(A)');
+  // ONE is needed eagerly for EXTRAONE. Its duplicate LIST must never
+  // displace TWO's entry, even when TWO is deferred.
+  assert.equal(await t.line('LIST(Hi)'), 'TWOHi');
+  for (const mode of ['EXTERNAL','DYNAMIC']) assert.equal(await t.line('RUN '+mode), '+TWOABC');
+  await t.line('USERLIB(A)');
+  assert.equal(await t.line('LIST(Back)'), 'ONEBack');
+  await t.line('USERLIB(B)');
+  await t.line('DESTROY(A)');
+  await t.line('REMOVELIB(A)');
+  assert.equal(await t.line('LIST(After)'), 'TWOAfter');
+  await t.line('USERLIB()');
+  assert.equal(await t.line('LIST(TEXT)'), 'original');
+});
+
+test('compiled BASEFILE entries use Director and return to their caller', async () => {
+  const t = new Terminal('[]'), d = t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  d.saveSource('NOTE', 'Edinburgh\n');
+  const src = `%begin
+%externalroutinespec list(%string(63) s)
+%dynamicroutinespec rename(%string(63) s)
+%dynamicroutinespec destroy(%string(63) s)
+list("NOTE,.TT")
+rename("NOTE,OLDNOTE")
+list("OLDNOTE")
+destroy("OLDNOTE")
+list("OLDNOTE")
+%printtext 'Done'
+%endofprogram`;
+  // Left in the catalogue by a guest rebuild. These entries have the BCI ABI.
+  d.saveObject('FCMDO', compile918(fileCommands));
+  d.saveObject('SHOW', compile918(src));
+  const before = t.revision;
+  const services = [], cpu = d.cpu, step = cpu.step.bind(cpu);
+  const state = new DataView(cpu.memory.buffer);
+  cpu.step = () => {
+    const service = cpu.state === 1 && cpu.pc === 0x10000 &&
+      state.getUint32(q('CURRENT')) === d.process.record;
+    step();
+    if (service && !cpu.pageFault) services.push(Number(cpu.fp[0] >> 48n));
+  };
+  assert.equal(await t.line('RUN SHOW'), 'Edinburgh\nEdinburgh\nFile not found - OLDNOTEDone');
+  assert.equal(t.last.inputWaits, 0);
+  assert.equal(t.last.basefile, 0xe0);
+  assert.equal(t.revision, before + 2);
+  assert.deepEqual(services.slice(-7), [169,170,164,169,170,163,169]);
+  assert.deepEqual(d.files().sort(), ['FCMDO','SHOW']);
+  assert.equal(await t.line('HELP').then(x => x.includes('USERLIB')), true);
+});
+
+test('RUN prefers a nominated LIST even when it needs another BASEFILE entry', async () => {
+  const t = new Terminal('[]'), d = t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  d.saveSource('NOTE', 'preserved');
+  d.saveObject('USEROBJ',compile918(`%externalroutine list(%string(63) s)
+%printtext 'Mine '
+printstring(s)
+%end
+%endoffile`));
+  d.saveObject('APP',compile918(`%begin
+%dynamicroutinespec list(%string(63) s)
+%externalroutinespec rename(%string(63) s)
+rename("NOTE,CHANGED")
+list("CHANGED")
+%endofprogram`));
+  await t.line('USERLIB(TOOLS)');
+  await t.line('INSERTFILE(USEROBJ)');
+  assert.equal(await t.line('RUN APP'), 'Mine CHANGED');
+  assert.equal(t.last.basefile, 1 << 6);
+  assert.equal(t.last.inputWaits, 0);
+  await t.line('USERLIB()');
+  assert.equal(await t.line('LIST CHANGED'), 'preserved');
+});
+
+test('BUILD sizes BASEFILE after discovering indirect calls in other modules', async () => {
+  const t = new Terminal('[]'), d = t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  d.saveSource('NOTE', 'Edinburgh\n');
+  d.saveObject('HELPER', compile918(`%externalroutine helper
+%externalroutinespec rename(%string(63) s)
+rename("NOTE,OTHER")
+%end
+%endoffile`));
+  d.saveObject('APP', compile918(`%begin
+%externalroutinespec list(%string(63) s)
+%externalroutinespec helper
+helper
+list("OTHER")
+%endofprogram`));
+  assert.equal(await t.line('RUN APP'), 'Edinburgh\n');
+  assert.equal(t.last.basefile, (1 << 5) | (1 << 6));
+  assert.equal(t.last.inputWaits, 0);
+});
+
+test('BASEFILE crosses page faults and register block boundaries with both host ports closed', async () => {
+  const sys = new TimeShare(128, 8, 4);
+  const t = new Terminal('[]', false, sys), d = t.director;
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  d.saveObject('SHOW', compile918(`%begin
+%dynamicroutinespec list(%string(63) s)
+list("NOTE,                                            .TT")
+%endofprogram`));
+  sys.catalogueRequest = () => assert.fail('Host catalogue relay');
+  const transfer = sys.transfer.bind(sys), resume = sys.resumeTerminal.bind(sys);
+  sys.transfer = (job, ...args) => {
+    assert.ok(!job.basefile && d.process.status !== 'child', 'Host transfer during a call');
+    return transfer(job, ...args);
+  };
+  sys.resumeTerminal = job => {
+    assert.ok(!job.basefile && d.process.status !== 'child', 'Host wake during a call');
+    resume(job);
+  };
+  for (const n of [31,32,33,2048,2049]) {
+    const line = 'Edinburgh'.repeat(230).slice(0,n);
+    d.saveSource('NOTE', line);
+    assert.equal(await t.line('RUN SHOW'), n > 2048 ? 'Listing exceeds terminal buffer' : line);
+    assert.equal(t.last.inputWaits, 0);
+    assert.ok(t.last.waits > 0);
+  }
+});
+
+test('P2 routes interleaved BASEFILE calls to their own parent and retires an interrupted exchange', async () => {
+  const sys = new TimeShare(128,12,8);
+  const app = compile918(`%begin
+%externalroutinespec list(%string(63) s)
+list("NOTE")
+%endofprogram`);
+  const terminals = [];
+  for (const name of ['FIRST','SECOND']) {
+    const t = new Terminal('[]',false,sys);
+    terminals.push(t);
+    await t.line('GUEST1');
+    await t.line('DEMO');
+    t.director.saveSource('NOTE',name.repeat(28));
+    t.director.saveObject('SHOW',app);
+  }
+  function launch(t) {
+    t.director.interpret('RUN SHOW');
+    return sys.submit('SHOW', t.director.buildProgram());
+  }
+  const [a,b] = terminals.map(launch);
+  // Only execute machine slices. No Terminal.run to deliver or collect messages.
+  while (sys.runSlice()) {}
+  assert.equal(a.output, 'FIRST'.repeat(28));
+  assert.equal(b.output, 'SECOND'.repeat(28));
+  const c = launch(terminals[0]);
+  while (sys.cpu.memory[c.record+125] !== 6) assert.ok(sys.runSlice());
+  sys.control(c,'cancel');
+  while (sys.runSlice()) {}
+  assert.equal(c.status,'cancelled');
+  assert.equal(terminals[0].director.process.status,'input');
+  assert.equal(await terminals[0].line('RUN SHOW'), a.output);
+});
+
+test('NPROC19S basefile switches select Director names without replacing the caller', async () => {
+  const t = new Terminal();
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  const d = t.director;
+  d.systemName(2, 'TESTGLA');
+  const names = () => [1, 2, 3, 4, 5].map(i => d.systemName(i));
+  await t.line('#NEWBASE');
+  assert.deepEqual(names(), ['MANAGR.NEWBASE', 'TESTGLA', 'SS#LIB', 'SS#LIB', 'MANAGR.NEWLIB']);
+  assert.match(await t.line('#SETBASE(SUM)'), /NOT AN OBJECT FILE/);
+  assert.equal(d.systemName(1), 'MANAGR.NEWBASE');
+  await t.line('#setbase(imp918)');
+  assert.deepEqual(names(), ['IMP918', 'TESTGLA', 'SS#LIB', 'SS#LIB', 'MANAGR.NEWLIB']);
+  await t.line('#BASE');
+  assert.deepEqual(names(), ['MANAGR.BASEFILE', 'TESTGLA', 'SS#LIB', 'SS#LIB', 'MANAGR.BASELIB']);
+  assert.equal(t.director, d);
+  assert.match(await t.line('#LISTSFI'), /BASE GLA : TESTGLA/);
+  await t.line('LOGOFF');
+  await t.line('GUEST1');
+  await t.line('DEMO');
+  assert.notEqual(t.director.process, d.process);
+  assert.equal(t.director.systemName(2), 'TESTGLA');
+});
+
+test('Shared basefile stays connected until the owning process ends', async () => {
+  const { Basefiles } = await import('./docs/basefiles.js');
+  const site = new Basefiles();
+  const terminals = ['MANAGR','GUEST1'].map(user =>
+    new Terminal(undefined, false, undefined, user, '8d', site));
+  for (const t of terminals) {
+    await t.line(t.user);
+    assert.match(await t.line('DEMO'), /PROCESS STARTED/);
+  }
+  const [m,g] = terminals;
+  const a = m.director.process, b = g.director.process;
+  assert.equal(m.system, g.system);
+  assert.equal(m.director.baseRequest(246).standard, 2);
+  assert.notEqual(a.record,b.record);
+  assert.ok(site.codePages(a).length);
+  assert.deepEqual(site.codePages(a), site.codePages(b));
+  const header = new Uint8Array(5);
+  site.transfer(b,0x140000,header);
+  assert.deepEqual([...header],[4,35,66,67,73]);
+  assert.throws(() => site.transfer(b,0x140000,header,true), /Read-only/);
+  assert.throws(() => site.transfer(b,0x150000,header), /Unconnected/);
+  assert.throws(() => site.transfer(b,site.codePages(b)[0][0],header,true), /Read-only/);
+  assert.equal(g.director.baseRequest(245).flag,1);
+  await g.line('#NEWBASE');
+  assert.equal(m.director.baseRequest(246).standard,2);
+  await g.line('LOGOFF');
+  assert.equal(b.record,0);
+  assert.equal(m.director.baseRequest(246).standard,1);
+  await g.line('GUEST1');
+  assert.match(await g.line('DEMO'),/NEWBASE missing/);
+  assert.equal(m.director.baseRequest(246).standard,1);
+  assert.match(await m.line('FILES'),/IMP918/);
+  await m.line('LOGOFF');
+  assert.equal(a.record,0);
+  assert.deepEqual(site.runQueue,[]);
+});
+
+test('A cold basefile RDU pages in the connected entry and keeps each GLA private', async () => {
+  const {Basefiles} = await import('./docs/basefiles.js');
+  const pack = new Basefiles().pack();
+  const bad = pack.slice();
+  bad[0x10000] = 0;
+  assert.throws(() => new Basefiles(4,bad), /Invalid packed basefile/);
+  const machine = new Basefiles(4,pack);
+  assert.equal(machine.rdu.reads,0);
+  const jobs = [];
+  for (const account of ['MANAGR','GUEST1']) {
+    const t = new Terminal(undefined,false,undefined,account,'8d',machine);
+    await t.line(account);
+    assert.match(await t.line('DEMO'), /PROCESS STARTED/);
+    const job = t.director.process;
+    const entry = machine.entries.get(job);
+    assert.equal(entry.pc,0x140010);
+    assert.equal(entry.gla,0x1f0000);
+    const reports = new Uint8Array(64);
+    machine.transfer(job,entry.gla+4096,reports);
+    const data = new DataView(reports.buffer);
+    assert.deepEqual([2,34].map(i=>data.getUint16(i)),[1,6]);
+    assert.deepEqual([12,16,20,44].map(i=>data.getUint32(i)),[0,entry.gla,32,jobs.length+1]);
+    assert.match(await t.line('LIST SUM'), /%begin/i);
+    jobs.push(t);
+  }
+  assert.ok(machine.rdu.reads > 0 && machine.rdu.reads <= 4);
+  assert.equal(machine.installations,0);
+  const [a,b] = jobs.map(t=>t.director.process);
+  const gla = machine.entries.get(a).gla;
+  const original = new Uint8Array(1), other = new Uint8Array(1);
+  machine.transfer(a,gla,original);
+  machine.transfer(b,gla,other);
+  machine.transfer(a,gla,Uint8Array.of(other[0]^255),true);
+  const check = new Uint8Array(1);
+  machine.transfer(b,gla,check);
+  assert.deepEqual(check,other);
+  machine.transfer(a,gla,original,true);
+  machine.transfer(a,gla+4095,Uint8Array.of(87),true);
+  for (const t of jobs) await t.line('LOGOFF');
+  const again = new Basefiles(4,machine.pack());
+  for (const user of ['GUEST1','MANAGR']) {
+    const t = new Terminal(undefined,false,undefined,user,'8d',again);
+    await t.line(user);
+    assert.match(await t.line('DEMO'),/PROCESS STARTED/);
+    again.transfer(t.director.process,gla+4095,check);
+    assert.equal(check[0],user==='MANAGR'?87:0);
+    assert.match(await t.line('FILES'),/IMP918/);
+  }
+  assert.equal(again.installations,0);
+});
+
+test('Changing slot 2 takes effect on login and preserves the previous base GLA', async () => {
+  const {Basefiles} = await import('./docs/basefiles.js');
+  const site = new Basefiles();
+  const t = new Terminal(undefined,false,undefined,'GUEST1','8d',site);
+  const marker = new Uint8Array(1);
+  for (const [expected, next, value] of [[0,'SECOND',87],[0,'',36],[87,'SECOND',87],[36,'',36]]) {
+    await t.line(t.user);
+    assert.match(await t.line('DEMO'), /PROCESS STARTED/);
+    const job = t.director.process;
+    const at = site.entries.get(job).gla + 4095;
+    site.transfer(job,at,marker);
+    assert.equal(marker[0],expected);
+    t.director.systemName(2,next);
+    site.transfer(job,at,Uint8Array.of(value),true);
+    await t.line('LOGOFF');
+  }
+  assert.equal(site.installations,1);
 });

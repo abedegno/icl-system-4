@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · Edinburgh LOGO and POP2</title>
+  <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
+  <script type="module" src="edinburgh-panel.js?v=73eb08533258"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EDINBURGH / ECMI05</span>
+    <a href="https://github.com/abedegno/icl-system-4/blob/main/EDINBURGH.md">Source notes ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>LOGO <em>/</em> POP2</h1>
+      <nav aria-label="Emulator mode"><a href="./">IMP &amp; MINPERM</a>
+        <a href="terminal.html">EMAS terminal</a><a href="edinburgh.html" aria-current="page">LOGO &amp; POP2</a><a href="skimp.html">SKIMP</a>
+      </nav>
+    </div>
+    <p>IMP 9/18 compiles the Edinburgh listings in your browser. The programs run on the standalone 4/75 emulator with a small set of simulated EMAS services.</p>
+    <div class="grid">
+      <section class="deck">
+        <div class="rack"><b id="title">LOGO 2.7</b><span id="session" role="status"></span></div>
+        <pre id="paper" role="log" aria-label="Output"></pre>
+        <form id="command">
+          <div class="entry"><label id="prompt" for="line">1:</label>
+            <input id="line" autocomplete="off" spellcheck="false" autocapitalize="none" disabled />
+          </div>
+          <div class="controls"><button id="enter" disabled>Enter</button>
+            <button id="demo" type="button" disabled>Run example</button>
+            <button id="reset" type="button">Restart 2.7</button><button id="logo72" type="button">Start 7.2</button>
+            <button id="draw" type="button">Run GT42 example</button>
+          </div>
+        </form>
+        <div id="metrics"></div>
+      </section>
+      <div class="right">
+        <section id="display" hidden>
+          <h2>GT42 · Vector display</h2>
+          <canvas id="vectors" width="1024" height="1024" aria-label="Reconstructed LOGO vector display"></canvas>
+          <p id="beam"></p>
+          <p>Try <code>CLEAR</code>, <code>FD 150</code> and <code>LT 90</code>. The interpreter sends display commands to a reconstructed device. The original EXEC26 program is missing.</p>
+        </section>
+        <section>
+          <h2>Edinburgh LOGO</h2>
+          <p>Use upper case. Try <code>PRINT FIRST [EDINBURGH LOGO]</code> or define a procedure, one line at a time.</p>
+          <pre>TO DOUBLE 'N
+10 OUTPUT :N + :N
+END
+PRINT DOUBLE 21</pre>
+          <p>Restarting clears your definitions. This demonstration supports text input and output. File storage is unavailable. For turtle graphics start 7.2 and enter <code>GT42</code>. The <a href="ecmi05/rosette.in">rosette example</a> starts a fresh 7.2 session.</p>
+          <p>1975 · <a href="ecmi05/oldlogos.txt">OLDLOGOS</a> · <a href="ecmi05/oldnames.txt">OLDNAMES</a></p>
+          <p>1979 · <a href="ecmi05/ai2log72.txt">AI2LOG72</a> · <a href="ecmi05/lognam72.txt">LOGNAM72</a></p>
+        </section>
+        <section>
+          <h2>POP2 V1.1 · 1978</h2>
+          <p>Start POP2 with the experimental dictionary, then choose <strong>Run example</strong> to compute <code>fact(fact(3))</code>. Try <code>rev([1 2 3]) =&gt;</code> at the prompt.</p>
+          <p>The original POPSET11 is missing. Archive only stops at the first read. The arithmetic test uses a separate diagnostic build.</p>
+          <div class="controls"><button id="reconstructed">Start POP2 · reconstruction</button><button id="pop2">Archive only</button><button id="probe">Run arithmetic test</button></div>
+          <a href="ecmi05/pop2v11s.txt">POP2V11S</a> · <a href="ecmi05/popset11-reconstructed.txt">Reconstructed dictionary</a> · <a href="ecmi05/pop2-probe.imp">Test code</a>
+        </section>
+      </div>
+    </div>
+  </main>
+</html>

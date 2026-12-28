@@ -1,0 +1,25 @@
+# Andrew McKendrick, ERCC11 and the first EMAS archive tape
+
+The strongest account-specific find is **ERCC11.MIMPLIB**. A contemporary manual identifies the library and its two entry points. I found no surviving copy of the library itself and no inventory connecting it with the 1972 tape.
+
+## The macro library
+
+* Two [printer](https://www.gtoal.com/history/20160812_124817.jpg) [banners](https://www.gtoal.com/history/20160812_131628.jpg) identify A. McKendrick with ERCC11 on the 2972. [The manual cover](https://www.gtoal.com/history/20160812_131253.jpg) credits A. McKendrick and dates the first edition to August 1975.
+* [Section 9, printed page 33](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/ImpMacros.pdf#page=34) and the [photograph of that page](https://www.gtoal.com/history/20160812_111722.jpg) instruct EMAS users to append ERCC11.MIMPLIB. The scan reads MIMPLIB. OCR initially gave HIMPLIB. MACRO IMP accepted extended source and produced ordinary IMP text. IMPM produced object code. The preface credits Alan Freeman with the original 1969 design. The manual documents the library on EMAS without naming a specific host on that page.
+* The surviving [macro definitions](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/macros.imp) match [ERCC07's copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/macros.txt) byte for byte. SHA-256 is `43e53702cdc57021070fd27499c6807f9ea9a8b273f55258bfbed18612072f30`. They are examples of macro definitions. Their location and contents do not establish ERCC11 provenance.
+* The undated [WHOIS directory](https://history.dcs.ed.ac.uk/archive/os/emas/assorted/ecslib/whoisall.log), line 241, associates A.McKendrick with SYSMAN on the 2972. Lines 3547–3548 are host aliases. SYSMAN was a role, so this does not establish personal ownership of everything filed under it. [VOLUMS 1U](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas3/volumes/s1u.imp), lines 401 and 8703–8721, directs tape-pair index faults to SYSMAN. The [20R source](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/volumes/vols20r.imp) sets the same constant to CUR022 at line 300. Neither is evidence that McKendrick personally received a particular notice.
+
+## Chain of custody
+
+[December 2002 handover investigation](HANDOVER-2002.md) traces the published compiler name to the 2004 project wiki and compares archived source copies.
+
+1. [Wight's March 1974 report](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%205.ocr.txt) explains the archive indexes and tape structure. I found no identifier for the first volume there. The 1972 start date in this investigation comes from Toal's retrospective account.
+2. In the [2002 correspondence](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/notes/ech-2002-2005.txt), lines 21709–21717 and 22741–22746 describe access to selected user accounts. The separate message of 20 December 2002, “Some 4/75 goodies!”, lines 22790–22811, says McKendrick supplied 4/75 files including a 1970 all-IMP compiler from the first archive tape and had ensured that the tape was copied to replacement media. This establishes survival of some contents to that date. The message supplies no filename, reel serial, complete catalogue or destination medium.
+3. [ALLIMPC1 in the ERCC07 collection](https://history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/allimpc1) and [the language archive copy](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp/allimpc1.txt) are byte-identical. Lines 196–197 identify Release 5 dated 1 May 1970. SHA-256 is `9055bf56e2ba07bf5aa41d92a0765a97acc68490a887a952b2d08887c5b53cd9`. The compiler fits the description. Two copies with identical bytes provide no independent evidence of the reel of origin.
+4. Lines 27182–27203 of the same correspondence describe a separate recovery of **paper tapes**. The [McKendrick staging directory](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/McKendrick/) includes numbered IMP9 compiler tapes and Atlas material. The label “tape 1” in that series cannot identify the magnetic archive volume.
+
+## Search scope and next evidence
+
+I searched 9,272 local paths across overlapping media, source trees, correspondence, catalogue downloads and OCR, including all 35 pages of the macro manual. I checked candidate matches against the scans and compared the source copies directly. The count includes mirrors, individual page transcriptions and duplicate inputs. Encoded or fragmented files can evade these checks.
+
+For the library, seek an ERCC11 account export, a catalogue entry for MIMPLIB or a library listing containing IMPM and MACRO IMP. For the tape, the key record is the December 2002 handover inventory or an earlier MANAGR chapter list recording the compiler's owner, file name, chapter and volume. Request any old-to-new tape mappings with that record. The search has not established that the first reel belonged to ERCC11, that it reached the CD jukebox or that the original physical reel still exists.

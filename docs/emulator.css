@@ -577,3 +577,7 @@ nav, .paged .controls { flex-wrap: wrap; }
 .tty #shortcuts button {font:14px var(--mono);padding:7px}
 .tty details {padding:12px}
 @media(max-width:850px){.tty .grid {grid-template-columns: minmax(0,1fr)}}
+.tty #vectors {display:block;width:100%;height:auto;background:#041614}
+.skimp-files {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tty .skimp-files pre {overflow:auto;white-space:pre;height:24em;font-size:13px}
+@media(max-width:850px){.skimp-files {grid-template-columns:minmax(0,1fr)}}

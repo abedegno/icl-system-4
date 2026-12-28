@@ -1,0 +1,522 @@
+* Local POP-2 runtime and entry, assembled by EMAS ASSS.
+POP START
+ DC F'2936'
+ DC F'16'
+ DC F'2936'
+ DC F'2936'
+ USING BACK,12
+BACK LM 7,14,28(11)
+ BR 15
+FAIL SVC 255
+COMREG LA 1,USERPTR
+ B BACK
+USERPTR DC F'395264'
+SIGNAL ST 15,SIGLINK
+ MVC SIG+12(12),64(11)
+ LD 0,SIG
+ LD 2,SIG+8
+ LD 4,SIG+16
+ LD 6,SIG+24
+ SVC 254
+ STD 6,SIG+24
+ L 7,76(11)
+ MVC 0(4,7),SIG+28
+ L 15,SIGLINK
+ B BACK
+SIGLINK DS F
+ DS 0D
+SIG DC X'00DA000000000000'
+ DS 4F
+ DC F'589824'
+ DS F
+TIMER LA 1,CLOCK
+ B BACK
+CLOCK DC X'0830302E30302E3030'
+CPU SDR 2,2
+ B BACK
+INT L 1,64(11)
+ O 1,68(11)
+ LTR 1,1
+ BNE FAIL
+ B BACK
+PROMPT MVC MESSAGE(16),64(11)
+ B BACK
+* SM06 stack and SM04 empty master file
+SMADDR LA 7,6
+ CR 0,7
+ BNE MASTER
+ L 1,STACK
+ L 7,68(11)
+ MVC 0(4,7),SIZE
+ B BACK
+MASTER LA 7,4
+ CR 0,7
+ BNE FAIL
+ L 1,EMPTY
+ L 7,68(11)
+ MVC 0(4,7),PAGE
+ B BACK
+STACK DC F'1048576'
+SIZE DC F'376831'
+EMPTY DC F'1441792'
+PAGE DC F'4096'
+DEFINE CLC 65(5,11),STREAM
+ BNE BACK
+ MVC FILE(4),DICT
+ B BACK
+STREAM DC X'535430322C'
+DICT DC F'524288'
+FILE DS F
+* Quoted strings, doubled quotes, short reals and the byte/halfword
+* fields of OLDNAMES and LOGNAM72. R7 carries the field type.
+READSTR LA 7,1
+ B FIELD
+READNUM SR 7,7
+FIELD CLI SELECT,2
+ BNE FAIL
+ L 8,FILE
+ L 9,64(11)
+ N 9,MASK
+SKIP CLI 0(8),32
+ BH TOKEN
+ LA 8,1(8)
+ B SKIP
+TOKEN SR 1,1
+ LTR 7,7
+ BE NUMBER
+ CLI 0(8),39
+ BNE FAIL
+ LA 8,1(8)
+TEXT CLI 0(8),39
+ BNE COPY
+ LA 8,1(8)
+ CLI 0(8),39
+ BNE ENDSTR
+COPY LA 1,1(1)
+ MVC 1(1,9),0(8)
+ LA 9,1(9)
+ LA 8,1(8)
+ B TEXT
+ENDSTR L 9,64(11)
+ STC 1,0(9)
+ B ADVANCE
+NUMBER CLI 64(11),2
+ BNE DIGITS
+ CLC 0(3,8),NINE
+ BNE FAIL
+ MVC 0(4,9),FRACT
+ LA 8,3(8)
+ B ADVANCE
+DIGITS CLI 0(8),48
+ BL STORE
+ CLI 0(8),57
+ BH FAIL
+ MH 1,TEN
+ SR 7,7
+ IC 7,0(8)
+ AR 1,7
+ S 1,ZERO
+ LA 8,1(8)
+ B DIGITS
+STORE CLI 64(11),17
+ BNE BYTE
+ STH 1,0(9)
+ B ADVANCE
+BYTE STC 1,0(9)
+ADVANCE ST 8,FILE
+ B BACK
+TEN DC H'10'
+ZERO DC F'48'
+MASK DC X'00FFFFFF'
+FRACT DC X'40E66666'
+NINE DC X'302E39'
+IOCP LA 7,8
+ CR 0,7
+ BE SEL
+ LA 7,7
+ CR 0,7
+ BE STR
+ LA 7,5
+ CR 0,7
+ BE ONE
+ LA 7,3
+ CR 0,7
+ BE ONE
+ CLI SELECT,15
+ BE POPGET
+ LA 7,4
+ CR 0,7
+ BE GET
+ LA 7,18
+ CR 0,7
+ BE GET
+ LA 7,2
+ CR 0,7
+ BH FAIL
+GET L 8,NEXT
+ C 8,LIMIT
+ BL TAKE
+ SVC 253
+ CLI DONE,1
+ BNE GET
+ SVC 2
+TAKE SR 1,1
+ IC 1,0(8)
+ LA 7,1
+ CR 0,7
+ BE ADV
+ LA 7,4
+ CR 0,7
+ BNE BACK
+ADV LA 8,1(8)
+ ST 8,NEXT
+ B BACK
+SEL STC 1,SELECT
+ B BACK
+ONE L 8,3400
+ C 8,3404
+ BNL FAIL
+ STC 1,0(8)
+ LA 8,1(8)
+ ST 8,3400
+ B BACK
+STR SR 7,7
+ IC 7,0(1)
+ LTR 7,7
+ BE BACK
+ L 8,3400
+LOOP C 8,3404
+ BNL FAIL
+ MVC 0(1,8),1(1)
+ LA 1,1(1)
+ LA 8,1(8)
+ BCT 7,LOOP
+ ST 8,3400
+ B BACK
+DONE DS C
+SELECT DS C
+NEXT DS F
+LIMIT DS F
+MESSAGE DS 16C
+* Validate OUTFILE("POPTEMP",-262144,262144,X'40000000',base,flag).
+POPOUT CLC 64(8,11),WORKKEY
+ BNE FAIL
+ CLC 80(12,11),WORKARGS
+ BNE FAIL
+ MVC REQ+4(8),WORKKEY
+ MVI REQ+3,162
+ MVI REQ+27,64
+ BAL 3,FDP
+ MVI REQ+3,1
+ MVI REQ+27,3
+ BAL 3,FDP
+ L 8,VIEW
+ MVC 0(16,8),WORKHDR
+ L 7,92(11)
+ ST 8,0(7)
+ L 7,96(11)
+ MVC 0(4,7),STATUS
+ B BACK
+WORKKEY DC X'07504F5054454D50'
+WORKARGS DC X'FFFC00000004000040000000'
+WORKHDR DC X'00000010000000100004000000000000'
+* The ECMI05 name is an alias for the login catalogue file.
+POPDEF CLC 64(21,11),ST15
+ BNE FAIL
+* After the loader disconnects, reuse its read-shared window for text.
+ LD 0,SETREQ
+ LD 2,SETREQ+8
+ LD 4,SETREQ+16
+ LD 6,SETREQ+24
+ SVC 254
+ STD 2,ANSWER
+ L 8,ANSWER+4
+ LTR 8,8
+ BNE FAIL
+ L 8,SETADDR
+ CLI 4(8),83
+ BNE FAIL
+ L 9,0(8)
+ A 9,FOUR
+ AR 9,8
+ ST 9,SETEND
+ LA 8,5(8)
+ ST 8,SETPOS
+ B BACK
+ST15 DC X'14535431352C45434D4930352E504F505345543131'
+ DS 0D
+SETREQ DC X'00A90000000000000000000008504F505345543131000000'
+ DC X'0000000000510006'
+ANSWER DS D
+SETADDR DC F'5308416'
+SETPOS DS F
+SETEND DS F
+* Only the terminal and the SETUP input file have connected streams.
+POPIO LA 7,8
+ CR 0,7
+ BNE IOCP
+ LTR 1,1
+ BE SEL
+ LA 7,15
+ CR 1,7
+ BNE FAIL
+ B SEL
+* Deliver one EM at end of stream. ITEMISE and GOON handle the reset.
+POPGET L 8,SETPOS
+ LTR 8,8
+ BE FAIL
+ C 8,SETEND
+ BH FAIL
+ LA 1,25
+ BE POPADV
+ SR 1,1
+ IC 1,0(8)
+POPADV LA 7,1
+ CR 0,7
+ BE POPINC
+ LA 7,4
+ CR 0,7
+ BNE BACK
+POPINC LA 8,1(8)
+ ST 8,SETPOS
+ B BACK
+* Use the IMP compiler's AW with a characteristic of 78 to truncate.
+* POP2 numeric input rounds via INT. PUT REAL uses INTPT and FRACPT.
+POPINT LD 2,64(11)
+ LTDR 2,2
+ BL NEG
+ AD 2,HALF
+ B FIX
+NEG SD 2,HALF
+ B FIX
+INTPT LD 2,64(11)
+FIX AW 2,BIAS
+ STD 2,WHOLE
+ L 1,WHOLE+4
+ CLI WHOLE,128
+ BL BACK
+ LCR 1,1
+ B BACK
+FRACPT LD 2,64(11)
+ AW 2,BIAS
+ STD 2,WHOLE
+ LD 2,64(11)
+ SD 2,WHOLE
+ B BACK
+ DS 0D
+HALF DC X'4080000000000000'
+BIAS DC X'4E00000000000000'
+WHOLE DS 2F
+NOINT SR 1,1
+ B BACK
+FDP ST 3,RESUME
+ ST 15,LINK
+ LA 1,REQ
+ LA 3,VIEW
+ ST 3,28(1)
+ LA 3,STATUS
+ ST 3,32(1)
+ L 14,AGENT
+ SVC 254
+ L 3,STATUS
+ LTR 3,3
+ BNE FAIL
+ L 15,LINK
+ L 3,RESUME
+ BR 3
+HEADER DC F'16'
+ DC F'16'
+ DC F'65536'
+ DC F'0'
+FOUR DC F'4'
+PAGED DS C
+AGENT DC F'393900'
+REQ DS 9F
+VIEW DS F
+STATUS DS F
+LINK DS F
+RESUME DS F
+ ORG BACK+2048
+ DC X'45434D493035'
+ ORG BACK+2056
+ENTRY BALR 1,0
+ LM 10,13,14(1)
+ BCR 15,10
+ ORG ENTRY+16
+ DC F'12832'
+ DC F'131072'
+ DC F'1750000'
+ DC F'16928'
+* Resolution overlay from MINPERMS in the high page at 944.
+ DROP 12
+RA EQU 15
+ROOT EQU *-944
+TIME EQU ROOT+8192
+UPERMREF EQU ROOT+4184
+PERMGLA EQU ROOT+12288
+NTRTAB EQU ROOT+12288
+CPE1 EQU ROOT+1500
+ USING ROOT,12
+ USING ROOT+4096,13
+ USING TIME,11
+NRES1    STM   4,8,TIME+260              SAVE REGISTERS NEEDED
+         CLI   7(2),0                  FIRST ENTRY ?
+         BC    7,NRES2
+         L     3,0(2)
+         SR    0,0
+         IC    0,0(3)
+         ST    0,8(2)                  SET ORIGINAL LENGTH LHS INTO W3
+NRES2    CLI   0(1),0
+         BC    8,NRNULL                 SEARCHING FOR NULL STRING
+         L     4,UPERMREF+8            R4 TO PERMGLA
+         USING PERMGLA,4
+         LR    5,1                     R5  STRING BEING SEARCHED FOR
+         SR    6,6                     R6   SET TO  L-1 FOR EX OF CLC
+         IC    6,0(5)                      THIS IS PUT INTO TRTAB AND
+*                                      REAPPEARS IN R2 ON TRT
+         L     3,8(2)                  LENGTH OF LHS ORIGINALLY
+         S     3,4(2)                  MINUS BIT ALREADY USED
+         SR    3,6                     MINUS LHS LENGTH
+         BL    NRESFAIL                NOT ENOUGH ROOM
+*                                      R3 HOLDS(POSSIBLE POSNS-1)
+*                                      I.E. READY TO EX A TRT
+         SR    7,7                     NOW GET FIRST CHAR OF LHS AND
+         IC    7,1(5)                  MAKE AN ENTRY INTO THE TRTABLE
+*                                      PUT (L) INTO TR TAB -THIS
+         STC   6,NTRTAB(7)             WILL APPEAR AGAIN IN R2
+         LR    6,2
+         SR    2,2                     TO RECEIVE LENGTH
+         L     1,0(6)                  ORIGINAL START OF LHS
+         A     1,4(6)                  LESS BIT ALREADY USED
+         LA    1,1(1)
+         LR    8,1                     AND SAVE IT
+NRLOOP   LCR   0,1                     TO WORK OUT HOW FAR TRT WENT
+         EX    3,NRTRT
+         BC    8,NRMISS                FIRST CHAR NOT FOUND
+         BCTR  2,0                     REMEMBER 1 CHAR STRINGS!!!
+         EX    2,NRCOMP
+         BC    8,NRESOK                REST FOUND ALSO
+         LA    1,1(1)                  PAST SPURIOUS FIRST CHAR
+         AR    0,1
+         SR    3,0                     NEW LENGTH
+         BC    10,NRLOOP               ROUND AGAIN
+NRMISS   SR    3,3
+         STC   3,NTRTAB(7)             RESET TRTAB
+         LR    2,6             RESET POINTER TO RES AREA
+NRESFAIL LM    4,8,TIME+260
+         NR    11,11                   SET CC FOR FAILURE
+         BR    RA
+NRTRT    TRT   0(0,1),NTRTAB           TO FIND FIRST CHAR
+NRCOMP   CLC   0(0,1),1(5)             TO CHECK THE REST
+NRMOVE   MVC   1(0,3),0(8)             TO MOVE FRAGMENT
+NRNULL   L     3,12(2)
+         MVI   0(3),0                  SET NAME TO NULL
+         CR    11,11                   SET CC
+         BR    RA                      AND EXIT
+NRESOK   EQU   *
+* CURRENTLY R1 POINTS TO START OF EXPR. R2 HAS L-1 FOR REST EXPR
+* R8 HOLDS START OF STRING+1    SO POINTS TO BIT TO BE MOVED
+* STRING NOW USED UP = BYTES TO BE MOVED INTO NAME + L
+         SR    3,3
+         STC   3,NTRTAB(7)             RESTORE TABLE
+         L     3,12(6)                 POINTER FOR STRING TO BE STORED
+         LR    7,1
+         SR    7,8                     LENGTH OF FRAGMENT
+         STC   7,0(3)
+         BC    8,NRNOCT                ZERO
+         BCTR  7,0
+         EX    7,NRMOVE
+         LA    7,1(7)
+         CLI   12(6),0                 WAS A MAX LENGTH GIVE
+         BC    8,NRNOCT
+         CLC   0(1,3),12(6)            YES SO PERFORM CAPACITY TEST
+         BC    2,CPE1
+NRNOCT   LA    2,1(7,2)                BIT USED UP IN THIS RELSN
+         A     2,4(6)                  + ANY USED IN EARLIER RESNS
+         ST    2,4(6)                  RESET IN WORK AREA
+         LR    2,6                     RESET POINTER TO WORK AREA
+         LM    4,8,TIME+260
+         CR    0,0                     SET CC TO SUCCESS
+         BR    RA
+         DROP  4
+* THIS ROUTINE DEALS WITH FINAL FRAGMENT AFTER ALL RESOLUTIONS
+* R2 AS FOR RESOLUTIONS
+NREND    LR    0,4
+         L     3,8(2)                  ORIGINAL MAX LENGTH
+         L     1,0(2)
+         A     1,4(2)                  POINTS TO FIRST BYTE-1
+         S     3,4(2)
+         L     4,12(2)
+         STC   3,0(4)
+         CLI   12(2),0
+         BC    8,*+14
+         CLC   0(1,4),12(2)
+         BC    2,CPE1                  CAPACITY FAIL
+         LTR   3,3
+         BC    8,*+10
+         BCTR  3,0
+         EX    3,NRENDM
+         LR    4,0
+         BR    RA
+NRENDM   MVC   1(0,4),1(1)
+ ORG BACK+2480
+ B NRES1
+ B NREND
+* Single symbol output at high page offset 1512.
+ ST 15,60(11)
+ LA 2,5
+ CR 0,2
+ BC 7,1500(12)
+ L 2,3400
+ C 2,3404
+ BC 10,1500(12)
+ STC 1,0(2)
+ LA 2,1(2)
+ ST 2,3400
+ LM 7,15,28(11)
+ BCR 15,15
+* MINPERM low page bridges for P14, P4 and P30.
+ ORG BACK+2544
+ STM 4,13,3272
+ LA 11,1824
+ LA 12,16
+ LA 13,2224
+ BC 15,72
+ ORG BACK+2576
+ STM 4,13,3272
+ LA 11,1824
+ LA 12,16
+ LA 13,2224
+ BC 15,32
+ ORG BACK+2608
+ STM 4,13,3272
+ LA 11,1824
+ LA 12,16
+ LA 13,2224
+ BC 15,136
+* Counted string output at low address 3100.
+ ORG BACK+2644
+ SR 2,2
+ IC 2,0(1)
+ LTR 2,2
+ BC 8,3152
+ L 3,3400
+ LR 4,3
+ AR 4,2
+ C 4,3404
+ BC 2,3158
+ IC 5,1(1)
+ STC 5,0(3)
+ LA 1,1(1)
+ LA 3,1(3)
+ BCT 2,3128
+ ST 4,3400
+ LM 4,13,3272
+ BCR 15,15
+ DC X'80000000'
+ ORG BACK+2712
+ DC F'6000000'
+ DC F'6004096'
+ ORG BACK+2916
+ DC F'0'
+ END

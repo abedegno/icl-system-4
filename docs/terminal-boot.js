@@ -1,7 +1,7 @@
 import { assemble } from './usercode.js';
 import { origin } from './imp-object.js';
 import { commandStart, loader } from './linkage.js';
-import { catalogue, editor, cache, slotSize, count, index, list, windowAt, objectAt, namesAt, workspaceAt, segment, stubAt, } from './terminal-layout.js';
+import { analyserOffset, popAt, popSize, popSlot, popEnvironment, catalogue, editor, cache, slotSize, count, index, list, windowAt, objectAt, namesAt, workspaceAt, segment, stubAt, } from './terminal-layout.js';
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.
@@ -26,9 +26,9 @@ POLL MVI BRIDGE,0
  XC BLOCK(32),BLOCK
  B INTERPRET
  ORG 40
-RETURN CLI BRIDGE,0
- BC 7,ENTRY
- MVC NAMESOUT(18),PARAM
+RETURN B CHECKBASE
+ DS 4C
+ORDINARY MVC NAMESOUT(18),PARAM
  CLI BLOCK+1,0
  BC 8,ENTRY
 CALL MVC TRACE(5),TRACE+1
@@ -43,11 +43,15 @@ CALL MVC TRACE(5),TRACE+1
  STD 4,BLOCK+16
  STD 6,BLOCK+24
  CLI BRIDGE,1
- BC 7,ENTRY
+ BC 7,POSTJOB
  MVI BRIDGE,2
  LM 0,15,SAVED
  BCR 15,15
-INTERPRET CLI OP,11
+INTERPRET CLI OP,13
+ BE WROPEN
+ CLI OP,12
+ BE WRABORT
+ CLI OP,11
  BC 8,REPLACE
  CLI OP,9
  BC 7,CONTINUE
@@ -77,6 +81,12 @@ SERVICE STM 0,15,SAVED
  B CALL
 SAVED DS 16F
 BRIDGE DS 1C
+ ORG 336
+CHECKBASE CLI OP,17
+ BE BASEREPLY
+ CLI BRIDGE,0
+ BNE ENTRY
+ B ORDINARY
  ORG 384
 CLEAROBJ STM 1,2,OBJREG
  L 1,OBJECT
@@ -128,6 +138,8 @@ BOOT LA 3,PERMNAME
  B POLL
  ORG 640
 RECEIVE STM 1,2,NOTICE
+ CLI WRITING,0
+ BNE WRDONE
  CLI COMPILING,1
  BC 7,ENTRY
  MVI COMPILING,0
@@ -136,6 +148,17 @@ RECEIVE STM 1,2,NOTICE
  BCR 15,15
  ORG 704
 NOTICE DS 2F
+WRITING DS C
+WRSTATUS DS C
+WRNAME DS 9C
+ DS 0F
+WRLIMIT DC F'65536'
+WRHEADER DC F'16'
+ DC F'65536'
+ DC F'0'
+* If launch fails before CREATEP the console enters here through OP 12.
+WRABORT MVI OP,0
+ B WRUNDO
  ORG 768
 WAITIMP STM 0,15,IMPREG
  SVC 253
@@ -185,6 +208,12 @@ SECOND DS F
 CACHE DC F'${cache}'
 CACHED DS F
 FIRST DS 9C
+INFOHEAD DS F
+CHANGES DS F
+OBJVERSION DS C
+ ORG 1128
+POPHEAD DC X'0823504F50424F4F54000000'
+ DC F'${popSize - 16}'
  ORG 1152
 RANGES DS 9F
  DC F'73728'
@@ -193,6 +222,24 @@ RANGES DS 9F
  DC F'77824'
  DC F'1750000'
  DC F'4096'
+* Three words per transfer, as in BUILD and PREPIMP. Preserve the last
+* two destination and count pairs for the next ordinary RUN or IMP.
+POPPLAN DC F'${popAt + 256}'
+ DC F'12800'
+ DC F'4608'
+ DC F'${popAt + 4864}'
+ DC F'393216'
+ DC F'3328'
+ DC F'1301'
+ DC F'${popEnvironment}'
+ DC F'9'
+ DC F'${popAt + 8192}'
+ DC F'0'
+ DC F'4096'
+ DC F'${popAt + 12288}'
+ DC F'1750000'
+ DC F'4096'
+POPADDR DC F'${popAt}'
  ORG 1280
 ERROR DS F
 JOB DS F
@@ -273,7 +320,166 @@ ENVIRON L 13,TEMPLATE
  LA 15,96
  BAL 14,INSTALL
  BCR 15,8
- ORG 2800
+STRIDE DC F'12'
+* A child's FDP 2 has drained the writable window. Only an orderly
+* return with an IMPIS header can publish it in the terminal catalogue.
+WRDONE CLI NOTICE+7,1
+ BNE WRUNDO
+ L 8,WINDOW
+ CLC 4(12,8),WRHEADER
+ BNE WRUNDO
+ L 5,0(8)
+ C 5,WRLIMIT
+ BH WRUNDO
+ S 5,WRHEADER
+ BL WRUNDO
+ LA 3,16(8)
+ LA 4,5(8)
+ SR 6,6
+ STM 3,6,TEXTARGS
+ BAL 15,MOVETEXT
+ LA 5,1(5)
+ ST 5,0(8)
+ MVI 4(8),83
+ BAL 9,WRCLOSE
+ MVI WRSTATUS,1
+ B WREND
+* Drop the connection without copying its dirty window into the file.
+* Only a new reservation may be removed on failure.
+WRUNDO MVI MODE+3,2
+ BAL 9,WRCLOSE
+ CLI WRITING,1
+ BNE WREND
+ MVC PARAM(9),WRNAME
+ MVI BLOCK+1,163
+ BAL 15,SERVICE
+ L 4,PARAM
+ LTR 4,4
+ BNE WRFAIL
+ B WREND
+WRCLOSE XC BLOCK(32),BLOCK
+ MVC PARAM(9),WRNAME
+ MVI BLOCK+1,170
+ BAL 15,SERVICE
+ L 4,PARAM
+ LTR 4,4
+ BNE WRFAIL
+ BCR 15,9
+WRFAIL MVI WRSTATUS,2
+WREND MVI WRITING,0
+ B ENTRY
+* BOOT installs the MINPERM overlay at 3000..3511.
+* Prepare the existing P2 image channel only for the resolved command.
+POSTJOB CLI OP,2
+ BNE ENTRY
+ CLI JOB+3,249
+ BNE ENTRY
+ L 4,SYSDIR
+ CLC ${popSlot - index - count * 24}(9,4),POPHEAD
+ BNE NOBOOT
+ L 5,${popSlot + 20 - index - count * 24}(4)
+ C 5,POPADDR
+ BNE NOBOOT
+ CLC 0(16,5),POPHEAD
+ BNE NOBOOT
+ MVC RANGES(60),POPPLAN
+ B ENTRY
+NOBOOT MVI RESPONSE+3,14
+ B ENTRY
+POPEND EQU *
+ ORG 3520
+* Open one guest text output before CREATEP. Service 172 distinguishes
+* new from existing without reserving replacement pages in an old file.
+WROPEN MVC PARAM(9),WRNAME
+ MVI BLOCK+1,172
+ BAL 15,SERVICE
+ L 4,PARAM
+ LTR 4,4
+ BE WROLD
+ LA 5,3
+ CR 4,5
+ BNE WRBUSY
+ XC BLOCK(32),BLOCK
+ MVC PARAM(9),WRNAME
+ MVI BLOCK+1,162
+ MVI PARAM+15,16
+ BAL 15,SERVICE
+ L 4,PARAM
+ LTR 4,4
+ BNE WRBUSY
+ MVI WRITING,1
+ B WRCONNECT
+WROLD CLI WRSTATUS,1
+ BNE WREXISTS
+ L 6,INFOHEAD
+ LTR 6,6
+ BE WRBUSY
+ CLI 15(6),83
+ BNE WRTYPE
+ L 5,16(6)
+ C 5,WRHEADER
+ BNE WRTYPE
+ MVI WRITING,2
+WRCONNECT XC BLOCK(32),BLOCK
+ MVC PARAM(9),WRNAME
+ MVI BLOCK+1,169
+ MVI PARAM+17,32
+ MVI PARAM+19,3
+ BAL 15,SERVICE
+ L 4,PARAM
+ LTR 4,4
+ BNE WRREJECT
+ MVI WRSTATUS,0
+ MVI OP,0
+ B ENTRY
+WRREJECT CLI WRITING,1
+ BNE WRBUSY
+ MVC PARAM(9),WRNAME
+ MVI BLOCK+1,163
+ BAL 15,SERVICE
+WRBUSY MVI WRSTATUS,2
+ B WREND
+WREXISTS MVI WRSTATUS,3
+ B WREND
+WRTYPE MVI WRSTATUS,4
+ B WREND
+* Two 32-byte blocks contain the counted IMP argument. R1 is the verb.
+ ORG 3744
+BASECALL ST 1,LINE+64
+ STD 0,LINE
+ STD 2,LINE+8
+ STD 4,LINE+16
+ STD 6,LINE+24
+ LA 2,1
+ SVC 253
+ STD 0,LINE+32
+ STD 2,LINE+40
+ STD 4,LINE+48
+ STD 6,LINE+56
+ MVI OP,17
+ B POLL
+* Return the valid byte count in R1 and continuation flag in R2.
+BASEREPLY L 3,BUFFER
+ L 4,RESPONSE+8
+ LA 5,32
+OUTBLOCK LD 0,0(3)
+ LD 2,8(3)
+ LD 4,16(3)
+ LD 6,24(3)
+ LR 1,4
+ SR 2,2
+ CR 4,5
+ BC 12,LASTOUT
+ LR 1,5
+ LA 2,1
+ SVC 253
+ LA 3,32(3)
+ SR 4,5
+ B OUTBLOCK
+LASTOUT MVI OP,0
+ SVC 253
+ B POLL
+ ORG 3904
 SUPERV BALR 10,0
 REL EQU *
  USING REL,10
@@ -326,17 +532,14 @@ LOOK CLI PARAM+1,35
  BC 7,INVALID
  CLI PARAM+19,2
  BC 7,INVALID
-SYSFILE L 4,SYSDIR
- LA 5,4
- SR 6,6
+SYSFILE L 6,SYSDIR
+ LA 5,8
  LA 8,BOOTED
-SYSSCAN CLC PARAM(9),0(4)
- BC 8,SYSHIT
- LA 4,24(4)
+SYSSCAN CLC PARAM(9),0(6)
+ BC 8,FOUND
+ LA 6,24(6)
  BCT 5,SYSSCAN
  B TWO
-SYSHIT LR 6,4
- B FOUND
 USERFILE BAL 14,FIND
 FOUND EQU *
  LA 12,172
@@ -358,7 +561,8 @@ FOUND EQU *
  CR 11,12
  BC 8,DISCON
  B INVALID
-RESOLVE L 4,DIR
+RESOLVE B TREE
+LEGACY2 EQU *
  L 5,EXPORTS
  LA 6,${count}
  SR 7,7
@@ -378,8 +582,10 @@ ADVFILE LA 4,24(4)
  LA 5,${slotSize}(5)
  BCT 6,NEXTFILE
  LTR 7,7
- BC 8,TWO
- XC CACHED(4),CACHED
+ BC 8,NOUSER
+USEFILE B SPECIAL
+ DS 2C
+ORDLOAD EQU *
  L 8,CACHE
 SEARCH CLI 0(8),0
  BC 8,RESOLVED
@@ -613,6 +819,7 @@ INFO CLI PARAM,0
  BC 2,INVALID
  LTR 6,6
  BC 8,THREE
+ ST 6,INFOHEAD
  XC PARAM+4(16),PARAM+4
  MVC PARAM+8(4),16(6)
  C 6,OPEN
@@ -640,6 +847,7 @@ NAMESLOT L 4,PARAM
  B OK
 GETNAME MVC PARAM+4(16),0(6)
  B OK
+ DS 4C
 SYSNAMES DC X'06475545535431'
  DS 9C
  DC X'0423424349'
@@ -650,6 +858,55 @@ RESETCMD L 8,CACHE
  ST 8,NEXTCMD
  MVC FREECMD(4),CMDSTART
  BCR 15,14
+* The system library follows the recovery compiler and its continuation.
+LIBCMD L 4,SYSDIR
+ CLI 120(4),8
+ BC 7,TWO
+ L 5,140(4)
+ LA 11,244
+ CLC PARAM(9),4(5)
+ BE LIBFOUND
+ A 5,LIBOFF
+ LA 6,4
+LIBSCAN LA 11,1(11)
+ CLC PARAM(9),0(5)
+ BE LIBFOUND
+ S 5,STRIDE
+ BCT 6,LIBSCAN
+ B TWO
+LIBFOUND MVC NAMESOUT+9(9),120(4)
+ B SUBMIT
+LIBOFF DC F'${analyserOffset}'
+* The selected tree is authoritative for commands and BUILD imports.
+* Without USERLIB retain the original emulator's catalogue search.
+TREE CLI 1310,0
+ BE LEGACY
+ L 7,USERPAGE
+ L 6,8(7)
+ LTR 6,6
+ BE NOUSER
+ LA 7,64(7)
+INDEXED CLC PARAM(9),0(7)
+ BE USERHIT
+ LA 7,32(7)
+ BCT 6,INDEXED
+NOUSER CLI OP,2
+ BE LIBCMD
+ B TWO
+USERHIT LA 7,12(7)
+ B USEFILE
+USERPAGE DC F'241664'
+LEGACY L 4,DIR
+ B LEGACY2
+* Local interactive entry. Only dispatch after the normal export search.
+SPECIAL CLC PARAM(5),POPVERB
+ BNE REGULAR
+ LA 11,249
+ B RESOLVED
+POPVERB DC X'04504F503200'
+REGULAR XC CACHED(4),CACHED
+ B ORDLOAD
+
 `;
 // MINPERM uses the low page for its own vectors, work area and constants.
 // Both overlays park at address zero and resume at the same saved PC.
@@ -668,3 +925,33 @@ CACHED DS F
 NEWCMD DS F`);
 // The bootstrap and the separately mapped Director are assembled together.
 export const code = assemble(directorSource, undefined, 8192);
+// RUN low-page port. R1/R2 carry the length and continuation flag on
+// return. The command's private buffer is never mapped into the parent.
+export const basePort = assemble(` ORG 3160
+ STM 1,6,2936
+ L 3,ARGUMENT
+ L 1,64(3)
+ LD 0,0(3)
+ LD 2,8(3)
+ LD 4,16(3)
+ LD 6,24(3)
+ SVC 251
+ LD 0,32(3)
+ LD 2,40(3)
+ LD 4,48(3)
+ LD 6,56(3)
+ LA 4,68(3)
+ SR 5,5
+NEXT SVC 251
+ STD 0,0(4)
+ STD 2,8(4)
+ STD 4,16(4)
+ STD 6,24(4)
+ AR 5,1
+ AR 4,1
+ LTR 2,2
+ BNE NEXT
+ ST 5,64(3)
+ LM 1,6,2936
+ BCR 15,15
+ARGUMENT DC F'8192'`);

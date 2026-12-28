@@ -1,4 +1,4 @@
-import { Recovery, buildRecovery, newVolume } from './recovery.js?v=306ec2e68336';
+import { Recovery, buildRecovery, newVolume } from './recovery.js?v=9747b0893f3e';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const play = button('play'), cut = button('cut'), finish = button('finish');

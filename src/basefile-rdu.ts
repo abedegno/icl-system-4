@@ -1,0 +1,72 @@
+import type { StateMachine } from './states.js';
+
+const page = 4096;
+type Slot = { address: number; block: number; used: number; dirty: boolean };
+
+// Local RDU2 pack. Page zero indexes private GLAs in pages 1..15.
+// The executable extents start at pages 16 and 32. Each has a GLA
+// template on its thirteenth page.
+export class BaseRdu {
+  readonly data = new Uint8Array(48 * page);
+  private slots: Slot[] = [];
+  private clock = 0;
+  reads = 0;
+  writes = 0;
+  evictions = 0;
+  faults = 0;
+  constructor(private cpu: StateMachine, capacity: number) {
+    if (!Number.isInteger(capacity) || capacity < 4 || capacity > 16)
+      throw Error('Choose 4 to 16 shared frames');
+    for (let i = 0; i < capacity; i++)
+      this.slots.push({address: 0x20000 + i*page, block: -1, used: 0, dirty: false});
+    const touch = cpu.paging.touch!;
+    cpu.paging.touch = (at, write) => {
+      touch(at, write);
+      const slot = this.slots[(at >>> 12) - 32];
+      if (slot) {
+        slot.used = ++this.clock;
+        if (write) slot.dirty = true;
+      }
+    };
+  }
+  private io(slot: Slot, direction: 'in' | 'out') {
+    const data = this.data.subarray(slot.block, slot.block + page);
+    const result = this.cpu.store.transfer({selector: 296, address: slot.address, data, direction});
+    if (result.error) throw Error('Basefile RDU transfer failed');
+    if (direction === 'in') this.reads++;
+    else this.writes++;
+    slot.dirty = false;
+  }
+  flush() {
+    for (const slot of this.slots) if (slot.dirty) this.io(slot, 'out');
+  }
+  frame(block: number) {
+    return this.slots.find(s => s.block === block)?.address;
+  }
+  backing(block: number) {
+    const at = this.frame(block);
+    return at === undefined ? this.data.subarray(block, block+page)
+      : this.cpu.memory.subarray(at, at+page);
+  }
+  fault(block: number, unmap: (block: number) => void) {
+    this.faults++;
+    const hit = this.frame(block);
+    if (hit !== undefined) return hit;
+    const slot = this.slots.find(s => s.block < 0) ??
+      this.slots.reduce((a,b) => a.used < b.used ? a : b);
+    if (slot.block >= 0) {
+      if (slot.dirty) this.io(slot, 'out');
+      unmap(slot.block);
+      this.evictions++;
+    }
+    slot.block = block;
+    try {
+      this.io(slot, 'in');
+    } catch (error) {
+      slot.block = -1;
+      throw error;
+    }
+    slot.used = ++this.clock;
+    return slot.address;
+  }
+}

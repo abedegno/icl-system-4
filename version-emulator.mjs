@@ -28,3 +28,7 @@ version('multi.html');
 version('control.html');
 version('729.html');
 version('tape.html');
+version('edinburgh.html');
+version('skimp.html');
+version('skimp-mk2.html');
+version('basefiles.html');

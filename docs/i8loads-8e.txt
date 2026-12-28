@@ -1,0 +1,285 @@
+%begin
+%constinteger file=3145728,perm=1572864,tab=917504,rt=393216
+%constinteger com=401408
+%integer stacklink,node,commonhead,sz,errors
+%integer p,last,n,i,k,a,b,c,g,d,l,pc,gp,off,h,r,t,m,x,top,dyn,ref
+%integerarray first,num,limit(0:7)
+
+%integerarray area(18:21)
+%routine copy(%integer dest,source,len)
+ %while len>=256 %cycle
+  *L_1,DEST
+  *L_2,SOURCE
+  *MVC_0(256,1),0(2)
+  source=source+256
+  dest=dest+256
+  len=len-256
+ %repeat
+ %while len>0 %cycle
+  integer(dest)=integer(source)
+  dest=dest+4
+  source=source+4
+  len=len-4
+ %repeat
+%end
+%integerfn find(%string(8) name,%integer kind)
+ %integer f
+ f=tab
+ %while f<top %cycle
+  %result=f+12 %if integer(f+24)=kind %and string(f)=name
+  f=f+28
+ %repeat
+ %result=0
+%end
+
+! PSRM 9.5.2. Private 32-byte slots hold a link, four words and name.
+%routine list(%integer index,address,length,%string(8) name)
+ %integer cell
+ cell=com+index*4
+ *L_1,NODE
+ *XC_0(32,1),0(1)
+ integer(node)=integer(cell)
+ integer(node+4)=address
+ integer(node+8)=length
+ string(node+20)=name
+ integer(cell)=node
+ node=node+32
+%end
+%integerfn common(%string(8) name)
+ %integer q
+ q=integer(com+20)
+ %while q#0 %cycle
+  %result=q %if string(q+20)=name
+  q=integer(q)
+ %repeat
+ %result=0
+%end
+%routine enter(%string(8) name,%integer kind,code,global,entry)
+ ->bad %if top>=tab+16000 %or name=""
+ ->bad %if find(name,kind)#0
+ string(top)=name
+ integer(top+12)=code
+ integer(top+16)=global
+ integer(top+20)=entry
+ integer(top+24)=kind
+ top=top+28
+ %return
+bad: *SVC_255
+%end
+%routine service(%string(8) name,%integer entry)
+ enter(name,11,rt,0,entry)
+%end
+! Parse the fixed runtime prefix and the original PERM file header.
+
+top=tab
+last=file+integer(file+12)
+->fail %unless file+5864<last<=file+122588
+->fail %unless string(file+4)="IMPI"
+p=file+4368
+n=integer(p)
+->fail %unless 4<=n<=4096 %and n&3=0 %and integer(p+4)=n-4
+p=p+8
+->fail %if p+n+1696>last
+copy(409600,p,n)
+p=p+n
+->fail %unless integer(p)=1696 %and integer(p+4)=16
+->fail %unless integer(p+8)=1544 %and integer(p+12)=1632
+copy(perm,p,1696)
+p=p+1696
+h=perm+integer(perm+12)
+g=perm+integer(perm+8)
+->fail %unless integer(h)=6 %and integer(h+4)=32
+->fail %unless string(h+52)="S#I8PERM"
+enter(string(h+52),11,perm+16,g,perm+16)
+enter("I#PERM",11,1750000,413696,1750000)
+enter("S#INT",11,1750000,327680,409600)
+service("RUN",393244)
+service("S#AGENCY",393900)
+service("S#COMREG",393288)
+service("S#RIM",393344)
+service("S#IOCP",393364)
+service("DEFINE",393594)
+service("SETMARGI",393612)
+service("S#PRINT",393652)
+service("CLEAR",394798)
+service("CLOSESTR",395522)
+service("TESTINT",396108)
+
+! PSRM 3-9-0, list 6. Link stack-limit pairs in reverse load order.
+node=933888
+errors=0
+stacklink=0
+! Pass one places the sections and collects entries and external data.
+%cycle m=0,1,7
+ pc=2097152+m*131072
+ gp=327680+m*8192
+ ->fail %if p+24>last
+ c=integer(p)
+ d=integer(p+4)
+ b=integer(p+12)
+ l=integer(p+16)
+ n=integer(p+20)
+ ->fail %unless 0<c<=131072 %and 0<=b<=131072-c
+ ->fail %unless 0<d<=8192 %and 0<=l<=8192-d
+ ->fail %unless integer(p+8)=0 %and 0<n<=4096
+ ->fail %if (c!d!b!l)&7#0
+ p=p+24
+ ->fail %if p+c+d+b+l+n*24>last
+
+ copy(pc,p,c)
+ copy(gp,p+c,d)
+ copy(pc+c,p+c+d,b)
+ copy(gp+d,p+c+d+b,l)
+ p=p+c+d+b+l
+ first(m)=p
+ num(m)=n
+ limit(m)=d
+ area(18)=pc+c
+ area(19)=gp+d
+ area(20)=pc
+ area(21)=gp
+ %cycle i=1,1,n
+  k=integer(p)
+  off=integer(p+8)
+  ->fail %if off<0 %or byteinteger(p+12)>8
+  a=gp+off
+  sz=integer(p+4)
+
+  ->fail %if node>=950272
+  %if k=11 %then %start
+   ->fail %if off>=c %or off&1#0
+   enter(string(p+12),11,pc,gp,pc+off)
+  %finish %else %start
+   %if k=14 %then %start
+    ->fail %unless 0<sz<=d+l-off
+    %if common(string(p+12))=0 %start
+     list(5,a,sz,string(p+12))
+     enter(string(p+12),14,a,0,0)
+    %finish %else %start
+     list(6,a,sz,string(p+12))
+     errors=1
+    %finish
+   %finish %else %start
+    ->fail %if off>d-4 %or off&3#0
+    %if k=16 %then %start
+     ->fail %if off>d-8
+     integer(a)=stacklink
+     stacklink=a
+     integer(a+4)=1269760
+    %finish %else %start
+     %if 18<=k<=21 %then %start
+      integer(a)=integer(a)+area(k)
+     %finish %else %start
+      ->fail %unless k=12 %or k=13 %or k=15
+     %finish
+    %finish
+   %finish
+  %finish
+  p=p+24
+ %repeat
+
+%repeat
+->fail %unless p=last
+
+byteinteger(top)=0
+! Follow INTPERMS' own chain of external references.
+r=integer(h+8)
+%cycle i=1,1,2
+ ->fail %unless 0<r<=56 %and r&3=0
+ ->fail %if byteinteger(g+r+20)>8
+ t=find(string(g+r+20),11)
+ ->fail %if t=0
+ copy(g+r+4,t,12)
+ r=integer(g+r)
+%repeat
+->fail %unless r=0
+! The existing Usercode DYNAMIC entry expects 28-byte routine entries.
+! Its last word is zero for modules already in store.
+dyn=950272
+t=tab
+%while t<top %cycle
+ %if integer(t+24)=11 %then %start
+  copy(dyn,t,24)
+  integer(dyn+24)=0
+  dyn=dyn+28
+ %finish
+ t=t+28
+%repeat
+byteinteger(dyn)=0
+ref=983040
+! Pass two resolves static imports and prepares first-call binding.
+%cycle m=0,1,7
+ gp=327680+m*8192
+ p=first(m)
+ %cycle i=1,1,num(m)
+  k=integer(p)
+  off=integer(p+8)
+  a=gp+off
+  %if k=15 %then %start
+   commonhead=common(string(p+12))
+   sz=integer(p+4)
+   ->fail %if node>=950272
+   %if commonhead=0 %start
+    list(9,0,0,string(p+12))
+    errors=1
+   %finish %else %start
+    %if sz>integer(commonhead+8) %start
+     list(10,a,sz,string(p+12))
+     errors=1
+    %finish %else integer(a)=integer(a)+integer(commonhead+4)
+   %finish
+  %finish
+  %if k=13 %then %start
+   ->fail %if off>limit(m)-12 %or ref>=1048544
+   ->fail %if node>=950272
+   list(8,a,0,string(p+12))
+   integer(ref+4)=a
+   string(ref+12)=string(p+12)
+   integer(a)=ref
+   integer(a+4)=950272
+   integer(a+8)=3268608
+
+   ref=ref+24
+  %finish
+  %if k=12 %then %start
+   ->fail %if off>limit(m)-12
+   t=find(string(p+12),11)
+
+! Only SINTS requests bytes. IGBYTE itself imports INTSYSS IIGEN.
+   t=find("S#IGBYTE",11) %if m=0 %and string(p+12)="S#IIGEN"
+   %if t=0 %then %start
+
+    ->fail %if node>=950272
+    list(7,0,0,string(p+12))
+    integer(a)=rt
+    integer(a+4)=0
+    integer(a+8)=394094
+
+   %finish %else copy(a,t,12)
+  %finish
+  p=p+24
+ %repeat
+%repeat
+->fail %if errors#0
+
+t=find("S#I8DIAG",11)
+->fail %if t=0
+copy(394136,t,12)
+copy(394124,find("S#I8PERM",11),12)
+x=file+4
+i=byteinteger(73727)
+%if i#0 %then x=file+122624-(i-1)*12
+t=find(string(x),11)
+->fail %if t=0
+copy(393228,t,12)
+integer(396500)=stacklink
+integer(401508)=405504
+integer(401608)=405520
+integer(3400)=6000000
+integer(3404)=7000000
+x=rt
+*L_12,X
+*BCR_15,12
+
+fail: *SVC_255
+%endofprogram

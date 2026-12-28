@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-GB">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>System 4/75 · SKIMP</title>
+  <link rel="stylesheet" href="emulator.css?v=511bb426cd66" />
+  <script type="module" src="skimp-panel.js?v=5978d96bcecf"></script>
+  <header>
+    <a href="./">ICL System 4</a><span>EDINBURGH / ECSC04</span>
+    <a href="https://github.com/abedegno/icl-system-4/blob/main/SKIMP.md">Source notes ↗</a>
+  </header>
+  <main class="tty">
+    <div class="title">
+      <h1>SKIMP <em>/</em> 4/75</h1>
+      <nav aria-label="Emulator mode"><a href="./">IMP &amp; MINPERM</a>
+        <a href="edinburgh.html">LOGO &amp; POP2</a><a href="skimp.html" aria-current="page">SKIMP</a><a href="skimp-mk2.html">Mk II</a></nav>
+    </div>
+    <p>IMP 9/18 builds two Edinburgh programs on the emulated 4/75. SKIMPS compiles your program into assembly for a teaching machine. SKIMPAIS assembles and runs it.</p>
+    <div class="grid">
+      <section class="deck">
+        <div class="rack"><label for="editor">SKIMPI · Source</label><span id="session" role="status">Loading</span></div>
+        <textarea id="editor" maxlength="16000" spellcheck="false" autocapitalize="off" disabled></textarea>
+        <div class="entry"><label for="line">Input</label><input id="line" maxlength="4095" autocomplete="off" disabled /></div>
+        <div class="controls"><button id="enter" disabled>Compile and run</button>
+          <button id="answer" disabled>Load multiplication</button><button id="sum" disabled>Load loop</button><button id="hanoi" disabled>Load Hanoi</button></div>
+        <div id="metrics"></div>
+      </section>
+      <section>
+        <h2>SKIMPAIS · Output</h2>
+        <pre id="result" aria-live="polite"></pre>
+        <p>Use upper case and one statement per line. The loop reads a positive integer and sums down to 1. Hanoi uses Rees’s Mk II exercise with explicit I/O declarations. The input gives the disc count, starting peg, destination peg and a final zero.</p>
+        <a href="skimp/skimps.txt">Compiler</a> · <a href="skimp/skimpps.txt">Grammar</a> · <a href="skimp/skimpais.txt">Assembler and interpreter</a>
+      </section>
+    </div>
+    <h2>SKIMPO · Last run</h2>
+    <p>The reconstructed guest stream routines preserve the file and supply a separate input view. Here ␀ marks NUL, ␌ marks a form feed and · marks a trailing space.</p>
+    <div class="skimp-files">
+      <section><h2>Raw file <span id="raw-size"></span></h2><pre tabindex="0" id="raw"></pre></section>
+      <section><h2>Reconstructed input <span id="listing-size"></span></h2><pre tabindex="0" id="listing"></pre></section>
+    </div>
+  </main>
+</html>

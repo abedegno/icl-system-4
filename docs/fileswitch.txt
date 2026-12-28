@@ -206,7 +206,7 @@ result(-1) %if dsn>=240
 %if byteinteger(p+1)=35 %start
  k=1520
  slot=0
- %cycle i=10112,24,10184
+ %cycle i=10112,24,10232
   slot=i %if match(p,i)=1
  %repeat
  result(2) %if slot=0
@@ -254,6 +254,9 @@ disconnect %if dsn=170
 %finish
 %if dsn=172 %start
  result(3) %if slot=0
+ ! Local INFOHEAD scratch for a child borrowing read-only input.
+ integer(1116)=slot
+ integer(1116)=0 %if integer(claim)>0 %and integer(claim+4)#6
  integer(p+4)=0
  integer(p+8)=integer(slot+16)
  integer(p+12)=0

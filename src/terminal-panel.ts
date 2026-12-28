@@ -1,18 +1,23 @@
+import { mk2Files } from './skimp-guest.js';
 import { sourceLimit } from './director.js';
 import {
   Terminal,
   banner,
   interpreterCommands,
   systemSources,
-  systemCommands,
+  buildCommands,
+  systemFile,
 } from './terminal.js';
+import { filename, hashes } from './edinburgh.js';
 import { images } from './imp-images.js';
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
 const line = el('line') as HTMLInputElement,
   editor = el('editor') as HTMLTextAreaElement,
   paper = el('paper');
-const key = 'system4.terminal.guest1.v1';
+const sints = new URLSearchParams(location.search).get('imp') === '8e' ? '8e' : '8d';
+const systemCommands = buildCommands(sints);
+const key = 'system4.terminal.guest1.v1' + (sints === '8e' ? '.8e' : '');
 let saved: string | undefined,
   canSave = true,
   busy = false;
@@ -24,14 +29,14 @@ try {
 let term: Terminal;
 let rescued = location.hash === '#rescue';
 try {
-  term = new Terminal(saved, rescued);
+  term = new Terminal(saved, rescued, undefined, 'GUEST1', sints);
 } catch {
   try {
-    term = new Terminal(saved, true);
+    term = new Terminal(saved, true, undefined, 'GUEST1', sints);
     rescued = true;
   } catch {
     canSave = false;
-    term = new Terminal();
+    term = new Terminal(undefined, false, undefined, 'GUEST1', sints);
   }
 }
 function print(s: string) {
@@ -59,10 +64,12 @@ function store() {
     canSave = false;
   }
 }
+let interruptDraft: string | undefined;
 function render() {
+  const interrupting = interruptDraft !== undefined;
   const editing = term.phase === 'edit',
-    connected = editing || term.phase === 'command';
-  el('prompt').textContent = term.prompt;
+    connected = editing || term.phase === 'pop2' || term.phase === 'logo' || term.phase === 'impi' || term.phase === 'command';
+  el('prompt').textContent = interrupting ? 'INT:' : term.prompt;
   el('session').textContent = busy
     ? 'Busy'
     : editing
@@ -74,7 +81,9 @@ function render() {
   line.hidden = editing;
   editor.hidden = !editing;
   button('enter').textContent = editing ? 'Save source' : 'Enter';
-  button('enter').disabled = line.disabled = editor.disabled = busy;
+  button('interrupt').hidden = !term.canInterrupt || interrupting;
+  button('enter').disabled = line.disabled = busy && !interrupting;
+  editor.disabled = busy;
   button('abort').hidden = !editing && !term.active;
   button('abort').textContent = editing ? 'Cancel edit' : 'Stop job';
   button('demo').hidden = term.phase !== 'name';
@@ -85,26 +94,31 @@ function render() {
     busy || term.phase !== 'command' || directory.some((row) => row.startsWith('IMP918S '));
   const ready = !busy && term.phase === 'command';
   const names = directory.map((row) => row.slice(0, 8).trim());
+  button('load-mk2').disabled = !ready || names.some(n => n in mk2Files && n !== 'HANOI' && !n.startsWith('TEST'));
+  button('load-skimp').disabled = !ready || names.some(n => ['SKIMPS','SKIMPPS','SKIMPAIS'].includes(n));
+  button('load-pop2').disabled = !ready || names.some(n => n === 'POP2V11S' || n === 'POPSET11');
+  button('load-logo').disabled = !ready || names.some(n => ['OLDLOGOS','OLDNAMES','AI2LOG72','LOGNAM72'].includes(n));
   const pairs = interpreterCommands.slice(0, -1).map((cmd) => cmd.slice(4).split(','));
   button('bci-source').disabled =
     !ready || pairs.some(([source, object]) => names.includes(source) || names.includes(object));
-  button('bci-build').disabled = !ready || pairs.some(([source]) => !names.includes(source));
+  button('bci-compile').disabled = button('bci-build').disabled = !ready || pairs.some(([source]) => !names.includes(source));
   button('bci-restore').disabled = !ready || !term.customInterpreter;
   el('bci-state').textContent = term.customInterpreter
     ? 'Guest-built #BCI active'
     : 'Packaged #BCI active';
   button('sys-source').disabled =
     !ready ||
-    systemSources.some((name) => names.includes(name)) ||
-    systemCommands.some((cmd) => names.includes(cmd.split(',')[1]));
+    systemSources.some((name) => name !== 'IMP918S' && names.includes(name)) ||
+    systemCommands.slice(pairs.length).some((cmd) => names.includes(cmd.split(',')[1]));
   button('sys-build').disabled =
     !ready ||
-    !term.customInterpreter ||
-    !names.includes('IMP918') ||
+    pairs.some(([source]) => !names.includes(source)) ||
     systemSources.some((name) => !names.includes(name));
   el('sys-state').textContent = term.guestVolume
     ? 'Guest-built volume active'
     : 'Packaged volume active';
+  el('ipl-trace').hidden = !term.system.systemReads.length;
+  el('ipl-reads').textContent = term.system.systemReads.join('\n');
   button('bci-restore').textContent = term.guestVolume
     ? 'Restore packaged system'
     : 'Restore packaged BCI';
@@ -178,11 +192,50 @@ async function submit(commands: string[]) {
     if (term.phase === 'edit') await term.line('.CANCEL');
   } finally {
     busy = false;
+    if (!term.canInterrupt) interruptDraft = undefined;
     render();
     (term.phase === 'edit' ? editor : line).focus();
   }
 }
+function beginInterrupt() {
+  if (!term.canInterrupt || interruptDraft !== undefined) return;
+  interruptDraft = line.value;
+  line.value = '';
+  render();
+  line.focus();
+}
+async function endInterrupt(identifier: string) {
+  const draft = interruptDraft!;
+  interruptDraft = undefined;
+  line.value = draft;
+  const running = busy;
+  busy = true;
+  print('INT:' + identifier);
+  try {
+    const reply = term.interrupt(identifier);
+    render();
+    const output = await reply;
+    if (output) print(output);
+  } catch (e) {
+    print('? ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    if (!running) busy = false;
+    render();
+    if (!busy) line.focus();
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !term.canInterrupt || e.repeat) return;
+  e.preventDefault();
+  if (interruptDraft !== undefined) void endInterrupt('');
+  else beginInterrupt();
+});
+button('interrupt').onclick = beginInterrupt;
 function enter() {
+  if (interruptDraft !== undefined) {
+    void endInterrupt(line.value.trim());
+    return;
+  }
   if (term.phase === 'edit') {
     const source = editor.value.trimEnd();
     if (source.length >= sourceLimit || /[^\t\n -~]/.test(source)) {
@@ -213,6 +266,83 @@ button('abort').onclick = () => {
 };
 for (const b of document.querySelectorAll<HTMLButtonElement>('#shortcuts button'))
   b.onclick = () => void submit([b.textContent!]);
+button('load-mk2').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const files = {} as Record<keyof typeof mk2Files, Uint8Array>;
+    await Promise.all((Object.keys(mk2Files) as (keyof typeof mk2Files)[]).map(async key => {
+      const response = await fetch('skimp/' + mk2Files[key]);
+      if (!response.ok) throw Error('Missing ' + key);
+      files[key] = new Uint8Array(await response.arrayBuffer());
+    }));
+    print(await term.importMk2(files));
+    store();
+  } catch (e) {
+    print('? ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    busy = false;
+    render();
+    line.focus();
+  }
+};
+button('load-skimp').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const read = async (name: string) => {
+      const response = await fetch('skimp/' + name);
+      if (!response.ok) throw Error('Missing ' + name);
+      return new Uint8Array(await response.arrayBuffer());
+    };
+    const [skimps, skimpps, skimpais, example] = await Promise.all(
+      ['skimps.txt','skimpps.txt','skimpais.txt','sum.in'].map(read));
+    print(await term.importSkimp({ skimps, skimpps, skimpais }, new TextDecoder().decode(example)));
+    store();
+  } catch (e) {
+    print('? ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    busy = false;
+    render();
+    line.focus();
+  }
+};
+async function loadEdinburgh(pop: boolean) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    const read = async (key: 'oldlogos' | 'oldnames' | 'ai2log72' | 'lognam72' | 'pop2v11s') => {
+      const response = await fetch(filename(key));
+      if (!response.ok) throw Error('Missing ' + key);
+      const data = await response.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+      if (Array.from(hash, x => x.toString(16).padStart(2, '0')).join('') !== hashes[key])
+        throw Error('Checksum mismatch for ' + key);
+      return new TextDecoder().decode(data);
+    };
+    if (pop) {
+      const response = await fetch('ecmi05/popset11-reconstructed.txt');
+      if (!response.ok) throw Error('Missing reconstructed POPSET11');
+      print(term.importPop2({ POP2V11S: await read('pop2v11s'), POPSET11: await response.text() }));
+      print('POPSET11 is an experimental reconstruction. Enter IMP POP2V11S,POP2OBJ once, then POP2.');
+    } else print(term.importLogo({
+      OLDLOGOS: await read('oldlogos'), OLDNAMES: await read('oldnames'),
+      AI2LOG72: await read('ai2log72'), LOGNAM72: await read('lognam72'),
+    }));
+    store();
+  } catch (e) {
+    print('? ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    busy = false;
+    render();
+    line.focus();
+  }
+}
+button('load-logo').onclick = () => loadEdinburgh(false);
+button('load-pop2').onclick = () => loadEdinburgh(true);
 button('archive').onclick = async () => {
   if (busy) return;
   busy = true;
@@ -250,19 +380,26 @@ async function systemWork(load: boolean) {
     if (load) {
       const files = await Promise.all(
         systemSources.map(async (name) => {
-          const r = await fetch('./' + name.toLowerCase() + '.txt');
+          const r = await fetch('./' + systemFile(name, sints));
           if (!r.ok) throw Error('Cannot load ' + name);
           return [name, await r.text()] as const;
         }),
       );
       print(
-        term.importSystemSources(
+        await term.importSystemSources(
           Object.fromEntries(files) as Record<(typeof systemSources)[number], string>,
         ),
       );
     } else {
       for (const command of systemCommands) await send(command);
+      print(': ASSEMBLE DIRS');
+      print(': ASSEMBLE SUPERS');
+      print(': ASSEMBLE BOOTS');
+      print(': ASSEMBLE INTPERMS');
+      print(': ASSEMBLE PERMRTS');
+      print(': ASSEMBLE POPRTS');
       print(': ASSEMBLE MINPERMS');
+      print(': INSTALL BCIO,STAGE');
       print(': SYSGEN()');
       const boot = term.bootSystem();
       render();
@@ -280,6 +417,7 @@ async function systemWork(load: boolean) {
 button('sys-source').onclick = () => void systemWork(true);
 button('sys-build').onclick = () => void systemWork(false);
 button('bci-source').onclick = () => maintenance(() => term.importInterpreterSources());
+button('bci-compile').onclick = () => void submit(interpreterCommands.slice(0, -1));
 button('bci-build').onclick = () => void submit(interpreterCommands);
 button('bci-restore').onclick = () =>
   maintenance(() => {

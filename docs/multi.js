@@ -1,10 +1,12 @@
-import { TimeShare } from './timeshare.js?v=04127b33298c';
-import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js?v=2aa46f8f1044';
-import { compile918 } from './imp-self.js?v=2031618902aa';
-import { supervisor } from './paged-imp.js?v=82a52be6a18f';
-import { q } from './runq.js?v=f484ac1fa062';
-import { volume } from './terminal-volume.js?v=bf7c43613df2';
-import { Terminal } from './terminal.js?v=ed8c18ad6aac';
+import { count, index } from './terminal-layout.js?v=32d1c0e9993e';
+import { TimeShare } from './timeshare.js?v=6477e91485a8';
+import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js?v=707417c5f221';
+import { compile918 } from './imp-self.js?v=546f3c37346d';
+import { supervisor } from './paged-imp.js?v=c6bd8b25079e';
+import { timePage } from './core.js?v=02516c7b6982';
+import { q } from './runq.js?v=e619460d0465';
+import { volume } from './terminal-volume.js?v=91423cf03c15';
+import { Terminal } from './terminal.js?v=e747fc43b03a';
 const area = 0x30000, dir = 0x35000, gate = 0x2f000;
 const { k } = supervisor;
 export function compileSystem(main, files) {
@@ -22,11 +24,23 @@ export class MultiSystem extends TimeShare {
         }
         return super.discPage(job, at);
     }
+    prepareActivity(owner) {
+        // Publish shared pages before another login runs. Private console
+        // pages remain eligible for the normal replacement policy.
+        this.unmapFiles(owner, sharedPage);
+    }
     sync(job) {
-        if (job.status !== 'input')
+        // IMPI shares the login record. Do not remove a running activity
+        // from the queue at a console boundary.
+        if (job.status === 'activity')
+            return;
+        // A parent blocked on an interactive child still owns shared index pages.
+        // Preserve the child wait across the flush so P2 can deliver its notice.
+        const child = job.status === 'child';
+        if (!child && job.status !== 'input')
             throw Error('Session has not returned to its prompt');
         this.flush(job);
-        this.cpu.memory[job.record + 125] = 3;
+        this.cpu.memory[job.record + 125] = child ? 4 : 3;
     }
     constructor(code, saved) {
         super(2048, 32);
@@ -48,7 +62,7 @@ export class MultiSystem extends TimeShare {
         // EMAP p.233. Only the resident profile reserves these virtual pages.
         // Keep the volatile claim table out of both the disc and child mappings.
         this.mapResident = () => {
-            const pt = new DataView(mem.buffer), entry = supervisor.tableEntry(0x39);
+            const pt = new DataView(mem.buffer), entry = timePage(0x39);
             const previous = pt.getUint32(entry);
             pt.setUint32(entry, supervisor.present(0x39, 0x31000));
             this.cpu.paging.guard = (address, write) => {
@@ -72,10 +86,9 @@ export class MultiSystem extends TimeShare {
             this.cpu.store.storageKey(p, false, 0x20);
         // Only the terminal path changes. Keep child exits, clock and page
         // faults on the normal SWITCH3 paths. P3 R6 is P2's saved counter.
-        put(mem, k('TERMSVC'), ` L 14,${k('TERMSVC') + 8 - k('HERE')}(12)
- BCR 15,14
- ORG 8
- DC F'${gate}'`);
+        new DataView(mem.buffer).setUint32(k('TERMPTR'), gate);
+        put(mem, k('TERMSVC'), ` L 14,${k('TERMPTR') - k('HERE')}(12)
+ BCR 15,14`);
         put(mem, gate, ` BALR 12,0
 HERE EQU *
  USING HERE,12
@@ -136,7 +149,7 @@ REGS DC F'${mainCode}'
     calls(service = 0) {
         return this.jobs.reduce((sum, job) => sum +
             (job.resident
-                ? new DataView(job.terminal.buffer).getUint32(service ? 2052 + service * 4 : 2048)
+                ? new DataView(job.terminal.buffer, job.terminal.byteOffset).getUint32(service ? 2052 + service * 4 : 2048)
                 : 0), 0);
     }
     attachTerminal(image) {
@@ -156,7 +169,7 @@ REGS DC F'${mainCode}'
         // Keep the STDs at the page entrance. Branch to a private IMP routine
         // before the Usercode dispatcher, preserving its REL base on return.
         const entry = 65536;
-        const link = 1600;
+        const link = 1728;
         put(services, 0, ` BALR 10,0
  BC 15,${link - 2}(10)`);
         put(services, link, ` STD 0,1036
@@ -235,13 +248,27 @@ export class Exchange {
         if (this.active.size)
             throw Error('Wait for a command boundary');
         const pages = [];
-        for (const [p, data] of this.system.pages)
-            if (data.some(Boolean))
-                pages.push([p, btoa(String.fromCharCode(...data))]);
+        for (const [p, data] of this.system.pages) {
+            let page = data;
+            if (p === index && this.terminals.some((t) => t.pendingOutput)) {
+                // A new reservation has no file type until the guest disconnects.
+                // Do not persist the transient claim across a cold restart.
+                page = data.slice();
+                for (let slot = 0; slot < count * 24; slot += 24) {
+                    if (!page[slot] || page[slot + 15])
+                        continue;
+                    const name = String.fromCharCode(...page.subarray(slot + 1, slot + 1 + page[slot]));
+                    if (this.terminals.some((t) => t.pendingOutput === name))
+                        page.fill(0, slot, slot + 20);
+                }
+            }
+            if (page.some(Boolean))
+                pages.push([p, btoa(String.fromCharCode(...page))]);
+        }
         return {
             volume: 'EMAS475',
             pages: pages.sort((a, b) => a[0] - b[0]),
-            logins: this.terminals.map((t) => t.phase === 'command' || t.phase === 'edit'),
+            logins: this.terminals.map((t) => t.phase === 'command' || t.phase === 'edit' || t.phase === 'impi'),
             completed: [1, 2].map((id) => this.system.mainArea.getInt32(master(id) + 12)),
             pending: this.pending,
         };
@@ -260,7 +287,8 @@ export class Exchange {
             throw Error('Unknown terminal');
         if (t.phase === 'command' && /^INSTALL(?:\s|\()/i.test(line.trim()))
             throw Error('Use the standalone terminal for interpreter replacement');
-        const read = t.phase === 'command' && /^RUN(?:\s|\()/i.test(line.trim());
+        const read = (t.phase === 'impi' && !t.pendingOutput) ||
+            (t.phase === 'command' && /^RUN(?:\s|\()/i.test(line.trim()));
         if (this.active.has(id) || (this.active.size && !(read && this.readers)))
             throw Error('Index busy');
         this.active.add(id);

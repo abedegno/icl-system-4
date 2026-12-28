@@ -1,3 +1,27 @@
 docs/imp918s.txt -text whitespace=-trailing-space
 docs/minperms.txt -text whitespace=-blank-at-eof
 docs/asss.txt -text whitespace=-trailing-space
+archive/impis.txt -text -diff
+archive/sints8e.txt -text -diff
+archive/sints85.txt -text -diff
+docs/ecmi05/*.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/ecmi05/pop2-probe.imp -text
+
+docs/skimp/*.txt -text whitespace=-trailing-space,-blank-at-eof
+archive/skimp/mk2/skimpais.* -text whitespace=-trailing-space,-blank-at-eof
+docs/skimp/mk2/skimpai.imp -text
+
+# Keep the IMPIS member bytes intact in the terminal source kit.
+docs/sints.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/sints-8e.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/intsyss.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/intsyss-8e.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/intperms.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/intexts.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/neweds.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/pdiags.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/vagrens.txt -text whitespace=-trailing-space,-blank-at-eof
+docs/utilits.txt -text whitespace=-trailing-space,-blank-at-eof
+
+# Empty final columns in the DVD comparison are significant.
+dvd-paths.tsv whitespace=-blank-at-eol

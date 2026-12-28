@@ -51,6 +51,20 @@ ex 176-200</pre>
     </div>
     <p>The cross-compiler runs locally with Node.js.
       <a href="https://github.com/abedegno/icl-system-4/blob/main/IMP11.md#repeat-the-experiment">Rebuild the tape and compare the bytes ↗</a></p>
+    <section id="muss11">
+      <h2>Tracing the MUSS11 runtime</h2>
+      <p>What did an IMP program expect from the PDP-11 operating system?
+        We used the program header from Brian Gilmore’s 1975 MUSS11 manual
+        and asked Edinburgh’s IMP-11 7.10 compiler to compile a call to <code>WAIT(1)</code>.</p>
+      <pre>WAIT: TRAP +24.
+ .ASCII /WAITYY/</pre>
+      <p>The compiler emitted trap 24 followed by the six-character filename
+        <code>WAITYY</code>. The 4/75 produced the assembly listing.
+        The original trap handler is still missing, so we haven’t run this program under MUSS11.</p>
+      <p><a href="imp11/muss11.imp" download>IMP source</a> ·
+        <a href="imp11/muss11.asm" download>Assembly listing</a> ·
+        <a href="https://github.com/abedegno/icl-system-4/blob/main/IMP11.md#muss11-and-the-search-for-the-original-trap-handler">Trap numbers and archive findings ↗</a></p>
+    </section>
     <section id="deimos">
       <h2>Two PDP-11 runtimes recovered from DEIMOS disks</h2>
       <p>Edinburgh’s RX02 disks preserved two versions of PERM. In SIMH, both reached

@@ -6,14 +6,15 @@ import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { specimen, unpackPerm, verifyDisks } from './deimos-perm.mjs';
-import { compile11, decodeTape } from './imp11.mjs';
+import { clues } from './imp11-search.mjs';
+import { assembly11, compile11, decodeTape } from './imp11.mjs';
 
 const file = (name) => readFileSync(new URL('examples/imp11/' + name, import.meta.url));
 const source = file('sum.imp').toString('ascii');
 const tape = file('sum.bin');
 
 test('GitHub Pages serves the verified IMP-11 files', () => {
-  for (const name of ['sum.imp', 'sum.bin', 'sum.lst']) {
+  for (const name of ['sum.imp', 'sum.bin', 'sum.lst', 'muss11.imp', 'muss11.asm']) {
     assert.deepEqual(readFileSync(new URL('docs/imp11/' + name, import.meta.url)), file(name));
   }
 });
@@ -170,3 +171,65 @@ quit
     assert.match(log, /^SP:\s+010000/m);
   });
 }
+
+test('IMP11 emits the MUSS11 header, startup and external name on stream 2', () => {
+  const src = file('muss11.imp').toString('ascii');
+  const { listing, assembly } = assembly11(src);
+  assert.match(listing, /ERCC IMP-11 COMPILER 7\.10/);
+  assert.equal(assembly, file('muss11.asm').toString('ascii'));
+  assert.match(assembly, /0,MAIN\+10,40,0,2000/);
+  assert.match(assembly, /MAIN:\n MOV ASSTK,SP\n MOV ASTB,R1\n MOV R1,@R1\n TRAP 9\./);
+  assert.match(assembly, /WAIT: TRAP \+24\.\n \.ASCII \/WAITYY\//);
+  assert.match(assembly11(src.replace('8200', '8205')).assembly, /TRAP \+37\.\n5\.\n TRAP \+4\./);
+});
+
+// A layout for examining compiler output only. No vector or handler is supplied.
+const prefix = '*.ABSOLUTE\n*MAIN\n*ENDCO\n*SYSSTK\n*.=100\n*0\n*STB:.=.+1000\n*SYSSTK:\n';
+function inspect11(body, control = 4) {
+  const job = compile11(prefix + '*BLKENT=1234\n%CONTROL ' + control + '\n%BEGIN\n' + body + '\n%ENDOFPROGRAM\n');
+  return job.records.find(r => r.address === job.entry).data;
+}
+
+test('archive clues match both block entry modes and ignore DEIMOS PERMs', () => {
+  const call = '%EXTERNALROUTINESPEC WAIT(%INTEGER TICKS)\nWAIT(1)';
+  for (const flag of [8200, 8205]) {
+    const bytes = inspect11(call, flag);
+    assert.equal(clues(bytes)[0].block, 'TRAP 4');
+    assert.equal(clues(bytes)[1].external, 'WAITYY');
+    const reversed = Buffer.concat([Buffer.of(0), Buffer.from(bytes).swap16()]);
+    assert.deepEqual(clues(reversed)[0], { order: 'BE', offset: 1, block: 'TRAP 4' });
+  }
+  assert.equal(clues(inspect11('NEWLINE', 16388))[0].block, 'BLKENT 1234');
+  assert.equal(clues(inspect11('%INTEGER I\nI=INTPT(I)'))[1].floating, 'PLSH FLT STST EXIT');
+  for (const name of ['PERM1Y', 'PERM2Y']) assert.deepEqual(clues(unpackPerm(specimen(name))), []);
+  assert.deepEqual(clues(Buffer.from([9, 0x89, 20, 0])), []);
+});
+
+test('7.10 implicit routine trap numbers from independently compiled calls', () => {
+  const cases = [
+    'READSYMBOL(I)', 'I=NEXTSYMBOL', 'SKIPSYMBOL', 'PRINTSYMBOL(65)', 'SPACE', 'SPACES(3)',
+    'NEWLINE', 'NEWLINES(2)', 'NEWPAGE', 'I=INTPT(I)', 'WRITE(I,3)', 'SELECTINPUT(1)',
+    '%REAL R\nR=MOD(R)', 'READ(I)', null, 'SELECTOUTPUT(2)', 'CLOSESTREAM(1)', null,
+    'OPENSQ(I)', 'READSQ(I,I,I)', 'WRITESQ(I,I,I)', 'CLOSESQ(1)',
+  ];
+  for (const [offset, statement] of cases.entries()) {
+    if (!statement) continue;
+    const bytes = inspect11('%INTEGER I\n' + statement);
+    const traps = [];
+    for (let i = 22; i < bytes.length; i += 2) {
+      if (bytes[i + 1] === 0x89) traps.push(bytes[i]);
+    }
+    assert.deepEqual(traps, [10 + offset, 5], statement);
+  }
+});
+
+test('MUSS11 header search checks the DEC checksum independently of trap patterns', () => {
+  // Synthetic framing of the manual example, with a sample size and entry.
+  const record = Buffer.alloc(23);
+  [1, 0o26, 0, 0o400, 0, 0, 0, 0o30, 0o40, 0, 0o2000].forEach((w, i) => record.writeUInt16LE(w, i * 2));
+  record.write('SORT', 8);
+  record[22] = -record.reduce((sum, b) => sum + b, 0);
+  assert.deepEqual(clues(record), [{ offset: 0, possibleMuss11: 'SORT', entry: '30' }]);
+  record[21] ^= 1;
+  assert.deepEqual(clues(record), []);
+});

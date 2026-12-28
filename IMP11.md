@@ -150,3 +150,106 @@ and ran their normal and kill entries in SIMH. They use a different calling
 convention. The sum example still carries its test handler. A candidate for
 the 7.10 runtime must explain TRAP 9 and its three inline words, TRAP 4
 on block entry and TRAP 5 at STOP.
+
+## MUSS11 and the search for the original trap handler
+
+The compiler can now produce [assembly text](examples/imp11/muss11.asm)
+through the original IMP11 entry point. This is useful for identifying
+the runtime calls independently of the binary writer and the test handler.
+
+```sh
+node imp11.mjs --assembly examples/imp11/muss11.imp
+node imp11-search.mjs examples/imp11/sum.bin
+```
+
+The [probe](examples/imp11/muss11.imp) uses the SORT header and control
+word from Brian Gilmore’s [June 1975 MUSS11 manual](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/ercm09/emas-2900/docum_mmanual.txt).
+I added a call to the documented WAIT routine and a newline. SORT is
+the example program name. The probe does no sorting and contains no
+trap handler. The compiler ran on the emulated 4/75. The assembly has
+yet to be linked to an original MUSS11 subsystem or run there.
+
+### Where execution begins
+
+Gilmore’s [thesis, printed pages 74–75](https://era.ed.ac.uk/server/api/core/bitstreams/69a1ad0f-608e-4f0a-ab14-458951cbcfe6/content#page=82)
+reproduces the instructions for compiling and loading a program. The
+eight header words hold the length, two words of program name, subsystem
+number, entry address, priority, descriptor length and stack length.
+The subsystem supplies SP and R1. The example requests entry at MAIN+10
+in octal. In the 7.10 output that skips two four-byte MOVs. Execution
+starts at `MOV R1,@R1`, immediately before trap 9. This explains the
+offset without assuming that the 1975 subsystem was unchanged in 1978.
+
+Bob Eager’s April 1976 [ILINK V01.03](https://gtoal.com/history.dcs.ed.ac.uk/archive/languages/imp11-tmp/earlyimp11.zip)
+provides an independent check. In ILINKSRC lines 608–657, RDIMP expects
+a DEC record count of octal 26, comprising six header bytes and sixteen
+data bytes. It reads the size from the first data word and discards the
+MUSS11 header. The replacement DOS trap package therefore cannot be
+identified as the original solely from its support for this file format.
+
+### How to recognise a caller
+
+All trap numbers below are decimal. The tests compile small programs
+individually. The compiler’s own SHOW TAGS diagnostic, enabled with
+%CONTROL 36, also exposes the offsets of the built-in names. The general
+rule in [SK11V](archive/imp11/sk11v.imp#L4546-L4561) adds ten to an
+offset. Some names generate special code, so the emitted instructions
+are the stronger evidence.
+
+| Traps | Operation in increasing order |
+| --- | --- |
+| 0, 1 | Array declaration and indexing in the tested variable-bound example |
+| 4, 5, 6 | Block entry, stop, string output |
+| 9 | Startup, followed by UNDER and two table displacements |
+| 10–14 | READSYMBOL, NEXTSYMBOL, SKIPSYMBOL, PRINTSYMBOL, SPACE |
+| 15–19 | SPACES, NEWLINE, NEWLINES, NEWPAGE, INTPT |
+| 20–23 | WRITE, SELECTINPUT, MOD, READ |
+| 24 | External routine call stub with six inline name bytes in MUSS11 mode |
+| 25–26 | SELECTOUTPUT, CLOSESTREAM |
+| 28–31 | OPENSQ, READSQ, WRITESQ, CLOSESQ |
+| 37 | Line number follows as one word |
+
+Three details narrow the search.
+
+* With %CONTROL 8200 the probe emits trap 24 and the six bytes WAITYY.
+  With 8205 the compiler also inserts trap 37 before the first block.
+  The filename agrees with Gilmore’s four-letter name and YY suffix.
+* With bit 16384 set, [block entry](archive/imp11/sk11v.imp#L4672-L4675)
+  can instead use `JSR R4,@#BLKENT`. The tests supply octal 1234 as a
+  marker. The historical address is unknown.
+* An integer argument to INTPT produces a call to PLSH and the words
+  FLT, STST, zero and EXIT. The compiler gives octal addresses 460,
+  470, 474 and 540 respectively in the tested configuration.
+
+### Archive evidence and gaps
+
+Gilmore directs users to K. Yarwood for language and operating instructions.
+[ERCM10’s KEITHSIMP_DEC6IMP11S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercm10/keithsimp_dec6imp11s.txt)
+matches [DEC6IMP11](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/skimp-cross-compiler/dec6imp11.imp)
+after CRLF conversion and removal of the final control-Z. Both say
+2 May 1978 and version 7.10. The filename alone does not establish
+authorship. Separately, [RUNE](archive/imp11/rune.imp#L54) mentions
+ERCC10.SPECS in a disabled stream definition. ERCC10 and ERCM10 are
+different account names. A specification file could identify routines
+without containing their implementation.
+
+[Bob Eager recalls an RK05 containing MUSS-11 and compiler source](https://www.bobeager.uk/anecdotes.html#imp)
+at Kent around 1975–76. He thought the compiler was Robertson’s.
+The useful question is whether the original system disk, a backup or
+a listing of its default subsystem survives. The DOS port replaced
+parts of that environment. [Gilmore’s debugger notes](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/ercm09/emas-2900/docum_mdbug.txt)
+distinguish PERM storage from the IMP display and describe a dump of
+the registers, PSECT, externals and stack. A contemporary dump could
+supply another independent check on a candidate.
+
+[The search tool](imp11-search.mjs) accepts unpacked files and directories.
+It reports byte offsets for startup, external calls, a floating-point
+sequence and possible checksum-valid MUSS11 headers. It checks both byte
+orders for instruction sequences. Text matches are reported separately.
+The local pass covered 11,751 files, including duplicates, partial indexes,
+OCR, extracted files and disk images. There were 23 files with text
+matches and no binary matches. These counts describe a working collection,
+not a complete census. The tool does not unpack archives, join split
+records or identify a standalone handler lacking client code. A candidate
+handler still needs an independently verified vector at octal 034 or
+installation code and dispatch semantics consistent with the callers.

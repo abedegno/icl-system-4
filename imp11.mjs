@@ -109,13 +109,13 @@ function load({ modules, defs }, command) {
   return { cpu, v };
 }
 let image;
-export function compile11(source) {
+function run11(source, command) {
   const src = source.replaceAll('\r\n', '\n').replace(/\n?$/, '\n');
   if (src.length > 400000 || /[^ -~\n]/.test(src) || src.split('\n').some((l) => l.length > 255))
     throw Error('Use an ASCII deck with lines up to 255 characters');
-  const { cpu, v } = load((image ??= build()), 'IMP11S'),
+  const { cpu, v } = load((image ??= build()), command),
     m = cpu.memory;
-  const arg = 'SOURCE,BINARY,LIST';
+  const arg = command === 'IMP11' ? 'SOURCE,ASM,LIST' : 'SOURCE,BINARY,LIST';
   m.set([arg.length, ...Buffer.from(arg)], stack + 64);
   m.set(port.bytes, support);
   m.set(Buffer.from(src), 3000000);
@@ -133,7 +133,7 @@ export function compile11(source) {
   while (!cpu.done) {
     if (cpu.pc === loc('EOF')) throw Error('Unexpected EOF');
     if (cpu.pc === loc('FAIL')) throw Error('Unsupported stream request');
-    if (cpu.steps > 20000000) throw Error('IMP11S instruction limit');
+    if (cpu.steps > 20000000) throw Error(command + ' instruction limit');
     cpu.step();
   }
   v.setUint32(v.getUint32(loc('CURRENT')), v.getUint32(3400));
@@ -141,10 +141,22 @@ export function compile11(source) {
   const listing = output(5).toString('latin1'),
     summary = output(0).toString('latin1');
   const counts = summary.match(/;STMTS FAULTS\n;\s*(\d+)\s+(\d+)/);
-  if (!counts || Number(counts[2])) throw Error('IMP11S failed\n' + listing + summary);
+  if (!counts || Number(counts[2])) throw Error(command + ' failed\n' + listing + summary);
+  return { output, listing, steps: cpu.steps };
+}
+
+// The original RUNE entry IMP11 selects SK11V's assembly stream rather
+// than the binary writer. Keep the two output formats independent.
+export function assembly11(source) {
+  const { output, listing, steps } = run11(source, 'IMP11');
+  return { assembly: output(2).toString('latin1'), listing, steps };
+}
+
+export function compile11(source) {
+  const { output, listing, steps } = run11(source, 'IMP11S');
   const tape = output(3);
   const { records, entry } = decodeTape(tape);
-  return { tape, records, entry, listing, octal: output(6).toString('latin1'), steps: cpu.steps };
+  return { tape, records, entry, listing, octal: output(6).toString('latin1'), steps };
 }
 
 // Check DEC absolute records separately from the emulated compiler.
@@ -176,17 +188,23 @@ export function decodeTape(tape) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [input, output] = process.argv.slice(2);
-  if (!input || !output) throw Error('Usage: node imp11.mjs source.imp output.bin');
-  const job = compile11(readFileSync(input, 'latin1'));
-  writeFileSync(output, job.tape, { flag: 'wx' });
-  process.stdout.write(job.listing + job.octal + '\n');
-  console.error(
-    job.tape.length +
-      ' bytes, entry ' +
-      job.entry.toString(8) +
-      ' octal, ' +
-      job.steps +
-      ' System 4 instructions',
-  );
+  const args = process.argv.slice(2);
+  if (args[0] === '--assembly') {
+    if (args.length !== 2) throw Error('Usage: node imp11.mjs --assembly source.imp');
+    process.stdout.write(assembly11(readFileSync(args[1], 'latin1')).assembly, 'latin1');
+  } else {
+    const [input, output] = args;
+    if (!input || !output) throw Error('Usage: node imp11.mjs source.imp output.bin');
+    const job = compile11(readFileSync(input, 'latin1'));
+    writeFileSync(output, job.tape, { flag: 'wx' });
+    process.stdout.write(job.listing + job.octal + '\n');
+    console.error(
+      job.tape.length +
+        ' bytes, entry ' +
+        job.entry.toString(8) +
+        ' octal, ' +
+        job.steps +
+        ' System 4 instructions',
+    );
+  }
 }

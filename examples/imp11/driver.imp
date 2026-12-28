@@ -8,14 +8,14 @@
 %externalroutine define(%string(63) s)
  %return %if s="STREAM01,SOURCE" %or s="SQ3,BINARY,,F80"
  %return %if s="STREAM06,SS#IMPLP" %or s="STREAM10,.NULL"
- %return %if s="STREAM05,LIST"
+ %return %if s="STREAM05,LIST" %or s="STREAM02,ASM"
  %stop
 %end
 %externalroutine clear(%string(19) s)
  %stop
 %end
 %externalroutine setmargins(%integer s,l,r)
- %stop %unless (s=6 %or s=5) %and l=1 %and r=120
+ %stop %unless (s=6 %or s=5 %or s=2) %and l=1 %and r=120
 %end
 %externalroutine closestream(%integer s)
  %stop %unless s=1 %or s=2 %or s=5 %or s=6

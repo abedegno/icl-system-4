@@ -454,12 +454,11 @@ export class SharedProgram extends TimeShare {
   }
   // Single-extent object installed by the previous login. Read its own
   // directory entry and disk address before starting the new process.
-  retainedPair(name:string) {
+  retainedBase(name:string) {
     const kept=this.retained;
-    if(!kept || name!==kept.selected || !/^(TOAL|NEXT)BASE$/.test(name))
+    if(!kept || name!==kept.selected || !/^(TOAL|NEXT|LAST)BASE$/.test(name))
       throw Error('Wrong private basefile');
     const object=this.retainedObject(name);
-    const bootstrap=this.retainedObject(name.slice(0,4)+'BOOT');
     const id=kept.user+'.'+name;
     if(id!==this.privateBase) {
       if(this.occupied.size || this.readersOf('BASEFILE')) throw Error('BASEFILE still connected');
@@ -468,7 +467,7 @@ export class SharedProgram extends TimeShare {
       this.privateBase=id;
       this.cpu.memory.set(new TextEncoder().encode(String.fromCharCode(id.length)+id),this.baseSlot);
     }
-    return {object,bootstrap};
+    return object;
   }
   private retainedObject(name:string) {
     const kept=this.retained!;

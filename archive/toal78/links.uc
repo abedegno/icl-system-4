@@ -24,6 +24,13 @@ STLOOK CLI 0(8),0
  B STLOOK
 BOUND MVC 4(12,6),12(8)
  ST 6,16(6)
+* Local extension for compact 9/18 slots only. Old nodes are unmarked.
+ CLI 31(6),1
+ BNE STATICNX
+ L 2,32(6)
+ AR 2,9
+ MVC 0(12,2),4(6)
+STATICNX EQU *
  L 6,0(6)
  B STATIC
 * List 3. Leave the name intact. A first call will patch this item.
@@ -36,6 +43,13 @@ DYNREF LTR 6,6
  ST 10,8(6)
  LA 1,FIRSTREF
  ST 1,12(6)
+* Local extension for compact 9/18 slots only. Old nodes are unmarked.
+ CLI 31(6),1
+ BNE DYNX
+ L 2,32(6)
+ AR 2,9
+ MVC 0(12,2),4(6)
+DYNX EQU *
  L 6,0(6)
  B DYNREF
 * List 5 names a list 4 export and specifies a minimum length.
@@ -88,6 +102,12 @@ DYNLOOK CLI 0(1),0
  LA 1,28(1)
  B DYNLOOK
 PATCHREF MVC 4(12,12),12(1)
+ CLI 31(12),1
+ BNE DIRECT
+ L 2,32(12)
+ A 2,GLABASE
+ MVC 0(12,2),4(12)
+DIRECT EQU *
  LM 1,2,TEMP
  LM 12,14,4(12)
  BCR 15,14
@@ -101,6 +121,7 @@ DEMAND LM 1,2,TEMP
  L 13,4(13)
  BCR 15,14
  USING HERE,13
+GLABASE DC F'8593408'
 ROOTPTR DC F'2457600'
 DYNNAME CLC 20(1,12),0(1)
 TEMP DS 2F

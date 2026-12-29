@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
-import {compile918,compileArchive} from './docs/imp-self.js';
+import {compile918,compileArchive,sourceBytes} from './docs/imp-self.js';
 import {assemble} from './docs/usercode.js';
 import {residentImage,loader,loaderSource} from './docs/linkage.js';
 import {origin} from './docs/imp-object.js';
@@ -341,7 +341,10 @@ function trialModules(layout) {
    .replace('integer(a+4)=950000','integer(a+4)=integer(1750940)');
  assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(44<<16)+16'));
  const service=commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp');
- return [compile918(layout ? layout.files(service) : service),compile918(layout ? layout.files(prepare) : prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
+ const inputs=[layout ? layout.files(service) : service,layout ? layout.files(prepare) : prepare,
+   packing(true).replace('131072','196608'),(layout ? layout.reader(unpacking(true)) : unpacking(true)).replace('131072','196608'),
+   '%externalroutine build\ninteger(1320)=1\n%end\n%endoffile'];
+ return layout ? inputs : inputs.map(input=>compile918(input));
 }
 function make(addr,source,modules,entry) {
  const start=230*65536;
@@ -390,18 +393,16 @@ export function loaderBCI(shared=false, experiment){
  if(experiment) source=experiment.adapt(source);
  // Bind the gate to the actual guest entry, then check placement is stable.
  const modules=shared ? [...trialModules(experiment?.layout), ...(experiment?.modules ?? [])] : basic;
- const entry=experiment?.entry ? compile918(experiment.entry(trialSource)) : shared ? trialMain : main;
+ const entry=experiment?.entry ? experiment.entry(trialSource) : shared ? trialMain : main;
  if(experiment?.layout) {
    // The late guest resolves service vectors from its own entry list.
    // Supply independently compiled modules and the unplaced P1 prelude.
    assert.doesNotMatch(source,/BINDPC|STREAMBASE|ENTRY[A-Z]+475/);
    const bootstrap=assemble(experiment.layout.bootstrap(loaderSource));
    for(const label of ['MAIN','INIT']) assert.equal(bootstrap.symbols.get(label),loader.symbols.get(label));
-   const runtime=compileArchive(Buffer.from(source),0x810040);
-   for(const l of runtime.links) {
-     if(['S#LOAD','S#UNLOAD','S#BIND'].includes(l.name)) l.name=l.name.slice(2);
-   }
-   return {bootstrap,objects:[entry,...modules,runtime]};
+   const sources=[entry,...modules].map(text=>Buffer.from(sourceBytes(text)).toString('ascii'));
+   sources.push('%CONTROL 0\n'+source.replace(/%SYSTEMROUTINE(SPEC)? (LOAD|UNLOAD|BIND)\b/g,'%EXTERNALROUTINE$1 $2'));
+   return {bootstrap,sources};
  }
  const first=make(origin,source,modules,entry);
  const {bind,bytes,text}=make(first.bind,source,modules,entry);

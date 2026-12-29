@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 import {loaderBCI} from './make-load475.mjs';
 import {hashCommand} from './docs/hash-command.js';
 import {residentTerminal} from './docs/shared-run.js';
-import {StudentMachine,bootStudent,nextLogin} from './archive/toal78/machine.mjs';
+import {StudentMachine,bootStudent,nextLogin,replacementPending} from './archive/toal78/machine.mjs';
 
 const read = name => readFileSync('archive/toal78/' + name + '.imp', 'ascii');
 function edit(source, original, replacement) {
@@ -50,9 +50,19 @@ function registers(source) {
 const student = {
   layout: {
     bootstrap(source) {
-      const jump=edit(source,' SR 7,7\n L 1,TABLE',' B PREP\n DS 2C');
+      const jump=edit(source.replace('NEXT L 2,0(1)','NEXT B MAIN'),' SR 7,7\n L 1,TABLE',' B PREP\n DS 2C');
       return edit(jump,'MAIN LM 10,13,INIT','MAIN B BASEGO\n DS 2C')+'\n'+
         readFileSync('archive/toal78/entry.uc','ascii')+readFileSync('archive/toal78/links.uc','ascii');
+    },
+    // PSRM list 1 stores the origin of each procedure's code and GLA
+    // block. Carry these two 16-bit offsets in the local LPUT extra word.
+    reader(source) {
+      return source.replace('list<=3 %and','2<=list<=3 %and')
+        .replace('record(list+10,integer(p+8),a,e)',`%if list=1 %start
+        %return %unless 0<=integer(p+4)<=a %and a<65536
+        %return %unless 0<=integer(p+8)<d %and integer(p+8)<65536
+        record(11,(integer(p+4)<<16)!integer(p+8),a,e)
+       %finish %else record(14,integer(p+8),a,e)`);
     },
     files(source) {
       return registers(source).replaceAll('byteinteger(parm+17)=32','byteinteger(parm+17)=33')
@@ -88,7 +98,7 @@ done:
 %endofprogram`);
   },
   entries: {
-    LINK:'LINK475', IMP:'IMP475', R:'RUN475', NEW:'NEW475', LIST:'LST475',
+    MODIFY:'MOD475', PARM:'PARM475', LINK:'LINK475', IMP:'IMP475', R:'RUN475', NEW:'NEW475', LIST:'LST475',
     'S#COMREG':'NEG475', 'S#SIM2':'SIM475', 'S#RIM':'RIM475',
     'S#CONNEC':'CON475', 'S#DISCON':'DIS475', 'S#SYSMES':'MSG475',
     'S#LOAD':'SYSLOAD475', 'S#UNLOAD':'SYSUNLOAD475', 'S#HASHCO':'HASH475',
@@ -98,6 +108,8 @@ done:
   },
   adapt(source) {
     source = registers(source).replaceAll('(32<<16)','(33<<16)').replaceAll('BYTEINTEGER(1065)=32','BYTEINTEGER(1065)=33');
+    source = edit(source,'ENTER(Y,STRING(P+12),PC,G,PC+OFF)=0',
+      'ENTER(Y,STRING(P+12),PC+(W>>16), %C\n    G+(W&65535),PC+OFF)=0');
     // A native PSRM item retains its own address at +16. Compact IMP
     // slots carry a direct pointer to the counted name instead.
     source = edit(source," LOAD(STRING(INTEGER(DEST+12)),'E',DEST,L,U,F)",`
@@ -107,15 +119,12 @@ done:
  LOAD(STRING(ID),'E',DEST,L,U,F)
  ! Update the compact call slot as well as the native reference.
  %IF F=0 %AND ID=DEST+16 %START
-  T=INTEGER(2000208)
-  %WHILE INTEGER(T)#0 %CYCLE
-   %IF INTEGER(T)=1 %AND INTEGER(T+8)=DEST %START
-    %CYCLE J=0,4,8
-     INTEGER(INTEGER(T+4)+J)=INTEGER(DEST+J)
-    %REPEAT
-   %FINISH
-   T=T+24
-  %REPEAT
+  %IF BYTEINTEGER(DEST+27)=1 %START
+   T=8593408+INTEGER(DEST+28)
+   %CYCLE J=0,4,8
+    INTEGER(T+J)=INTEGER(DEST+J)
+   %REPEAT
+  %FINISH
  %FINISH`);
     source = edit(source, 'WAIT475(%STRING(8)', 'WAIT475(%STRING(15)');
     source = edit(source, ' INIT475\n INTEGER(ROOT+24)', ' INIT475\n SETUP NEG\n INTEGER(ROOT+24)');
@@ -146,22 +155,43 @@ done:
   },
 };
 
-function packSource(bootstrap) {
+function packSource(part='pack') {
   const names={...student.entries,'S#LOAD':'LOAD','S#UNLOAD':'UNLOAD',
     'S#SIGNAL':'SIG475','S#IOCP':'IOC475','S#QUIT':'QUIT475',DEFINE:'DEF475'};
   const aliases=Object.entries(names).filter(([id])=>id.startsWith('S#') || ['CPUTIME','DEFINE','OUTSTREA','SSFOFF','SSFON','SSFAIL'].includes(id)).map(([id,name])=>' %RESULT="'+name+'" %IF V="'+id+'"').join('\n');
-  const unpack=unpacking(true).split('%endoffile')[0].replace('%externalroutine','%routine')
+  const unpack=student.layout.reader(unpacking(true)).split('%endoffile')[0].replace('%externalroutine','%routine')
     .replace(/ b=integer\(1344\)[^]*? n=integer\(b\)/,' b=win\n n=integer(b)')
     .replace(/^ %return %if byteinteger\(1024\).*$/m,'')
     .replace('r=integer(1364)','r=work')
     .replace(/ names=integer\(1360\)[^]*? first=l/,' names=work+100000\n seen=work+105000\n %cycle i=seen,4,seen+8192\n integer(i)=0\n %repeat\n used=0\n first=l');
+  const body=part==='join' ? unpack.replace(' b=win',' b=win\n b=integer(1356) %if output=1')
+    .replace(' names=work+100000',' names=work+100000\n %if output=1 %then names=integer(1360) %and clear475')
+    .replace(' %routine record',' %routine clear475\n  *BAL_15,448\n %end\n %routine record') : unpack;
+  return read(part).replace('! INCLUDE UNPACK',body.toUpperCase())
+    .replace('! INCLUDE SPELLINGS',aliases);
+}
+
+// Fixed P1 entry code and the two PERM vectors supplied by the machine.
+// No user symbols, compact call locations or module sizes enter this image.
+function startCode(bootstrap) {
+  const start=Buffer.alloc(1080);
   assert.ok(bootstrap.bytes.length<=1024);
-  for(const [name,at] of Object.entries({TABLE:208,SYMBOLS:212,LIMIT:216,INIT:224}))
-    assert.equal(bootstrap.symbols.get(name),at);
-  const bytes=Buffer.from(bootstrap.bytes);
-  const stub=Array.from({length:bytes.length/4},(_,i)=>"INTEGER(INPUT+"+4*i+")=X'"+bytes.subarray(i*4,i*4+4).toString('hex').toUpperCase()+"'").join('\n');
-  return read('pack').replace('! INCLUDE UNPACK',unpack.toUpperCase())
-    .replace('! INCLUDE SPELLINGS',aliases).replace('! INCLUDE STUB',stub);
+  start.set(bootstrap.bytes);
+  const patch=(id,n,at=0)=>start.writeUInt32BE(n,bootstrap.symbols.get(id)+at);
+  patch('TABLE',2001024);
+  patch('SYMBOLS',2001024);
+  patch('LIMIT',32768,4);
+  patch('INIT',2097168);
+  patch('INIT',8593408,12);
+  for(const [n,id] of ['I#PERM','S#IOCP'].entries()) {
+    const at=1024+n*28;
+    start[at]=id.length;
+    start.write(id,at+1);
+    start.writeUInt32BE(1750000,at+12);
+    start.writeUInt32BE(8593408,at+16);
+    start.writeUInt32BE(1750000+n*1512,at+20);
+  }
+  return start.toString('base64');
 }
 export async function buildStudent(log = () => {}) {
   const {bci} = JSON.parse(readFileSync('docs/shared475.json'));
@@ -177,12 +207,21 @@ export async function buildStudent(log = () => {}) {
     assert.match(report, /STATEMENTS COMPILED SUCCESSFULLY/);
   }
   t.director.saveSource('HELLO',read('hello'));
-  t.director.saveSource('RELINK',readFileSync('archive/toal78/relink.txt','ascii'));
-  const {objects,bootstrap}=loaderBCI(true,student);
-  for(const [i,{sections,links}] of objects.entries()) {
-    assert.ok(t.director.saveObject('MOD'+i,{sections,links}));
+  const recipe=readFileSync('archive/toal78/relink.txt','ascii');
+  t.director.saveSource('RELINK',recipe);
+  t.director.saveSource('AGAIN',recipe.replace('NEXTBASE','LASTBASE'));
+  const {sources,bootstrap}=loaderBCI(true,student);
+  for(const [i,text] of sources.entries()) {
+    t.director.saveSource('SRC'+i,text);
+    const report=await t.line('IMP SRC'+i+',MOD'+i);
+    log(report);
+    assert.match(report,/STATEMENTS COMPILED SUCCESSFULLY/);
   }
-  t.director.saveSource('PACK',packSource(bootstrap));
+  t.director.saveSource('JOIN',packSource('join'));
+  const join=await t.line('IMP JOIN,JOINO');
+  log(join);
+  assert.match(join,/STATEMENTS COMPILED SUCCESSFULLY/);
+  t.director.saveSource('PACK',packSource());
   const result=await t.line('IMP PACK,PACKO');
   log(result);
   assert.match(result,/STATEMENTS COMPILED SUCCESSFULLY/);
@@ -190,11 +229,10 @@ export async function buildStudent(log = () => {}) {
   const files=JSON.parse(t.snapshot(false)).filter(([name])=>name!=='TOALOBJ' && name!=='PROBES');
   log(await t.line('R(PACKO)'));
   const record=Buffer.from(d.read('TOALBASE',true).slice(1),'base64');
-  const stub=Buffer.from(d.read('TOALBOOT',true).slice(1),'base64').subarray(8);
-  return installStudent(stub,record,files,log,t);
+  return installStudent(startCode(bootstrap),record,files,log,t);
 }
 
-async function installStudent(stub,record,files,log,t) {
+async function installStudent(p1,record,files,log,t) {
   const shared=record.subarray(8);
   const d=t.director;
   // The ordinary catalogue stores kind at +4. Keep that convention
@@ -224,8 +262,7 @@ async function installStudent(stub,record,files,log,t) {
   d.system.retainCatalogue(d.process,'GUEST1');
   assert.match(await t.line('LOGOFF'),/PROCESS STOPPED/);
   log('LOGOFF\nPROCESS STOPPED');
-  const prefix=stub.toString('base64');
-  const result={prefix,files,selection,catalogue:[[selection[0],saved]]};
+  const result={p1,files,selection,catalogue:[[selection[0],saved]]};
   Object.defineProperty(result,'machine',{value:d.system});
   return result;
 }
@@ -266,7 +303,7 @@ async function interact(image) {
       reply = session.enter(line);
       process.stdout.write(reply.message + reply.prompt);
       if (!reply.waiting) {
-        if(session.site.mountedBase==='GUEST1.NEXTBASE' || session.director.systemName(1)!=='NEXTBASE') break;
+        if(!replacementPending(session)) break;
         session=await nextLogin(session);
         process.stdout.write(session.first.message+session.first.prompt);
       }

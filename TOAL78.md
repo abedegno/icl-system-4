@@ -106,7 +106,7 @@ LINK: .END
 OBJECT: NEXTBASE
 ```
 
-[RELINK](archive/toal78/relink.txt) holds the same replies. The prompts, terminator and control-file option are documented. The filenames, order, confirmation text and [restricted implementation](archive/toal78/link.imp) are local. Only this subsystem recipe is supported. General compound user programs, PARM(MAP) and MODIFY remain open.
+[RELINK](archive/toal78/relink.txt) holds the same replies. The Users’ Guide documents the prompts, terminator and control file. The [command adapters](archive/toal78/link.imp) reserve NEXTBASE and LASTBASE for the following local recipe. Other output names select the ordinary linker.
 
 | Input | Role |
 | --- | --- |
@@ -118,9 +118,65 @@ OBJECT: NEXTBASE
 | MOD6 | Runtime, loader, streams, signal handlers and command adapters |
 | BCIO | Recompiled command loop with the missing bodies supplied separately |
 
-The host uses the emulator’s compiler API to prepare the seven support objects once. It assembles the initial Usercode prelude and expands the PACK source with that template, the existing UNPACK reader and an import spelling table. Both builds use the same supporting modules and compiler. In the replacement session the guest compiles BCIS and PACK, reads the eight object files, chooses code and GLA addresses, translates the compiler's relocation records and writes two new catalogue files. The [login routine](archive/toal78/vectors.imp) finds its service vectors by reading list 1.
+### Rebuilding the support modules
 
-NEXTBASE holds the six-list program file. NEXTBOOT holds the local 16 KiB prelude and transfer records used to bridge compact IMP 9/18 call slots. Neither that companion file nor the catalogue wrapper is established as an Edinburgh format. The boot harness still checks the catalogue and mounts the pair. The [repeatability test](verify-toal78.mjs) compares both outputs with TOALBASE and TOALBOOT byte for byte, starts a new process on the same machine and executes HELLO. The comparison checks reproducibility within this reconstruction. No Edinburgh binary was available for comparison.
+To start with source files, enter these commands before the BCIS compilation above. Allow extra CPU time for the runtime. This procedure also rebuilds the ordinary linker. PACK builds the subsystem itself.
+
+```text
+.CPULIMIT(5,0)
+IMP(SRC0,MOD0)
+IMP(SRC1,MOD1)
+IMP(SRC2,MOD2)
+IMP(SRC3,MOD3)
+IMP(SRC4,MOD4)
+IMP(SRC5,MOD5)
+IMP(SRC6,MOD6)
+IMP(JOIN,JOINO)
+IMP(PACK,PACKO)
+IMP(BCIS,BCIO)
+LINK(RELINK)
+#SETBASE(NEXTBASE)
+QUIT
+```
+
+The [two-generation test](verify-toal-rebuild.mjs) removes all private object and library files from the starting catalogue. After login it rebuilds the modules, selects the new file and repeats the build under NEXTBASE using LINK(AGAIN) and #SETBASE(LASTBASE). The two names avoid overwriting a connected file. Both logins compile and run HELLO.
+
+Each installation needs a single six-list program file. PACK relocates the compact compiler records and leaves the call displacements in the file. The [guest entry code](archive/toal78/links.uc) fills the private call slots. A tag at byte 31 and a displacement at byte 32 of a reference are local extensions. The [login routine](archive/toal78/vectors.imp) finds its service vectors in list 1. There is no TOALBOOT or NEXTBOOT.
+
+The starting machine still supplies Director, a running interpreter, the shared compiler and PERM. [The builder](toal78.mjs) prepares the source texts, including UNPACK and the external name table. It assembles a fixed 1,080-byte startup image with two PERM vectors. That image is reused across generations. It contains no module sizes or per-build transfer table. The host starts each new process. No surviving Edinburgh BASEFILE was available for comparison.
+
+### Comparing compiler output
+
+The standard interpreter and the private one produce nine different bytes in MOD6. They occur at object offsets 30012–30015, 30262–30263 and 30401–30403. The differences survive at the corresponding positions in the BASEFILE. An [independent run of the compiler](verify-toal-padding.mjs) records every LPUT request for section 4. The compiler emits 29,704 bytes of code and reserves 688 bytes for the shared tables. The nine positions are precisely the bytes that no request writes. See the [compiler’s alignment code](docs/imp918s.txt#L2369) and [final marker](docs/imp918s.txt#L432). The test preserves the original bytes and checks each difference. It requires exact equality between the two private generations.
+
+Run `node verify-toal-rebuild.mjs` after `npm run build:toal78`. The faster `node verify-toal-compound.mjs` checks the ordinary linker separately.
+
+### LINK and MODIFY for ordinary programs
+
+[LINK27S](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/system/link27s.imp) reads to .END, asks for the output name and tests COMREG(27) for MAP. [MOD27](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/managr/mod27.imp) lists 19 operations and their prompts at lines 80–98. Both are for the 2900. Their list numbers and option masks cannot be assumed to apply to the 4/75.
+
+The [May 1970 Primary Subsystem Reference Manual, Note 8](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/EMAP%204-75%20EMAS%20Primary%20Subsystem%20Reference%20Manual%20%28needs%20fixing%29.pdf#page=60) gives MAP as bit 15 and NOLIST as bit 1 in COM(27). The trial uses those values. LINK27S uses X'20000' for MAP.
+
+The [guest linker](archive/toal78/join.imp) accepts up to 32 objects, one main program in first position if present, up to 112 exports and a single segment of output. It keeps code and GLA origins separate for each procedure. The ordinary object uses a local seventh list for IMP 9/18 relocation records. PARM(MAP) prints relative origins in hex. PARM clears the selection. Try the following with the supplied library object.
+
+```text
+IMP(HELLO,OBJ)
+PARM(MAP)
+LINK
+OBJ
+PROBEO
+.END
+PAIR
+PARM
+MODIFY(PAIR,NEWOBJ)
+RENAME
+ECHO,REPLY
+.END
+CLOSE
+R(NEWOBJ)
+```
+
+MODIFY requires a fresh output name. RENAME and REDIRECT change procedure entries and references independently. RENAMEDATA and REDIRECTDATA do the same for data. MAKEDYNAMIC and MAKESTATIC move procedure references between lists 2 and 3. Enter one name or comma-separated pair per line. The [compound program test](verify-toal-compound.mjs) checks the lists themselves, calls a renamed procedure twice and reads an initialised integer from a separately compiled module. It also checks rejection of a misplaced main program.
 
 ## The four-word header
 
@@ -128,14 +184,14 @@ NEXTBASE holds the six-list program file. NEXTBOOT holds the local 16 KiB prelud
 
 | Address | Value | Meaning |
 | --- | ---: | --- |
-| X'200000' | 58,688 | Length in bytes |
+| X'200000' | 61,808 | Length in bytes |
 | X'200004' | 16 | Code begins at X'200010' |
-| X'200008' | 52,320 | Start of GLAP |
-| X'20000C' | 57,088 | Start of linkage data |
+| X'200008' | 54,896 | Start of GLAP |
+| X'20000C' | 60,144 | Start of linkage data |
 
-All offsets are relative to the start of the file and doubleword aligned. [The reconstructed entry code](archive/toal78/entry.uc) reads the file header and walks list 1 to construct descriptors for the guest linker. The list contains 49 entries including S#GO and BCIS. The guest copies the GLAP from the read-shared file, binds references in private storage and enters the replacement at X'200010' with R0 pointing to SS#BGLA. The test observes the first retired instruction and checks that the file remains unchanged.
+All offsets are relative to the start of the file and doubleword aligned. [The reconstructed entry code](archive/toal78/entry.uc) reads the file header and walks list 1 to construct descriptors for the guest linker. The list contains 51 entries including S#GO and BCIS. The guest copies the GLAP from the read-shared file, binds references in private storage and enters the replacement at X'200010' with R0 pointing to SS#BGLA. The test observes the first retired instruction and checks that the file remains unchanged.
 
-The standard guest interpreter compiles [PACK](archive/toal78/pack.imp) and runs it as PACKO. It creates TOALBASE and TOALBOOT through Director services 162, 169 and 170. The private interpreter repeats the procedure under different output names to keep its current code connected.
+The standard guest interpreter compiles [PACK](archive/toal78/pack.imp) and runs it as PACKO. It creates TOALBASE through Director services 162, 169 and 170. The private interpreter repeats the procedure under different output names to keep its current code connected.
 
 ### The six linkage lists
 
@@ -147,7 +203,7 @@ The [May 1970 Primary Subsystem Reference Manual, §3.1.3](https://www.gtoal.com
 | 2 | Bind static procedure references in the private GLA. |
 | 3 | Enter the first-call routine. A missing resident name goes through the guest BIND gate to LOAD. The loader patches the private descriptor. |
 | 4 and 5 | Match a data reference against an export in the same file and check its minimum length. Cross-file data exports remain open. |
-| 6 | Link the native pair to the previous stack-limit item. Compact compiler records still use the bootstrap. |
+| 6 | Link the native pair to the previous stack-limit item. PACK supplies the compact stack limit during construction. |
 
 [The linkage tests](verify-toal-lists.mjs) assemble MINPERMS and INTPERMS and pass their actual references and stack items through the guest code with a supplied dictionary. They do not execute the complete PERMs. Separate synthetic cases exercise deferred references, data lengths and negative links. The six heads can include empty lists. TOALBASE itself needs only a subset.
 
@@ -176,11 +232,17 @@ The adapters target small programs with simple terminal I/O. NEW accepts up to 4
 | [LOAD specification](archive/toal78/bcis.imp#L14) | The string, two integers and three integer names match [the guest loader](src/load475.imp#L193). The call itself is missing. The replacement uses the later [SERVB RR](archive/ecsc98-1980/servb.imp#L578) sequence with type E, R12–R14, BALR and UNLOAD on normal return. A trap bypasses that normal unload. The original policy on abandoned levels is unknown. |
 | [CONNECT and TRACE](archive/toal78/bcis.imp#L103) | The calls pass 7, 0, 4, a file record and a flag. FINF closely matches the later IO member's CDF. Its meaning cannot be reduced to the emulator's Director 169 mode alone. The trial returns failure and follows the original error branches. The trace targets, message delivery and service 168 remain untested. |
 
+### The negative offsets
+
+The later [SSOWNF](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/ssownf.imp) places ABGLA, DELIVERYCHANGED, INHIBITMESSAGES, SSCURBGLA and SSMAXBGLA before SSCOMREG(0:60). That ordering offers an explanation for accessing private state with negative subscripts. SSOWNER follows the array, whereas Graham reads the user name below word zero. Copying this layout would therefore give the wrong address. [TOTAL0302LS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0302ls.imp) loads the option pair at COMREG(27) from C_INITPARMS at line 2311. Lines 5890 and 6004–6006 distinguish delivery changes from inhibiting messages. These later fields do not establish where the 1978 options or the two saved TRACE words were stored.
+
+The [option experiment](verify-toal-options.mjs) supplies nonzero answers for 18 and 22 in the missing OPT body. The [photographed code](archive/toal78/bcis.imp#L158) uses 22 to switch from parentheses to a space and newline. The [dispatch sequence](archive/toal78/bcis.imp#L280) uses 18 to skip DOTCO for an unprefixed command. The experiment compiles and installs that variant. PROMPT TEST: fails to load, .PROMPT TEST: changes the prompt, IMP HELLO,OBJ compiles and R OBJ prints 55. The ordinary trial keeps both answers at zero.
+
 ### TRACE and messages
 
 The [1971 reference manual, Z3.2.9–10](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) identifies 168 as setting file permissions. Its eight-character filename, six-character user and integer permission match P5F. Service 169 mode 7 permits shared reading and writing. BCIS requests mode 7 for MESSGTXT and SS#MESSL, and passes 15 to 168. The meaning of a blank username in this version and the message record layout remain uncertain.
 
-There is a date mismatch in TRACE. The [1971 service 195](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=87) updates a delivery string. The September 1978 listing passes integers 8 and 1 and reads back strings from different fields. Implementing the older service literally would not satisfy those calls. The trial takes the photographed connection-failure path and leaves DELIVER dormant.
+There is a date mismatch in TRACE. The [1971 service 195](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=87) updates a delivery string. The September 1978 listing passes integers 8 and 1 and reads back strings from different fields. Implementing the older service literally would not satisfy those calls. There is partial corroboration in [TOTAL0302LS, UINFS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0302ls.imp#L12714). Its delivery enquiry uses Director DSFI item 1, the same number passed by DELIV. Its surname enquiry uses item 18. That leaves NAM’s 8 and the placement of the reply unresolved. The trial takes the photographed connection-failure path and leaves DELIVER dormant.
 
 ## Missing bodies and limits
 

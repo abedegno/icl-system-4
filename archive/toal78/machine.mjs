@@ -27,20 +27,21 @@ export class StudentMachine extends SharedProgram {
 
 // A cold login restores the saved build files. A live login retains the Director catalogue.
 // Once activated, every record goes straight to the guest SIM2 wait.
-export async function bootStudent({prefix, files, selection, catalogue},machine) {
-  // Read the object selected at logoff. The local linker records travel
-  // separately and never occupy the first sixteen bytes of the file.
+export async function bootStudent({p1, files, selection, catalogue},machine) {
+  // The selected file alone supplies all program-specific information.
   const item=catalogue.find(([name])=>name===selection[0]);
   if(!machine && (!item || item[1][0]!=='O')) throw Error('Selected BASEFILE missing');
-  const pair=machine?.retainedPair(selection[0]);
-  const stored=pair ? String.fromCharCode(...pair.object) : atob(item[1].slice(1));
+  const live=machine?.retainedBase(selection[0]);
+  const stored=live ? String.fromCharCode(...live) : atob(item[1].slice(1));
   const object=stored.slice(8);
   const header=new DataView(Uint8Array.from(stored.slice(0,24),c=>c.charCodeAt(0)).buffer);
   if(object.length<48 || object.length>65536 || header.getUint32(0)!==stored.length ||
       stored[4]!=='O' || header.getUint32(8)!==object.length || header.getUint32(12)!==16 ||
       header.getUint32(16)<=16 || header.getUint32(16)>=header.getUint32(20) ||
       header.getUint32(20)>object.length-32) throw Error('Invalid private BASEFILE header');
-  const start=pair ? pair.bootstrap.slice(8) : Uint8Array.from(atob(prefix),c=>c.charCodeAt(0));
+  const site = machine ?? new StudentMachine(16,'GUEST1.TOALBASE');
+  site.p1 ??= p1;
+  const start=Uint8Array.from(atob(site.p1),c=>c.charCodeAt(0));
   if(!start.length || start.length>46080) throw Error('Invalid bootstrap length');
   const envelope=new Uint8Array(16);
   envelope.set(new TextEncoder().encode('\x04#BCI'));
@@ -50,7 +51,6 @@ export async function bootStudent({prefix, files, selection, catalogue},machine)
   view.setUint32(8,1);
   view.setUint32(12,start.length+object.length);
   const bci=btoa(String.fromCharCode(...envelope,...start)+object);
-  const site = machine ?? new StudentMachine(16,'GUEST1.TOALBASE');
   const t = residentTerminal(site, bci, 'GUEST1', [...(machine ? [] : files),['#SFI',JSON.stringify(selection)]]);
   await t.line('GUEST1');
   const login=await t.line('DEMO');
@@ -68,4 +68,9 @@ export async function nextLogin({site,director}) {
   site.retainCatalogue(director.process,'GUEST1');
   site.endTerminal(director.process);
   return bootStudent({selection,catalogue:[]},site);
+}
+
+export function replacementPending({site,director}) {
+  const selected=director.systemName(1);
+  return ['NEXTBASE','LASTBASE'].includes(selected) && site.mountedBase!=='GUEST1.'+selected;
 }

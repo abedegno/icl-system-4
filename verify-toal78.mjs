@@ -21,7 +21,7 @@ assert.throws(() => compileArchive(Buffer.from(raw+'%ENDOFPROGRAM\n')), error =>
 });
 console.log('Uncompleted listing has exactly ten missing bodies and no other compiler faults.');
 const image = await buildStudent(console.log);
-for(const name of ['HELLO','PROBEO','TOALLIB','BCIS','PACK','PACKO','RELINK','MOD0','MOD6'])
+for(const name of ['HELLO','PROBEO','TOALLIB','BCIS','PACK','PACKO','JOIN','JOINO','RELINK','AGAIN','SRC0','SRC6','MOD0','MOD6'])
   assert.ok(image.files.some(([key])=>key===name),name);
 await assert.rejects(bootStudent({...image,catalogue:[]}),/Selected BASEFILE missing/);
 const {site,director,first,enter} = await bootStudent({...image,catalogue:[]},image.machine);
@@ -143,7 +143,8 @@ assert.match(await b.line('LOGOFF'),/PROCESS STOPPED/);
 console.log('Concurrent private and standard logins shared IMP frame',frames[0]);
 expect('#SETBASE(HELLO)','HELLO IS NOT AN OBJECT FILE\n');
 expect('LINK','','LINK:');
-expect('WRONG',/Expected MOD0/);
+expect('.END','','OBJECT:');
+expect('EMPTY','Invalid LINK request\n');
 expect('#BASE','BASE FILE RESET TO MANAGR.BASEFILE\n');
 expect('#LISTSFI',/BASE FILE: MANAGR.BASEFILE\n/);
 expect('R(OBJ)',' 55\n');
@@ -179,11 +180,11 @@ cmd('#SETBASE(NEXTBASE)','BASEFILE SET TO NEXTBASE\n');
 cmd('QUIT','','');
 const saved=name=>Buffer.from(second.director.read(name,true).slice(1),'base64').subarray(8);
 assert.deepEqual(saved('NEXTBASE'),base);
-assert.deepEqual(saved('NEXTBOOT'),Buffer.from(image.prefix,'base64'));
+assert.ok(!second.director.files().includes('NEXTBOOT'));
 const third=await nextLogin(second);
 assert.equal(third.site,second.site);
 assert.notEqual(third.director.process,second.director.process);
 assert.match(third.enter('#LISTSFI').message,/BASE FILE: NEXTBASE/);
 assert.equal(third.enter('IMP(HELLO,OBJ)').message,'Compiled OBJ\n');
 assert.equal(third.enter('R(OBJ)').message,' 55\n');
-console.log('Guest BCIS and PACK rebuild matched both files byte for byte. NEXTBASE compiled and ran HELLO.');
+console.log('Guest BCIS and PACK rebuild matched BASEFILE byte for byte. NEXTBASE compiled and ran HELLO.');

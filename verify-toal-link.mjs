@@ -39,11 +39,8 @@ const address=8593408+node;
 const native=read(address+4,12);
 assert.notEqual(native.readUInt32BE(),address);
 assert.equal(read(address+16,4).readUInt32BE(),address);
-const prefix=read(2000000,16384);
-let slot=0;
-for(let p=prefix.readUInt32BE(208)-2000000;prefix.readUInt32BE(p);p+=24)
-  if(prefix.readUInt32BE(p)===1 && prefix.readUInt32BE(p+8)===address+4)
-    slot=prefix.readUInt32BE(p+4);
+assert.equal(file[pattern+31],1);
+const slot=8593408+file.readUInt32BE(pattern+32);
 assert.ok(slot);
 assert.deepEqual(read(slot,12),native);
 // The shared file lives on the read-only channel, outside private process pages.

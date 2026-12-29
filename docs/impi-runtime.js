@@ -1,7 +1,7 @@
 import { signal475 } from './signal475.js?v=80d291779917';
 // Local System 4 support for the surviving IMPIS modules. The image is private
 // to each P1 process. R12 is the code base from the IMP external descriptor.
-import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=66c4e8df0e93';
+import { directorCounter, signalWeight, consoleRequest } from './paged-imp.js?v=c8917532246a';
 import { objectMap, indexView, extentTable, stackSlot, stackBase, stackCapacity } from './storage.js?v=9d563c640ef7';
 import { systemCode } from './system-code.js?v=c07930373879';
 // The archived variable printer rejects indirect slots below X'100000'.

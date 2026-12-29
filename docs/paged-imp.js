@@ -1,5 +1,5 @@
 import { systemCode } from './system-code.js?v=c07930373879';
-import { stageProgram } from './linkage.js?v=7751bd811a36';
+import { stageProgram } from './linkage.js?v=d3bae467973b';
 import { StateMachine } from './states.js?v=8729e51c4f35';
 import { compile918, start } from './imp-self.js?v=f0c1713a5932';
 import { base, origin, gla, frame } from './imp-object.js?v=13a143d520dd';

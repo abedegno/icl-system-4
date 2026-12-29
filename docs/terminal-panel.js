@@ -1,8 +1,8 @@
-import { SharedProgram } from './shared-program.js?v=cce96b9ccb7e';
-import { residentTerminal } from './shared-run.js?v=9bf2c7860a44';
-import { mk2Files, hanoiCommands } from './skimp-guest.js?v=51ca0c49dde1';
-import { sourceLimit } from './director.js?v=0de453ae1cb0';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=840d9bc03b43';
+import { SharedProgram } from './shared-program.js?v=b440f8f5849d';
+import { residentTerminal } from './shared-run.js?v=289c65050c42';
+import { mk2Files, hanoiCommands } from './skimp-guest.js?v=22a87f693f5e';
+import { sourceLimit } from './director.js?v=a6d108cb55e1';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=2b8e1866980a';
 import { filename, hashes } from './edinburgh.js?v=7f83c8f8fd93';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);

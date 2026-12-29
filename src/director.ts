@@ -11,7 +11,6 @@ import {
   count,
   list,
   segment,
-  windowAt,
   objectAt,
   workspaceAt,
 } from './terminal-layout.js';
@@ -646,7 +645,7 @@ export class Director {
     if (service === 162) v.setUint32(param + 12, pages);
     if (service === 164) put(param + 9, other);
     if (service === 169) {
-      v.setUint16(param + 16, 32);
+      v.setUint16(param + 16, this.system.fileWindow >>> 16);
       v.setUint16(param + 18, mode);
     }
     return this.exchangeBlock(m).getUint32(param);
@@ -700,9 +699,9 @@ export class Director {
     if (name !== '#IMPIOBJ') throw Error('Unknown system library');
     this.connect(name, 2);
     try {
-      const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+      const size = new DataView(this.get(this.system.fileWindow, 4).buffer).getUint32(0);
       if (size < 16 || size > 2 * segment) throw Error('Invalid IMPI file length');
-      return this.get(windowAt, size);
+      return this.get(this.system.fileWindow, size);
     } finally {
       if (this.call(170, name)) throw Error('IMPI disconnect failed');
     }
@@ -710,22 +709,22 @@ export class Director {
   read(name: string, snapshot = false) {
     this.connect(name, 2);
     try {
-      const size = new DataView(this.get(windowAt, 4).buffer).getUint32(0);
+      const size = new DataView(this.get(this.system.fileWindow, 4).buffer).getUint32(0);
       if (this.get(block + 21, 1)[0] === 76) {
         if (size !== 4096) throw Error('Invalid library file');
         if (!snapshot) throw Error('Expected a text file');
-        return 'L' + btoa(String.fromCharCode(...this.get(windowAt, size)));
+        return 'L' + btoa(String.fromCharCode(...this.get(this.system.fileWindow, size)));
       }
       if (snapshot && this.get(block + 21, 1)[0] === 79) {
         if (size > this.objectSlot().size) throw Error('Invalid file length');
-        const bytes = this.get(windowAt, size);
+        const bytes = this.get(this.system.fileWindow, size);
         let binary = '';
         for (let i = 0; i < size; i += 8192)
           binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
         return 'O' + btoa(binary);
       }
       if (size > sourceLimit + 1) throw Error('Invalid file length');
-      return text.decode(this.get(windowAt + 4, size));
+      return text.decode(this.get(this.system.fileWindow + 4, size));
     } finally {
       this.call(170, name);
     }
@@ -759,7 +758,7 @@ export class Director {
     }
     if (this.call(162, name)) throw Error('Cannot restore library');
     this.connect(name, 3);
-    this.put(windowAt, page);
+    this.put(this.system.fileWindow, page);
     if (this.call(170, name)) throw Error('Cannot close library');
   }
   write(name: string, content: string) {
@@ -771,8 +770,8 @@ export class Director {
     try {
       const header = new Uint8Array(4);
       new DataView(header.buffer).setUint32(0, data.length);
-      this.put(windowAt, header);
-      this.put(windowAt + 4, data);
+      this.put(this.system.fileWindow, header);
+      this.put(this.system.fileWindow + 4, data);
     } finally {
       this.call(170, name);
     }

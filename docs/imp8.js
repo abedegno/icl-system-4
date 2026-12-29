@@ -1,15 +1,15 @@
 import { installResolution } from './imp-resolution.js?v=c9cd0a85c123';
-import { analyserOffset } from './terminal-layout.js?v=6d8f951a9ed9';
+import { analyserOffset } from './terminal-layout.js?v=a7e4fea566cb';
 import { activityBase } from './core.js?v=f6196021a563';
-import { TimeShare } from './timeshare.js?v=0e83fded94db';
-import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=faedfba3fade';
+import { TimeShare } from './timeshare.js?v=de333a13d79e';
+import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=2bd687738136';
 // The outer IMP compiler and code generated at the prompt use different PERMs.
 import { base } from './imp-object.js?v=13a143d520dd';
 import { compileArchive, compile918, start } from './imp-self.js?v=f0c1713a5932';
 import { assemble, emasOperations } from './usercode.js?v=838c9f9ba41c';
 import { extentTable, fileWindow as work } from './storage.js?v=9d563c640ef7';
-import { loader as bootstrap, residentImage, stageProgram } from './linkage.js?v=7751bd811a36';
-import { impiExternal, impiLoad, impiEntry as loadAt, impiFile as file } from './impi-load.js?v=af52c94465f3';
+import { loader as bootstrap, residentImage, stageProgram } from './linkage.js?v=d3bae467973b';
+import { impiExternal, impiLoad, impiEntry as loadAt, impiFile as file } from './impi-load.js?v=5fff243d88af';
 const perm = 0x180000, listing = 6000000;
 const modules = ['sints', 'intsyss', 'intexts', 'neweds', 'pdiags', 'vagrens', 'utilits'];
 function check(ok, why) {

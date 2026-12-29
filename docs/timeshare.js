@@ -1,16 +1,16 @@
-import { windowAt } from './terminal-layout.js?v=6d8f951a9ed9';
+import { windowAt } from './terminal-layout.js?v=a7e4fea566cb';
 import { instructionNs, meterAt } from './meter.js?v=c16cd409a32f';
 import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=6c41d7605774';
 import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
-import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=66c4e8df0e93';
+import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=c8917532246a';
 import { ActiveStore, TemporaryDisc, stackSlot } from './storage.js?v=9d563c640ef7';
 import { flags, StateMachine } from './states.js?v=8729e51c4f35';
 import { coldBoot } from './reloader.js?v=6443ccca3cec';
 import { processDisc } from './process.js?v=75b03a5edfc0';
-import { commandStart, loader } from './linkage.js?v=7751bd811a36';
+import { commandStart, loader } from './linkage.js?v=d3bae467973b';
 import { base, origin } from './imp-object.js?v=13a143d520dd';
 import { activityBase, loginSize, consoleFrame, segmentTable, pageTables, frameMap, statsOffset, staging, userBase } from './core.js?v=f6196021a563';
-import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=c232f86b2b44';
+import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=7226c24f98d6';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -142,6 +142,8 @@ export class TimeShare {
             this.unmapFiles(owner, at => at >= this.activityStart);
         return owner.memory.subarray(this.activityStart);
     }
+    get mountedBase() { return undefined; }
+    get fileWindow() { return windowAt; }
     get residentCommands() { return false; }
     cpu;
     view;

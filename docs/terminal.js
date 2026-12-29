@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=51ca0c49dde1';
+import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=22a87f693f5e';
 import { verifySkimp } from './skimp.js?v=e706d9a20315';
-import { guestEdinburgh } from './logo-guest.js?v=245637bbdc86';
-import { openImpi } from './imp8.js?v=314fef1fcd20';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=0de453ae1cb0';
-import { TimeShare, outcomes } from './timeshare.js?v=0e83fded94db';
+import { guestEdinburgh } from './logo-guest.js?v=a491e0a32d58';
+import { openImpi } from './imp8.js?v=dfb2c03079ff';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=a6d108cb55e1';
+import { TimeShare, outcomes } from './timeshare.js?v=de333a13d79e';
 import { unpack } from './imp-object.js?v=13a143d520dd';
 import { checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
 import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
 import { prepareSource } from './compiler-port.js?v=6c41d7605774';
 import { packSource, unpackSource } from './program-file.js?v=e2ad40c06b6e';
-import { buildSource } from './build-program.js?v=09f1c5edef3c';
+import { buildSource } from './build-program.js?v=031068b736b8';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,
@@ -260,6 +260,9 @@ export class Terminal {
     startBase() {
         const names = this.selection ?? standardNames;
         const name = names[0];
+        // A resident login may already have connected this exact private file.
+        if (this.system.mountedBase === this.user + '.' + name)
+            return;
         let image = this.installed;
         const local = name !== 'MANAGR.BASEFILE' && name !== 'MANAGR.NEWBASE' && name !== '#BCI';
         if (this.site) {

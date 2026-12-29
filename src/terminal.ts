@@ -261,6 +261,8 @@ export class Terminal {
   private startBase() {
     const names = this.selection ?? standardNames;
     const name = names[0];
+    // A resident login may already have connected this exact private file.
+    if (this.system.mountedBase === this.user+'.'+name) return;
     let image = this.installed;
     const local = name !== 'MANAGR.BASEFILE' && name !== 'MANAGR.NEWBASE' && name !== '#BCI';
     if (this.site) {

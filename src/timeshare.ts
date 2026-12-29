@@ -153,6 +153,8 @@ export class TimeShare {
     if(this.activityStart!==activityBase) this.unmapFiles(owner,at=>at>=this.activityStart);
     return owner.memory.subarray(this.activityStart);
   }
+  get mountedBase():string|undefined { return undefined; }
+  get fileWindow() { return windowAt; }
   get residentCommands() { return false; }
   readonly cpu: StateMachine;
   private readonly view: DataView;

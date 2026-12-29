@@ -109,10 +109,10 @@ const childLayout = {
 // Put each resident command and its dependencies in a contiguous region.
 // Leave the terminal's own IMP image, MINPERM and connected files in place.
 export const commandStart = 0x40000;
-export function residentImage(main, entry, ceiling = base, publicText) {
+export function residentImage(main, entry, ceiling = base, publicText, bootstrap = loader) {
     const modules = [main, ...(main.libraries ?? [])];
     const links = modules.reduce((n, m) => n + m.links.length, 0);
-    const records = entry + ((loader.bytes.length + 7) & ~7);
+    const records = entry + ((bootstrap.bytes.length + 7) & ~7);
     const symbols = records + 24 * (links + 6 * modules.length + 1);
     const staging = symbols + 32 * (links + 3);
     const size = (a, b) => modules.reduce((n, m) => n + m.sections[a].length + m.sections[b].length, 0);
@@ -123,10 +123,10 @@ export function residentImage(main, entry, ceiling = base, publicText) {
     if (publicText ? end > ceiling || data > 65536 - 8192 : limit > ceiling)
         return undefined;
     const memory = new Uint8Array(publicText ? end : limit);
-    stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit }, publicText);
+    stageProgram(memory, main, { entry, records, symbols, staging, code, globals, limit }, publicText, bootstrap);
     return memory.slice(entry);
 }
-export function stageProgram(memory, main, layout = childLayout, publicText) {
+export function stageProgram(memory, main, layout = childLayout, publicText, bootstrap = loader) {
     const { entry, records, symbols, staging, code, globals, limit } = layout;
     const v = new DataView(memory.buffer);
     let record = records, symbol = symbols, source = staging, pc = code, gp = globals;
@@ -164,8 +164,8 @@ export function stageProgram(memory, main, layout = childLayout, publicText) {
         emit(1, to, source, bytes.length);
         source += bytes.length;
     }
-    memory.set(loader.bytes, entry);
-    const patch = (label, value, offset = 0) => v.setUint32(entry + loader.symbols.get(label) + offset, value);
+    memory.set(bootstrap.bytes, entry);
+    const patch = (label, value, offset = 0) => v.setUint32(entry + bootstrap.symbols.get(label) + offset, value);
     patch('TABLE', records);
     patch('SYMBOLS', symbols);
     patch('INIT', code);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {compile918,compileArchive} from './docs/imp-self.js';
 import {assemble} from './docs/usercode.js';
-import {residentImage,loader} from './docs/linkage.js';
+import {residentImage,loader,loaderSource} from './docs/linkage.js';
 import {origin} from './docs/imp-object.js';
 import {baseGLA,commandRegisters} from './docs/shared-program.js';
 import {windowAt} from './docs/terminal-layout.js';
@@ -320,7 +320,7 @@ function gate918(){
    code+=' integer(perm+'+slot+")=X'47F0C000'+"+gate.symbols.get(label)+'\n';
  return read('call918.imp').replace(' ! ENTRY VECTORS',code);
 }
-function trialModules() {
+function trialModules(layout) {
  // A three-segment connection overwrites the report just before the
  // workspace. Preserve the counts across SAVE as LPUT already does.
  const commands=trialCommands.replaceAll('131072','196608')
@@ -340,11 +340,17 @@ function trialModules() {
    .replace('integer(g+3264)=byteinteger(1664)','integer(27840)=byteinteger(1664)')
    .replace('integer(a+4)=950000','integer(a+4)=integer(1750940)');
  assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(44<<16)+16'));
- return [compile918(commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp')),compile918(prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
+ const service=commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp');
+ return [compile918(layout ? layout.files(service) : service),compile918(prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
 }
-function make(addr,source,modules,entry) {
+function make(addr,source,modules,entry,layout) {
+ const start=layout ? 32*65536+16 : 230*65536;
+ // Keep MAIN and INIT at the offsets used by the terminal and SS#STK.
+ // BASEGO sets R0 before LM replaces R10, the bootstrap base register.
+ const bootstrap=layout ? assemble(layout.bootstrap(loaderSource)) : loader;
+ for(const label of ['MAIN','INIT']) assert.equal(bootstrap.symbols.get(label),loader.symbols.get(label));
  const prefix=[entry,...modules].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0);
- const moduleBase=230*65536+prefix;
+ const moduleBase=start+prefix;
  // These services live in the loader module. Give each a distinct
  // provisional fullword so IMP's literal sharing is stable across passes.
  function compile(previous) {
@@ -371,24 +377,25 @@ function make(addr,source,modules,entry) {
  for(const l of o.links) {
    if(['S#LOAD','S#UNLOAD','S#BIND'].includes(l.name)) l.name=l.name.slice(2);
  }
- const text=modules===basic ? undefined : {at:230*65536,globals:baseGLA+8192,bytes:Buffer.alloc(
+ const text=modules===basic ? undefined : {at:start,globals:baseGLA+8192,bytes:Buffer.alloc(
    [entry,...modules,o].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0))};
- const image=residentImage({...entry,libraries:[...modules,o]},origin,windowAt,text);
+ const image=residentImage({...entry,libraries:[...modules,o]},origin,windowAt,text,bootstrap);
  assert.ok(image);
- const code=Buffer.from(image).readUInt32BE(loader.symbols.get('INIT'));
+ const code=Buffer.from(image).readUInt32BE(bootstrap.symbols.get('INIT'));
  const bind=code+prefix+o.links.find(l=>l.name==='BIND').offset;
  const end=text ? origin+image.length : code;
- return {bind,bytes:image.slice(0,end-origin),text};
+ const bytes=Buffer.from(image.subarray(0,end-origin));
+ return {bind,bytes:layout ? layout.pack(text,bytes,bootstrap,origin) : bytes,text};
 }
 export function loaderBCI(shared=false, experiment){
  if(experiment) assert.ok(shared);
  let source=shared ? connected(src,experiment?.entries) : src;
  if(experiment) source=experiment.adapt(source);
  // Bind the gate to the actual guest entry, then check placement is stable.
- const modules=shared ? [...trialModules(), ...(experiment?.modules ?? [])] : basic;
+ const modules=shared ? [...trialModules(experiment?.layout), ...(experiment?.modules ?? [])] : basic;
  const entry=experiment?.entry ? compile918(experiment.entry(trialSource)) : shared ? trialMain : main;
- const first=make(origin,source,modules,entry);
- const {bind,bytes,text}=make(first.bind,source,modules,entry);
+ const first=make(origin,source,modules,entry,experiment?.layout);
+ const {bind,bytes,text}=make(first.bind,source,modules,entry,experiment?.layout);
  assert.equal(bind,first.bind);
  const file=Buffer.alloc(16+bytes.length+(text?.bytes.length??0));
  if(text) {

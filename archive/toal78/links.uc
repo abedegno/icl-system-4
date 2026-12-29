@@ -1,5 +1,5 @@
 * Reconstructed PSRM 3.1.3. Enter with R3 file, R5 linkage, R9 GLA,
-* R10 bootstrap base. Work only on the private copy of the GLAP.
+* R10 code base. Work only on the private copy of the GLAP.
 LINKS L 4,8(3)
  AR 4,3
  LR 2,9
@@ -40,7 +40,8 @@ DYNREF LTR 6,6
  AR 6,9
  ST 6,16(6)
  ST 6,4(6)
- ST 10,8(6)
+ L 1,SYMBOLS
+ ST 1,8(6)
  LA 1,FIRSTREF
  ST 1,12(6)
 * Local extension for compact 9/18 slots only. Old nodes are unmarked.
@@ -79,21 +80,19 @@ TOPHD L 6,24(5)
  LTR 6,6
  BC 12,READY
  AR 6,9
- MVC 0(4,6),PREVTOP
+ L 8,SYMBOLS
+ MVC 0(4,6),4080(8)
  MVC 4(4,6),LIMIT+4
- ST 6,PREVTOP
-READY SR 7,7
- L 1,TABLE
- B NEXT
+ ST 6,4080(8)
+READY B NEXT
 STNAME CLC 20(1,6),0(8)
 DATANAME CLC 20(1,6),20(8)
-PREVTOP DC F'0'
-* First-call environment: R12 item, R13 bootstrap, R14 entry.
+* First-call environment: R12 item, R13 private dictionary, R14 entry.
 * Preserve the argument registers and the caller's R15.
  DROP 10
- USING HERE,13
-FIRSTREF STM 1,2,TEMP
- L 1,SYMBOLS
+ USING FIRSTREF,14
+FIRSTREF STM 1,2,4088(13)
+ LR 1,13
 DYNLOOK CLI 0(1),0
  BE DEMAND
  IC 2,20(12)
@@ -108,20 +107,20 @@ PATCHREF MVC 4(12,12),12(1)
  A 2,GLABASE
  MVC 0(12,2),4(12)
 DIRECT EQU *
- LM 1,2,TEMP
+ LM 1,2,4088(13)
  LM 12,14,4(12)
  BCR 15,14
 * Missing resident entry. Pass the address of the three-word
 * descriptor to FIRST with the login's saved calling environment.
-DEMAND LM 1,2,TEMP
+DEMAND LM 1,2,4088(13)
  LA 12,4(12)
  L 13,ROOTPTR
- DROP 13
  L 14,12(13)
  L 13,4(13)
  BCR 15,14
- USING HERE,13
 GLABASE DC F'8593408'
 ROOTPTR DC F'2457600'
 DYNNAME CLC 20(1,12),0(1)
-TEMP DS 2F
+ DROP 14
+MAIN DS 0D
+ END

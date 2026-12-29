@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compileArchive} from './docs/imp-self.js';
-import {buildStudent} from './toal78.mjs';
+import {buildStudent,writeStudentPage} from './toal78.mjs';
 import {bootStudent,nextLogin} from './archive/toal78/machine.mjs';
 import {residentTerminal} from './docs/shared-run.js';
 import {timePage} from './docs/core.js';
@@ -21,7 +21,8 @@ assert.throws(() => compileArchive(Buffer.from(raw+'%ENDOFPROGRAM\n')), error =>
 });
 console.log('Uncompleted listing has exactly ten missing bodies and no other compiler faults.');
 const image = await buildStudent(console.log);
-for(const name of ['HELLO','PROBEO','TOALLIB','BCIS','PACK','PACKO','JOIN','JOINO','RELINK','AGAIN','SRC0','SRC6','MOD0','MOD6'])
+if(process.argv.includes('--browser')) writeStudentPage(image);
+for(const name of ['HELLO','PROBEO','TOALLIB','BCIS','ENTRY','PACK','PACKO','JOIN','JOINO','RELINK','AGAIN','SRC0','SRC6','MOD0','MOD6'])
   assert.ok(image.files.some(([key])=>key===name),name);
 await assert.rejects(bootStudent({...image,catalogue:[]}),/Selected BASEFILE missing/);
 const {site,director,first,enter} = await bootStudent({...image,catalogue:[]},image.machine);
@@ -173,6 +174,7 @@ const cmd=(line,message,prompt=second.first.prompt)=>{
   assert.equal(r.message,message,line);
   assert.equal(r.prompt,prompt,line);
 };
+cmd('.CPULIMIT(5,0)','');
 cmd('IMP(BCIS,BCIO)','Compiled BCIO\n');
 cmd('IMP(PACK,PACKO)','Compiled PACKO\n');
 cmd('LINK(RELINK)','Linked NEXTBASE\n');

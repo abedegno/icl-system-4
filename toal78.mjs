@@ -49,11 +49,6 @@ function registers(source) {
 }
 const student = {
   layout: {
-    bootstrap(source) {
-      const jump=edit(source.replace('NEXT L 2,0(1)','NEXT B MAIN'),' SR 7,7\n L 1,TABLE',' B PREP\n DS 2C');
-      return edit(jump,'MAIN LM 10,13,INIT','MAIN B BASEGO\n DS 2C')+'\n'+
-        readFileSync('archive/toal78/entry.uc','ascii')+readFileSync('archive/toal78/links.uc','ascii');
-    },
     // PSRM list 1 stores the origin of each procedure's code and GLA
     // block. Carry these two 16-bit offsets in the local LPUT extra word.
     reader(source) {
@@ -155,6 +150,22 @@ done:
   },
 };
 
+// Retain ASSS's mnemonic tables, passes, expression evaluator and emitter.
+// Substitute a file connection for its outer COMREG/LPUT driver. Reduce
+// workspace for this deck and suppress the listing on successful assembly.
+function assemblyRoutine() {
+  const text=readFileSync('docs/asss.txt','latin1');
+  const body=text.slice(text.indexOf('%ROUTINE ASSEMBLE('),text.lastIndexOf('%ENDOFPROGRAM'));
+  return body.replace('NAMES=1023','NAMES=127').replace('REFS=10000','REFS=1024')
+    .replace('->11 %IF PR=0 %AND EN<0','->11 %IF PR=0 %AND EN<0 %AND G=0\n         ->204 %IF PR=0 %AND G=0')
+    .replace('         ->11 %IF EN<0;', '204:     ->11 %IF EN<0;')
+    .replace(/         M=NN-1\s+SORT\(0,M\)[^]*?         LENGTH=SP/, `         %CYCLE I=0,1,NN-1
+            F=1 %IF AD(I)<0
+         %REPEAT
+         LENGTH=SP`)
+    .replace(/         %IF FILE ADDR=0 %THEN %START[^]*?         %FINISH %ELSE %START/, '         %IF FILE ADDR#0 %START');
+}
+
 function packSource(part='pack') {
   const names={...student.entries,'S#LOAD':'LOAD','S#UNLOAD':'UNLOAD',
     'S#SIGNAL':'SIG475','S#IOCP':'IOC475','S#QUIT':'QUIT475',DEFINE:'DEF475'};
@@ -168,30 +179,12 @@ function packSource(part='pack') {
     .replace(' names=work+100000',' names=work+100000\n %if output=1 %then names=integer(1360) %and clear475')
     .replace(' %routine record',' %routine clear475\n  *BAL_15,448\n %end\n %routine record') : unpack;
   return read(part).replace('! INCLUDE UNPACK',body.toUpperCase())
-    .replace('! INCLUDE SPELLINGS',aliases);
+    .replace('! INCLUDE SPELLINGS',aliases)
+    .replace('! INCLUDE ASSEMBLE',()=>assemblyRoutine());
 }
 
-// Fixed P1 entry code and the two PERM vectors supplied by the machine.
-// No user symbols, compact call locations or module sizes enter this image.
-function startCode(bootstrap) {
-  const start=Buffer.alloc(1080);
-  assert.ok(bootstrap.bytes.length<=1024);
-  start.set(bootstrap.bytes);
-  const patch=(id,n,at=0)=>start.writeUInt32BE(n,bootstrap.symbols.get(id)+at);
-  patch('TABLE',2001024);
-  patch('SYMBOLS',2001024);
-  patch('LIMIT',32768,4);
-  patch('INIT',2097168);
-  patch('INIT',8593408,12);
-  for(const [n,id] of ['I#PERM','S#IOCP'].entries()) {
-    const at=1024+n*28;
-    start[at]=id.length;
-    start.write(id,at+1);
-    start.writeUInt32BE(1750000,at+12);
-    start.writeUInt32BE(8593408,at+16);
-    start.writeUInt32BE(1750000+n*1512,at+20);
-  }
-  return start.toString('base64');
+function entryDeck() {
+  return ['entry','links'].map(name=>readFileSync('archive/toal78/'+name+'.uc','ascii')).join('');
 }
 export async function buildStudent(log = () => {}) {
   const {bci} = JSON.parse(readFileSync('docs/shared475.json'));
@@ -210,7 +203,8 @@ export async function buildStudent(log = () => {}) {
   const recipe=readFileSync('archive/toal78/relink.txt','ascii');
   t.director.saveSource('RELINK',recipe);
   t.director.saveSource('AGAIN',recipe.replace('NEXTBASE','LASTBASE'));
-  const {sources,bootstrap}=loaderBCI(true,student);
+  const {sources}=loaderBCI(true,student);
+  t.director.saveSource('ENTRY',entryDeck());
   for(const [i,text] of sources.entries()) {
     t.director.saveSource('SRC'+i,text);
     const report=await t.line('IMP SRC'+i+',MOD'+i);
@@ -229,10 +223,10 @@ export async function buildStudent(log = () => {}) {
   const files=JSON.parse(t.snapshot(false)).filter(([name])=>name!=='TOALOBJ' && name!=='PROBES');
   log(await t.line('R(PACKO)'));
   const record=Buffer.from(d.read('TOALBASE',true).slice(1),'base64');
-  return installStudent(startCode(bootstrap),record,files,log,t);
+  return installStudent(record,files,log,t);
 }
 
-async function installStudent(p1,record,files,log,t) {
+async function installStudent(record,files,log,t) {
   const shared=record.subarray(8);
   const d=t.director;
   // The ordinary catalogue stores kind at +4. Keep that convention
@@ -262,14 +256,14 @@ async function installStudent(p1,record,files,log,t) {
   d.system.retainCatalogue(d.process,'GUEST1');
   assert.match(await t.line('LOGOFF'),/PROCESS STOPPED/);
   log('LOGOFF\nPROCESS STOPPED');
-  const result={p1,files,selection,catalogue:[[selection[0],saved]]};
+  const result={files,selection,catalogue:[[selection[0],saved]]};
   Object.defineProperty(result,'machine',{value:d.system});
   return result;
 }
 
 // The local page has no server dependency. Keep ES module boundaries,
 // including cycles, and include just the imports reachable from the trial.
-function browser(image) {
+export function writeStudentPage(image) {
   const imports = {};
   function include(id, path) {
     if (id in imports) return;
@@ -315,6 +309,6 @@ async function interact(image) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const image = await buildStudent(console.log);
-  if (process.argv.includes('--browser')) browser(image);
+  if (process.argv.includes('--browser')) writeStudentPage(image);
   else await interact(image);
 }

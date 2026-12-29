@@ -97,7 +97,7 @@ mem.writeUInt32BE(2457632,2457604);
 mem.writeUInt32BE(0x6820,2457612);
 load(fixture,a);
 assert.equal(word(a+48),a+32);
-reg[12]=word(a+36); reg[13]=word(a+40);
+reg[12]=word(a+36); reg[13]=word(a+40); reg[14]=word(a+44);
 reg[15]=0x8172;
 run(word(a+44),0x6820);
 assert.deepEqual([reg[12],reg[13],reg[15]],[a+36,2457632,0x8172]);

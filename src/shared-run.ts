@@ -52,12 +52,13 @@ export async function prepareReaders(bci:string, source=counter,frames=8) {
   return {site,users:logins(site,bci),listing};
 }
 
-export function residentTerminal(site:SharedProgram,bci:string,user:string,files:string[][]=[]) {
+export function residentTerminal(site:SharedProgram,bci:string|Uint8Array,user:string,files:string[][]=[]) {
   if(!site.extent) {
     new Director(site);
     site.mount('#IMP918');
   }
-  return new Terminal(JSON.stringify([...files,['#BCI','B'+bci]]),false,site,user,'8.5');
+  if(typeof bci!=='string') site.mountPrivate(bci);
+  return new Terminal(JSON.stringify(typeof bci!=='string' ? files : [...files,['#BCI','B'+bci]]),false,site,user,'8.5');
 }
 
 export function logins(site:SharedProgram,bci:string) {

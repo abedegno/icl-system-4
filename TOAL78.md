@@ -75,9 +75,10 @@ The [1976 EMAS Users’ Guide, printed page 52](https://www.ancientgeek.org.uk/E
 
 The surviving [EMAS 2900 subsystem build script](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/link.txt) uses LINK to combine subsystem objects into SSZ0302. MODIFY then changes dynamic references, renames entries and satisfies data references. This is evidence for how a later Edinburgh subsystem was built. The file contains command input. I could not identify the original 4/75 LINK implementation or a build script for BCIS.
 
-In the browser or the local terminal, start from a fresh private login and enter the following commands. Compilation can take a minute. PACKO is already present, so the second compilation can be omitted.
+In the browser or the local terminal, start from a fresh private login and enter the following commands. PACKO is already present. If you omit the PACK compilation you can also omit the CPU limit command.
 
 ```text
+.CPULIMIT(5,0)
 IMP(BCIS,BCIO)
 IMP(PACK,PACKO)
 LINK(RELINK)
@@ -120,7 +121,7 @@ OBJECT: NEXTBASE
 
 ### Rebuilding the support modules
 
-To start with source files, enter these commands before the BCIS compilation above. Allow extra CPU time for the runtime. This procedure also rebuilds the ordinary linker. PACK builds the subsystem itself.
+To rebuild from the source files, start a fresh session and use the following sequence. Allow extra CPU time for the runtime. This procedure also rebuilds the ordinary linker. PACK builds the subsystem itself.
 
 ```text
 .CPULIMIT(5,0)
@@ -143,11 +144,30 @@ The [two-generation test](verify-toal-rebuild.mjs) removes all private object an
 
 Each installation needs a single six-list program file. PACK relocates the compact compiler records and leaves the call displacements in the file. The [guest entry code](archive/toal78/links.uc) fills the private call slots. A tag at byte 31 and a displacement at byte 32 of a reference are local extensions. The [login routine](archive/toal78/vectors.imp) finds its service vectors in list 1. There is no TOALBOOT or NEXTBOOT.
 
-The starting machine still supplies Director, a running interpreter, the shared compiler and PERM. [The builder](toal78.mjs) prepares the source texts, including UNPACK and the external name table. It assembles a fixed 1,080-byte startup image with two PERM vectors. That image is reused across generations. It contains no module sizes or per-build transfer table. The host starts each new process. No surviving Edinburgh BASEFILE was available for comparison.
+### Direct entry from Director
+
+[The EMAS Director, printed page 13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS-Report-2-The_EMAS_Director.pdf#page=16) describes the connections made at process startup. Director uses the subsystem identifiers in the user's file index. The code starts in segment 32 and is shared read-only. The data file is writable and private. Director transfers control to the code and indicates the data location. [Printed page 4](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS-Report-2-The_EMAS_Director.pdf#page=8) describes the small loader in Director's own segment 3. That describes a different entry sequence.
+
+For the late trial, the [low-page gate](src/shared-program.ts) skips the #BCI mount and installation. It connects the selected BASEFILE and creates and connects SS#BGLA. The branch at decimal 190 goes straight to X'200010', the first instruction after the four-word header. Graham’s [BFILDATA calculation](archive/toal78/bcis.imp#L143) independently gives that address. The trial passes the address of SS#BGLA in R0 and the code origin in R10. The report does not specify those registers. The private data address is fixed at segment 131. The trial still uses a scratch file for SS#BGLA and leaves the second subsystem identifier empty.
+
+During LINK, [PACK](archive/toal78/pack.imp) reads ENTRY from the guest catalogue. Its two parts are [entry.uc](archive/toal78/entry.uc) and [links.uc](archive/toal78/links.uc). The guest assembles both as one deck, then places the 624 bytes of Usercode before MOD0. The [builder](toal78.mjs) includes the ASSEMBLE routine from Edinburgh's [ASSS](docs/asss.txt#L60) in PACK source. The file connection replaces the outer driver. The routine uses smaller name and reference tables, omits terminal input and suppresses the final listing. It retains the mnemonic tables, expression evaluator, reference resolution and instruction emission. These changes are confined to the trial.
+
+On first entry the code builds a dictionary in SS#BGLA at offset 57344, copies the GLAP and binds references. The two PERM descriptors reside in the file. The stack chain head and the registers saved during a first call occupy private storage. Byte 204 on the low page lets subsequent activations reuse the bindings. These placements and the entry sequence are reconstructions. The former 1,080-byte startup image is absent from both the saved volume and the login path.
+
+Run `node verify-toal-entry.mjs` to assemble the deck independently, compare each byte with the installed file, then log in with an empty private directory. In a second test, a temporary ENTRY contains an extra eight bytes immediately before MAIN. The guest must assemble the changed source, shift the IMP code by eight bytes and run HELLO from the new installation. The trace starts during process creation, before the initial terminal wait. It checks the branch into BASEFILE, the absence of the old #BCI mount and execution path, and the first instruction's register state.
+
+This tests a subsystem login on a running machine. The emulator still starts the process and mounts the selected catalogue extent. The existing machine provides Supervisor, Director, MINPERM and the shared IMP compiler. The machine setup still boots the ordinary manager to make the compiler available. Skipping #BCI applies to the private login. The ordinary terminal retains its own startup procedure. No Edinburgh binary of Graham's subsystem was available for comparison.
 
 ### Comparing compiler output
 
-The standard interpreter and the private one produce nine different bytes in MOD6. They occur at object offsets 30012–30015, 30262–30263 and 30401–30403. The differences survive at the corresponding positions in the BASEFILE. An [independent run of the compiler](verify-toal-padding.mjs) records every LPUT request for section 4. The compiler emits 29,704 bytes of code and reserves 688 bytes for the shared tables. The nine positions are precisely the bytes that no request writes. See the [compiler’s alignment code](docs/imp918s.txt#L2369) and [final marker](docs/imp918s.txt#L432). The test preserves the original bytes and checks each difference. It requires exact equality between the two private generations.
+The full source rebuild produces 15 differences from the initial BASEFILE. An [independent compiler trace](verify-toal-padding.mjs) records each LPUT request for section 4. All 15 positions are gaps where the compiler reserves space without writing bytes. The test checks their values and compares the two successive private builds byte for byte.
+
+| Module | Object offsets, decimal | What the trace shows |
+| --- | --- | --- |
+| MOD6 | 30012–30015, 30262–30263, 30401–30403 | All nine unwritten positions in the 688-byte shared table differ. The code occupies 29,704 bytes. |
+| BCIS | 7193–7195, 7205–7207 | Six of the ten unwritten positions in the 776-byte table differ. They immediately follow the counted strings [MESSGTXT and SS#MESSL](archive/toal78/bcis.imp#L71). |
+
+The [IMP compiler](docs/imp918s.txt#L2239) emits each nine-byte string and rounds the next address to a word boundary. In the full rebuild BCIS follows PACK. The six bytes spell AUR and SEC. The same positions in PACK’s shared table hold [the AUR mnemonic and the last three characters of CSEC](docs/asss.txt#L89). Compiling BCIS first in the short recipe leaves the original BASEFILE unchanged on relinking. The tests retain both compiler outputs without clearing the padding.
 
 Run `node verify-toal-rebuild.mjs` after `npm run build:toal78`. The faster `node verify-toal-compound.mjs` checks the ordinary linker separately.
 
@@ -184,10 +204,10 @@ MODIFY requires a fresh output name. RENAME and REDIRECT change procedure entrie
 
 | Address | Value | Meaning |
 | --- | ---: | --- |
-| X'200000' | 61,808 | Length in bytes |
+| X'200000' | 62,432 | Length in bytes |
 | X'200004' | 16 | Code begins at X'200010' |
-| X'200008' | 54,896 | Start of GLAP |
-| X'20000C' | 60,144 | Start of linkage data |
+| X'200008' | 55,520 | Start of GLAP |
+| X'20000C' | 60,768 | Start of linkage data |
 
 All offsets are relative to the start of the file and doubleword aligned. [The reconstructed entry code](archive/toal78/entry.uc) reads the file header and walks list 1 to construct descriptors for the guest linker. The list contains 51 entries including S#GO and BCIS. The guest copies the GLAP from the read-shared file, binds references in private storage and enters the replacement at X'200010' with R0 pointing to SS#BGLA. The test observes the first retired instruction and checks that the file remains unchanged.
 
@@ -226,7 +246,7 @@ The adapters target small programs with simple terminal I/O. NEW accepts up to 4
 | Evidence | Consequence for the trial |
 | --- | --- |
 | [INFO at X'1220'](archive/toal78/bcis.imp#L125) | The [1980 IO member](archive/ecsc98-1980/io.imp#L74) also initializes PUBADDR to this address. Its [PUBF layout](archive/ecsc98-1980/io.imp#L102) agrees on the fields through the version string at offset 64. The [trial machine](archive/toal78/machine.mjs) moves the emulator's cached command page to segment 176, page 1. A counted LOCAL string at X'1260' identifies the synthetic record. CPU475 refreshes PGTURNS at offset 40 from the process meter. Other public fields remain unpopulated. |
-| [BFILDATA and BFILPTR](archive/toal78/bcis.imp#L143) | BFILDATA matches the first code address. BFILPTR adds the fourth header word to X'200000', locating linkage data. The surviving loop computes both values without dereferencing them. The new guest bootstrap reads the entry list separately. |
+| [BFILDATA and BFILPTR](archive/toal78/bcis.imp#L143) | BFILDATA matches the first code address. BFILPTR adds the fourth header word to X'200000', locating linkage data. The surviving loop computes both values without dereferencing them. The code at the start of BASEFILE reads the entry list separately. |
 | [COMREG](archive/toal78/bcis.imp#L103) | For a four-byte word, −978, −893, −875, −840 and −752 are respectively 3912, 3572, 3500, 3360 and 3008 bytes below word zero. The code takes the username, a masked 24-bit BGLA address, two saved TRACE values and a limit from them. Their absolute base remains unknown. The [ordinary map](COMREG475.md) starts 3072 bytes into SS#BGLA. Applying those offsets directly would reach outside it. The trial places word zero at +4096 in segment 131. The five words now share one address calculation with positive COMREG accesses. Director 160 supplies the login name. |
 | [SIGNAL](archive/toal78/bcis.imp#L174) | Both versions save R4–R15 in 48 bytes, store 8 in byte 44 and install handlers through entry 0. ERR saves R1, the low byte of R2 and R3. The test confirms divide weight 104 both in the output and the Director 218 dump. The program supplies USERDUMP to entry 5. That suggests a full-dump resume convention. The resident implementation normally expects a 48-byte register set. Time expiry reaches weight 132. Full-dump resumption and the exact semantics of entry 1 remain unverified. |
 | [LOAD specification](archive/toal78/bcis.imp#L14) | The string, two integers and three integer names match [the guest loader](src/load475.imp#L193). The call itself is missing. The replacement uses the later [SERVB RR](archive/ecsc98-1980/servb.imp#L578) sequence with type E, R12–R14, BALR and UNLOAD on normal return. A trap bypasses that normal unload. The original policy on abandoned levels is unknown. |

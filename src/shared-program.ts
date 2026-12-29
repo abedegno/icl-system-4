@@ -298,7 +298,18 @@ const services = assemble(serviceSource, undefined, 8192);
 function privateServices() {
   // SRM Z3.3.2-3. Keep the metering extension in the private trial's
   // unused Director space, with all existing service offsets unchanged.
+  // The late login has no #BCI overlay. After connecting SS#BGLA,
+  // enter the first word of the code area with its address in R10.
+  // Preserve the low-page offsets used by the other terminal services.
   const trial=assemble(serviceSource
+    .replace(' LA 3,BCINAME',' B OPENBASE')
+    .replace(/ CLI LOADED,1[\s\S]*?LOADED DS 1C/,` L 0,BGLAPTR
+ BCR 15,10
+ ORG 192
+BGLAPTR DC F'8585216'
+ DS 4C
+INIT DC F'2097168'
+LOADED DS 1C`)
     .replace(' B PUBPROG',' B TIMECALL')
     .replace(' ORG 6000',` ORG 5880
 TIMECALL CLI BLOCK+1,214
@@ -683,17 +694,14 @@ export class SharedProgram extends TimeShare {
     job.terminal[offset('OPKEY')]=65;
     return true;
   }
-  // Split the distribution envelope before installing the private volume.
-  // Only the ordinary #BCI file is subject to its 180-block limit.
-  override interpreterPrefix(bytes:Uint8Array) {
-    this.usingStandard=!!this.privateBase && bytes[5]===1;
-    if(!this.extent || (bytes[5]!==1 && !(bytes[5]===2 && this.privateBase))) return bytes;
-    const header=new DataView(bytes.buffer,bytes.byteOffset,16);
-    const prefix=header.getUint16(6), size=header.getUint32(12)-prefix;
-    if(!prefix || size<1 || size>segment || bytes.length!==16+prefix+size)
-      throw Error('Missing shared BASEFILE');
-    const text=bytes.subarray(16+prefix);
-    const which=this.usingStandard ? 2 : 0;
+  // Private program files have a four-word header and no distribution prefix.
+  mountPrivate(text:Uint8Array) {
+    if(!this.privateBase || this.textSize || text.length>segment) throw Error('Invalid private mount');
+    this.usingStandard=false;
+    this.installText(text,0);
+  }
+  private installText(text:Uint8Array,which:number) {
+    const size=text.length;
     const current=which ? this.standardSize : this.textSize;
     if(!current) {
       const page=new Uint8Array(segment);
@@ -703,6 +711,18 @@ export class SharedProgram extends TimeShare {
       else this.textSize=size;
     } else if(size!==current || !text.every((b,i)=>b===this.basefile.segments[which][i]))
       throw Error('BASEFILE version mismatch');
+  }
+  // Split the distribution envelope before installing the private volume.
+  // Only the ordinary #BCI file is subject to its 180-block limit.
+  override interpreterPrefix(bytes:Uint8Array) {
+    this.usingStandard=!!this.privateBase && bytes[5]===1;
+    if(!this.extent || bytes[5]!==1) return bytes;
+    const header=new DataView(bytes.buffer,bytes.byteOffset,16);
+    const prefix=header.getUint16(6), size=header.getUint32(12)-prefix;
+    if(!prefix || size<1 || size>segment || bytes.length!==16+prefix+size)
+      throw Error('Missing shared BASEFILE');
+    const text=bytes.subarray(16+prefix);
+    this.installText(text,this.usingStandard ? 2 : 0);
     bytes.fill(0,5,8);
     header.setUint32(12,prefix);
     return bytes.subarray(0,16+prefix);
@@ -740,6 +760,8 @@ export class SharedProgram extends TimeShare {
       const name=(at:number)=>new TextDecoder().decode(sfi.subarray(at+1,at+1+sfi[at]));
       if(name(0)+'.'+name(16)!==this.privateBase) throw Error('Wrong private basefile selection');
       const view=new DataView(image.space.buffer,image.space.byteOffset);
+      const start=code.symbols.get('CONTINUE')!;
+      image.space.set(directorCode.bytes.subarray(start,code.symbols.get('LOADED')!),start);
       for(const label of ['WINDOW','CONNECTED'])
         view.setUint32(code.symbols.get(label)!,this.fileSegment*segment);
 

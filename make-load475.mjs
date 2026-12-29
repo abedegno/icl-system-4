@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {compile918,compileArchive,sourceBytes} from './docs/imp-self.js';
 import {assemble} from './docs/usercode.js';
-import {residentImage,loader,loaderSource} from './docs/linkage.js';
+import {residentImage,loader} from './docs/linkage.js';
 import {origin} from './docs/imp-object.js';
 import {baseGLA,commandRegisters} from './docs/shared-program.js';
 import {windowAt} from './docs/terminal-layout.js';
@@ -396,13 +396,11 @@ export function loaderBCI(shared=false, experiment){
  const entry=experiment?.entry ? experiment.entry(trialSource) : shared ? trialMain : main;
  if(experiment?.layout) {
    // The late guest resolves service vectors from its own entry list.
-   // Supply independently compiled modules and the unplaced P1 prelude.
+   // The guest assembles its entry code during PACK.
    assert.doesNotMatch(source,/BINDPC|STREAMBASE|ENTRY[A-Z]+475/);
-   const bootstrap=assemble(experiment.layout.bootstrap(loaderSource));
-   for(const label of ['MAIN','INIT']) assert.equal(bootstrap.symbols.get(label),loader.symbols.get(label));
    const sources=[entry,...modules].map(text=>Buffer.from(sourceBytes(text)).toString('ascii'));
    sources.push('%CONTROL 0\n'+source.replace(/%SYSTEMROUTINE(SPEC)? (LOAD|UNLOAD|BIND)\b/g,'%EXTERNALROUTINE$1 $2'));
-   return {bootstrap,sources};
+   return {sources};
  }
  const first=make(origin,source,modules,entry);
  const {bind,bytes,text}=make(first.bind,source,modules,entry);

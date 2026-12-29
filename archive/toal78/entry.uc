@@ -1,23 +1,26 @@
-* Reconstructed P1 prelude. R10 is still the bootstrap base.
-* Read the header and walk list 1 in the connected file. The first
-* item is the main entry. The two PERM symbols remain in the prefix.
- DROP 14
-PREP L 3,BFILE-HERE(10)
+ PRINT OFF
+* Local System 4 entry, assembled by ASSS as part of PACK.
+* R10 points here. R0 identifies SS#BGLA. Byte 204 is the local
+* activation flag. Subsequent catalogue calls reuse the private GLA.
+HERE START
+ USING HERE,10
+ CLI 204,1
+ BE NEXT
+ MVI 204,1
+ L 3,BFILE
  L 4,4(3)
  AR 4,3
  L 5,12(3)
  AR 5,3
  L 6,4(5)
  AR 6,5
- L 2,12(6)
- AR 2,4
- ST 2,INIT
- L 9,INIT+12
+ L 9,INIT+8
  L 8,SYMBOLS
+ MVC 0(56,8),PERMS
  LA 8,56(8)
 GETEP L 6,0(6)
  LTR 6,6
- BC 12,LINKED-HERE(10)
+ BC 12,LINKED
  AR 6,5
  MVC 0(9,8),20(6)
  L 2,4(6)
@@ -30,12 +33,27 @@ GETEP L 6,0(6)
  AR 2,4
  ST 2,20(8)
  LA 8,28(8)
- BC 15,GETEP-HERE(10)
+ B GETEP
 LINKED MVI 0(8),0
  B LINKS
-BADFILE IDL 0,0
-BASEGO L 0,GLAFILE-HERE(10)
- LM 10,13,INIT
+BADFILE DC X'0000'
+NEXT LM 11,13,INIT
+ LA 10,MAIN
  BCR 15,10
+INIT DC F'32768'
+ DC F'1750000'
+ DC F'8593408'
 BFILE DC F'2097152'
-GLAFILE DC F'8585216'
+SYMBOLS DC F'8642560'
+LIMIT DC F'1'
+ DC F'32768'
+PERMS DC X'0649235045524D0000000000'
+ DC F'1750000'
+ DC F'8593408'
+ DC F'1750000'
+ DC F'0'
+ DC X'065323494F43500000000000'
+ DC F'1750000'
+ DC F'8593408'
+ DC F'1751512'
+ DC F'0'

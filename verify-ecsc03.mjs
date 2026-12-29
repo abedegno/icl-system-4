@@ -1,3 +1,4 @@
+import {sourceLines} from './ecsc03-listing.mjs';
 // Recompile public ECSC03 printouts locally. No archive directory crawling.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -74,16 +75,4 @@ function check(name,listing) {
   console.log(name, '9/18 minus printout', now.map((n,i)=>n-before[i]));
   assert.equal(tables,before[4]);
   assert.equal(privateData,before[3]);
-}
-
-function sourceLines(listing) {
-  const rows = [];
-  let next = 1;
-  for (const line of listing.split('\n')) {
-    const label = line.slice(0,6).trim();
-    if (label === String(next)) next++;
-    else if (label !== 'C') continue;
-    rows.push(line.slice(10));
-  }
-  return rows;
 }

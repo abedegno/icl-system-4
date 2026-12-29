@@ -178,6 +178,8 @@ or executable in the indexes checked.
 
 ## Subsystem evidence
 
+The [January 1977 file command experiment](IOS77.md) recompiles complete IOS, SERVS and CONVS modules and runs the original entry points against test system routines. It also explains the permission checks in the separate [Director disc trial](DISC78.md).
+
 * SERVS provides C, a wrapper which calls IMPS with source, object,
   listing and fault names. It derives HELLOO, HELLOL and HELLOE from
   HELLOS when those names are absent. This supports the position of

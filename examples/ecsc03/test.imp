@@ -1,0 +1,27 @@
+%begin
+%externalstringfnspec perms(%integer n)
+%externalroutinespec permission(%string(255) s)
+%externalroutinespec permit(%string(255) s)
+%externalroutinespec restrict(%string(255) s)
+%externalroutinespec cnnct(%string(255) s)
+%externalroutinespec newname(%string(255) s)
+%externalroutinespec offer file(%string(255) s)
+%externalroutinespec accept file(%string(255) s)
+%integer i
+%cycle i=0,1,15
+ string(5200000+16*i)=perms(i)
+%repeat
+permit("CODE")
+permit("OBJ/GUEST2")
+permit("OBJ/GUEST2:0")
+permit("OBJ/GUEST2:20")
+permission("LIST")
+permission("LIST/OTHER")
+restrict("LIST")
+newname("A/ABSENT,B/EXISTS")
+offer file("OBJ/GUEST2")
+accept file("GUEST2.OBJ/NEW")
+cnnct("CODE:6")
+cnnct("CODE")
+integer(5300000)=1
+%endofprogram

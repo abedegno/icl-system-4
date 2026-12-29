@@ -1,0 +1,80 @@
+! Test doubles for absent system routines. Record calls in a private buffer.
+%routine note(%integer op,%string(15) a,b,%integer mask)
+ %integer p
+ p=5000000+40*integer(4999996)
+ integer(p)=op
+ string(p+4)=a
+ string(p+20)=b
+ integer(p+36)=mask
+ integer(4999996)=integer(4999996)+1
+%end
+%externalintegerfn ssinfo
+ string(5100000)="GUEST1"
+ %result=5100000
+%end
+%systemroutine finfo(%string(15) file,%integer lev,%recordname r, %c
+ %integername flag)
+ %recordformat cdf(%integer conad,size,%byteinteger rup,eep,mode, %c
+ cons,arch,%string(6) tran,%shortinteger type,nprms, %c
+ %integer dstart,dend,plistptr)
+ %recordname cd(cdf)
+ cd==record(addr(r))
+ cd=0
+ flag=0
+ %if file="CODE" %and lev=0 %then %start
+  cd_conad=32<<16
+  cd_size=65536
+  cd_mode=6
+  cd_type=1
+  cd_dstart=16
+  cd_dend=116
+ %finish
+ flag=3 %if file="ABSENT"
+ %if file="LIST" %and lev=0 %then %start
+  cd_rup=15
+  cd_eep=8
+  cd_nprms=1
+  cd_plistptr=5100100
+  string(5100100)="GUEST2"
+  integer(5100116)=8
+ %finish
+%end
+%systemroutine permit(%string(15) f,%string(6) u,%integer m, %c
+ %integername flag)
+ note(1,f,u,m)
+ flag=0
+%end
+%systemroutine clearuse(%string(15) f,%integername flag)
+ note(2,f,"",0)
+ flag=0
+%end
+%systemroutine disconnect(%string(15) f,%integername flag)
+ note(3,f,"",0)
+ flag=0
+%end
+%systemroutine rename(%string(15) f,t,%integername flag)
+ note(4,f,t,0)
+ flag=0
+%end
+%systemroutine newgen(%string(15) f,t,%integername flag)
+ note(5,f,t,0)
+ flag=0
+%end
+%systemroutine offer(%string(15) f,%string(6) u,%integername flag)
+ note(6,f,u,0)
+ flag=0
+%end
+%systemroutine accept(%string(15) f,%string(6) u,%integername flag)
+ note(7,f,u,0)
+ flag=0
+%end
+%systemroutine fhp(%integer ep,%string(15) f,t,%integername flag)
+ note(8,f,t,ep)
+ flag=0
+%end
+%systemroutine connect(%string(15) f,%integer m,size,prot, %c
+ %recordname r,%integername flag)
+ note(9,f,"",m)
+ flag=0
+%end
+%endoffile

@@ -26,6 +26,8 @@ node toal-disc.mjs login trial.rdu GUEST2
 
 The formatter takes the initial installation from the student distribution. Login takes just a pack and an account. Use one command-line session at a time per file. A clean logout replaces the pack. Closing the terminal early discards changes. Keep the previous copy when trying a new interpreter. A missing file or refused connection stops login. Only the two trial accounts have indexes, so a selection of MANAGR.BASEFILE cannot be resolved here.
 
+**Earlier saved discs.** The first trial assigned public permission 1 to TOALBASE. The guest now interprets that as private read-write. GUEST2 needs 8 for shared read. Keep the old disc for your files and use the updated trial disc for the shared login example. No existing permissions are converted automatically.
+
 ## What the guest does
 
 1. The 4/75 reads the IPL record on device X'120'. RELOADER issues SDV for the remaining fields, including the reconstructed Supervisor and three transfer pages. The DIRS entry at 512 calls PACKIN to move the staged system files into place. The manager supplies the shared IMP compiler.
@@ -45,7 +47,7 @@ Rees describes [the file index and startup sequence](https://www.gtoal.com/histo
 | 128–3199 | 128 hashed descriptors of 24 bytes |
 | 3200–4095 | 224 four-byte cells with page-relative links |
 
-Each descriptor has a counted filename at 0, owner and everyone-else permissions at 9 and 10, mode and connection count at 11 and 12, archive and transfer fields at 13–15, spare space at 16–17, page count at 18, permission link at 20 and page location at 22. The report specifies hashing without giving the function. This implementation sums the filename bytes modulo 128 and probes successive slots. Header offsets, access-bit values and the placement of single extents are local choices. The free cells are linked but unused. Individual permission lists and multi-extent files are still missing.
+Each descriptor has a counted filename at 0, owner and everyone-else permissions at 9 and 10, mode and connection count at 11 and 12, archive and transfer fields at 13–15, spare space at 16–17, page count at 18, permission link at 20 and page location at 22. The report specifies hashing without giving the function. This implementation sums the filename bytes modulo 128 and probes successive slots. Header offsets and the placement of single extents are local choices. [Michaelson’s 1977 IOS and SERVS listings](IOS77.md) establish the permission bits. Shared read requires bit 8 and private read-write requires bit 1. The free cells are linked but unused. Individual permission lists and multi-extent files are still missing.
 
 The later 2900 sources answer a different question. [C03FORMATS](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/director/c03formats.imp) defines a 32-byte FDF. [NEWFIND in B01CONN](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/director/b01conn.imp) scans descriptors. [B02DIRECT](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/director/b02direct.imp) recreates a temporary #BGLA. Those routines do not establish the 4/75 hash or the lifetime of the 1978 data file. Keeping SS#BGLA across sessions is an interpretation of the earlier two-file description.
 

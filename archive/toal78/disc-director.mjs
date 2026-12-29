@@ -43,8 +43,13 @@ export function installDirector(service,space,director,n,reader,slot) {
  LH 7,22(4)
  C 7,DATA
  BNE FAIL
- TM 9(4),2
+* IOS PERMS 907-910. Private read-write requires W (1).
+* Public rights supplement the caller's rights, including the owner.
+ TM 9(4),1
+ BNE WRITEOK
+ TM 10(4),1
  BZ FAIL
+WRITEOK EQU *
  CLI 12(4),0
  BNE FAIL
  ST 4,WRITER
@@ -72,11 +77,11 @@ QUAL SR 1,1
  LA 12,1
 LOCAL BAL 14,LOOK
  LTR 12,12
- BZ OWN
- TM 10(4),1
- BZ FAIL
- B READ
-OWN TM 9(4),1
+* Connection mode 6 requires the shared-read bit (8).
+ BNE PUBLIC
+ TM 9(4),8
+ BNE READ
+PUBLIC TM 10(4),8
  BZ FAIL
 READ C 4,WRITER
  BE FAIL

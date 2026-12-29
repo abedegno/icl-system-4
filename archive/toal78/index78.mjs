@@ -37,7 +37,7 @@ export function insert(a,id,block,shared=false) {
   if(a[p]) throw Error('Duplicate file '+id);
   string(a,p,id,9);
   a[p+9]=15;
-  a[p+10]=shared?1:0;
+  a[p+10]=shared?8:0;
   v.setUint16(p+18,16);
   v.setUint16(p+22,block*16);
   v.setUint32(12,v.getUint32(12)+16);

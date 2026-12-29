@@ -35,3 +35,8 @@ docs/imp11/*.bin binary
 archive/imp11/deimos/*.bin binary
 archive/impi85/* -text whitespace=-trailing-space,-blank-at-eof
 archive/ecsc98-1980/* -text whitespace=-trailing-space,-blank-at-eof
+
+# Keep the ECSC03 cards byte-for-byte, including final blank records.
+archive/ecsc03-1977/cs1packs.imp -text whitespace=-trailing-space,-blank-at-eof
+archive/toal78/buffers.txt -text whitespace=-trailing-space,-blank-at-eof
+archive/toal78/queues.txt -text whitespace=-trailing-space,-blank-at-eof

@@ -8,9 +8,9 @@ import {formatAccounts} from './disc.mjs';
 
 import {calls77,library77} from './commands77.mjs';
 
-export async function formatDisc(image) {
-  const files=[...new Map([...image.files,...await calls77()])];
-  const pack=await formatAccounts({...image,files});
+export async function formatDisc(image,updates=[]) {
+  const {files,base}=await calls77(image);
+  const pack=await formatAccounts({...image,files:[...new Map([...files,...updates])]},base);
   pack.set(library77(),96*65536);
   const text=id=>readFileSync('docs/'+id+'.txt','utf8');
   const ops=emasOperations(text('asss'));

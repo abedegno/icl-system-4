@@ -3,11 +3,20 @@
 import {readFileSync} from 'node:fs';
 import {StudentMachine} from './machine.mjs';
 import {residentTerminal} from '../../docs/shared-run.js';
+import {withTerminal} from './terminal77.mjs';
+import {build77} from '../../ios77.mjs';
+import {compile918,compileArchive,start as startCPU} from '../../docs/imp-self.js';
+import {installResolution} from '../../docs/imp-resolution.js';
+import {assemble} from '../../docs/usercode.js';
+import {image as impImage} from '../../docs/imp-self-image.js';
+import {mathsSource} from '../../make-maths.mjs';
+import {createHash} from 'node:crypto';
+
 const read=file=>readFileSync(file,'latin1');
-export const entries=['PERMIT','PERMISSI','RESTRICT','CNNCT','DISCONNE','NEWNAME'];
-export async function calls77() {
+export const entries=['PERMIT','PERMISSI','RESTRICT','CNNCT','DISCONNE','NEWNAME','BUFFER1','MODEL','TESTRAND'];
+export async function calls77(image) {
   const {bci}=JSON.parse(read('docs/shared475.json'));
-  const t=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1');
+  const t=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',image.files);
   await t.line('GUEST1');
   await t.line('DEMO');
   const source=read('archive/toal78/probes.imp').split('%ENDOFFILE')[0]+
@@ -26,20 +35,37 @@ export async function calls77() {
   await t.line('USERLIB(TOALLIB)');
   const log=await t.line('IMP PROBES,PROBEO');
   if(!log.includes('COMPILED SUCCESSFULLY')) throw Error(log);
-  const files=JSON.parse(t.snapshot(false));
-  return files.filter(([name])=>['PROBEO','TOALLIB','PROBES'].includes(name));
+  t.director.saveSource('SRC6',withTerminal(new Map(image.files).get('SRC6').slice(1)));
+  for(const cmd of ['IMP SRC6,MOD6','IMP BCIS,TOALOBJ','R(PACKO)']) {
+    const r=await t.line(cmd);
+    if(cmd.startsWith('IMP')&&!r.includes('COMPILED SUCCESSFULLY')) throw Error(r);
+    console.log(cmd,r.slice(-120));
+  }
+  const base=t.director.read('TOALBASE',true);
+  if(!base||base[0]!=='O'||Buffer.from(base.slice(1),'base64').length>65536) throw Error('Terminal pack failed');
+  const files=JSON.parse(t.snapshot(false)).filter(([name])=>name!=='TOALOBJ'&&name!=='TOALBASE');
+  return {files,base};
 }
-
-import {build77} from '../../ios77.mjs';
-import {compile918} from '../../docs/imp-self.js';
-import {assemble} from '../../docs/usercode.js';
 
 // Local pack extension in three unused segments. Code and initialised
 // data are placed as in verify-ios77, with no probe or test caller.
 export function library77() {
   const start=220<<16, bytes=new Uint8Array(3<<16), view=new DataView(bytes.buffer);
   const put=(a,n)=>view.setUint32(a-start,n);
-  const units=[...build77(),compile918(read('archive/toal78/files77.imp'))];
+  const original=(path,hash)=>{
+    const raw=readFileSync('archive/'+path);
+    if(createHash('sha256').update(raw).digest('hex')!==hash) throw Error('Changed archive input '+path);
+    return compileArchive(raw,0x810000);
+  };
+  const buffers=original('toal78/buffers.txt',
+    'b1e920dc3b8899f95382680956f5826031e6c8229bbe3aa67df5a1006070ecee');
+  const queues=original('toal78/queues.txt',
+    '1ca337ec936ac9ab261ccadabaddda2fb494c45e9a0dad301f62d87931735ae2');
+  const units=[...build77(),original('ecsc03-1977/cs1packs.imp',
+    '2efdc26e707372d5d815c5b8c4060029b2e4a08cdfc729b4790795852863495c'),
+    compile918(read('archive/toal78/tty77.imp')),compile918(read('archive/toal78/files77.imp')),
+    buffers,queues,
+    compile918(read('examples/desk-services.imp')),compileArchive(Buffer.from(mathsSource()))];
   const defs=new Map();
   let pc=start+512,g=start+2*65536;
   for(const obj of units) {
@@ -56,18 +82,54 @@ export function library77() {
     pc+=code.length+tables.length;
     g+=data.length+privateData.length;
   }
-  const streams=assemble(read('examples/imp11/streams.uc').replace(' BE OUTPUT',
-    ' BNE SYMBOL\n CLI 71(11),0\n BE BACK\n B FAIL\nSYMBOL EQU *'));
-  bytes.set(streams.bytes,pc-start);
-  defs.set('S#IOCP',{pc,g,target:pc+streams.symbols.get('IOCP')});
-  defs.set('I#PERM',{pc:1750000,g:g+4096,target:1750000});
-  if(pc+streams.bytes.length>start+131072 || g+8192>start+bytes.length) throw Error('Library overlap');
+  const aliases={'S#IOCP':'TTYIO','S#INT':'NEAREST','S#INTPT':'CUTNUM','S#FRACPT':'FRACTION',
+    'S#PRINT':'SHOW','S#READ':'GETNUM','READ':'GETNUM','I#LOG':'ILOG',RUNMODEL:'MODEL'};
+  for(const [id,name] of Object.entries(aliases)) {
+    if(!defs.has(name)) throw Error('Missing library entry '+name);
+    defs.set(id,defs.get(name));
+  }
+  const perm=start+120*1024, low=perm+4096;
+  defs.set('I#PERM',{pc:perm,g:g+4096,target:perm});
+  if(pc>perm || g+8192>start+bytes.length) throw Error('Library overlap');
   const vector=(p,d)=>{
     put(p,d.pc);
     put(p+4,d.g);
     put(p+8,d.target);
   };
-  entries.forEach((id,i)=>vector(start+12*i,defs.get(id)));
+  // Keep P4 and P14 together with the original low MINPERM literals.
+  // Rejoin the library IOCP at BETA, clear of the system low page.
+  const {cpu}=startCPU({sections:Array.from({length:5},()=>new Uint8Array()),links:[]},4000000);
+  bytes.set(cpu.memory.slice(1750000,1754096),perm-start);
+  installResolution(bytes.subarray(perm-start,perm-start+4096),read('docs/asss.txt'),read('docs/minperms.txt'));
+  put(perm+0x3ac,0xffffff); // Allocation limit of this private 24-bit address space.
+  bytes.set(Buffer.from(impImage.low,'base64').subarray(16,1616),low-start);
+  for(const [entry,gate] of [[16,2048],[56,2072]]) {
+    put(perm+entry,0x47f0c000+gate);
+    // PC0 returns immediately on a nonpositive count. Test before
+    // changing the base register so that return cannot strand R12.
+    bytes.set(assemble(` LTR 2,2
+ BCR ${entry===56?13:0},15
+ STM 4,15,352(11)
+ L 12,2100(12)
+ B ${entry}(12)`).bytes,perm-start+gate);
+  }
+  put(perm+2100,low);
+  put(low+460,0x47f0c000+1500);
+  bytes.set(assemble(` LA 11,416(11)
+ LA 0,7
+ STM 0,1,64(11)
+ STM 4,14,16(11)
+ LM 12,14,1560(12)
+ BALR 15,14
+ SH 11,1550(12)
+ LM 4,15,352(11)
+ BR 15`).bytes,low-start+1500);
+  view.setUint16(low-start+1550,416);
+  vector(low+1560,defs.get('TTYIO'));
+  // The SIM2 adapter occupies 128. Two GLA copy descriptors follow at 140.
+  if(entries.length*12>128) throw Error('Command vector overlap');
+  vector(start+128,defs.get('TTYCALL'));
+  entries.forEach((id,i)=>vector(start+12*i,defs.get(({MODEL:'LIFT',BUFFER1:'BUFFERS',TESTRAND:'RANDOM'})[id]??id)));
   for(const o of units) {
     const [code,data]=o.sections;
     const areas=[o.pc+code.length,o.g+data.length,o.pc,o.g];
@@ -76,7 +138,8 @@ export function library77() {
       if(kind===11 || kind===14) continue;
       if(kind===12) {
         // Unresolved entries have an invalid instruction at offset 256.
-        vector(p,defs.get(name)??{pc:start,g:o.g,target:start+256});
+        const symbol=o===queues && name==='RTOD'?'TIMEFMT':name;
+        vector(p,defs.get(symbol)??{pc:start,g:o.g,target:start+256});
       } else if(kind===16) {
         put(p,1);
         put(p+4,g+4096);
@@ -86,6 +149,17 @@ export function library77() {
         put(p,a+view.getInt32(p-start));
       }
     }
+  }
+  let template=g+8192;
+  for(const [i,obj] of [buffers,queues].entries()) {
+    const size=obj.sections[1].length+obj.sections[4].length;
+    const at=start+140+12*i;
+    if(size%4||template+size>start+bytes.length) throw Error('Application data overlap');
+    bytes.copyWithin(template-start,obj.g-start,obj.g-start+size);
+    put(at,template);
+    put(at+4,obj.g);
+    put(at+8,size);
+    template+=size;
   }
   return bytes;
 }

@@ -2,6 +2,7 @@
 // received the four parameter doublewords. R10 addresses REL, R15 this page.
 import {assemble} from '../../docs/usercode.js';
 import {indexServices} from './index-services.mjs';
+import {terminalServices} from './terminal77.mjs';
 import {area} from './index78.mjs';
 
 export function installDirector(service,space,director,n,reader,slot) {
@@ -19,6 +20,14 @@ export function installDirector(service,space,director,n,reader,slot) {
  DC F'${addr}'`).bytes,jump);
   const src=`HERE EQU *
  USING HERE,15
+ CLI 1037,220
+ BE POLLTTY
+ CLI 1037,203
+ BE PROMPT
+ CLI 1037,206
+ BE TTYIN
+ CLI 1037,208
+ BE TTYOUT
  CLI 1038,119
  BE INDEXOP
  CLI 1037,161
@@ -131,6 +140,33 @@ SETFILE L 4,1048
  AR 2,4
  MVC 0(16,2),1052
 PASS BC 15,${rel('TIMECALL')}(10)
+* Original IOS SVC stores through R1 after SVC 254. Keep R1 intact.
+POLLTTY CLC 1048(4),ALLINT
+ BNE PASS
+ L 3,1052
+ C 3,INTBUF
+ BE GOODINT
+ C 3,STACK
+ BL FAIL
+ C 3,LASTBUF
+ BH FAIL
+GOODINT L 7,INTS
+ LA 2,8
+ SR 4,4
+NEXTINT CLI 3(7),0
+ BE NOINT
+ MVC 0(20,3),0(7)
+ XC 0(20,7),0(7)
+ LA 3,20(3)
+ LA 4,1(4)
+NOINT LA 7,20(7)
+ BCT 2,NEXTINT
+ BC 15,${rel('REPLY')}(10)
+ALLINT DC F'-2'
+INTS DC F'1987624'
+INTBUF DC F'1987824'
+STACK DC F'32768'
+LASTBUF DC F'65376'
 MISSING BC 15,${rel('THREE')}(10)
 CLOSED LA 4,13
  BC 15,${rel('REPLY')}(10)
@@ -274,6 +310,7 @@ PRIVATE LA 1,16
  A 1,12(2)
  ST 1,12(2)
  BCR 15,14
+${terminalServices}
 ${indexServices.replace('@OTHER@',String(9-n)).replace('@PAGE@',String(0x48000+(1-n)*4096))}
 OWNER DC F'${0x48000+n*4096}'
 FIRST DC F'294912'

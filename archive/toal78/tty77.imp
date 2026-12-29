@@ -1,0 +1,187 @@
+! Reconstructed adapters for a local terminal, not Edinburgh source.
+%externalroutinespec prompt(%string(15) s)
+%externalroutinespec put tty output(%byteinteger c)
+%externalroutinespec get tty input(%byteintegerarrayname b, %c
+ %integername l)
+%externalroutine ttycall(%integer op,x)
+ %byteintegerarray b(1:128)
+ %integer i,l
+ %if op=0 %then prompt(string(x)) %and %return
+ %if op=2 %then put tty output(x) %and %return
+ get tty input(b,l)
+ %if l=128 %and b(l)#10 %then integer(2459264)=0 %and %return
+ %cycle i=1,1,l
+  byteinteger(x+i-1)=b(i)
+ %repeat
+ integer(2459264)=l
+%end
+! Local port underneath the 1977 STREAMS, SELECT and CLOSE routines.
+%owninteger selected,ins,pos,lim,reading,writing,null,model
+%ownbyteintegerarray line(1:128)
+%externalstring(80) strmdefaults
+%externalroutinespec streams(%string(255) s)
+%externalroutinespec close
+%externalroutinespec buffer1(%string(255) s)
+%externalroutinespec runmodel
+%externalroutinespec testrand(%string(15) s)
+%externalintegerfnspec cutnum(%longreal x)
+
+%externalroutine clear(%string(15) s)
+ %if s="STREAM52" %then writing=0 %and %return
+ %if s="STREAM53" %then null=0 %and %return
+ %if s="STREAM51" %then reading=0 %and %return
+ %stop %unless s="STREAMS"
+ selected=0
+ ins=0
+ reading=0
+ writing=0
+ null=0
+ pos=1
+ lim=0
+%end
+%externalroutine define(%string(80) s)
+ %if s="STREAM51,.TT" %then reading=51 %and %return
+ %if s="STREAM52,.TT" %then writing=52 %and %return
+ %if s="STREAM53,.NULL" %then null=53 %and %return
+ %stop
+%end
+%externalroutine close stream(%integer n)
+ %if n=reading %then pos=1 %and lim=0 %and %return
+ %if n=writing %then selected=0 %and %return
+ %stop %unless n=null
+%end
+%routine pause(%integer p)
+ integer(1288)=p&x'FFFFFF'
+ integer(1320)=15
+ integer(1324)=16385
+ integer(1328)=integer(3400)-16385
+ integer(3400)=16385
+ *svc_253
+ integer(1320)=0
+%end
+%externalintegerfn this char
+ %if pos>lim %start
+  %result=25 %if ins#0 %and ins=null
+  pause(2459248)
+  get tty input(line,lim)
+  pos=1
+ %finish
+ %result=line(pos)
+%end
+%externalroutine skip char
+ %integer c
+ c=this char
+ pos=pos+1
+%end
+%externalroutine read char(%integer d)
+ %integer c
+ c=this char
+ %if d>>24=1 %then integer(d&x'FFFFFF')=c %else %c
+ byteinteger(d&x'FFFFFF')=c
+ pos=pos+1
+%end
+%externalstringfn interrupt message
+ %recordformat svcf(%shortinteger dsno,v,w,x,y,z,%integer a,b,c,d,e)
+ %externalroutinespec svc(%recordname p)
+ %record p(svcf)
+ p=0
+ p_dsno=220
+ p_a=-2
+ p_b=1987824
+ svc(p)
+ %result=string(1987828) %if p_a>0
+ %result=""
+%end
+%systemintegermap comreg(%integer i)
+ %owninteger pr=2459248
+ %stop %unless i=50
+ %result==pr
+%end
+%routine sendchar(%integer c)
+ %ownstring(15) more="Enter or STOP: "
+ %return %if selected#0 %and selected=null
+ %if (model=1 %and c=12) %or integer(3400)>20000 %start
+  %if integer(3400)>16385 %start
+   pause(addr(more))
+   %if integer(1536)&x'DFDFDFDF'=x'53544F50' %and %c
+    byteinteger(1540)=10 %start
+    integer(1987624)=1
+    string(1987628)="STOP"
+   %finish
+  %finish
+ %finish
+ put tty output(c)
+%end
+%externalintegerfn ttyio(%integer ep,x)
+ %integer i,c
+ %if ep=8 %start
+  %stop %unless x=0 %or x=reading %or x=null
+  ins=x
+  %result=0
+ %finish
+ %if ep=9 %start
+  x=writing %if x=1 %and model#0
+  %stop %unless x=0 %or x=writing %or x=null
+  selected=x
+  %result=0
+ %finish
+ %if ep=1 %or ep=2 %start
+  c=this char
+  pos=pos+1 %if ep=1
+  %result=c
+ %finish
+ %if ep=3 %or ep=5 %then sendchar(x) %and %result=0
+ %if ep=6 %or ep=7 %or ep=15 %start
+  %if byteinteger(x)>0 %start
+   %cycle i=1,1,byteinteger(x)
+    sendchar(byteinteger(x+i))
+   %repeat
+  %finish
+  %result=0
+ %finish
+ %stop
+%end
+%externalintegerfn nearest(%longreal x)
+ %result=cutnum(x-0.5) %if x<0
+ %result=cutnum(x+0.5)
+%end
+! QUEUES declares a long real. The 1977 CONVS expects a real.
+%externalstringfn timefmt(%longreal value,%integer places)
+ %externalstringfnspec rtod(%real value,%integer places)
+ %real v
+ v=value
+ %result=rtod(v,places)
+%end
+! The local prelink keeps a clean copy of each application's GLA.
+%routine fresh(%integer table)
+ %integer i,from,to,n
+ from=integer(table)
+ to=integer(table+4)
+ n=integer(table+8)
+ %cycle i=0,4,n-4
+  integer(to+i)=integer(from+i)
+ %repeat
+%end
+%externalroutine buffers(%string(63) s)
+ %return %unless s="" %or s="TT/TT"
+ fresh(14418060)
+ buffer1("TT/TT")
+%end
+%externalroutine lift(%string(63) s)
+ fresh(14418072)
+ streams("TT/TT")
+ model=1
+
+ runmodel
+ model=0
+ close
+%end
+%externalroutine random(%string(63) s)
+ fresh(14418072)
+ streams("TT/TT")
+ model=2
+ testrand(s)
+ model=0
+ close
+%end
+%endoffile

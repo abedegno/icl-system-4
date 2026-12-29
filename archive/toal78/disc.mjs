@@ -30,7 +30,7 @@ function backing(disc,n,job,save) {
 
 // Import the existing guest-built distribution once. No emulator process
 // or saved architectural state is serialised.
-export async function formatAccounts(image) {
+export async function formatAccounts(image,base) {
   const s=await bootStudent(image);
   s.enter('QUIT');
   s.site.flush(s.director.process);
@@ -51,7 +51,7 @@ export async function formatAccounts(image) {
       string(memory,p,id,9);
       memory[p+15]=79;
       new DataView(memory.buffer,memory.byteOffset+p,24).setUint32(16,16);
-      const saved=new Map(image.catalogue).get(id);
+      const saved=base??new Map(image.catalogue).get(id);
       memory.set(Uint8Array.from(atob(saved.slice(1)),c=>c.charCodeAt(0)),(48+i)*segment);
     } else {
       for(let i=4;i<count;i++) if(name(memory,index+24*i)===id)

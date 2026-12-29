@@ -49,6 +49,10 @@ Rees describes [the file index and startup sequence](https://www.gtoal.com/histo
 
 Each descriptor has a counted filename at 0, owner and everyone-else permissions at 9 and 10, mode and connection count at 11 and 12, archive and transfer fields at 13–15, spare space at 16–17, page count at 18, permission link at 20 and page location at 22. The report specifies hashing without giving the function. This implementation sums the filename bytes modulo 128 and probes successive slots. Header offsets and the placement of single extents are local choices. [Michaelson’s 1977 IOS and SERVS listings](IOS77.md) establish the permission bits. Shared read requires bit 8 and private read-write requires bit 1. A named permission occupies a four-byte cell. The high four bits hold the rights, the next twelve identify the user and the last halfword links to the next cell. With only two users there is at most one other account per file. This reconstruction assigns local numbers 8 and 9. The guest returns cancelled cells to the free list. At restart the emulator checks every cell for duplicate claims, invalid links and incorrect counts. Multi-extent files remain unsupported.
 
+## Terminal and simulations
+
+The disc version of Graham’s interpreter uses [CS1PACKS and the 1977 IOS routines](TTY77.md). Try `MODEL` or `BUFFER1` on a fresh trial disc. Existing downloads retain their own BASEFILE and library. The formatter now builds TOALBASE with the guest compiler and PACKO before installing it.
+
 ## File commands on the disc
 
 Use a freshly formatted pack. Previous downloads lack the command entries and library. The [1977 file command notes](IOS77.md) describe the six entries, their limits and the separate listing tests. The formatter places a prelinked library in blocks 96–98. At login the emulator copies it to private segments 220–222. The ordinary command library calls it through short IMP routines. The [P2 services](archive/toal78/index-services.mjs) refresh the hashed index from the working directory on each request so a new compiler output is visible before logout. This refresh and the library placement are local choices.

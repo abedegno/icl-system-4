@@ -24,10 +24,11 @@ if(!phase) {
   }
 } else if(phase==='format') {
   const image=JSON.parse(readFileSync('docs/toal78.html','utf8').split('id="volume">')[1].split('</script>')[0]);
-  const source=image.files.find(([name])=>name==='ENTRY');
+  // Edit the working source after the factory rebuild of TOALBASE.
+  const source=image.files.find(([name])=>name==='ENTRY').slice();
   source[1]=source[1].replace('MAIN DS 0D'," DS 0D\n DC X'1122334455667788'\nMAIN DS 0D");
   const {formatDisc}=await import('./archive/toal78/format.mjs');
-  writeFileSync(path,await formatDisc(image));
+  writeFileSync(path,await formatDisc(image,[source]));
   console.log('Formatted test pack. Only the source contains the extra doubleword.');
 } else {
   const pack=readFileSync(path);

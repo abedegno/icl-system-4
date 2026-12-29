@@ -64,6 +64,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
 
+On a fresh disc try `MODEL` for the 1978 lift simulation or `BUFFER1` to watch a reader feed a printer. [Terminal routines and examples](TTY77.md) covers the 1977 CS1PACKS source, the guest Director calls and the reconstructed parts. The [RBASE investigation](archive/erci20/) recovered the 29 IMP declarations printed in Austin Tate’s manual. The library is still missing.
+
 Graham’s interpreter now runs six of [Michaelson’s 1977 file commands](IOS77.md) on the [trial disc](docs/toal-disc.html). Try `PERMIT(HELLO/GUEST2:8)` and `PERMISSION(HELLO)`, then log out and back in to check the saved grant.
 
 The guest can also [compile AI2LOGO 7.2](EDINBURGH.md#ai2logo-in-the-resident-login) and run it again from a saved catalogue. The [activity control example](ACP475.md) shows how to suspend a compiled IMP program, resume it with its variables intact or quit back to command input.

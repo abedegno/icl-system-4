@@ -104,6 +104,7 @@ export class DiscMachine extends StudentMachine {
     const n=users.indexOf(user);
     if(n<0) throw Error('Unknown account');
     backing(this.disc,n,space,false);
+    space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
     installDirector(this.serviceImage,space,director,n,reader,slot);

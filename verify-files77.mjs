@@ -1,0 +1,73 @@
+// Run the recovered commands through the interpreter on the embedded pack.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {DiscMachine} from './archive/toal78/disc.mjs';
+import {descriptor,indexPage} from './archive/toal78/index78.mjs';
+
+const html=readFileSync('docs/toal-disc.html','utf8');
+const raw=gunzipSync(Buffer.from(html.match(/atob\('(H4sI[^']+)'/)[1],'base64'));
+let site=new DiscMachine(raw);
+const owner='GUEST1', guest='GUEST2';
+let a=await site.login(owner);
+function command(line,expected='') {
+  const reply=a.enter(line);
+  assert.ok(reply.waiting,line+' stopped the interpreter '+reply.message);
+  if(typeof expected==='string') assert.equal(reply.message,expected,line);
+  else assert.match(reply.message,expected,line+' '+reply.message);
+}
+function save() {
+  assert.equal(a.enter('QUIT').waiting,false);
+  site.close(owner);
+  return Buffer.from(site.image());
+}
+command('PERMISSION(NOTHERE)',/FILE NOT FOUND/);
+command('PERMIT(HELLO/NOBODY:8)',/REFUSED/);
+command('ECHO(OK)','[OK]\n');
+command('CNNCT(HELLO)',/HELLO +7C0000 89 65536 2 0/);
+command('DISCONNECT(HELLO)');
+command('DISCONNECT(HELLO)');
+command('PERMIT(HELLO/OWNER:0)');
+command('CNNCT(HELLO)',/REFUSED/);
+command('PERMIT(HELLO/PUBLIC:2)');
+command('CNNCT(HELLO)',/HELLO +7C0000 89 65536 2 0/);
+command('DISCONNECT(HELLO)');
+command('RESTRICT(HELLO)');
+command('PERMIT(HELLO/GUEST2:8)');
+command('NEWNAME(HELLO/OTHER)');
+command('PERMISSION(OTHER)',/GUEST2 +SR/);
+command('PERMIT(TOALBASE/PUBLIC:0)');
+command('PERMIT(TOALBASE/GUEST2)');
+command('PERMISSION(TOALBASE)',/GUEST2 +SR/);
+command('CNNCT(OTHER)',/OTHER +7C0000 89 65536 2 0/);
+const first=save();
+const idx=indexPage(first,0);
+assert.equal(descriptor(idx,'HELLO'),0);
+assert.ok(descriptor(idx,'OTHER'));
+assert.equal(idx.readUInt16BE(descriptor(idx,'OTHER')+11),0);
+assert.equal(idx.readUInt16BE(8),222);
+const p=descriptor(idx,'TOALBASE');
+assert.equal(idx[p+10],0);
+const cell=idx.readUInt16BE(p+20);
+assert.equal(idx.readUInt16BE(cell),0x8009);
+const bad=Buffer.from(first);
+indexPage(bad,0).writeUInt16BE(cell,10);
+assert.throws(()=>new DiscMachine(bad),/Bad cell chain/);
+console.log('Guest rename and two persistent named grants passed.');
+site=new DiscMachine(first);
+const b=await site.login(guest);
+assert.equal(b.enter('ECHO(READ)').message,'[READ]\n');
+assert.equal(b.enter('QUIT').waiting,false);
+site.close(guest);
+a=await site.login(owner);
+command('PERMISSION(OTHER)',/GUEST2 +SR/);
+command('IMP(OTHER,OBJ)','Compiled OBJ\n');
+command('R(OBJ)',' 55\n');
+command('PERMISSION(OBJ)',/SELF +ALL/);
+command('RESTRICT(OTHER)');
+command('RESTRICT(TOALBASE)');
+command('PERMISSION(TOALBASE)',/^\s*TOALBASE +SELF +ALL\s*$/);
+const last=save();
+assert.equal(indexPage(last,0).readUInt16BE(8),224);
+await assert.rejects(new DiscMachine(last).login(guest),/Terminal system volume failed to boot/);
+console.log('Cold login through named SR, compilation, release and denied login passed.');

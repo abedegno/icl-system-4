@@ -1,6 +1,7 @@
 // Additional P2 code for the disc trial. Entered after the Director has
 // received the four parameter doublewords. R10 addresses REL, R15 this page.
 import {assemble} from '../../docs/usercode.js';
+import {indexServices} from './index-services.mjs';
 import {area} from './index78.mjs';
 
 export function installDirector(service,space,director,n,reader,slot) {
@@ -18,6 +19,8 @@ export function installDirector(service,space,director,n,reader,slot) {
  DC F'${addr}'`).bytes,jump);
   const src=`HERE EQU *
  USING HERE,15
+ CLI 1038,119
+ BE INDEXOP
  CLI 1037,161
  BE SETFILE
  CLI 1037,0
@@ -78,8 +81,15 @@ QUAL SR 1,1
 LOCAL BAL 14,LOOK
  LTR 12,12
 * Connection mode 6 requires the shared-read bit (8).
- BNE PUBLIC
+ BNE FOREIGN
  TM 9(4),8
+ BNE READ
+ B PUBLIC
+FOREIGN LH 5,20(4)
+ LTR 5,5
+ BZ PUBLIC
+ AR 5,2
+ TM 0(5),128
  BNE READ
 PUBLIC TM 10(4),8
  BZ FAIL
@@ -121,13 +131,16 @@ SETFILE L 4,1048
  AR 2,4
  MVC 0(16,2),1052
 PASS BC 15,${rel('TIMECALL')}(10)
+MISSING BC 15,${rel('THREE')}(10)
+CLOSED LA 4,13
+ BC 15,${rel('REPLY')}(10)
 FAIL BC 15,${rel('INVALID')}(10)
 OK BC 15,${rel('OK')}(10)
 * Find a descriptor. The sum and linear probing are local choices.
 LOOK BAL 13,HASH
  LA 7,128
 PROBE CLI 0(4),0
- BE FAIL
+ BE MISSING
  SR 1,1
  IC 1,0(3)
  EX 1,MATCH
@@ -191,6 +204,15 @@ RETAIN STC 1,12(4)
  BAL 14,LOOK
  XC 11(2,4),11(4)
  LA 4,128(2)
+ LA 5,128
+RELEASE CLI 11(4),2
+ BNE STILL
+ XC 11(2,4),11(4)
+STILL LA 4,24(4)
+ BCT 5,RELEASE
+ BAL 11,REINDEX
+ B OK
+REINDEX LA 4,128(2)
  LA 5,12
  L 12,BACKUP
 CLEAR MVC 0(256,12),0(4)
@@ -213,7 +235,22 @@ MORE LA 3,24(3)
  BCT 9,SCAN
  LA 3,BNAME
  BAL 14,INSERT
- B OK
+* Return permission cells of deleted files to the free chain.
+ L 12,BACKUP
+ LA 7,128
+RECLAIM LH 5,20(12)
+ LTR 5,5
+ BZ UNUSED
+ AR 5,2
+ XC 0(2,5),0(5)
+ MVC 2(2,5),10(2)
+ MVC 10(2,2),20(12)
+ LH 1,8(2)
+ LA 1,1(1)
+ STH 1,8(2)
+UNUSED LA 12,24(12)
+ BCT 7,RECLAIM
+ BCR 15,11
 INSERT BAL 13,HASH
 CHAIN CLI 0(4),0
  BE PUT
@@ -228,13 +265,16 @@ PRIOR CLC 0(9,4),0(12)
  LA 12,24(12)
  BCT 7,PRIOR
  B PRIVATE
-KEEP MVC 9(4,4),9(12)
+KEEP MVC 9(11,4),9(12)
+ MVC 20(2,4),20(12)
+ XC 20(2,12),20(12)
 PRIVATE LA 1,16
  STH 1,18(4)
  STH 8,22(4)
  A 1,12(2)
  ST 1,12(2)
  BCR 15,14
+${indexServices.replace('@OTHER@',String(9-n)).replace('@PAGE@',String(0x48000+(1-n)*4096))}
 OWNER DC F'${0x48000+n*4096}'
 FIRST DC F'294912'
 SECOND DC F'299008'

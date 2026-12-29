@@ -43,6 +43,7 @@ select{font:16px monospace;padding:6px}
 <form><label for="line">Offline</label><input id="line" maxlength="135" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
 </section>
 <p>Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
+<p>Try the 1977 file commands with <code>CNNCT(HELLO)</code> and <code>DISCONNECT(HELLO)</code>. As GUEST1, enter <code>PERMIT(HELLO/GUEST2:8)</code> and <code>PERMISSION(HELLO)</code>. Log out and back in to check the grant, then remove it with <code>RESTRICT(HELLO)</code>.</p>
 <p>To replace the interpreter as GUEST1, enter <code>IMP(BCIS,BCIO)</code>, <code>LINK(RELINK)</code>, <code>#SETBASE(NEXTBASE)</code> and <code>QUIT</code>. Log in again and compare <code>#LISTSFI</code> for each account. Compilation and linking can take a minute.</p>
 <footer><a href="toal78.html">Student interpreter</a><a href="https://github.com/abedegno/icl-system-4/blob/main/DISC78.md">Reconstruction notes</a></footer>
 </main>

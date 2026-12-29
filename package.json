@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc && node make-system-code.mjs && node make-terminal-volume.mjs && node make-load475.mjs --volume && node make-729.mjs && node version-emulator.mjs",
     "build:ios77": "node ios77.mjs",
+    "verify:files77": "node verify-files77.mjs",
     "verify:ios77": "node verify-ios77.mjs",
     "verify:permissions78": "node verify-permissions78.mjs",
     "build:toal-disc": "node toal-disc.mjs --browser",

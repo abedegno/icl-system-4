@@ -64,7 +64,7 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
 
-[Michaelson’s 1977 file commands](IOS77.md) run in a separate experiment. The original IMP routines show why permission 8 grants a connection in mode 6.
+Graham’s interpreter now runs six of [Michaelson’s 1977 file commands](IOS77.md) on the [trial disc](docs/toal-disc.html). Try `PERMIT(HELLO/GUEST2:8)` and `PERMISSION(HELLO)`, then log out and back in to check the saved grant.
 
 The guest can also [compile AI2LOGO 7.2](EDINBURGH.md#ai2logo-in-the-resident-login) and run it again from a saved catalogue. The [activity control example](ACP475.md) shows how to suspend a compiled IMP program, resume it with its variables intact or quit back to command input.
 

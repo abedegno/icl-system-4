@@ -49,22 +49,32 @@ export function checkDisc(disc) {
     const a=indexPage(disc,n), v=new DataView(a.buffer,a.byteOffset,page);
     if(name(a,0)!==users[n]) throw Error('Index owner mismatch');
     for(let i=16;i<128;i+=16) if(a[i]>15) throw Error('Invalid subsystem identifier length');
-    const used=new Set();
+    const used=new Set(), cells=new Set();
+    function claim(at) {
+      if(at<3200||at>4092||at%4||cells.has(at)) throw Error('Bad cell chain');
+      cells.add(at);
+    }
     for(let p=128;p<3200;p+=24) {
       if(!a[p]) continue;
       const block=v.getUint16(p+22)/16;
       if(!Number.isInteger(block)||block<area(n)+4||block>area(n)+80||
-         used.has(block)||v.getUint16(p+18)!==16||v.getUint16(p+20)!==0||
+         used.has(block)||v.getUint16(p+18)!==16||a[p+9]>15||a[p+10]>15||
          a[p]>8||descriptor(a,name(a,p))!==p) throw Error('Bad file descriptor at '+p);
       used.add(block);
+      const list=v.getUint16(p+20);
+      if(list) {
+        claim(list);
+        if((v.getUint16(list)&4095)!==9-n || v.getUint16(list+2))
+          throw Error('Bad permission cell');
+      }
       a[p+11]=a[p+12]=0;
     }
     if(v.getUint32(12)!==used.size*16) throw Error('File page count mismatch');
-    const seen=new Set();
+    let free=0;
     for(let p=v.getUint16(10);p;p=v.getUint16(p+2)) {
-      if(p<3200||p>4092||p%4||seen.has(p)) throw Error('Bad cell chain');
-      seen.add(p);
+      claim(p);
+      free++;
     }
-    if(seen.size!==224||v.getUint16(8)!==224) throw Error('Bad free cell count');
+    if(cells.size!==224||v.getUint16(8)!==free) throw Error('Bad free cell count');
   }
 }

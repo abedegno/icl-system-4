@@ -9,6 +9,8 @@ Run from the repository root with the emulator modules in `docs`.
 ```sh
 npm run build:ios77
 npm run verify:ios77
+npm run build:toal-disc
+npm run verify:files77
 npm run verify:permissions78
 ```
 
@@ -24,7 +26,28 @@ Private data and diagnostic sizes agree in all three. The initialised global are
 
 The build writes listings and objects under `build/ios77`. Each `.o` uses the local [4/75 loader test format](verify-load475.mjs). Six big-endian words give the five section lengths and link count. The five sections follow, then the original 24-byte LPUT records, including data definitions and references. These files are for the reconstruction.
 
-## Which code ran?
+## Running the commands on disc
+
+Open the [Director disc](docs/toal-disc.html) and log in as GUEST1 on a fresh trial pack. Try these commands on a disposable copy since they rename HELLO.
+
+```
+CNNCT(HELLO)
+DISCONNECT(HELLO)
+PERMIT(HELLO/GUEST2:8)
+NEWNAME(HELLO/OTHER)
+PERMISSION(OTHER)
+QUIT
+```
+
+Log back in as GUEST1. Check the grant with `PERMISSION(OTHER)`, compile with `IMP(OTHER,OBJ)` and execute with `R(OBJ)`. The program prints 55. Use `RESTRICT(OTHER)` to remove the grant.
+
+The [disc test](verify-files77.mjs) also removes public access to TOALBASE, grants GUEST2 shared read by name and attempts a cold login as GUEST2. After GUEST1 restricts TOALBASE the same login must fail. This tests enforcement at the actual BASEFILE connection. Ordinary commands still operate on the caller’s own working files.
+
+The [formatter](archive/toal78/commands77.mjs) prelinks the three recovered modules and a [reconstructed IMP interface](archive/toal78/files77.imp). The latter translates the subsystem calls into requests for the [guest Director](archive/toal78/index-services.mjs). No probe records or host command handlers take part. The request layout, selector byte 119, diagnostic text, elapsed time in MESSAGE and translation of local file headers into CDF fields are reconstructions. The object type here distinguishes local compiled objects from source. Unresolved external entries trap if reached.
+
+CNNCT supports private reads of local working files in mode 2, including the default. It records the connection on an existing guest mapping. DISCONNECT clears the index state but the terminal retains its working mapping. CLEARUSE checks connection state only. NEWNAME supports an absent destination. Replacement by NEWGEN, file offers and acceptance, partition members, scratch files and full stream management still lack working Director support. Avoid these paths on a disc you want to keep. The archived routines can stop a command on errors.
+
+## Isolated listing tests
 
 The [test](verify-ios77.mjs) places all three complete objects in one emulated address space with separate global areas. It resolves external references in the host and runs the [IMP caller](examples/ecsc03/test.imp) with MINPERM string resolution and the existing [Usercode output routines](examples/imp11/streams.uc). The translate table for NRES1 needs a separate PERM global area. Sharing it with SERVS corrupted the saved PERM pointer when scanning for an underscore.
 
@@ -36,7 +59,7 @@ The [IMP test routines](examples/ecsc03/probe.imp) stand in for missing services
 * OFFER FILE disconnects before offering. ACCEPT FILE sends the new name and then requests FHP operation 1.
 * CNNCT passes 6 for an explicit shared read and 0 when the caller omits the mode. In both cases the test FINFO record returns a connection in mode 6.
 
-The commands run in a separate experiment. The recorded calls do not alter a user's disc. In particular, the named permission list used here is an FINFO result, not an on-disc list implementation.
+Only this isolated test uses the sample records. Its coverage includes calls that remain unavailable on disc.
 
 ## What changed in the disc trial?
 
@@ -49,6 +72,6 @@ The commands run in a separate experiment. The recorded calls do not alter a use
 | 2 | R, private read | 2 |
 | 1 | W, private read-write | 3 |
 
-The [disc Director](archive/toal78/disc-director.mjs) tests bit 8 for BASEFILE and bit 1 for SS#BGLA. Public rights also apply to the owner. The [disc test](verify-permissions78.mjs) changes rights in disposable copies of the browser pack and checks actual logins and retained permissions. Named grants remain outside this two-account disc trial.
+The [disc Director](archive/toal78/disc-director.mjs) tests bit 8 for BASEFILE and bit 1 for SS#BGLA. Public rights also apply to the owner. The [disc test](verify-permissions78.mjs) changes rights in disposable copies of the browser pack and checks actual logins and retained permissions. A named shared-read grant also permits the other account to connect to TOALBASE.
 
 Earlier packs assigned public 1 to TOALBASE. The corrected emulator interprets that as W. It never silently grants shared read. Keep any saved pack with work in it. Use the new trial pack for the two-user example.

@@ -1,0 +1,118 @@
+! Local subsystem interface for the two-account disc. The Director owns
+! the descriptor and cell lists. IOS and SERVS see only the CDF reply.
+%ownstring(255) last
+%ownstring(80) info
+%ownintegerarray plist(0:4)
+%routine call(%integer n,%integername flag)
+ byteinteger(1037)=n
+ byteinteger(1038)=119
+ *BAL_15,256
+ byteinteger(1038)=0
+ flag=integer(1048)
+ last=""
+ last="FILE REQUEST REFUSED" %if flag#0
+ last="FILE NOT FOUND" %if flag=3
+%end
+%externalstringfn ssfmessage
+ %result=last
+%end
+%externalintegerfn ssinfo
+ integer(1048)=0
+ byteinteger(1037)=160
+ *BAL_15,256
+ string(addr(info))=string(1052)
+ %result=addr(info)
+%end
+%systemroutine permit(%string(15) f,%string(6) user,%integer m, %c
+ %integername flag)
+ flag=1
+ %return %unless 0<length(f)<=8
+ string(1048)=f
+ string(1057)=user
+ integer(1064)=m
+ call(168,flag)
+%end
+%systemroutine finfo(%string(15) f,%integer lev,%recordname r, %c
+ %integername flag)
+ %recordformat cdf(%integer conad,size,%byteinteger rup,eep,mode, %c
+ cons,arch,%string(6) tran,%shortinteger type,nprms, %c
+ %integer dstart,dend,plistptr)
+ %recordname cd(cdf)
+ cd==record(addr(r))
+ cd=0
+ string(1048)=f
+ call(172,flag)
+ %return %if flag#0
+ cd_rup=byteinteger(1052)
+ cd_eep=byteinteger(1053)
+ cd_mode=byteinteger(1054)
+ cd_cons=byteinteger(1055)
+ cd_size=65536
+ cd_conad=byteinteger(1064)<<16
+ cd_type=byteinteger(1065)
+ %if cd_conad#0 %start
+  cd_dend=integer(cd_conad)
+  cd_dstart=integer(cd_conad+4) %if byteinteger(1064)=32
+ %finish
+ %if byteinteger(1056)#0 %start
+  cd_nprms=1
+  cd_plistptr=addr(plist(0))
+  string(cd_plistptr)=string(1056)
+  plist(4)=byteinteger(1063)
+ %finish
+%end
+%externalstringfn time
+ ! Only used by MESSAGE. Use the machine meter for elapsed time.
+ %integer t
+ %string(2) %fn pair(%integer n)
+  %result=tostring('0'+n//10).tostring('0'+n-n//10*10)
+ %end
+ byteinteger(1037)=214
+ *bal_15,256
+ t=integer(1048)//1000
+ %result=pair(t//3600).".".pair(t//60-t//3600*60).".".pair(t-t//60*60)
+%end
+%systemroutine connect(%string(15) f,%integer m,size,prot, %c
+ %recordname r,%integername flag)
+ string(1048)=f
+ %if f="SM#TTY" %or (m#0 %and m#2) %start
+  last="FILE REQUEST REFUSED"
+  flag=1
+  %return
+ %finish
+ shortinteger(1066)=m
+ call(169,flag)
+%end
+%systemroutine clearuse(%string(15) f,%integername flag)
+ ! Only the explicit read connection may be released by the command.
+ string(1048)=f
+ call(172,flag)
+ %return %if flag#0
+ flag=13 %if byteinteger(1064)=0
+ flag=1 %if byteinteger(1064)#0 %and byteinteger(1054)#2
+%end
+%systemroutine disconnect(%string(15) f,%integername flag)
+ string(1048)=f
+ call(170,flag)
+%end
+%systemroutine rename(%string(15) f,t,%integername flag)
+ string(1048)=f
+ integer(1060)=0
+ integer(1064)=0
+ byteinteger(1058)=0
+ byteinteger(1059)=0
+ string(1057)=t
+ byteinteger(1066)=0
+ call(164,flag)
+%end
+%systemroutine newgen(%string(15) f,t,%integername flag)
+ string(1048)=f
+ integer(1060)=0
+ integer(1064)=0
+ byteinteger(1058)=0
+ byteinteger(1059)=0
+ string(1057)=t
+ byteinteger(1066)=1
+ call(164,flag)
+%end
+%endoffile

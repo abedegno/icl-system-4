@@ -1,0 +1,142 @@
+import {StudentMachine,bootStudent} from './machine.mjs';
+import {Director} from '../../docs/director.js';
+import {Terminal} from '../../docs/terminal.js';
+import {baseGLA} from '../../docs/shared-program.js';
+import {catalogue,index,count,slotSize} from '../../docs/terminal-layout.js';
+import {installDirector} from './disc-director.mjs';
+import {users,segment,page,indexPage,area,string,name,initialise,insert,size,checkDisc} from './index78.mjs';
+
+// Geometry of this trial pack. The standard terminal's scratch directory,
+// eight-byte file prefixes and export cache occupy a separate compatibility
+// area. Each sixteen-page body starts on a disc segment boundary.
+const meta=n=>(area(n)+81)*segment;
+function backing(disc,n,job,save) {
+  const at=meta(n);
+  const copy=(file,memory,len)=>{
+    if(save) disc.set(job.subarray(memory,memory+len),file);
+    else job.set(disc.subarray(file,file+len),memory);
+  };
+  copy(at+4096,catalogue,count*slotSize);
+  for(let i=4;i<count;i++) {
+    const p=index+24*i, start=(48+i)*segment;
+    copy(at+24*i,p,24);
+    if(!job[p]) continue;
+    if(job[p]>8 || new DataView(job.buffer,job.byteOffset+p,24).getUint32(20)!==start)
+      throw Error('Bad working file slot');
+    copy(at+2048+8*i,start,8);
+    copy((area(n)+i)*segment,start+8,segment-8);
+  }
+}
+
+// Import the existing guest-built distribution once. No emulator process
+// or saved architectural state is serialised.
+export async function formatAccounts(image) {
+  const s=await bootStudent(image);
+  s.enter('QUIT');
+  s.site.flush(s.director.process);
+  const memory=s.director.process.memory;
+  const disc=new Uint8Array(size);
+  for(const n of users.keys()) {
+    const id=image.selection[0];
+    const names=image.selection.slice();
+    names[1]='SS#BGLA';
+    if(n) names[0]=users[0]+'.'+id;
+    initialise(disc,n,names);
+    const a=indexPage(disc,n);
+    if(!n) {
+      let i=count-1;
+      while(i>=4 && memory[index+i*24]) i--;
+      if(i<4) throw Error('No import slot');
+      const p=index+i*24;
+      string(memory,p,id,9);
+      memory[p+15]=79;
+      new DataView(memory.buffer,memory.byteOffset+p,24).setUint32(16,16);
+      const saved=new Map(image.catalogue).get(id);
+      memory.set(Uint8Array.from(atob(saved.slice(1)),c=>c.charCodeAt(0)),(48+i)*segment);
+    } else {
+      for(let i=4;i<count;i++) if(name(memory,index+24*i)===id)
+        memory.fill(0,index+24*i,index+24*i+20);
+    }
+    backing(disc,n,memory,true);
+    for(let i=4;i<count;i++) {
+      const key=name(memory,index+24*i);
+      if(key) insert(a,key,area(n)+i,key===id);
+    }
+    insert(a,'SS#BGLA',area(n)+80);
+  }
+  checkDisc(disc);
+  return disc;
+}
+
+export class DiscMachine extends StudentMachine {
+  constructor(pack) {
+    if(pack.length!==size) throw Error('Incorrect pack length');
+    super(16,'INDEX',pack.subarray(0,16384));
+    this.disc=Uint8Array.from(pack);
+    checkDisc(this.disc);
+    // Install the ordinary manager and shared compiler before attaching
+    // the account drive. No private interpreter or selection is supplied.
+    const system=new Uint8Array(376000);
+    system.set(pack.subarray(0,16384));
+    system.set(pack.subarray(segment,segment+system.length-16384),16384);
+    let binary='';
+    for(let at=0;at<system.length;at+=8192)
+      binary+=String.fromCharCode(...system.subarray(at,at+8192));
+    this.systemImage=btoa(binary);
+    new Director(this,[],undefined,this.systemImage);
+    this.mount('#IMP918');
+    this.indexIO('in');
+    for(const n of users.keys()) for(let i=4;i<80;i++) {
+      const b=area(n)+i;
+      this.basefile.segments[b]=this.disc.subarray(b*segment,(b+1)*segment);
+    }
+    this.sessions=new Map();
+  }
+  indexIO(direction) {
+    for(const n of users.keys()) {
+      const data=indexPage(this.disc,n);
+      const address=this.indexFrames+n*page;
+      if(this.cpu.store.transfer({selector:296,address,data,direction}).error)
+        throw Error('Index transfer failed');
+    }
+  }
+  prepareIndex(space,director,user,reader,slot) {
+    const n=users.indexOf(user);
+    if(n<0) throw Error('Unknown account');
+    backing(this.disc,n,space,false);
+    const data=(area(n)+80)*segment;
+    space.set(this.disc.subarray(data,data+segment),baseGLA);
+    installDirector(this.serviceImage,space,director,n,reader,slot);
+  }
+  async login(user) {
+    if(!users.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');
+    const terminal=new Terminal(JSON.stringify([['#SYS','V'+this.systemImage]]),false,this,user,'8.5');
+    await terminal.line(user);
+    const result=await terminal.line('DEMO');
+    if(!result.startsWith('PROCESS STARTED')) throw Error(result);
+    const d=terminal.director;
+    const first=await d.scheduled('');
+    if(!first.waiting) throw Error(first.message||'Login failed');
+    this.sessions.set(user,d);
+    return {director:d,first,enter:line=>d.continueInput(line)};
+  }
+  close(user) {
+    const d=this.sessions.get(user);
+    if(!d || d.process.status!=='input' || d.awaitingLine) throw Error('Log off before closing');
+    // Local checkpoint entry. P2 builds the new page and owns the SFI.
+    if(d.call(0,'INDEX')) throw Error('Index checkpoint failed');
+    this.flush(d.process);
+    const bytes=d.process.memory, n=users.indexOf(user);
+    this.indexIO('out');
+    backing(this.disc,n,bytes,true);
+    this.disc.set(bytes.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
+    this.endTerminal(d.process);
+    this.sessions.delete(user);
+    if(!this.sessions.size) this.basefile.unmount();
+  }
+  image() {
+    if(this.sessions.size) throw Error('Active users on disc');
+    checkDisc(this.disc);
+    return this.disc.slice();
+  }
+}

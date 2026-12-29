@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Director disc · Edinburgh 4/75</title>
+<style>
+*{box-sizing:border-box}
+body{background:#ede9df;color:#21342f;font:17px/1.52 system-ui,sans-serif;margin:0}
+main{max-width:920px;margin:auto;padding:4vh 4vw}
+header,form,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-top:5px solid #28463f;padding:12px 0;font-size:13px;font-weight:650;letter-spacing:.08em}
+h1{font:normal clamp(32px,5vw,51px)/1.07 Georgia,serif;margin:.5em 0}
+p{max-width:70ch}
+section{background:#132823;color:#c9f8cd;border:6px solid #314b42;border-radius:8px;padding:0 16px}
+pre,input,label,button,code{font:16px/1.5 ui-monospace,monospace}
+pre{height:36vh;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+input{min-width:0;flex:1;background:transparent;color:inherit;border:0;outline-color:#a8d4ae}
+form{border-top:1px solid #486659;padding:10px 0}
+button{background:#28463f;color:white;border:none;padding:.36em .8em;border-radius:4px;cursor:pointer}
+form button{color:#132823;background:#c9f8cd}
+button:disabled{opacity:.5;cursor:default}
+footer{font-size:14px;padding:14px 0}
+code{background:#dedbd0;padding:2px 4px;white-space:nowrap}
+a{color:inherit}
+nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+select{font:16px monospace;padding:6px}
+#state{font-size:14px}
+</style>
+<main>
+<header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; 1978</span></header>
+<h1>Director disc</h1>
+<p>Start with the trial disc or open a copy you saved. Each login starts a fresh machine. The guest Director looks up your command interpreter on disc.</p>
+<nav aria-label="Disc and account">
+<input id="file" type="file" hidden>
+<button id="open">Open disc</button>
+<select id="user" aria-label="Account"><option>GUEST1</option><option>GUEST2</option></select>
+<button id="boot">Log in</button>
+<button id="save" disabled>Download disc</button>
+</nav>
+<p id="state" role="status">Trial disc ready · 12.5 MiB</p>
+<section aria-label="Guest console">
+<pre id="paper" role="log"></pre>
+<form><label for="line">Offline</label><input id="line" maxlength="135" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
+</section>
+<p>Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
+<p>To replace the interpreter as GUEST1, enter <code>IMP(BCIS,BCIO)</code>, <code>LINK(RELINK)</code>, <code>#SETBASE(NEXTBASE)</code> and <code>QUIT</code>. Log in again and compare <code>#LISTSFI</code> for each account. Compilation and linking can take a minute.</p>
+<footer><a href="toal78.html">Student interpreter</a><a href="https://github.com/abedegno/icl-system-4/blob/main/DISC78.md">Reconstruction notes</a></footer>
+</main>
+<!--imports-->
+<script type="module">
+import {DiscMachine} from 'disc';
+import {checkDisc,size} from 'index78.mjs';
+const id=x=>document.getElementById(x);
+const paper=id('paper'), line=id('line'), form=document.querySelector('form');
+const label=form.querySelector('label'), send=form.querySelector('button');
+let raw, machine, session, url;
+function controls(busy=false) {
+  id('boot').disabled=id('open').disabled=id('user').disabled=busy || !!session;
+  id('save').disabled=busy || !!session || !raw;
+  send.disabled=line.disabled=busy || !session;
+  if(!line.disabled) line.focus();
+}
+function print(text) {
+  paper.textContent+=text;
+  paper.scrollTop=paper.scrollHeight;
+}
+async function work(status,fn) {
+  controls(true);
+  id('state').textContent=status;
+  try {
+    await new Promise(resolve=>setTimeout(resolve,30));
+    await fn();
+  } catch(e) {
+    session=machine=null;
+    label.textContent='Offline';
+    id('state').textContent=e.message+' · Working disc unchanged';
+  } finally { controls(); }
+}
+id('open').onclick=()=>id('file').click();
+id('file').onchange=()=>{
+  const file=id('file').files[0];
+  if(!file) return;
+  id('file').value='';
+  return work('Checking disc…',async()=>{
+    if(file.size!==size) throw Error('Incorrect pack length');
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    checkDisc(bytes);
+    raw=bytes;
+    paper.textContent='';
+    id('state').textContent=file.name+' · Ready';
+  });
+};
+id('save').onclick=()=>{
+  if(url) URL.revokeObjectURL(url);
+  const a=document.createElement('a');
+  a.href=url=URL.createObjectURL(new Blob([raw],{type:'application/octet-stream'}));
+  a.download='emas-a.rdu';
+  a.click();
+};
+function display(r) {
+  print(r.message);
+  label.textContent=r.waiting?r.prompt:'Offline';
+  id('state').textContent=r.waiting?id('user').value+' · Connected':'Disc updated · Download to keep a copy';
+}
+id('boot').onclick=()=>work('Starting 4/75…',async()=>{
+  if(!raw) {
+    const compressed=Uint8Array.from(atob('PACK_DATA'),c=>c.charCodeAt(0));
+    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    raw=new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  machine=new DiscMachine(raw);
+  session=await machine.login(id('user').value);
+  print('\n');
+  display(session.first);
+});
+form.onsubmit=e=>{
+  e.preventDefault();
+  const input=line.value;
+  print(label.textContent+input+'\n');
+  line.value='';
+  return work('Running…',()=>{
+    const reply=session.enter(input);
+    if(!reply.waiting) {
+      machine.close(id('user').value);
+      raw=machine.image();
+      machine=session=null;
+    }
+    display(reply);
+  });
+};
+</script>
+</html>

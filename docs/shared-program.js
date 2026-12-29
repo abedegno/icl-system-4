@@ -431,6 +431,13 @@ export class SharedProgram extends TimeShare {
     store;
     editorPages = 0;
     basefile;
+    // Optional late-1970s Director pack. Its code connections are physical
+    // disc offsets written by P2 in the shared control page, one per reader.
+    indexed;
+    indexFrames = 0x4e000;
+    prepareIndex(space, director, user, reader, slot) {
+        throw Error('Missing disc Director');
+    }
     textSize = 0;
     standardSize = 0;
     standardReaders = new Set();
@@ -536,9 +543,10 @@ export class SharedProgram extends TimeShare {
     }
     fileSegment;
     serviceImage;
-    constructor(frames = 8, privateBase) {
-        super(1024, 23, 0, { extraBank: true });
+    constructor(frames = 8, privateBase, systemDisc) {
+        super(1024, 23, 0, { extraBank: true }, systemDisc);
         this.privateBase = privateBase;
+        this.indexed = !!systemDisc;
         let baseSegment = privateBase ? 32 : 230, baseBlock = 0;
         this.fileSegment = privateBase ? 33 : 32;
         this.serviceImage = privateBase ? privateServices() : services;
@@ -569,12 +577,13 @@ export class SharedProgram extends TimeShare {
         view.setUint32(router('LOWSIZE'), 255 * segment);
         view.setUint32(q('INITIAL'), view.getUint32(q('INITIAL')) | flags.divide | flags.address | flags.fixedOverflow);
         const disc = this.store = new ProgramPages(cpu, frames);
-        const base = this.basefile = new ProgramPages(cpu, 16, 64);
+        const base = this.basefile = new ProgramPages(cpu, this.indexed ? 14 : 16, 64);
         if (q('VALID') + rduFault.bytes.length > q('INSTALL'))
             throw Error('Shared channel overlap');
         memory.set(rduFault.bytes, q('VALID'));
         const map = (at, frame) => view.setUint32(timePage(at >>> 12), supervisor.present(at >>> 12, frame));
         const clear = (at) => view.setUint32(timePage(at >>> 12), 0);
+        let connection = 0;
         const channel = cpu.startDevice;
         // Only the selected process has live PTEs. Recheck the Director's
         // connection byte on a hit too, including a reconnect in this slice.
@@ -584,7 +593,9 @@ export class SharedProgram extends TimeShare {
                 return channel(selector);
             const at = view.getUint32(q('FAULT'));
             const editor = (at >>> 16) === (lateAt >>> 16) && (this.editorPages & (1 << ((at >>> 12) & 15)));
-            if (editor || (at >>> 16 === baseSegment && (this.textSize || this.standardSize))) {
+            if (editor || (at >>> 16 === baseSegment && (connection || this.textSize || this.standardSize))) {
+                if (connection && !editor)
+                    baseBlock = view.getUint32(connection);
                 const frame = base.fault((editor ? segment : baseBlock) + at % segment, old => {
                     if (old >= baseBlock && old < baseBlock + segment)
                         clear(baseSegment * segment + old - baseBlock);
@@ -612,7 +623,8 @@ export class SharedProgram extends TimeShare {
                 return () => { };
             const reader = this.reader(job);
             const alternate = this.standardReaders.has(reader);
-            baseBlock = alternate ? 2 * segment : 0;
+            connection = this.indexed && !alternate ? directory + 3840 + reader * 4 : 0;
+            baseBlock = connection ? view.getUint32(connection) : alternate ? 2 * segment : 0;
             baseSegment = privateBase && !alternate ? 32 : 230;
             if (privateBase && !alternate) {
                 const at = (key) => this.serviceImage.symbols.get(key) - this.serviceImage.symbols.get('SUPERV');
@@ -626,7 +638,7 @@ export class SharedProgram extends TimeShare {
                     state.setUint32(at('DEADLINE'), 0);
                 }
             }
-            const extent = alternate ? this.standardSize : this.textSize;
+            const extent = connection ? segment : alternate ? this.standardSize : this.textSize;
             const slot = this.baseSlot + (alternate ? 32 : 0);
             const files = this.files;
             const position = (f) => {
@@ -653,7 +665,11 @@ export class SharedProgram extends TimeShare {
             }
             if (job.resident)
                 map(alias, directory);
-            for (let p = 0; p < extent; p += 4096) {
+            // Reserve the last two frames for the common Director file indexes.
+            if (connection)
+                for (let p = 0; p < 8192; p += 4096)
+                    map(0x48000 + p, this.indexFrames + p);
+            for (let p = 0; p < extent && (!connection || baseBlock); p += 4096) {
                 const frame = base.frame(baseBlock + p);
                 if (frame !== undefined)
                     map(baseSegment * segment + p, frame);
@@ -671,7 +687,7 @@ export class SharedProgram extends TimeShare {
                         bind(start + i, f.block + i * segment);
             }
             paging.guard = (at, write) => {
-                if (job.resident && ((at >>> 12) === (alias >>> 12) || (at >>> 12) === 16)) {
+                if (job.resident && ((at >>> 12) === (alias >>> 12) || (at >>> 12) === 16 || (connection && at >= 0x48000 && at < 0x4c000))) {
                     if (!memory[supervisor.k('ACTIVE')])
                         throw Error('Protected Director page');
                 }
@@ -684,7 +700,7 @@ export class SharedProgram extends TimeShare {
                     return;
                 }
                 if (seg === baseSegment) {
-                    if (write || memory[slot + 16 + reader] !== baseSegment || at % segment >= extent)
+                    if (write || (connection && !view.getUint32(connection)) || memory[slot + 16 + reader] !== baseSegment || at % segment >= extent)
                         throw Error('Read-only ' + (privateBase ?? 'MANAGR.BASEFILE'));
                     return;
                 }
@@ -711,6 +727,9 @@ export class SharedProgram extends TimeShare {
                 paging.guard = undefined;
                 if (job.resident)
                     clear(alias);
+                if (connection)
+                    for (let p = 0; p < 8192; p += 4096)
+                        clear(0x48000 + p);
                 unmap(baseSegment);
                 for (let p = 0; p < 16; p++)
                     if (this.editorPages & (1 << p))
@@ -773,7 +792,7 @@ export class SharedProgram extends TimeShare {
             image.services.set(new TextEncoder().encode('MANAGR'), namesAt + 1);
             return this.manager = super.attachTerminal({ ...image, fullSpace: true });
         }
-        if (!(this.usingStandard ? this.standardSize : this.textSize))
+        if (!(this.usingStandard ? this.standardSize : this.indexed || this.textSize))
             throw Error('Missing shared BASEFILE');
         const late = new DataView(image.space.buffer, lateAt, 8);
         const mask = late.getUint32(0) === 0x4c415445 ? late.getUint16(6) : 0;
@@ -802,7 +821,7 @@ export class SharedProgram extends TimeShare {
         if (this.privateBase && !this.usingStandard) {
             const sfi = image.services.subarray(namesAt, namesAt + 32);
             const name = (at) => new TextDecoder().decode(sfi.subarray(at + 1, at + 1 + sfi[at]));
-            if (name(0) + '.' + name(16) !== this.privateBase)
+            if (!this.indexed && name(0) + '.' + name(16) !== this.privateBase)
                 throw Error('Wrong private basefile selection');
             const view = new DataView(image.space.buffer, image.space.byteOffset);
             const start = code.symbols.get('CONTINUE');
@@ -816,7 +835,9 @@ export class SharedProgram extends TimeShare {
                 image.space.set(directorCode.bytes.subarray(at, at + 20), at);
             }
         }
-        const director = directorCode.bytes.slice(directorCode.symbols.get('SUPERV'));
+        const p2 = directorCode.bytes.subarray(directorCode.symbols.get('SUPERV'));
+        const director = new Uint8Array(this.indexed ? 4096 : p2.length);
+        director.set(p2);
         new DataView(director.buffer).setUint32(offset('READER'), reader);
         const names = offset('SYSNAMES');
         director.set(image.services.subarray(namesAt, namesAt + 128), names);
@@ -835,10 +856,16 @@ export class SharedProgram extends TimeShare {
             view.setUint32(1372, 43 * segment + 1024);
             image.space.set(objectHelpers.bytes.subarray(384, 512), 384);
         }
-        for (const [start, end] of [[512, 704], [768, 848]])
+        // The disc DIRS deck starts BOOT with BAL 7,PACKIN. Preserve that
+        // call to scatter the system files before mounting the first one.
+        for (const [start, end] of [[this.indexed ? 516 : 512, 704], [768, 848]])
             image.space.set(directorCode.bytes.subarray(start, end), start);
         if (this.privateBase && !this.usingStandard)
             image.space.set(this.cpu.memory.subarray(this.baseSlot, this.baseSlot + 16), directorCode.symbols.get('BASENAME'));
+        if (this.indexed && !this.usingStandard) {
+            this.view475.setUint32(directory + 3840 + 4 * reader, 0);
+            this.prepareIndex(image.space, director, user, reader, this.baseSlot - directory);
+        }
         if (this.usingStandard)
             this.standardReaders.add(reader);
         const job = super.attachTerminal({ space: image.space, services: director, fullSpace: true });

@@ -4,6 +4,8 @@ The [surviving IMP command loop](archive/toal78/bcis.imp) runs on the paged 4/75
 
 [Open the interpreter in your browser](https://abedegno.github.io/icl-system-4/toal78.html) and try the commands below.
 
+The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
+
 ## Try it locally
 
 From the repository root, run `node toal78.mjs`. The build uses the emulator modules already in `docs`. After changing the TypeScript sources, run `npm run build` first. Wait for the guest compiler and the COMMAND prompt. Enter uppercase command names.

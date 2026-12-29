@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc && node make-system-code.mjs && node make-terminal-volume.mjs && node make-load475.mjs --volume && node make-729.mjs && node version-emulator.mjs",
+    "build:toal-disc": "node toal-disc.mjs --browser",
+    "verify:toal-disc": "node verify-toal-disc.mjs",
     "build:toal78": "node toal78.mjs --browser && node -e \"require('node:fs').copyFileSync('build/toal78/index.html','docs/toal78.html')\"",
     "imp8": "node imp8.mjs",
     "verify:march": "npm run build && node verify-march.mjs",

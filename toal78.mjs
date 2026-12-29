@@ -263,7 +263,7 @@ async function installStudent(record,files,log,t) {
 
 // The local page has no server dependency. Keep ES module boundaries,
 // including cycles, and include just the imports reachable from the trial.
-export function writeStudentPage(image) {
+export function studentImports(root, file) {
   const imports = {};
   function include(id, path) {
     if (id in imports) return;
@@ -273,10 +273,18 @@ export function writeStudentPage(image) {
       (_, name) => {
         include(name, 'docs/' + name);
         return "from '" + name + "'";
+      }).replace(/from '\.\/([\w-]+\.mjs)'/g, (_, name) => {
+        include(name, 'archive/toal78/' + name);
+        return "from '" + name + "'";
       });
     imports[id] = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
   }
-  include('student-machine', 'archive/toal78/machine.mjs');
+  include(root, file);
+  return {imports};
+}
+
+export function writeStudentPage(image) {
+  const {imports}=studentImports('student-machine', 'archive/toal78/machine.mjs');
   const template = readFileSync('archive/toal78/index.html', 'utf8');
   const data = JSON.stringify(image).replaceAll('<','\\u003c');
   const html = template.replace('<script type="module">', () =>

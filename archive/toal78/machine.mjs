@@ -10,15 +10,15 @@ class StudentMachine extends SharedProgram {
       const mem = new DataView(image.space.buffer, image.space.byteOffset);
       const cmd = code.symbols.get('CMDPAGE');
       if (mem.getUint32(cmd) !== 4096) throw Error('Unexpected command template address');
-      // The private negative COMREG fixture uses page 0 of segment 171.
-      mem.setUint32(cmd, 171 * 65536 + 4096);
+      // The private negative COMREG fixture uses page 0 of segment 176.
+      mem.setUint32(cmd, 176 * 65536 + 4096);
       image.space.set(new TextEncoder().encode('\x05LOCAL'), 0x1220 + 64);
     }
     return super.attachTerminal(image);
   }
 }
 
-// A fresh machine with just the linked subsystem, two objects and their index.
+// A fresh machine with just the linked subsystem, a source file, a probe object and its index.
 // Once activated, every record goes straight to the guest SIM2 wait.
 export async function bootStudent({bci, files}) {
   const site = new StudentMachine(16);

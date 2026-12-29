@@ -385,7 +385,7 @@ export function loaderBCI(shared=false, experiment){
  let source=shared ? connected(src,experiment?.entries) : src;
  if(experiment) source=experiment.adapt(source);
  // Bind the gate to the actual guest entry, then check placement is stable.
- const modules=shared ? trialModules() : basic;
+ const modules=shared ? [...trialModules(), ...(experiment?.modules ?? [])] : basic;
  const entry=experiment?.entry ? compile918(experiment.entry(trialSource)) : shared ? trialMain : main;
  const first=make(origin,source,modules,entry);
  const {bind,bytes,text}=make(first.bind,source,modules,entry);

@@ -26,14 +26,15 @@ a{color:inherit}
 <main>
 <header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; 1978</span></header>
 <h1>Student command interpreter</h1>
-<p>Graham Toal’s surviving command loop runs in a paged 4/75 login. Ten missing routines have experimental replacements. The version label LOCAL identifies this reconstruction.</p>
+<p>Graham Toal’s command loop runs from a replacement BASEFILE on the paged 4/75. LOCAL marks a reconstruction with ten missing routines supplied for this trial.</p>
 <section aria-label="Guest console">
 <pre id="paper" role="log"></pre>
 <form><label for="line">Starting…</label><input id="line" maxlength="135" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
 </section>
 <footer><span>GUEST1 &nbsp;·&nbsp; Private catalogue</span><button id="restart">Restart login</button></footer>
-<p>Enter <code>ECHO(HELLO)</code> in capitals. Try <code>DIVIDE(12)</code> to divide 42 by the length of the argument. Enter <code>DIVIDE</code> alone to trigger a divide fault, then <code>ECHO(OK)</code> to check recovery.</p>
-<p>Both commands are test programs. Enter <code>QUIT</code> to leave the interpreter.</p>
+<p>Try <code>LIST(HELLO)</code>, then <code>IMP(HELLO,OBJ,LST)</code> and <code>R(OBJ)</code>. The program adds 1 to 10 and prints 55. Read the compiler listing with <code>LIST(LST)</code>.</p>
+<p>To enter your own program, type <code>NEW(TEST)</code>, enter each line separately and finish with <code>.END</code> on its own line. Use <code>IMP(TEST,OBJ)</code> and <code>R(OBJ)</code>. Use capitals for commands and filenames. Restarting clears your files.</p>
+<p>The command adapters are reconstructed. Try <code>DIVIDE</code> to trigger a fault, then <code>ECHO(OK)</code> to check recovery. Enter <code>QUIT</code> to leave.</p>
 <a href="https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8168313158">Graham’s notes on the original listings</a>
 </main>
 <script type="module">

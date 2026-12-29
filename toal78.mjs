@@ -14,20 +14,39 @@ function edit(source, original, replacement) {
   return source.replace(original, replacement);
 }
 
-// The ordinary generation of BASEFILE uses no hooks. In this trial the first
-// command activation enters R475 directly. No typed verb is passed to #BCI.
+// Retain only the terminal bootstrap and catalogue service requests.
+// No command records are routed through the ordinary BCI parser.
 const student = {
   entry(source) {
-    const start = 'p=line\ninteger(1985028)=0';
-    return edit(source, start, `%if byteinteger(1024)=2 %start
- string(1310)="TOALLIB"
- byteinteger(2459328)=0
- r475('F',"TOALOBJ")
- ->done
+    const between = (from,to) => {
+      const a=source.indexOf(from), b=source.indexOf(to,a);
+      assert.ok(a>=0 && b>a);
+      return source.slice(a,b);
+    };
+    return `%begin
+%constinteger result=1028,dsn=1037,parm=1048,line=1536
+%externalroutinespec build
+%externalroutinespec save
+%externalroutinespec loadobj
+%externalroutinespec library
+%externalroutinespec login475
+%integer p,c,k
+integer(result)=0
+${between('%if byteinteger(1024)=10 %and','%if byteinteger(1024)=10 %or')}
+${between('%if byteinteger(1024)=10 %then','p=line\ninteger(1985028)=0')}
+%if byteinteger(1024)=2 %start
+ integer(result)=15
+ string(1292)="TOALLIB"
+ library
+ integer(result)=0
+ integer(1328)=0
+ login475
 %finish
-` + start);
+done:
+%endofprogram`;
   },
   entries: {
+    IMP:'IMP475', R:'RUN475', NEW:'NEW475', LIST:'LST475',
     'S#COMREG':'NEG475', 'S#SIM2':'SIM475', 'S#RIM':'RIM475',
     'S#CONNEC':'CON475', 'S#DISCON':'DIS475', 'S#SYSMES':'MSG475',
     'S#LOAD':'SYSLOAD475', 'S#UNLOAD':'SYSUNLOAD475', 'S#HASHCO':'HASH475',
@@ -39,6 +58,23 @@ const student = {
     source = edit(source, 'WAIT475(%STRING(8)', 'WAIT475(%STRING(15)');
     source = edit(source, ' INIT475\n INTEGER(ROOT+24)', ' INIT475\n SETUP NEG\n INTEGER(ROOT+24)');
     source = edit(source, '%ROUTINE INIT475', read('services') + '%ROUTINE INIT475');
+    // Reserve the bottom of SS#GLA for the compiler's private data.
+    source = edit(source,'FLOOR=8650752','FLOOR=8658944');
+    source = edit(source,'TOP=8650752','TOP=8658944');
+    // The local MESSAGE stub unwinds the whole session. Return to LOADCO
+    // on a failed R instead. Keep the archived successful sequence intact.
+    source = source.replaceAll(' MESSAGE(FAULTMESSAGE(FLAG).":  IN R(".PROG,"STOP") %UNLESS FLAG=0',
+      ' %IF FLAG#0 %THEN NOTICE475("Cannot load") %AND %RETURN');
+    source = edit(source,'%EXTERNALROUTINE R(',read('commands')+'%EXTERNALROUTINE R(');
+    source = edit(source,'%EXTERNALROUTINE R475(%INTEGER MODE,%STRING(8) ID)',`
+%EXTERNALROUTINE RUN475(%STRING(63) S)
+ %IF 0<LENGTH(S)<=8 %THEN R(S) %ELSE NOTICE475("R(object)")
+%END
+%EXTERNALROUTINE LOGIN475
+ %CONSTSTRING(8) ID="BCIS"`);
+    source = edit(source,' %INTEGER I,F,GP,SAVE,V,PREV',' %EXTERNALROUTINESPEC BCIS\n %INTEGER I,F,GP,SAVE,V,PREV');
+    source = edit(source," MODE='F' %IF MODE='L'","");
+    source = edit(source," %IF MODE='F' %THEN R(ID.STRING(2459328)) %ELSE RR(ID,STRING(2459328),F)"," BCIS");
     return edit(source, ' I=ENTER(3,"S#COMREG",PERM,COM-3072,PERM+1320)', '');
   },
 };
@@ -56,10 +92,24 @@ export async function buildStudent(log = () => {}) {
     log(command + '\n' + report);
     assert.match(report, /STATEMENTS COMPILED SUCCESSFULLY/);
   }
+  t.director.saveSource('HELLO',read('hello'));
+  const object=t.director.library('TOALOBJ');
   const files = JSON.parse(t.snapshot(false)).filter(([name]) =>
-    ['TOALOBJ', 'PROBEO', 'TOALLIB'].includes(name));
+    ['HELLO', 'PROBEO', 'TOALLIB'].includes(name));
   assert.equal(files.length, 3);
-  return {bci: loaderBCI(true, student), files};
+  return linkStudent(object, files);
+}
+function linkStudent(object,files) {
+  const names={...student.entries, 'S#LOAD':'LOAD','S#UNLOAD':'UNLOAD',
+    'S#SIGNAL':'SIG475','S#IOCP':'IOC475','S#QUIT':'QUIT475',DEFINE:'DEF475'};
+  const links=object.links.map(l=>l.kind===12 && names[l.name] ? {...l,name:names[l.name]} : l);
+  links.push({kind:11,name:'BCIS',extra:0,offset:0});
+  const bci=loaderBCI(true, {...student,modules:[{...object,links}]});
+  // Check the full guest text against the public portion of the envelope.
+  const image=Buffer.from(bci,'base64');
+  const shared=image.subarray(16+image.readUInt16BE(6));
+  assert.ok(object.sections[0].length && shared.includes(object.sections[0]));
+  return {bci,files};
 }
 
 // The local page has no server dependency. Keep ES module boundaries,

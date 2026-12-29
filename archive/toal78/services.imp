@@ -1,6 +1,6 @@
 ! Test-only services for the photographic listing. No public files.
 ! Reserve a private page below the experiment's simulated COMREG zero.
-%CONSTINTEGER NEGZERO=11210752,PR=2459248
+%CONSTINTEGER NEGZERO=11538432,PR=2459248
 %EXTERNALINTEGERMAP NEG475(%INTEGER N)
  %IF N>=0 %THEN %RESULT==INTEGER(COM+4*N)
  IOFAIL %UNLESS -1024<=N<0

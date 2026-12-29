@@ -1,4 +1,4 @@
-import { System729 } from './emas729.js?v=b3ac7b5ddd1f';
+import { System729 } from './emas729.js?v=248a0a98445b';
 const get = (id) => document.getElementById(id);
 const line = get('line');
 const enter = get('enter');

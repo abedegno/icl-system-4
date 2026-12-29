@@ -262,7 +262,7 @@ export class Terminal {
     const names = this.selection ?? standardNames;
     const name = names[0];
     // A resident login may already have connected this exact private file.
-    if (this.system.mountedBase === this.user+'.'+name) return;
+    if (this.system.mountedBase && (name==='MANAGR.BASEFILE' || this.system.mountedBase === this.user+'.'+name)) return;
     let image = this.installed;
     const local = name !== 'MANAGR.BASEFILE' && name !== 'MANAGR.NEWBASE' && name !== '#BCI';
     if (this.site) {
@@ -654,7 +654,7 @@ export class Terminal {
         'RR(entry,parameters)   INSERTFILE(object)   REMOVEFILE(object)   LIST SS#LIST',
         'PARM(MAP,NOLIST,NOENTRIES)   OPTION(?)   OPTION(STACK=2) to OPTION(STACK=8)',
       ].join('\n');
-      if(/^(?:INSTALL|ASSEMBLE|SYSGEN)(?:\s|\(|$)|^[.#]/.test(cmd))
+      if(!(this.system.mountedBase && /^#(?:BASE|LISTSFI|SETBASE)(?:\(|$)/.test(cmd)) && /^(?:INSTALL|ASSEMBLE|SYSGEN)(?:\s|\(|$)|^[.#]/.test(cmd))
         throw Error('Use the standard terminal for that command');
     }
     if (cmd === '.OLDLOGO' || cmd === '.AI2LOGO')
@@ -683,7 +683,7 @@ export class Terminal {
     }
     if (!cmd) return '';
     if (cmd.startsWith('#')) {
-      if (this.shared) throw Error('Use a standalone terminal for basefile trials');
+      if (this.shared && !this.system.mountedBase) throw Error('Use a standalone terminal for basefile trials');
       d.trialAvailable(this.site ? d.baseRequest(246).available : false);
     }
     if (/^SYSGEN(?:\s|\(|$)/.test(cmd)) {

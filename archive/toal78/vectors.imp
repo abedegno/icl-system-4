@@ -1,0 +1,17 @@
+! Locate a resident symbol through the connected file's entry list.
+! The local login installs service vectors from the advertised block
+! and entry offsets. No absolute addresses supplied by the compiler.
+%INTEGERFN VECTOR475(%STRING(8) ID,%INTEGER FIELD)
+ %INTEGER FILE,L,H,N
+ FILE=X'200000'
+ L=FILE+INTEGER(FILE+12)
+ H=INTEGER(L+4)
+ %WHILE H>0 %CYCLE
+  N=L+H
+  %IF STRING(N+20)=ID %THEN %C
+   %RESULT=FILE+INTEGER(FILE+4)+INTEGER(N+FIELD)
+  H=INTEGER(N)
+ %REPEAT
+ IOFAIL
+ %RESULT=0
+%END

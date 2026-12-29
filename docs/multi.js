@@ -1,12 +1,12 @@
-import { count, index } from './terminal-layout.js?v=a7e4fea566cb';
-import { TimeShare } from './timeshare.js?v=de333a13d79e';
-import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js?v=213f51ea1c58';
-import { compile918 } from './imp-self.js?v=f0c1713a5932';
-import { supervisor } from './paged-imp.js?v=c8917532246a';
+import { count, index } from './terminal-layout.js?v=d51233a607c7';
+import { TimeShare } from './timeshare.js?v=490f19cc69cb';
+import { placeIMP, mainCode, mainPerm, put, protectMain } from './resident.js?v=db12d0cadfea';
+import { compile918 } from './imp-self.js?v=b69fc7c8c63c';
+import { supervisor } from './paged-imp.js?v=60330604cf95';
 import { timePage } from './core.js?v=f6196021a563';
-import { q } from './runq.js?v=7226c24f98d6';
+import { q } from './runq.js?v=c28a72026974';
 import { volume } from './terminal-volume.js?v=34976341b178';
-import { Terminal } from './terminal.js?v=2b8e1866980a';
+import { Terminal } from './terminal.js?v=6745777f9703';
 const area = 0x30000, dir = 0x35000, gate = 0x2f000;
 const { k } = supervisor;
 export function compileSystem(main, files) {

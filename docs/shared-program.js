@@ -1,18 +1,18 @@
 import { signal475 } from './signal475.js?v=80d291779917';
 // A separate two-login machine. The pack holds public PACKOBJ files and one-page indexes.
 // The local file-store channel uses the same frame allocator as BASEFILE.
-import { TimeShare } from './timeshare.js?v=de333a13d79e';
+import { TimeShare } from './timeshare.js?v=490f19cc69cb';
 import { SharedFrames } from './basefile-rdu.js?v=038bb0e0380d';
-import { code, directorSource, interrupts220 } from './terminal-boot.js?v=0b376752c579';
-import { assemble } from './usercode.js?v=838c9f9ba41c';
-import { q, route, routeAt } from './runq.js?v=7226c24f98d6';
+import { code, directorSource, interrupts220 } from './terminal-boot.js?v=9d8b272d8a29';
+import { assemble } from './usercode.js?v=bed5334e4773';
+import { q, route, routeAt } from './runq.js?v=c28a72026974';
 import { timePage } from './core.js?v=f6196021a563';
-import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js?v=c8917532246a';
-import { flags } from './states.js?v=8729e51c4f35';
+import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js?v=60330604cf95';
+import { flags } from './states.js?v=733e11df7ea1';
 import { AddressError } from './paging.js?v=551191824a37';
-import { acpAt, installMarch } from './impi-start475.js?v=7d567594dbbc';
-import { rduFault } from './basefile-director.js?v=03fb942703b8';
-import { index, count, segment, lateAt } from './terminal-layout.js?v=a7e4fea566cb';
+import { acpAt, installMarch } from './impi-start475.js?v=8f2e9fb8a254';
+import { rduFault } from './basefile-director.js?v=90227c794127';
+import { index, count, segment, lateAt, catalogue, slotSize } from './terminal-layout.js?v=d51233a607c7';
 class ProgramPages extends SharedFrames {
     segments = [];
     blockPage(block) {
@@ -290,12 +290,52 @@ SIGEND EQU *
 const services = assemble(serviceSource, undefined, 8192);
 // A single-file trial. Keep the other late subsystem's address map intact.
 function privateServices() {
+    // SRM Z3.3.2-3. Keep the metering extension in the private trial's
+    // unused Director space, with all existing service offsets unchanged.
     const trial = assemble(serviceSource
+        .replace(' B PUBPROG', ' B TIMECALL')
+        .replace(' ORG 6000', ` ORG 5880
+TIMECALL CLI BLOCK+1,214
+ BE METERCALL
+ CLI BLOCK+1,215
+ BNE PUBPROG
+ L 4,PARAM
+ LTR 4,4
+ BC 12,INVALID
+ C 4,MAXSEC
+ BH INVALID
+ LR 5,4
+ M 4,THOUSAND
+ A 5,MILLIS
+ ST 5,DEADLINE
+ B OK
+MAXSEC DC F'7199'
+THOUSAND DC F'1000'
+MILLIS DS F
+TURNS DS F
+DEADLINE DS F
+ ORG 6000`)
+        .replace('SIGEND EQU *', `SIGEND EQU *
+METERCALL L 6,DIR
+ LA 7,80
+ SR 4,4
+METERNEXT CLI 9(6),0
+ BE UNUSEDPG
+ LA 4,16(4)
+UNUSEDPG LA 6,24(6)
+ BCT 7,METERNEXT
+ ST 4,PARAM+8
+ MVC PARAM+4(4),TURNS
+ L 4,MILLIS
+ B REPLY
+METEREND EQU *`)
         .replaceAll('MVI PARAM+17,32', 'MVI PARAM+17,33')
         .replace('MVI PARAM+17,230', 'MVI PARAM+17,32')
         .replace('LH 4,PARAM+16\n LA 5,32', 'LH 4,PARAM+16\n LA 5,33')
         .replace('LA 4,32\n ST 4,PARAM+4', 'LA 4,33\n ST 4,PARAM+4')
         .replace('MVI PARAM+7,32', 'MVI PARAM+7,33'), undefined, 8192);
+    if (trial.symbols.get('METEREND') - trial.symbols.get('SUPERV') > 4096)
+        throw Error('Private meter overflow');
     for (const [label, at] of services.symbols)
         if (trial.symbols.get(label) !== at)
             throw Error('Director layout changed at ' + label);
@@ -323,6 +363,10 @@ HERE EQU *
  CLI ${offset('OPKEY')}(13),0
  BE CONTINUE
  LA 15,128
+ CLI ${offset('OPKEY')}(13),132
+ BNE POST
+ MVI ${offset('OPKEY')}(13),0
+ LA 15,132
 POST ST 15,${offset('WEIGHT')}(13)
  ST 2,${offset('DUMP') + 4}(13)
  SSP 96(16),${offset('DUMP') + 8}(13)
@@ -377,6 +421,68 @@ export class SharedProgram extends TimeShare {
     editorPages = 0;
     basefile;
     textSize = 0;
+    standardSize = 0;
+    standardReaders = new Set();
+    usingStandard = false;
+    retained;
+    // Retain only the Director directory, export index and allocated backing
+    // segments. Never carry the old address space, stack or connected window.
+    retainCatalogue(job, user) {
+        if (!this.privateBase || !this.privateBase.startsWith(user + '.') || job.status !== 'input')
+            throw Error('Expected a stopped private trial login');
+        const names = offset('SYSNAMES');
+        if (new TextDecoder().decode(job.terminal.subarray(names + 1, names + 7)) !== user)
+            throw Error('Wrong catalogue owner');
+        this.flush(job);
+        const bytes = job.memory;
+        const blocks = [];
+        const capture = (at, n) => blocks.push([at, bytes.subarray(at, at + n)]);
+        capture(index, 24 * count);
+        capture(catalogue, slotSize * count);
+        for (let i = 0; i < count; i++) {
+            const at = index + i * 24;
+            if (bytes[at] || bytes[at + 9])
+                capture((48 + i) * segment, segment);
+        }
+        const selected = new TextDecoder().decode(job.terminal.subarray(names + 17, names + 17 + job.terminal[names + 16]));
+        this.retained = { user, selected, blocks };
+    }
+    // Single-extent object installed by the previous login. Read its own
+    // directory entry and disk address before starting the new process.
+    retainedPair(name) {
+        const kept = this.retained;
+        if (!kept || name !== kept.selected || !/^(TOAL|NEXT)BASE$/.test(name))
+            throw Error('Wrong private basefile');
+        const object = this.retainedObject(name);
+        const bootstrap = this.retainedObject(name.slice(0, 4) + 'BOOT');
+        const id = kept.user + '.' + name;
+        if (id !== this.privateBase) {
+            if (this.occupied.size || this.readersOf('BASEFILE'))
+                throw Error('BASEFILE still connected');
+            this.basefile.unmount();
+            this.textSize = 0;
+            this.privateBase = id;
+            this.cpu.memory.set(new TextEncoder().encode(String.fromCharCode(id.length) + id), this.baseSlot);
+        }
+        return { object, bootstrap };
+    }
+    retainedObject(name) {
+        const kept = this.retained;
+        const parts = new Map(kept.blocks), entries = parts.get(index);
+        for (let p = 0; p < entries.length; p += 24) {
+            if (new TextDecoder().decode(entries.subarray(p + 1, p + 1 + entries[p])) !== name)
+                continue;
+            const disk = new DataView(entries.buffer, entries.byteOffset + p, 24).getUint32(20);
+            const data = parts.get(disk);
+            if (entries[p + 15] !== 79 || disk !== (48 + p / 24) * segment || !data || data[4] !== 79)
+                break;
+            const length = new DataView(data.buffer, data.byteOffset).getUint32(0);
+            if (length < 56 || length > segment)
+                break;
+            return data.subarray(0, length);
+        }
+        throw Error('Missing private catalogue object');
+    }
     view475;
     manager;
     occupied = new Set();
@@ -385,6 +491,8 @@ export class SharedProgram extends TimeShare {
     reader(job) { return job.terminal[offset('READER') + 3]; }
     get baseSlot() { return directory + this.files.length * entrySize; }
     readersOf(name) {
+        if (name === 'MANAGR.BASEFILE' && this.privateBase)
+            return Number(!!this.cpu.memory[this.baseSlot + 48]) + Number(!!this.cpu.memory[this.baseSlot + 49]);
         if (name === 'BASEFILE')
             return Number(!!this.cpu.memory[this.baseSlot + 16]) + Number(!!this.cpu.memory[this.baseSlot + 17]);
         const file = this.files.find(f => f.name === name);
@@ -401,6 +509,9 @@ export class SharedProgram extends TimeShare {
         for (const f of this.files)
             this.cpu.memory[directory + f.slot + 16 + reader] = 0;
         this.cpu.memory[this.baseSlot + 16 + reader] = 0;
+        if (this.privateBase)
+            this.cpu.memory[this.baseSlot + 48 + reader] = 0;
+        this.standardReaders.delete(reader);
         this.occupied.delete(reader);
     }
     // The last possible SS#STK segment is 151. Only the scratch range
@@ -410,12 +521,15 @@ export class SharedProgram extends TimeShare {
     get extent() { return this.store.segments.length * segment; }
     get mountedBase() { return this.extent ? this.privateBase : undefined; }
     get fileWindow() { return this.fileSegment * segment; }
+    windowFor(job) {
+        return this.standardReaders.has(this.reader(job)) ? 32 * segment : this.fileWindow;
+    }
     fileSegment;
     serviceImage;
     constructor(frames = 8, privateBase) {
         super(1024, 23, 0, { extraBank: true });
         this.privateBase = privateBase;
-        const baseSegment = privateBase ? 32 : 230;
+        let baseSegment = privateBase ? 32 : 230, baseBlock = 0;
         this.fileSegment = privateBase ? 33 : 32;
         this.serviceImage = privateBase ? privateServices() : services;
         const { cpu } = this;
@@ -460,9 +574,12 @@ export class SharedProgram extends TimeShare {
                 return channel(selector);
             const at = view.getUint32(q('FAULT'));
             const editor = (at >>> 16) === (lateAt >>> 16) && (this.editorPages & (1 << ((at >>> 12) & 15)));
-            if (editor || (at >>> 16 === baseSegment && this.textSize)) {
-                const frame = base.fault((editor ? segment : 0) + at % segment, old => {
-                    clear(old < segment ? baseSegment * segment + old : lateAt + old - segment);
+            if (editor || (at >>> 16 === baseSegment && (this.textSize || this.standardSize))) {
+                const frame = base.fault((editor ? segment : baseBlock) + at % segment, old => {
+                    if (old >= baseBlock && old < baseBlock + segment)
+                        clear(baseSegment * segment + old - baseBlock);
+                    else if (old >= segment && old < 2 * segment)
+                        clear(lateAt + old - segment);
                     paging.flush();
                 });
                 map(at, frame);
@@ -484,6 +601,23 @@ export class SharedProgram extends TimeShare {
             if (!this.extent)
                 return () => { };
             const reader = this.reader(job);
+            const alternate = this.standardReaders.has(reader);
+            baseBlock = alternate ? 2 * segment : 0;
+            baseSegment = privateBase && !alternate ? 32 : 230;
+            if (privateBase && !alternate) {
+                const at = (key) => this.serviceImage.symbols.get(key) - this.serviceImage.symbols.get('SUPERV');
+                const state = new DataView(job.terminal.buffer, job.terminal.byteOffset);
+                const ms = Math.floor(job.cpuNs / 1e6);
+                state.setUint32(at('MILLIS'), ms);
+                state.setUint32(at('TURNS'), job.pageTurns);
+                const end = state.getUint32(at('DEADLINE'));
+                if (end && ms >= end && state.getUint32(offset('LEVELS')) && !job.terminal[offset('OPKEY')]) {
+                    job.terminal[offset('OPKEY')] = 132;
+                    state.setUint32(at('DEADLINE'), 0);
+                }
+            }
+            const extent = alternate ? this.standardSize : this.textSize;
+            const slot = this.baseSlot + (alternate ? 32 : 0);
             const files = this.files;
             const position = (f) => {
                 const seg = memory[directory + f.slot + 16 + reader];
@@ -509,8 +643,8 @@ export class SharedProgram extends TimeShare {
             }
             if (job.resident)
                 map(alias, directory);
-            for (let p = 0; p < this.textSize; p += 4096) {
-                const frame = base.frame(p);
+            for (let p = 0; p < extent; p += 4096) {
+                const frame = base.frame(baseBlock + p);
                 if (frame !== undefined)
                     map(baseSegment * segment + p, frame);
             }
@@ -540,7 +674,7 @@ export class SharedProgram extends TimeShare {
                     return;
                 }
                 if (seg === baseSegment) {
-                    if (write || memory[this.baseSlot + 16 + reader] !== baseSegment || at % segment >= this.textSize)
+                    if (write || memory[slot + 16 + reader] !== baseSegment || at % segment >= extent)
                         throw Error('Read-only ' + (privateBase ?? 'MANAGR.BASEFILE'));
                     return;
                 }
@@ -586,20 +720,26 @@ export class SharedProgram extends TimeShare {
     // Split the distribution envelope before installing the private volume.
     // Only the ordinary #BCI file is subject to its 180-block limit.
     interpreterPrefix(bytes) {
-        if (!this.extent || bytes[5] !== 1)
+        this.usingStandard = !!this.privateBase && bytes[5] === 1;
+        if (!this.extent || (bytes[5] !== 1 && !(bytes[5] === 2 && this.privateBase)))
             return bytes;
         const header = new DataView(bytes.buffer, bytes.byteOffset, 16);
         const prefix = header.getUint16(6), size = header.getUint32(12) - prefix;
         if (!prefix || size < 1 || size > segment || bytes.length !== 16 + prefix + size)
             throw Error('Missing shared BASEFILE');
         const text = bytes.subarray(16 + prefix);
-        if (!this.textSize) {
+        const which = this.usingStandard ? 2 : 0;
+        const current = which ? this.standardSize : this.textSize;
+        if (!current) {
             const page = new Uint8Array(segment);
             page.set(text);
-            this.basefile.segments.push(page);
-            this.textSize = size;
+            this.basefile.segments[which] = page;
+            if (which)
+                this.standardSize = size;
+            else
+                this.textSize = size;
         }
-        else if (size !== this.textSize || !text.every((b, i) => b === this.basefile.segments[0][i]))
+        else if (size !== current || !text.every((b, i) => b === this.basefile.segments[which][i]))
             throw Error('BASEFILE version mismatch');
         bytes.fill(0, 5, 8);
         header.setUint32(12, prefix);
@@ -613,14 +753,14 @@ export class SharedProgram extends TimeShare {
             image.services.set(new TextEncoder().encode('MANAGR'), namesAt + 1);
             return this.manager = super.attachTerminal({ ...image, fullSpace: true });
         }
-        if (!this.textSize)
+        if (!(this.usingStandard ? this.standardSize : this.textSize))
             throw Error('Missing shared BASEFILE');
         const late = new DataView(image.space.buffer, lateAt, 8);
         const mask = late.getUint32(0) === 0x4c415445 ? late.getUint16(6) : 0;
-        const firstEditor = this.basefile.segments.length === 1;
+        const firstEditor = !this.basefile.segments[1];
         if (firstEditor) {
             this.editorPages = mask;
-            this.basefile.segments.push(new Uint8Array(segment));
+            this.basefile.segments[1] = new Uint8Array(segment);
         }
         if (mask !== this.editorPages)
             throw Error('Editor page layout mismatch');
@@ -637,8 +777,9 @@ export class SharedProgram extends TimeShare {
         const reader = this.occupied.has(0) ? 1 : 0;
         if (this.occupied.has(reader))
             throw Error('Both program reader slots are occupied');
-        const services = this.serviceImage;
-        if (this.privateBase) {
+        const directorCode = this.usingStandard ? services : this.serviceImage;
+        const user = new TextDecoder().decode(image.services.subarray(namesAt + 1, namesAt + 7));
+        if (this.privateBase && !this.usingStandard) {
             const sfi = image.services.subarray(namesAt, namesAt + 32);
             const name = (at) => new TextDecoder().decode(sfi.subarray(at + 1, at + 1 + sfi[at]));
             if (name(0) + '.' + name(16) !== this.privateBase)
@@ -650,10 +791,10 @@ export class SharedProgram extends TimeShare {
             // following the parameter block setup, including WRCONNECT's DSNO.
             for (const label of ['MOUNT', 'WRCONNECT']) {
                 const at = code.symbols.get(label);
-                image.space.set(services.bytes.subarray(at, at + 20), at);
+                image.space.set(directorCode.bytes.subarray(at, at + 20), at);
             }
         }
-        const director = services.bytes.slice(services.symbols.get('SUPERV'));
+        const director = directorCode.bytes.slice(directorCode.symbols.get('SUPERV'));
         new DataView(director.buffer).setUint32(offset('READER'), reader);
         const names = offset('SYSNAMES');
         director.set(image.services.subarray(namesAt, namesAt + 128), names);
@@ -673,10 +814,17 @@ export class SharedProgram extends TimeShare {
             image.space.set(objectHelpers.bytes.subarray(384, 512), 384);
         }
         for (const [start, end] of [[512, 704], [768, 848]])
-            image.space.set(services.bytes.subarray(start, end), start);
-        if (this.privateBase)
-            image.space.set(this.cpu.memory.subarray(this.baseSlot, this.baseSlot + 16), services.symbols.get('BASENAME'));
+            image.space.set(directorCode.bytes.subarray(start, end), start);
+        if (this.privateBase && !this.usingStandard)
+            image.space.set(this.cpu.memory.subarray(this.baseSlot, this.baseSlot + 16), directorCode.symbols.get('BASENAME'));
+        if (this.usingStandard)
+            this.standardReaders.add(reader);
         const job = super.attachTerminal({ space: image.space, services: director, fullSpace: true });
+        if (this.retained?.user === user) {
+            for (const [at, part] of this.retained.blocks)
+                this.transfer(job, at, part, true);
+            this.retained = undefined;
+        }
         this.occupied.add(reader);
         return job;
     }
@@ -765,6 +913,12 @@ export class SharedProgram extends TimeShare {
         this.view475.setUint32(at + 20, 1);
         this.view475.setUint32(at + 24, this.privateBase ? 32 : 230);
         this.view475.setUint32(at + 28, this.privateBase ? 33 : 231);
+        if (this.privateBase) {
+            this.cpu.memory.set(new TextEncoder().encode('\x0fMANAGR.BASEFILE'), at + 32);
+            this.view475.setUint32(at + 52, 1);
+            this.view475.setUint32(at + 56, 230);
+            this.view475.setUint32(at + 60, 231);
+        }
         for (const f of files) {
             if (f.name === '#IMP918')
                 this.compiler = f;

@@ -1,12 +1,12 @@
-import { Basefiles } from './basefiles.js?v=e3dca72f412c';
-import { reportTo } from './compiler-port.js?v=6c41d7605774';
+import { Basefiles } from './basefiles.js?v=e396081ec254';
+import { reportTo } from './compiler-port.js?v=d0a78daefca8';
 import { workspace, loaderObject } from './program-file.js?v=e2ad40c06b6e';
 import { loginSize } from './core.js?v=f6196021a563';
-import { impiDirector } from './impi-runtime.js?v=2bd687738136';
-import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=de333a13d79e';
-import { index, editor, count, list, segment, objectAt, workspaceAt, } from './terminal-layout.js?v=a7e4fea566cb';
-import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=a7e4fea566cb';
+import { impiDirector } from './impi-runtime.js?v=9a5dcbe39671';
+import { base, origin, unpack } from './imp-object.js?v=2d85f2095a6c';
+import { TimeShare } from './timeshare.js?v=490f19cc69cb';
+import { index, editor, count, list, segment, objectAt, workspaceAt, } from './terminal-layout.js?v=d51233a607c7';
+import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=d51233a607c7';
 import { volume } from './terminal-volume.js?v=34976341b178';
 export const sourceLimit = 7 * segment - 5;
 const words = [
@@ -687,7 +687,7 @@ export class Director {
         if (service === 164)
             put(param + 9, other);
         if (service === 169) {
-            v.setUint16(param + 16, this.system.fileWindow >>> 16);
+            v.setUint16(param + 16, this.system.windowFor(this.process) >>> 16);
             v.setUint16(param + 18, mode);
         }
         return this.exchangeBlock(m).getUint32(param);
@@ -743,10 +743,10 @@ export class Director {
             throw Error('Unknown system library');
         this.connect(name, 2);
         try {
-            const size = new DataView(this.get(this.system.fileWindow, 4).buffer).getUint32(0);
+            const size = new DataView(this.get(this.system.windowFor(this.process), 4).buffer).getUint32(0);
             if (size < 16 || size > 2 * segment)
                 throw Error('Invalid IMPI file length');
-            return this.get(this.system.fileWindow, size);
+            return this.get(this.system.windowFor(this.process), size);
         }
         finally {
             if (this.call(170, name))
@@ -756,18 +756,18 @@ export class Director {
     read(name, snapshot = false) {
         this.connect(name, 2);
         try {
-            const size = new DataView(this.get(this.system.fileWindow, 4).buffer).getUint32(0);
+            const size = new DataView(this.get(this.system.windowFor(this.process), 4).buffer).getUint32(0);
             if (this.get(block + 21, 1)[0] === 76) {
                 if (size !== 4096)
                     throw Error('Invalid library file');
                 if (!snapshot)
                     throw Error('Expected a text file');
-                return 'L' + btoa(String.fromCharCode(...this.get(this.system.fileWindow, size)));
+                return 'L' + btoa(String.fromCharCode(...this.get(this.system.windowFor(this.process), size)));
             }
             if (snapshot && this.get(block + 21, 1)[0] === 79) {
                 if (size > this.objectSlot().size)
                     throw Error('Invalid file length');
-                const bytes = this.get(this.system.fileWindow, size);
+                const bytes = this.get(this.system.windowFor(this.process), size);
                 let binary = '';
                 for (let i = 0; i < size; i += 8192)
                     binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -775,7 +775,7 @@ export class Director {
             }
             if (size > sourceLimit + 1)
                 throw Error('Invalid file length');
-            return text.decode(this.get(this.system.fileWindow + 4, size));
+            return text.decode(this.get(this.system.windowFor(this.process) + 4, size));
         }
         finally {
             this.call(170, name);
@@ -819,7 +819,7 @@ export class Director {
         if (this.call(162, name))
             throw Error('Cannot restore library');
         this.connect(name, 3);
-        this.put(this.system.fileWindow, page);
+        this.put(this.system.windowFor(this.process), page);
         if (this.call(170, name))
             throw Error('Cannot close library');
     }
@@ -834,8 +834,8 @@ export class Director {
         try {
             const header = new Uint8Array(4);
             new DataView(header.buffer).setUint32(0, data.length);
-            this.put(this.system.fileWindow, header);
-            this.put(this.system.fileWindow + 4, data);
+            this.put(this.system.windowFor(this.process), header);
+            this.put(this.system.windowFor(this.process) + 4, data);
         }
         finally {
             this.call(170, name);

@@ -1,8 +1,8 @@
-import { compile918 } from './imp-self.js?v=f0c1713a5932';
-import { JobsExecutive } from './jobs.js?v=a0e23cf899ef';
-import { MainQueue } from './priority.js?v=7f3050c758f4';
-import { Residency } from './residency.js?v=89bb2782e8d9';
-import { dep } from './control4.js?v=7a2a1828766b';
+import { compile918 } from './imp-self.js?v=b69fc7c8c63c';
+import { JobsExecutive } from './jobs.js?v=d3da8ffaa79a';
+import { MainQueue } from './priority.js?v=f1d55ed9f5de';
+import { Residency } from './residency.js?v=ea24ddbe5848';
+import { dep } from './control4.js?v=81d3c0bee8c0';
 export const sample = `%begin
 %integer i,total
 total=0

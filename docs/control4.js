@@ -1,7 +1,7 @@
-import { assemble } from './usercode.js?v=838c9f9ba41c';
-import { StateMachine, flags } from './states.js?v=8729e51c4f35';
-import { decodeCommand, initialLoad, readChain, startChain } from './ipl.js?v=6c9a6a94449a';
-import { deposit, entry } from './reloader.js?v=6443ccca3cec';
+import { assemble } from './usercode.js?v=bed5334e4773';
+import { StateMachine, flags } from './states.js?v=733e11df7ea1';
+import { decodeCommand, initialLoad, readChain, startChain } from './ipl.js?v=3212daaf2899';
+import { deposit, entry } from './reloader.js?v=58a5ebb83ac6';
 // EMAP B, C1–7, D3, D7 and E1.1. Local Deposit layout, byte offsets.
 // Cause numbers follow the cases on pp.64–65. The scan supplies no
 // encoding of the switches, recovery actions or printed restart numbers.

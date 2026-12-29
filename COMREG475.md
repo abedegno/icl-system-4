@@ -84,8 +84,22 @@ support remain incomplete.
 The [September 1978 listing](TOAL78.md#memory-and-interface-audit)
 uses negative subscripts down to −978. It also locates PUBF at
 hexadecimal 1220. These are separate observations. The listing gives
-no absolute address for COMREG(0). The student trial isolates negative
-indices to avoid crossing into another subsystem file.
+no absolute address for COMREG(0). For the student trial only, word zero is 4096 bytes
+into SS#BGLA. This is the first page boundary that accommodates all
+five offsets. Each address is now computed as COMREG(0) + 4 × index.
+
+| Index | Byte offset in trial BGLA | Evidence from BCIS |
+| ---: | ---: | --- |
+| −978 | 184 | Counted username, supplied here by Director 160 |
+| −893 | 524 | Address masked to 24 bits, compared with the entry BGLA |
+| −875 | 596 | Flag saved and restored across TRACE |
+| −840 | 736 | MONDIR saved and restored across TRACE |
+| −752 | 1088 | CPU allowance, initialised here to 30 seconds |
+
+The relative distances follow from the listing. The origin and initial
+values are reconstruction choices. The ordinary subsystem keeps its
+3072-byte displacement. Neither the public record at X'1220' nor the
+earlier provisional table fixes the 1978 origin.
 
 ## The February 1978 Jobber material
 

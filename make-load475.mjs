@@ -341,14 +341,11 @@ function trialModules(layout) {
    .replace('integer(a+4)=950000','integer(a+4)=integer(1750940)');
  assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(44<<16)+16'));
  const service=commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp');
- return [compile918(layout ? layout.files(service) : service),compile918(prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
+ return [compile918(layout ? layout.files(service) : service),compile918(layout ? layout.files(prepare) : prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
 }
-function make(addr,source,modules,entry,layout) {
- const start=layout ? 32*65536+16 : 230*65536;
- // Keep MAIN and INIT at the offsets used by the terminal and SS#STK.
- // BASEGO sets R0 before LM replaces R10, the bootstrap base register.
- const bootstrap=layout ? assemble(layout.bootstrap(loaderSource)) : loader;
- for(const label of ['MAIN','INIT']) assert.equal(bootstrap.symbols.get(label),loader.symbols.get(label));
+function make(addr,source,modules,entry) {
+ const start=230*65536;
+ const bootstrap=loader;
  const prefix=[entry,...modules].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0);
  const moduleBase=start+prefix;
  // These services live in the loader module. Give each a distinct
@@ -385,7 +382,7 @@ function make(addr,source,modules,entry,layout) {
  const bind=code+prefix+o.links.find(l=>l.name==='BIND').offset;
  const end=text ? origin+image.length : code;
  const bytes=Buffer.from(image.subarray(0,end-origin));
- return {bind,bytes:layout ? layout.pack(text,bytes,bootstrap,origin) : bytes,text};
+ return {bind,bytes,text};
 }
 export function loaderBCI(shared=false, experiment){
  if(experiment) assert.ok(shared);
@@ -394,8 +391,20 @@ export function loaderBCI(shared=false, experiment){
  // Bind the gate to the actual guest entry, then check placement is stable.
  const modules=shared ? [...trialModules(experiment?.layout), ...(experiment?.modules ?? [])] : basic;
  const entry=experiment?.entry ? compile918(experiment.entry(trialSource)) : shared ? trialMain : main;
- const first=make(origin,source,modules,entry,experiment?.layout);
- const {bind,bytes,text}=make(first.bind,source,modules,entry,experiment?.layout);
+ if(experiment?.layout) {
+   // The late guest resolves service vectors from its own entry list.
+   // Supply independently compiled modules and the unplaced P1 prelude.
+   assert.doesNotMatch(source,/BINDPC|STREAMBASE|ENTRY[A-Z]+475/);
+   const bootstrap=assemble(experiment.layout.bootstrap(loaderSource));
+   for(const label of ['MAIN','INIT']) assert.equal(bootstrap.symbols.get(label),loader.symbols.get(label));
+   const runtime=compileArchive(Buffer.from(source),0x810040);
+   for(const l of runtime.links) {
+     if(['S#LOAD','S#UNLOAD','S#BIND'].includes(l.name)) l.name=l.name.slice(2);
+   }
+   return {bootstrap,objects:[entry,...modules,runtime]};
+ }
+ const first=make(origin,source,modules,entry);
+ const {bind,bytes,text}=make(first.bind,source,modules,entry);
  assert.equal(bind,first.bind);
  const file=Buffer.alloc(16+bytes.length+(text?.bytes.length??0));
  if(text) {

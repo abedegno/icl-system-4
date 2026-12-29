@@ -1,16 +1,16 @@
-import { windowAt } from './terminal-layout.js?v=a7e4fea566cb';
+import { windowAt } from './terminal-layout.js?v=d51233a607c7';
 import { instructionNs, meterAt } from './meter.js?v=c16cd409a32f';
-import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=6c41d7605774';
-import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
-import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=c8917532246a';
+import { reportAt, reportTo, reportLimit } from './compiler-port.js?v=d0a78daefca8';
+import { compilerTask, compile918, checkCompilerSource } from './imp-self.js?v=b69fc7c8c63c';
+import { programMemory, supervisor, faultGate, faultAt } from './paged-imp.js?v=60330604cf95';
 import { ActiveStore, TemporaryDisc, stackSlot } from './storage.js?v=9d563c640ef7';
-import { flags, StateMachine } from './states.js?v=8729e51c4f35';
-import { coldBoot } from './reloader.js?v=6443ccca3cec';
-import { processDisc } from './process.js?v=75b03a5edfc0';
-import { commandStart, loader } from './linkage.js?v=d3bae467973b';
-import { base, origin } from './imp-object.js?v=13a143d520dd';
+import { flags, StateMachine } from './states.js?v=733e11df7ea1';
+import { coldBoot } from './reloader.js?v=58a5ebb83ac6';
+import { processDisc } from './process.js?v=59e38ecba9e8';
+import { commandStart, loader } from './linkage.js?v=d8ddff3f42af';
+import { base, origin } from './imp-object.js?v=2d85f2095a6c';
 import { activityBase, loginSize, consoleFrame, segmentTable, pageTables, frameMap, statsOffset, staging, userBase } from './core.js?v=f6196021a563';
-import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=7226c24f98d6';
+import { queue, queueBase, records, stride, q, route, routeAt } from './runq.js?v=c28a72026974';
 const { boot, bootProgram, kernel, support, gateAt, dirFrame, dirVirtual, pt, k, d } = supervisor;
 const pageSize = 4096, firstFrame = 9;
 export const outcomes = ['finished', 'failed', 'cancelled'];
@@ -143,6 +143,7 @@ export class TimeShare {
         return owner.memory.subarray(this.activityStart);
     }
     get mountedBase() { return undefined; }
+    windowFor(_job) { return this.fileWindow; }
     get fileWindow() { return windowAt; }
     get residentCommands() { return false; }
     cpu;
@@ -780,6 +781,7 @@ export class TimeShare {
                     (at >= 3272 && at < 3312) ||
                     (at >= dirVirtual && at < dirVirtual + pageSize);
             const temporary = job.temporary;
+            const metered = temporary || (job.resident && this.mountedBase);
             if (temporary)
                 cpu.paging.guard = (at, write) => {
                     if (job.activityOwner && (at >= job.span ||
@@ -830,7 +832,7 @@ export class TimeShare {
                 cpu.step();
                 // Include the selected process's supervisor and Director work.
                 // Waiting on input or the channel consumes no simulated CPU time.
-                if (temporary && !cpu.pageFault)
+                if (metered && !cpu.pageFault)
                     job.cpuNs += instructionNs(cpu.opcode, cpu.operandByte);
                 if (user && !cpu.pageFault) {
                     job.trace?.(pc);

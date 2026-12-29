@@ -11,8 +11,7 @@
  %REPEAT
 %END
 %ROUTINE WRITE(%INTEGER VAL,PLACES)
- ! In the photographs this call only writes positive signal weights
- ! when the monitor is off. One leading space as in IMP WRITE(WT,1).
+ ! Non-negative weights and meter counts, with one leading space.
  %INTEGER I
  I=1
  I=10*I %WHILE VAL//I>=10
@@ -27,6 +26,11 @@
  %RESULT=0
 %END
 %ROUTINE GETTIM
+ ! The listing passes seconds and retries in chunks of at most 7199.
+ INTEGER(1048)=TRYLIM
+ BYTEINTEGER(1037)=215
+ *BAL_15,256
+ TRYLIM=-1 %IF INTEGER(1048)#0
 %END
 %ROUTINE DELIVER
  %STOP
@@ -35,10 +39,38 @@
  %RESULT=0
 %END
 %ROUTINE DOLLARCO
+ ! The listing directs MON through the dollar switch as well as #.
  FLAG=1
+ %RETURN %UNLESS COMM="MON" %AND PARM=""
+ MONITOR=1-MONITOR
+ FLAG=0
 %END
 %ROUTINE DOTCO
+ ! Experimental subset of the names in DEFINED. No abbreviation
+ ! rule or persistent option word has been recovered.
+ %INTEGER J,N,M,C
+ FLAG=0
+ %IF COMM="PROMPT" %AND 0<LENGTH(PARM)<=15 %THEN %C
+  COMM PROMPT=PARM %AND %RETURN
+ %IF COMM="SHIFT" %AND PARM="" %THEN SHIFT=1 %AND %RETURN
+ %IF COMM="NOSHIFT" %AND PARM="" %THEN SHIFT=0 %AND %RETURN
+ %IF COMM="MON" %THEN DOLLARCO %AND %RETURN
  FLAG=1
+ %RETURN %UNLESS COMM="CPULIMIT" %AND PARM#""
+ M=-1
+ N=0
+ %CYCLE J=1,1,LENGTH(PARM)
+  C=CHARNO(PARM,J)
+  %IF C=',' %AND M<0 %THEN M=N %AND N=0 %ELSE %START
+   %RETURN %UNLESS '0'<=C<='9' %AND N<720
+   N=10*N+C-'0'
+  %FINISH
+ %REPEAT
+ %IF M<0 %THEN M=N %AND N=0
+ %RETURN %UNLESS N<60 %AND 0<M*60+N<7200
+ LIMIT=M*60+N
+ COMREG(-752)=LIMIT
+ FLAG=0
 %END
 %ROUTINE LOADCO
  ! Call sequence from SERVB RR. No surviving LOADCO body.
@@ -46,9 +78,10 @@
  %INTEGER SP,LOADNO,UNSATREF
  %RECORDFORMAT PX(%INTEGER I1,I2,I3,I4)
  %RECORD DEST(PX)
+ %STRING(8) VERB
  FLAG=1
- %RETURN %IF LENGTH(COMM)>8
- LOAD(COMM,'E',ADDR(DEST_I1),LOADNO,UNSATREF,FLAG)
+ VERB<-COMM
+ LOAD(VERB,'E',ADDR(DEST_I1),LOADNO,UNSATREF,FLAG)
  %RETURN %UNLESS FLAG=0
  INTERP=1
  *ST_11,SP

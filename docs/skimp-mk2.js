@@ -1,11 +1,11 @@
 import { fileRequests } from './skimp-fdp.js?v=1dd1cd9c756b';
 import { readInteger } from './skimp-read.js?v=956155e7f274';
-import { compileArchive, start } from './imp-self.js?v=f0c1713a5932';
-import { base, gla, origin, linkObject } from './imp-object.js?v=13a143d520dd';
-import { installResolution } from './imp-resolution.js?v=c9cd0a85c123';
+import { compileArchive, start } from './imp-self.js?v=b69fc7c8c63c';
+import { base, gla, origin, linkObject } from './imp-object.js?v=2d85f2095a6c';
+import { installResolution } from './imp-resolution.js?v=830fa25e0ee2';
 import { systemCode } from './system-code.js?v=c07930373879';
-import { assemble } from './usercode.js?v=838c9f9ba41c';
-import { drainOutput } from './emas-stream.js?v=231dd0c9058c';
+import { assemble } from './usercode.js?v=bed5334e4773';
+import { drainOutput } from './emas-stream.js?v=537daa8bebbd';
 const support = 524288, stack = 131072, source = 3000000, grammar = 3100000;
 const listing = 4000000, phrases = 4100000, capacity = 65536;
 const aiStack = 262144, data = 3200000, terminal = 5000000;

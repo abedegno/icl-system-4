@@ -1,5 +1,5 @@
 import { systemCode } from './system-code.js?v=c07930373879';
-import { base, frame, origin } from './imp-object.js?v=13a143d520dd';
+import { base, frame, origin } from './imp-object.js?v=2d85f2095a6c';
 // Local loader work areas in the process virtual store. Section images are
 // staged separately from their destinations so P1 can copy and relocate them.
 const records = 0x40000, staging = 0x80000, code = 0x100000, globals = 0x180000;

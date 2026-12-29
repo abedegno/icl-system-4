@@ -1,12 +1,12 @@
 import { systemCode } from './system-code.js?v=c07930373879';
-import { stageProgram } from './linkage.js?v=d3bae467973b';
-import { StateMachine } from './states.js?v=8729e51c4f35';
-import { compile918, start } from './imp-self.js?v=f0c1713a5932';
-import { base, origin, gla, frame } from './imp-object.js?v=13a143d520dd';
-import { processDisc, supervisorSource } from './process.js?v=75b03a5edfc0';
-import { entry, coldBoot, listing } from './reloader.js?v=6443ccca3cec';
-import { assemble, mnemonic } from './usercode.js?v=838c9f9ba41c';
-import { hex } from './machine.js?v=8dc590a8deca';
+import { stageProgram } from './linkage.js?v=d8ddff3f42af';
+import { StateMachine } from './states.js?v=733e11df7ea1';
+import { compile918, start } from './imp-self.js?v=b69fc7c8c63c';
+import { base, origin, gla, frame } from './imp-object.js?v=2d85f2095a6c';
+import { processDisc, supervisorSource } from './process.js?v=59e38ecba9e8';
+import { entry, coldBoot, listing } from './reloader.js?v=58a5ebb83ac6';
+import { assemble, mnemonic } from './usercode.js?v=bed5334e4773';
+import { hex } from './machine.js?v=8fdcda34428a';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
 export const archived = {
     prstring: `%BEGIN

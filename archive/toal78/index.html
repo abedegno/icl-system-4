@@ -26,20 +26,21 @@ a{color:inherit}
 <main>
 <header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; 1978</span></header>
 <h1>Student command interpreter</h1>
-<p>Graham Toal’s command loop runs from a replacement BASEFILE on the paged 4/75. LOCAL marks a reconstruction with ten missing routines supplied for this trial.</p>
+<p>Graham Toal’s command loop runs from a replacement BASEFILE on the paged 4/75. LOCAL marks the reconstructed system. Ten routine bodies are missing from the photographs.</p>
 <section aria-label="Guest console">
 <pre id="paper" role="log"></pre>
 <form><label for="line">Starting…</label><input id="line" maxlength="135" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
 </section>
 <footer><span>GUEST1 &nbsp;·&nbsp; Private catalogue</span><button id="restart">Restart login</button></footer>
-<p>Try <code>LIST(HELLO)</code>, then <code>IMP(HELLO,OBJ,LST)</code> and <code>R(OBJ)</code>. The program adds 1 to 10 and prints 55. Read the compiler listing with <code>LIST(LST)</code>.</p>
+<p>Try <code>LIST(HELLO)</code>, then <code>IMP(HELLO,OBJ,LST)</code> and <code>R(OBJ)</code>. The program adds 1 to 10 and prints 55. Read the compiler listing with <code>LIST(LST)</code>. Try <code>$MON</code> to toggle estimated CPU time and page transfers.</p>
+<p>To rebuild the interpreter, enter <code>IMP(BCIS,BCIO)</code>, <code>LINK(RELINK)</code>, <code>#SETBASE(NEXTBASE)</code> and <code>QUIT</code>. The emulator starts a new login. Check <code>#LISTSFI</code> for NEXTBASE. This LINK supports only the supplied subsystem build.</p>
 <p>To enter your own program, type <code>NEW(TEST)</code>, enter each line separately and finish with <code>.END</code> on its own line. Use <code>IMP(TEST,OBJ)</code> and <code>R(OBJ)</code>. Use capitals for commands and filenames. Restarting clears your files.</p>
 <p>Enter <code>#LISTSFI</code> to see the selected basefile. <code>#BASE</code> resets the selection for the next login. This session keeps running. Restarting the demo always opens the saved trial.</p>
 <p>The command adapters are reconstructed. Try <code>DIVIDE</code> to trigger a fault, then <code>ECHO(OK)</code> to check recovery. Enter <code>QUIT</code> to leave.</p>
 <a href="https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8168313158">Graham’s notes on the original listings</a>
 </main>
 <script type="module">
-import {bootStudent} from 'student-machine';
+import {bootStudent,nextLogin} from 'student-machine';
 const form=document.querySelector('form'), label=form.querySelector('label');
 const input=form.querySelector('input'), button=form.querySelector('button');
 const paper=document.querySelector('pre');
@@ -55,16 +56,23 @@ function show({message,waiting,prompt}) {
   if(waiting) input.focus();
 }
 try {
-  const session=await bootStudent(JSON.parse(document.querySelector('#volume').textContent));
+  let session=await bootStudent(JSON.parse(document.querySelector('#volume').textContent));
   show(session.first);
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault();
     if(input.disabled) return;
     const line=input.value;
     if(/[^ -~]/.test(line)) {print('Use printable ASCII.\n');return;}
     print(label.textContent+' '+line+'\n');
     input.value='';
-    try { show(session.enter(line)); }
+    try {
+      const reply=session.enter(line);
+      show(reply);
+      if(!reply.waiting && session.site.mountedBase!=='GUEST1.NEXTBASE' && session.director.systemName(1)==='NEXTBASE') {
+        session=await nextLogin(session);
+        show(session.first);
+      }
+    }
     catch(err) {show({message:err.message});}
   };
 } catch(err) {show({message:err.message});}

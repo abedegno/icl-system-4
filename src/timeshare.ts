@@ -154,6 +154,7 @@ export class TimeShare {
     return owner.memory.subarray(this.activityStart);
   }
   get mountedBase():string|undefined { return undefined; }
+  windowFor(_job:Process) { return this.fileWindow; }
   get fileWindow() { return windowAt; }
   get residentCommands() { return false; }
   readonly cpu: StateMachine;
@@ -781,6 +782,7 @@ export class TimeShare {
           (at >= 3272 && at < 3312) ||
           (at >= dirVirtual && at < dirVirtual + pageSize);
       const temporary = job.temporary;
+      const metered=temporary || (job.resident && this.mountedBase);
       if (temporary)
         cpu.paging.guard = (at, write) => {
           if (job.activityOwner && (at >= job.span ||
@@ -830,7 +832,7 @@ export class TimeShare {
         cpu.step();
         // Include the selected process's supervisor and Director work.
         // Waiting on input or the channel consumes no simulated CPU time.
-        if (temporary && !cpu.pageFault) job.cpuNs += instructionNs(cpu.opcode, cpu.operandByte);
+        if (metered && !cpu.pageFault) job.cpuNs += instructionNs(cpu.opcode, cpu.operandByte);
         if (user && !cpu.pageFault) {
           job.trace?.(pc);
           job.userInstructions++;

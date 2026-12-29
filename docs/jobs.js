@@ -1,9 +1,9 @@
-import { compile918 } from './imp-self.js?v=f0c1713a5932';
-import { base, frame, gla, origin } from './imp-object.js?v=13a143d520dd';
-import { programMemory } from './paged-imp.js?v=c8917532246a';
-import { TimeShare } from './timeshare.js?v=de333a13d79e';
+import { compile918 } from './imp-self.js?v=b69fc7c8c63c';
+import { base, frame, gla, origin } from './imp-object.js?v=2d85f2095a6c';
+import { programMemory } from './paged-imp.js?v=60330604cf95';
+import { TimeShare } from './timeshare.js?v=490f19cc69cb';
 import { statsOffset } from './core.js?v=f6196021a563';
-import { assemble } from './usercode.js?v=838c9f9ba41c';
+import { assemble } from './usercode.js?v=bed5334e4773';
 const request = 73728, users = 77824, problems = 81920, table = 86016;
 // F3.0, Small Local Memory. Sizes and offsets are reconstruction choices.
 const fields = [

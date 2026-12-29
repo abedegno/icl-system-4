@@ -521,6 +521,7 @@ export class Machine {
                 case 0x7d: // DE
                 case 0x7c: // ME. §6.8.12 produces a long product from two short operands.
                 case 0x7a: // AE
+                case 0x7b: // SE
                 case 0x78: { // LE. Usercode §§6.8.11, 6.8.14-15 preserve the low half.
                     const i = this.fpIndex(a);
                     if (addr & 3)

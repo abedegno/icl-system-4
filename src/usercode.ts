@@ -46,6 +46,7 @@ const formats: Record<number, Record<string, number>> = {
     LE: 0x78,
     CE: 0x79,
     AE: 0x7a,
+    SE: 0x7b,
     ME: 0x7c,
     DE: 0x7d,
     STD: 0x60,

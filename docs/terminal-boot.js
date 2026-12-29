@@ -1,7 +1,7 @@
-import { assemble } from './usercode.js?v=838c9f9ba41c';
-import { origin } from './imp-object.js?v=13a143d520dd';
-import { commandStart, loader } from './linkage.js?v=d3bae467973b';
-import { analyserOffset, popAt, popSize, popSlot, popEnvironment, catalogue, editor, cache, slotSize, count, index, list, windowAt, objectAt, namesAt, workspaceAt, segment, stubAt, } from './terminal-layout.js?v=a7e4fea566cb';
+import { assemble } from './usercode.js?v=bed5334e4773';
+import { origin } from './imp-object.js?v=2d85f2095a6c';
+import { commandStart, loader } from './linkage.js?v=d8ddff3f42af';
+import { analyserOffset, popAt, popSize, popSlot, popEnvironment, catalogue, editor, cache, slotSize, count, index, list, windowAt, objectAt, namesAt, workspaceAt, segment, stubAt, } from './terminal-layout.js?v=d51233a607c7';
 // Z3.1.1. DSN occupies the first halfword. Parameters start at byte 12.
 // SVC 253 sleeps in P2. SVC 254 maps the process's Director at page 16.
 // OP 0 calls Director directly, 1 probes a verb, 2 executes a line.

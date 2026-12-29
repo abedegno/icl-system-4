@@ -1,6 +1,6 @@
-import { assemble, emasOperations } from './usercode.js?v=838c9f9ba41c';
-import { diagnosticPages, dumpRecords, supervisorRecords, runTape, tapeBytes, tapeRecords, } from './tape.js?v=cd40895dd165';
-import { hex } from './machine.js?v=8dc590a8deca';
+import { assemble, emasOperations } from './usercode.js?v=bed5334e4773';
+import { diagnosticPages, dumpRecords, supervisorRecords, runTape, tapeBytes, tapeRecords, } from './tape.js?v=6a52e15f2cbe';
+import { hex } from './machine.js?v=8fdcda34428a';
 const get = (id) => document.getElementById(id);
 const paper = get('paper'), state = get('state'), metrics = get('metrics');
 const buttons = Array.from(document.querySelectorAll('button[data-run]'));

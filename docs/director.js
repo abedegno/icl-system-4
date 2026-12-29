@@ -1,10 +1,10 @@
-import { Basefiles } from './basefiles.js?v=d7dff05bc443';
+import { Basefiles } from './basefiles.js?v=072ede66b3f0';
 import { reportTo } from './compiler-port.js?v=6c41d7605774';
 import { workspace, loaderObject } from './program-file.js?v=e2ad40c06b6e';
 import { loginSize } from './core.js?v=f6196021a563';
 import { impiDirector } from './impi-runtime.js?v=faedfba3fade';
 import { base, origin, unpack } from './imp-object.js?v=13a143d520dd';
-import { TimeShare } from './timeshare.js?v=88bab41b8b70';
+import { TimeShare } from './timeshare.js?v=0e83fded94db';
 import { index, editor, count, list, segment, windowAt, objectAt, workspaceAt, } from './terminal-layout.js?v=6d8f951a9ed9';
 import { interactiveAt, lateAt, impiAt, popAt, popSize, popSlot } from './terminal-layout.js?v=6d8f951a9ed9';
 import { volume } from './terminal-volume.js?v=34976341b178';
@@ -361,15 +361,21 @@ export class Director {
         this.put(workspaceAt, workspace(object));
         return this.exchange(4, name).changed;
     }
+    objectSlot() {
+        const at = new DataView(this.get(1356, 4).buffer).getUint32(0);
+        return at === 40 * segment && this.system.residentCommands
+            ? { at, size: 3 * segment } : { at: objectAt, size: 2 * segment };
+    }
     restoreObject(name, bytes) {
-        if (bytes.length > 2 * segment)
+        const storage = this.objectSlot();
+        if (bytes.length > storage.size)
             throw Error('Invalid System 4 program file');
         const size = new Uint8Array(4);
         new DataView(size.buffer).setUint32(0, bytes.length);
         this.put(loc('ACTUAL'), size);
-        const slot = new Uint8Array(2 * segment);
+        const slot = new Uint8Array(storage.size);
         slot.set(bytes);
-        this.put(objectAt, slot);
+        this.put(storage.at, slot);
         return this.exchange(6, name).changed;
     }
     compilerProgram() {
@@ -759,7 +765,7 @@ export class Director {
                 return 'L' + btoa(String.fromCharCode(...this.get(windowAt, size)));
             }
             if (snapshot && this.get(block + 21, 1)[0] === 79) {
-                if (size > 2 * segment)
+                if (size > this.objectSlot().size)
                     throw Error('Invalid file length');
                 const bytes = this.get(windowAt, size);
                 let binary = '';

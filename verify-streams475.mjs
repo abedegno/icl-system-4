@@ -90,3 +90,17 @@ WRITE(X,1)
 assert.match(await t.line('IMP ASK,ASKO'),/COMPILED SUCCESSFULLY/);
 assert.equal(await t.line('RUN ASKO'),'VALUE?');
 assert.equal(await t.line('12'),' 12');
+t.director.saveSource('PAIR',`%BEGIN
+%INTEGER I,J
+READ(I)
+READ(J)
+WRITE(I+J,1)
+%ENDOFPROGRAM
+`);
+t.director.saveSource('MORE','1\n');
+assert.match(await t.line('IMP PAIR,PAIRO'),/COMPILED SUCCESSFULLY/);
+assert.equal(await t.line('R PAIRO(NUM+MORE/TT)'),' 42');
+for(const chain of ['TT+MORE','NUM+.NULL','NUM+','NUM++MORE'])
+  assert.equal(await t.line('R PAIRO('+chain+'/TT)'),'Stream error');
+assert.equal(await t.line('R PAIRO(MORE+NUM/TT)'),' 42');
+console.log('Chained input, rejected device chains and recovery passed.');

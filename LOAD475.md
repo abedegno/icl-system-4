@@ -140,8 +140,8 @@ The [two-login test](verify-resident475.mjs) also checks invalid addresses
 and an operator interrupt while another user runs a program. The browser
 sets a request byte. Guest code handles it on a clock return. The command
 boundary, internal SVC 252, fresh dump on repeat and the application
-wrapper are reconstruction choices. The compiler still lacks equivalent
-internal recovery. The original S#SIGNAL and March MDIAG remain missing.
+wrapper are reconstruction choices. The [compiler gate](ACP475.md#interrupting-imp)
+now installs its own recovery point before it enters the shared text. The original S#SIGNAL and March MDIAG remain missing.
 The [Jobber comparison](COMREG475.md#where-jobber-handles-contingencies)
 explains why the 2900 recovery code cannot supply the missing body.
 
@@ -160,8 +160,14 @@ numbers from device selections. Its [STREAMS](archive/ecsc98-1980/io.imp#L663)
 splits the argument at the slash. The [guest subset](src/streams475.imp)
 maps the two lists independently, with a pool of 15 numbered file
 descriptors and one segment per buffer. It also accepts direct DEFINE
-calls as used by SKIMP. It omits file chains, output duplication and
-device allocation. READ handles signed decimal integers. The guest
+calls as used by SKIMP. A plus sign chains input files, as in
+`R PAIRO(NUM+MORE/TT)`. The guest connects each file in order and
+stages up to 65,531 bytes in total. It rejects chains containing a
+terminal or null device, following [IO lines 505–520](archive/ecsc98-1980/io.imp#L505).
+For output, [IO records the name after &](archive/ecsc98-1980/io.imp#L596)
+in LISTDEV and [calls T on close](archive/ecsc98-1980/io.imp#L772).
+This is evidence for a subsequent listing request. The guest omits
+that request, simultaneous output duplication and device allocation. READ handles signed decimal integers. The guest
 requests a console record through the same wait used by the editor.
 
 The [1970 manual, pp. 9-29 and 9-30][iocp] gives the IOCP failure
@@ -182,7 +188,7 @@ the five original SKIMP Mk II modules. The other compiles POP2V11S
 (2,210 statements, 27,680 object bytes) and the March 1978 IMPI
 utilities (64 statements, 1,040 bytes). The test checks the process
 records and job count. The [single terminal](docs/terminal.html?loader=475)
-also has source buttons for SKIMP Mk II and POP-2.
+also has source buttons for SKIMP Mk II, POP-2 and [AI2LOGO](EDINBURGH.md#ai2logo-in-the-resident-login).
 
 SKIMP needs external data. The [1970 diagrams][data] locate list 4
 definitions relative to the linkage area and list 5 references relative
@@ -239,9 +245,11 @@ The interpreter's working storage is private to the login. The
 [application test](verify-applications475.mjs) alternates the two
 interpreters twice and checks the original process record.
 
-These addresses and the two Director entry pages are local choices.
-TypeScript still prepares the activity area, attaches the console and
-presents the packaged interpreter to the guest loader. We have no
+The two virtual entry pages now use the same physical Director frame
+at different times. TypeScript prepares the activity area and attaches
+the console. The guest transfers the March interpreter from #IMPIOBJ
+and expands MINPERM. See [activity control](ACP475.md) for the transfer
+and the remaining host support. We have no
 Edinburgh listing that establishes this arrangement. The standard
 terminal keeps its earlier layout. EMAS 729 and the separate 1969
 reconstruction do not use this installation.

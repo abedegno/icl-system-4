@@ -1,7 +1,7 @@
 import { installResolution } from './imp-resolution.js?v=c9cd0a85c123';
 import { analyserOffset } from './terminal-layout.js?v=6d8f951a9ed9';
 import { activityBase } from './core.js?v=f6196021a563';
-import { TimeShare } from './timeshare.js?v=88bab41b8b70';
+import { TimeShare } from './timeshare.js?v=0e83fded94db';
 import { impiRuntime, impiDirector, impiStack, impiSelector, legacyImpiStack } from './impi-runtime.js?v=faedfba3fade';
 // The outer IMP compiler and code generated at the prompt use different PERMs.
 import { base } from './imp-object.js?v=13a143d520dd';
@@ -241,17 +241,21 @@ export function bootstrapPages(data) {
     }
 }
 export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 64), parent, command = 'IMPI', source, outputName, external = false) {
+    const guest = data === undefined;
+    if (guest)
+        check(system.residentCommands && parent && !external &&
+            (command === 'IMPI' || command === 'IMPIP'), 'missing activity transfer');
     // Earlier 8e volumes point to retired Usercode service addresses.
-    check(data[analyserOffset + 13] !== 69 || data[analyserOffset + 14] === 8, 'Old 8e library. Use Restore packaged system before running IMPI.');
-    const march = data[analyserOffset + 13] === 53;
+    check(guest || data[analyserOffset + 13] !== 69 || data[analyserOffset + 14] === 8, 'Old 8e library. Use Restore packaged system before running IMPI.');
+    const march = guest || data[analyserOffset + 13] === 53;
     if (march) {
         check(command !== 'VAGRANCY', 'VAGRANCY is absent from the March 1978 IMPIS archive');
-        check(data[analyserOffset + 14] === 5, 'unexpected March module count');
+        check(guest || data[analyserOffset + 14] === 5, 'unexpected March module count');
     }
     const utility = command === 'FAULTS' || command === 'PAGE' || command === 'IMPIP';
     if (utility) {
         argument = argument.toUpperCase();
-        check(data[analyserOffset + 12] === 2 &&
+        check((guest || data[analyserOffset + 12] === 2) &&
             (command === 'IMPIP' ? /^[A-Z0-9]{1,8}(,[1-9])?$/ : /^[A-Z0-9]{1,8}$/).test(argument) &&
             source !== undefined, 'expected a text file');
         if (typeof source !== 'string')
@@ -269,7 +273,7 @@ export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 6
         argument = argument.toUpperCase();
         check(!argument || argument === '.TT' || /^[A-Z0-9]{1,8}$/.test(argument), 'Use one to eight letters or digits for a report name');
     }
-    check(data.length > loadAt - file &&
+    check(guest || data.length > loadAt - file &&
         (march || data[analyserOffset] === 8) &&
         data.length <= 131072 &&
         new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(0) === data.length, 'missing or invalid resident loader');
@@ -285,27 +289,32 @@ export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 6
     // The IPL stub requires the two MINPERM pages and the address of the
     // resident loader. The complete file, including all LPUT records, goes
     // into the process unchanged. P1 constructs its descriptors and sections.
-    mem.set(data, file);
-    const pages = bootstrapPages(data);
-    mem.set(pages.subarray(0, 4096));
-    mem.set(pages.subarray(4096), base);
-    mem.set(impiRuntime.bytes, support);
-    mem.set(system.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
+    if (!guest) {
+        mem.set(data, file);
+        const pages = bootstrapPages(data);
+        mem.set(pages.subarray(0, 4096));
+        mem.set(pages.subarray(4096), base);
+        mem.set(impiRuntime.bytes, support);
+        mem.set(system.cpu.memory.subarray(0x3200, 0x3230), 0x3200);
+    }
     const v = new DataView(mem.buffer, mem.byteOffset, mem.byteLength);
     if (external) {
-        check(command === 'IMPI' && data[analyserOffset + 13] === 68 && data[analyserOffset + 14] === 8, 'Use a current 8d volume for external routines');
+        check(data && command === 'IMPI' && data[analyserOffset + 13] === 68 && data[analyserOffset + 14] === 8, 'Use a current 8d volume for external routines');
         check(data[analyserOffset + 11] === 3 && parent, 'Restore the current packaged system for on-demand loading');
         v.setUint32(impiExternal, 4096);
     }
-    v.setUint32(0x3210, loadAt);
-    const segment = data[analyserOffset + 15];
+    if (!guest)
+        v.setUint32(0x3210, loadAt);
+    const segment = guest ? impiStack >>> 16 : data[analyserOffset + 15];
     check(segment === 0 || segment === impiStack >>> 16, 'unknown stack layout');
     const stack = segment ? impiStack : legacyImpiStack;
-    v.setUint32(address('INITIAL'), stack);
+    if (!guest)
+        v.setUint32(address('INITIAL'), stack);
     mem[impiSelector] = ['IMPI', 'VAGRANCY', 'FAULTS', 'PAGE', 'IMPIP'].indexOf(command);
     if (outputName) {
         check(parent && /^[A-Z0-9]{1,8}$/.test(outputName), 'invalid output name');
-        v.setUint32(address('WRMODE'), 1);
+        if (!guest)
+            v.setUint32(address('WRMODE'), 1);
         // Supply a pre-defined numbered stream for interpreted programs.
         if (command !== 'VAGRANCY') {
             const stream = 421888 + 9 * 32;
@@ -313,14 +322,15 @@ export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 6
             mem.set(new TextEncoder().encode(outputName), stream + 1);
         }
     }
-    if (outputName || (command === 'VAGRANCY' && argument && argument !== '.TT'))
+    if (!guest && (outputName || (command === 'VAGRANCY' && argument && argument !== '.TT')))
         v.setUint32(address('INITIAL') + 16, address('FINISH'));
     mem[stack + 64] = argument.length;
     mem.set(new TextEncoder().encode(argument), stack + 65);
     // New loaders copy the parameter after Director connects the stack.
     // The high copy is needed only by previously packaged loaders.
     mem.copyWithin(legacyImpiStack + 64, stack + 64, stack + 130);
-    v.setUint32(40, 0x0afd0a02);
+    if (!guest)
+        v.setUint32(40, 0x0afd0a02);
     const entry = 16, pg = perm + (march ? 1376 : 1544);
     const stats = {
         workPages: 0,
@@ -339,7 +349,7 @@ export function openImpi(data, argument = '', system = new TimeShare(2048, 32, 6
                 stats.vectors.add(index);
         }
     }
-    const job = system.interactive(command, { program: mem, director: system.activityDirector ?? impiDirector.bytes, trace }, parent);
+    const job = system.interactive(command, { program: mem, transferImage: guest, director: system.activityDirector ?? impiDirector.bytes, trace }, parent);
     const owner = parent ?? system;
     const saved = traces.get(owner);
     if (utility && source && typeof source !== 'string') {

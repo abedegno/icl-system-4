@@ -158,9 +158,10 @@ const trialMain=compile918(command
 const streamEntries={
   OPENINPU:'OPN475','S#READ':'NUM475',DEFINE:'DEF475',CLOSESTR:'CLS475',SETMARGI:'MARG475',
   'S#IOCP':'IOC475','S#SIGNAL':'SIG475',
+  'S#SUSPEN':'SUSP475','S#QUIT':'QUIT475',
 };
 function connected(source) {
-  const shared = source
+  const shared = source.replace("64<=INTEGER(W)<=131072","64<=INTEGER(W)<=196608")
     .replace(' I=ENTER(3,"S#IOCP",PERM,PERM+4096,PERM+IOCP)',
       Object.entries(streamEntries).map(([id,label])=>' I=ENTER(3,"'+id+'",STREAMBASE,GP,ENTRY'+label+')').join('\n')+'\n INIT475')
     .replace('R(ID) %ELSE',`R(ID.STRING(${rrArgument})) %ELSE`)
@@ -299,7 +300,7 @@ function connected(source) {
     .replace('INTEGER(P-N+I)', 'INTEGER(INTEGER(Y+24)+I)')
     .replace('INTEGER(A)=INTEGER(H+4)+24','INTEGER(A)=INTEGER(INTEGER(H+4))')
     .replace('%ROUTINE STREAMS(%STRING(255) S)\n%END',read('streams475.imp')
-      +'%ROUTINE STREAMS(%STRING(255) S)\n MAP475(S)\n%END')
+      +read('acp475.imp')+'%ROUTINE STREAMS(%STRING(255) S)\n MAP475(S)\n%END')
     .replace(' NEXTCELL=ROOT+512\n NEXTCODE=2621440','');
   assert.ok(shared.includes('RELEASE(Q)') && shared.includes('PC=INTEGER(Y)'));
   assert.doesNotMatch(shared,/NEXTCODE|NEXTCELL|RECORDS\(H\)|PC\+C/);
@@ -319,11 +320,14 @@ function gate918(){
  return read('call918.imp').replace(' ! ENTRY VECTORS',code);
 }
 function trialModules() {
- const commands=trialCommands
+ // A three-segment connection overwrites the report just before the
+ // workspace. Preserve the counts across SAVE as LPUT already does.
+ const commands=trialCommands.replaceAll('131072','196608')
+  .replace('File exceeds two segments','File exceeds three segments')
   .replace(/ %if integer\(1028\)=14 %then %start\n  stage=[\s\S]*? %finish %else %start/, ' %if integer(1028)=8 %start')
   .replace(/ %if integer\(1028\)=14 %then %start\n  ! Preserve[\s\S]*? ! LPUT captures/,' ! LPUT captures')
   .replace(' %externalroutinespec prepimp',' %externalroutinespec index475(%integer op,%string(8) key)\n %externalroutinespec putindex\n %externalroutinespec prepimp')
-  .replace(' string(first)=string(second)\n save\n%end',' string(first)=string(second)\n save\n index475(1,string(second)) %if integer(status)=0 %and integer(15488)=0\n putindex %if integer(status)=0\n%end')
+  .replace(' string(first)=string(second)\n save\n%end',' string(first)=string(second)\n p=integer(1364)\n count=integer(p-12)\n body=integer(p-8)\n save\n integer(p-16)=0\n integer(p-12)=count\n integer(p-8)=body\n index475(1,string(second)) %if integer(status)=0 %and integer(15488)=0\n putindex %if integer(status)=0\n%end')
   .replace(/ old=string\(first\)\n string\(first\)="#IMP918"[\s\S]*?\*BAL_15,768\n/,read('shared-compiler.imp'));
  const prepare=prepareSource.replace('b=2000000','b=(44<<16)+16')
    .replaceAll('1750000','1835008').replaceAll('24576','8650752')
@@ -335,7 +339,7 @@ function trialModules() {
    .replace('integer(g+3264)=byteinteger(1664)','integer(27840)=byteinteger(1664)')
    .replace('integer(a+4)=950000','integer(a+4)=integer(1750940)');
  assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(44<<16)+16'));
- return [compile918(commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp')),compile918(prepare),compile918(packing(true)),compile918(unpacking(true)),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
+ return [compile918(commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp')),compile918(prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
 }
 function make(addr,source,modules) {
  const entry=modules===basic ? main : trialMain;

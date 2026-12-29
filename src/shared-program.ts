@@ -10,7 +10,7 @@ import { timePage } from './core.js';
 import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js';
 import { flags } from './states.js';
 import { AddressError } from './paging.js';
-import { consoleFrame } from './core.js';
+import { acpAt,installMarch } from './impi-start475.js';
 import { rduFault } from './basefile-director.js';
 import { index, count, segment, lateAt } from './terminal-layout.js';
 
@@ -36,7 +36,14 @@ type File = {name:string, lib:boolean, block:number, size:number, slot:number};
 // connections. The other reader is free to choose a different address.
 // Connect before the first instruction of the command interpreter.
 // WAITIMP is unused. RECEIVE still handles the return from an activity.
+// Only compiler logins reserve three segments. Keep PUBLIC and the
+// eight-byte allocation map outside both the object and the file window.
+const objectHelpers = assemble(directorSource
+  .replace('LA 2,512','LA 2,768').replace('LA 2,64','LA 2,96')+
+  interrupts220,undefined,8192);
 const services = assemble(directorSource
+.replace('LIBFOUND MVC NAMESOUT+9(9),120(4)\n B SUBMIT',
+  'LIBFOUND MVC NAMESOUT+9(9),120(4)\n B LIBPLAN')
 .replace(' MVI OP,10\n B POLL',' B OPENBASE')
 .replace(/RECEIVE STM[\s\S]*? ORG 704/,`RECEIVE STM 1,2,NOTICE
  CLI WRITING,0
@@ -274,13 +281,23 @@ WEIGHT DS F
 OPKEY DS C
  DS 0F
 DUMP DS 26F
+LIBPLAN LA 6,244
+ CR 11,6
+ BE MARCH
+ LA 6,248
+ CR 11,6
+ BNE SUBMIT
+MARCH L 6,ACPTABLE
+ MVC RANGES(60),0(6)
+ B SUBMIT
+ACPTABLE DC F'${acpAt}'
 SIGEND EQU *
 `, undefined, 8192);
 const offset = (name:string) => services.symbols.get(name)! - services.symbols.get('SUPERV')!;
 
 
 // SWITCH3 enters at +2 for a hardware weight and +0 on clock return.
-// The terminal Director is in consoleFrame, unlike an IMPI activity.
+// Both Director entry paths share the same physical service frame.
 const commandFault=assemble(` SR 15,15
  BALR 12,0
 HERE EQU *
@@ -322,7 +339,7 @@ REJECT LTR 15,15
 CONTINUE PC 3582(11),6
 FATAL B ${supervisor.k('FAIL')-supervisor.k('SWITCH3')}(14)
 ROOT DC F'${supervisor.k('SWITCH3')}'
-FRAME DC F'${consoleFrame}'
+FRAME DC F'${supervisor.dirFrame}'
 * TERMSVC uses the console Director's counter. Keep CHILD's PCWORD
 * for the separate activity Director. R12 still addresses SWITCH3.
  DROP 12
@@ -347,7 +364,7 @@ RESUME L 15,PCADDR
 WAITTTY L 14,${supervisor.k('CURPTR')-supervisor.k('HERE')}(12)
  L 14,0(14)
  B ${supervisor.k('INTERACTIVE')-supervisor.k('HERE')}(12)
-PCADDR DC F'${consoleFrame+offset('DUMP')+4}'`);
+PCADDR DC F'${supervisor.dirFrame+offset('DUMP')+4}'`);
 
 export class SharedProgram extends TimeShare {
   readonly store: ProgramPages;
@@ -398,6 +415,7 @@ export class SharedProgram extends TimeShare {
       if(at===undefined) throw Error('Rebuild system-code.js for '+name);
       return routeAt+at;
     };
+    view.setUint32(router('CONSOLE'),view.getUint32(router('NORMAL')));
     memory[router('ACTBIAS')+1]=bias;
     memory[router('NOTTTY')+1]=bias;
     memory[q('DROPFRAME')+1]=bias;
@@ -546,7 +564,7 @@ export class SharedProgram extends TimeShare {
     if(!this.extent) {
       if(this.manager) throw Error('Finish the manager session first');
       image.services.set(new TextEncoder().encode('MANAGR'),namesAt+1);
-      return this.manager=super.attachTerminal(image);
+      return this.manager=super.attachTerminal({...image,fullSpace:true});
     }
     if(!this.textSize) throw Error('Missing shared BASEFILE');
     const late=new DataView(image.space.buffer,lateAt,8);
@@ -575,6 +593,16 @@ export class SharedProgram extends TimeShare {
     // indexes in the login catalogue. The published pack is read-only.
     image.space[15503]=Number(!!this.compiler);
     if(this.compiler) image.space.fill(0,compilerSlot,compilerSlot+2*segment);
+    if(this.compiler) {
+      installMarch(image.space);
+      // Leave segments 44 and 45 for the shared compiler. AI2LOG72
+      // needs three contiguous segments for its packed object.
+      const view=new DataView(image.space.buffer,image.space.byteOffset);
+      view.setUint32(1356,40*segment);
+      view.setUint32(1360,43*segment);
+      view.setUint32(1372,43*segment+1024);
+      image.space.set(objectHelpers.bytes.subarray(384,512),384);
+    }
     for(const [start,end] of [[512,704],[768,848]])
       image.space.set(services.bytes.subarray(start,end),start);
     const job=super.attachTerminal({space:image.space,services:director,fullSpace:true});

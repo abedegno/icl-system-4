@@ -1,9 +1,9 @@
-import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=27e9ee54f7d4';
+import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=51ca0c49dde1';
 import { verifySkimp } from './skimp.js?v=e706d9a20315';
-import { guestEdinburgh } from './logo-guest.js?v=f3b79f0782c1';
-import { openImpi } from './imp8.js?v=d071fd2b36bc';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=f734a58caf36';
-import { TimeShare, outcomes } from './timeshare.js?v=88bab41b8b70';
+import { guestEdinburgh } from './logo-guest.js?v=245637bbdc86';
+import { openImpi } from './imp8.js?v=314fef1fcd20';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=0de453ae1cb0';
+import { TimeShare, outcomes } from './timeshare.js?v=0e83fded94db';
 import { unpack } from './imp-object.js?v=13a143d520dd';
 import { checkCompilerSource } from './imp-self.js?v=f0c1713a5932';
 import { bciSource } from './bci.js?v=7e018e6b8648';
@@ -683,8 +683,11 @@ export class Terminal {
         if (this.edinburgh)
             return this.language(line);
         if (this.system.residentCommands) {
+            if (cmd === '.AI2LOGO')
+                return this.language(line);
             if (cmd === 'HELP')
                 return [
+                    'IMP AI2LOG72,LOGOBJ   .AI2LOGO   (finish with .END)',
                     'R PROG(INPUT/OUTPUT)   At DATA: type .EOF for end of input',
                     'IMPI   (finish with %ENDOFPROGRAM)   POP2   (finish with .END)',
                     'FILES   NEW name   EDIT name   LIST name   E(name)   LOGOFF',
@@ -897,7 +900,8 @@ export class Terminal {
                     d.prepareInterpreterLibrary('');
                     external = true;
                 }
-                const file = d.interpreterFile(target);
+                const file = this.system.residentCommands && writer && target === '#IMPIOBJ'
+                    ? undefined : d.interpreterFile(target);
                 if (destination)
                     this.outputName = d.openOutput(destination, replace);
                 try {

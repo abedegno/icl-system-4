@@ -90,7 +90,7 @@
 ! The later IO listing uses independent virtual selectors. Allocate
 ! descriptors from opposite ends of our smaller pool. Zero means TT.
 %ROUTINE MAP475(%STRING(255) S)
- %INTEGER I,N,C,B,K,L
+ %INTEGER I,N,C,B,K,L,PREV
  %STRING(8) T
  %RETURN %IF S=""
  INTEGER(SD+544)=1
@@ -99,25 +99,31 @@
   BYTEINTEGER(SD+564+I)=16
  %REPEAT
  B=548
+ PREV=0
  N=1
  L=0
  T=""
  %CYCLE I=1,1,LENGTH(S)+1
   C=','
   C=CHARNO(S,I) %IF I<=LENGTH(S)
-  %IF C=',' %OR C='/' %START
+  %IF C=',' %OR C='/' %OR C='+' %START
    IOERROR(152) %IF N>15
    K=0
    %UNLESS T="" %OR T="TT" %OR T=".TT" %START
-    K=N
+    K=L+1
     K=16-N %IF B=564
-    IOERROR(152) %IF K<=L
+    IOERROR(152) %IF K<=L %OR K>15
     ASSOCIATE(K,T)
     L=K %IF B=548
    %FINISH
-   BYTEINTEGER(SD+B+N)=K
-   N=N+1
+   %IF PREV#0 %OR C='+' %START
+    IOERROR(152) %IF B#548 %OR K=0 %OR T=".NULL"
+   %FINISH
+   %IF PREV=0 %THEN BYTEINTEGER(SD+B+N)=K %C
+    %ELSE BYTEINTEGER(SLOT(PREV)+9)=K
+   PREV=0
    T=""
+   %IF C='+' %THEN PREV=K %ELSE N=N+1
    %IF C='/' %START
     IOERROR(152) %IF B=564
     B=564
@@ -144,7 +150,7 @@
  ASSOCIATE(10*A+B,STRING(ADDR(D)+9))
 %END
 %ROUTINE OPENREAD(%INTEGER N)
- %INTEGER S,F,W,L
+ %INTEGER S,F,W,L,J,Q
  S=SLOT(N)
  %IF (BYTEINTEGER(S)=0 %AND N<=1) %OR STRING(S)=".TT" %START
   %RETURN %IF INTEGER(S+12)=3
@@ -163,17 +169,25 @@
  %FINISH
  %RETURN %IF INTEGER(S+12)=1
  IOFAIL %IF INTEGER(S+12)#0 %OR BYTEINTEGER(S)=0
- F=FCALL(S,169,2)
- IOFAIL %IF F#0
- W=INTEGER(1344)
- L=INTEGER(W)-1
- L=-1 %IF BYTEINTEGER(1057)#83
- TRANSFER475(W+5,AREA475(N),L) %IF 0<L<=65531
- F=FCALL(S,170,0)
- IOFAIL %UNLESS F=0 %AND 0<=L<=65531
+ ! IO's plus separator chains text files on one virtual input.
+ ! Each Director connection is released before opening the next.
+ J=N
+ Q=AREA475(N)
+ %WHILE J#0 %CYCLE
+  F=FCALL(SLOT(J),169,2)
+  IOFAIL %IF F#0
+  W=INTEGER(1344)
+  L=INTEGER(W)-1
+  L=-1 %IF BYTEINTEGER(1057)#83 %OR L>AREA475(N)+65531-Q
+  TRANSFER475(W+5,Q,L) %IF L>0
+  F=FCALL(SLOT(J),170,0)
+  IOFAIL %UNLESS F=0 %AND L>=0
+  Q=Q+L
+  J=BYTEINTEGER(SLOT(J)+9)
+ %REPEAT
  INTEGER(S+12)=1
  INTEGER(S+16)=AREA475(N)
- INTEGER(S+20)=AREA475(N)+L
+ INTEGER(S+20)=Q
 %END
 ! OPEN INPUT is the later interface used by the 1979 interpreter.
 ! Its .lis suffix identifies the S-file holding the compiler listing.
@@ -190,16 +204,9 @@
  ASSOCIATE(N,FILE)
  OPENREAD(N)
 %END
-! A P1 terminal wait uses the same line port as the editor. Copy
-! one record into this stream so another input cannot replace its tail.
-%ROUTINE FETCH475(%INTEGER S)
- %INTEGER P,L
- OPENREAD(INTEGER(INSEL)) %IF INTEGER(S+12)=0
- %RETURN %IF INTEGER(S+12)=1
- IOFAIL %UNLESS INTEGER(S+12)=3
- %RETURN %IF INTEGER(S+16)<INTEGER(S+20)
- STRING(SD+536)="DATA:"
- INTEGER(1288)=SD+536
+%ROUTINE WAIT475(%STRING(8) PROMPT)
+ STRING(SD+600)=PROMPT
+ INTEGER(1288)=SD+600
  INTEGER(1320)=15
  INTEGER(1324)=16385
  INTEGER(1328)=INTEGER(SD+512)-16385
@@ -211,6 +218,16 @@
  INTEGER(ROOT+24)=16385
  *SVC_253
  INTEGER(1320)=0
+%END
+! A P1 terminal wait uses the same line port as the editor. Copy
+! one record into this stream so another input cannot replace its tail.
+%ROUTINE FETCH475(%INTEGER S)
+ %INTEGER P,L
+ OPENREAD(INTEGER(INSEL)) %IF INTEGER(S+12)=0
+ %RETURN %IF INTEGER(S+12)=1
+ IOFAIL %UNLESS INTEGER(S+12)=3
+ %RETURN %IF INTEGER(S+16)<INTEGER(S+20)
+ WAIT475("DATA:")
  L=0
  L=L+1 %WHILE BYTEINTEGER(1536+L)#10
  IOERROR(140) %IF L=4 %AND INTEGER(1536)=X'2E454F46'
@@ -455,7 +472,7 @@ BAD: F=FCALL(S,163,0)
 %END
 %ROUTINE INIT475
  %INTEGER I
- %CYCLE I=SD,4,SD+580
+ %CYCLE I=SD,4,SD+616
   INTEGER(I)=0
  %REPEAT
  INTEGER(COM+60)=SD
@@ -468,7 +485,7 @@ BAD: F=FCALL(S,163,0)
 %ROUTINE FIN475(%INTEGER ABORT)
  %INTEGER I,S
  OUT475(0)
- %IF ABORT=0 %AND INTEGER(SD+520)=0 %START
+ %IF ABORT=0 %AND INTEGER(SD+520)=0 %AND INTEGER(SD+592)=0 %START
   %CYCLE I=1,1,15
    S=SLOT(I)
    %IF INTEGER(S+12)=2 %START

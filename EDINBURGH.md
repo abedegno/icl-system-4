@@ -199,3 +199,43 @@ There were Edinburgh Prolog systems before the surviving EMAS implementation. Ma
 * The [Edinburgh distribution](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/languages/prolog/edinburgh/emasprolog.zip) contains 2900-specific code and documentation. The [ECMI05 XLISP example](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/xlisp_prologlsp.txt) is a separate Lisp lead.
 
 I found no evidence in these materials for a System 4 Prolog executable or an IMP listing intended for the 4/75. Earlier Edinburgh use of Prolog is well documented. A separate 4/75 port remains an open question.
+
+## AI2LOGO in the resident login
+
+Open the [shared compiler terminal](docs/terminal.html?loader=475),
+log in with `GUEST1` and `DEMO` and select **Load LOGO sources**.
+Enter each line separately.
+
+```
+PARM(NOLIST)
+IMP AI2LOG72,LOGOBJ
+.AI2LOGO
+PRINT FIRST [EDINBURGH LOGO]
+TO DOUBLE 'N
+10 OUTPUT :N + :N
+END
+PRINT DOUBLE 21
+.END
+```
+
+IMP 9/18 compiles 7,625 statements. The five sections total 173,304
+bytes before packing. The object occupies 48 pages in the catalogue.
+LOGO prints EDINBURGH and later 42. On subsequent logins, enter
+`.AI2LOGO` directly. The [cold boot test](verify-logo475.mjs) keeps
+just LOGOBJ and LOGNAM72. Run it with `node verify-logo475.mjs` after
+`npm run build`.
+
+The three-segment object buffer is a local change to the shared compiler
+profile. Its export table and allocation map sit beyond the buffer.
+A three-segment Director connection covers the compiler report at the
+end of segment 34, so IMP saves and restores the two counts across SAVE.
+The guest produces the object and unpacks it on request. The
+[terminal adapter](src/logo-guest.ts) still relocates it, installs the
+text services and supplies the dictionary. The dot command is local.
+The standard terminal retains its separate compilation path.
+
+The [POP2 source](docs/ecmi05/pop2v11s.txt#L2060) chains the parameter
+file after POPSET11. [LOGOPOP](docs/ecmi05/pop2v11s.txt#L2129) adds
+ECMI05.LOGSET11 to that chain. Running the independent AI2LOG72
+interpreter with LOGNAM72 tells us nothing about the contents of that
+missing POP-2 extension.

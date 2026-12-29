@@ -67,7 +67,7 @@ export class Process {
             return this.memory.length;
         return this.resident ? Math.min(activityBase, this.memory.length) : this.memory.length - this.bias;
     }
-    get directorFrame() { return this.resident ? consoleFrame : dirFrame; }
+    get directorFrame() { return this.resident && !this.fullSpace ? consoleFrame : dirFrame; }
     get current() { return this.activity ?? this; }
     compiler;
     result;

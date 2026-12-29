@@ -1,8 +1,8 @@
-import { SharedProgram } from './shared-program.js?v=33061069989a';
-import { residentTerminal } from './shared-run.js?v=81fca8a3321b';
-import { mk2Files, hanoiCommands } from './skimp-guest.js?v=27e9ee54f7d4';
-import { sourceLimit } from './director.js?v=f734a58caf36';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=21b115108c6d';
+import { SharedProgram } from './shared-program.js?v=cce96b9ccb7e';
+import { residentTerminal } from './shared-run.js?v=9bf2c7860a44';
+import { mk2Files, hanoiCommands } from './skimp-guest.js?v=51ca0c49dde1';
+import { sourceLimit } from './director.js?v=0de453ae1cb0';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=840d9bc03b43';
 import { filename, hashes } from './edinburgh.js?v=7f83c8f8fd93';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
@@ -59,11 +59,14 @@ if (resident475) {
     standard.href = 'terminal.html';
     standard.textContent = 'Open the standard terminal for other interpreter versions';
     const mk = button('load-mk2'), pop = button('load-pop2');
-    mk.hidden = pop.hidden = false;
+    const logo = button('load-logo');
+    const guide = document.createElement('p');
+    guide.textContent = 'Load LOGO sources, enter PARM(NOLIST), then IMP AI2LOG72,LOGOBJ. Start with .AI2LOGO and finish with .END.';
+    mk.hidden = pop.hidden = logo.hidden = false;
     hanoi.textContent = 'Build and run HANOI';
     hanoi.id = 'resident-hanoi';
     hanoi.onclick = () => void submit(hanoiCommands);
-    notes.append(intro, sources, mk, hanoi, pop, standard, document.createElement('br'), legacy);
+    notes.append(intro, sources, mk, hanoi, pop, guide, logo, standard, document.createElement('br'), legacy);
 }
 else
     try {
@@ -218,7 +221,7 @@ async function send(command) {
     if (phase !== 'edit' || command === '.END' || command === '.CANCEL')
         print(term.prompt + ' ' + (phase === 'password' ? '' : command));
     const revision = term.revision;
-    runningObject = resident475 && phase === 'command' && /^(RUN|RR?)(?:\s|\()/i.test(command.trim());
+    runningObject = resident475 && phase === 'command' && /^(IMP|RUN|RR?)(?:\s|\()/i.test(command.trim());
     if (runningObject)
         render();
     const task = term.line(command);

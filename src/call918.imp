@@ -1,8 +1,10 @@
 ! Private runtime for the resident compiler. The system volume holds
 ! the compiler PERM page immediately after its low-page template.
 %routine call918
- %constinteger perm=1835008,gla=8650752,stack=9445376,listing=11534336
+ %constinteger perm=1835008,gla=8650752,stack=9445376,listing=11665408
  %integer i,p,q,n,j,a,gate,old,lim,r,previous
+ %integerarray env(0:11)
+ %integer wt
  %constinteger com36=8588432
  %routine move(%integer src,dest,length)
   %return %if length<=0
@@ -16,11 +18,11 @@
  integer(perm+940)=integer(1750940)
  integer(perm+3048)=integer(1750940)
  %cycle i=0,1,3
-  integer(perm+3020+4*i)=(152+4*i)<<16
+  integer(perm+3020+4*i)=(154+4*i)<<16
  %repeat
- integer(perm+3116)=168<<16
- integer(perm+3104)=172<<16
- integer(perm+3108)=(172<<16)+98304
+ integer(perm+3116)=170<<16
+ integer(perm+3104)=174<<16
+ integer(perm+3108)=(174<<16)+98304
  ! Save the calling IMP frame. P6 restores it in the same process.
  gate=perm+2560
  ! ENTRY VECTORS
@@ -42,8 +44,29 @@
  integer(3404)=listing+65532
  previous=integer(com36)
  integer(com36)=stack
+ ! Establish the recovery point before entering shared compiler text.
+ wt=0
+ a=addr(env(0))
+ *L_1,A
+ *LA_15,<TRAPPED>
+ *STM_4,15,0(1)
+ integer(1048)=0
+ integer(1052)=a
+ integer(1060)=8588800
+ byteinteger(1037)=218
+ *BAL_15,256
+ ->unarmed %if integer(1048)#0
  *L_2,gate
  *BALR_15,2
+ integer(1048)=1
+ integer(1052)=0
+ byteinteger(1037)=218
+ *BAL_15,256
+ ->restore918
+trapped: *ST_2,WT
+ ->restore918
+unarmed: wt=-1
+restore918: byteinteger(1036)=0
  integer(com36)=previous
  move(perm+2816,3100,64)
  n=integer(3400)-listing
@@ -53,6 +76,17 @@
  integer(708)=2
  integer(r)=0
  integer(r+12)=0
+ %if wt#0 %start
+  string(listing)="Compiler fault"
+  string(listing)="Operator interrupt" %if wt=128
+  string(listing)="Compiler recovery unavailable" %if wt=-1
+  n=byteinteger(listing)
+  integer(r)=n
+  move(listing+1,r+16,n)
+  integer(r+12)=n
+  move(listing+1,r+16+n,n)
+  %return
+ %finish
  %if integer((131<<16)+3168)#0 %or byteinteger(perm+3000)#2 %start
   j=n
   j=180 %if j>180
@@ -71,19 +105,21 @@
    a=integer(perm+3020+i)
    a=integer(perm+3116) %if i=16
    q=integer(perm+3072+i)
-   ->bad %unless 0<=q<=r+131120-p
+   ->bad %unless 0<=q<=r+196656-p
    move(a,p,q)
    p=p+q
   %repeat
-  j=integer(perm+3104)-(172<<16)
+  j=integer(perm+3104)-(174<<16)
   ->bad %unless 0<j<=98304 %and j//24*24=j
+  ->bad %if p+j>39<<16
   integer(r+36)=j//24
-  move(172<<16,p,j)
+  move(174<<16,p,j)
   p=p+j
   integer(708)=1
  %finish
  %if byteinteger(1664)#0 %start
   integer(r+12)=n
+  ->bad %if p+n>39<<16
   move(listing,p,n)
  %finish
  %return

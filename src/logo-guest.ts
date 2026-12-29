@@ -14,14 +14,20 @@ const services = new Map(Object.entries({
   NEWSMFIL: 'BACK', CLOSESTR: 'BACK', CLEAR: 'BACK', PERMITFI: 'BACK', 'S#SVC': 'BACK',
 }));
 
-// The two LOGO listings still use the standalone compilation path.
+function standaloneLogo(d: Director, version: '27' | '72') {
+  const source = d.read(version === '27' ? 'OLDLOGOS' : 'AI2LOG72');
+  if (source[0] !== 'S') throw Error('Expected LOGO source file');
+  return compileArchive(new TextEncoder().encode(source.slice(1)));
+}
+
+// The resident terminal reads the object compiled by the login's IMP.
+// Relocation and construction of the service image remain host work.
 function prepareLogo(d: Director, version: '27' | '72') {
   const encoder = new TextEncoder();
-  const source = d.read(version === '27' ? 'OLDLOGOS' : 'AI2LOG72');
   const dict = d.read(version === '27' ? 'OLDNAMES' : 'LOGNAM72');
-  if (source[0] !== 'S' || dict[0] !== 'S' || dict.length > 65536)
-    throw Error('Expected LOGO source and dictionary files');
-  const obj = compileArchive(encoder.encode(source.slice(1)));
+  if (dict[0] !== 'S' || dict.length > 65536)
+    throw Error('Expected LOGO dictionary file');
+  const obj = d.system.residentCommands ? d.library('LOGOBJ') : standaloneLogo(d, version);
   const links = obj.links.filter(l => l.kind !== 15);
   const entries = new Map(links.filter(l => l.kind === 12 && l.name !== 'I#PERM').map(l => [l.name, 0]));
   const { cpu, v } = start({ ...obj, links }, 8388608, entries, 0x20000);

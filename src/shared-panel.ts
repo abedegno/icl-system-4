@@ -97,7 +97,7 @@ openUsers.onclick=async()=>{
       const send=async(line:string)=>{
         if(field.disabled) return;
         button.disabled=field.disabled=true;
-        key.disabled=tty.phase!=='command' || !/^(RUN|RR?)(?:\s|\()/i.test(line.trim());
+        key.disabled=tty.phase!=='command' || !/^(IMP|RUN|RR?)(?:\s|\()/i.test(line.trim());
         both.disabled=true;
         log.textContent+=tty.prompt+' '+(tty.phase==='password'?'':line)+'\n';
         try {

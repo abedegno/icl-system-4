@@ -1,5 +1,5 @@
-import { SharedProgram } from './shared-program.js?v=33061069989a';
-import { residentTerminal, counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js?v=81fca8a3321b';
+import { SharedProgram } from './shared-program.js?v=cce96b9ccb7e';
+import { residentTerminal, counter, prepareReaders, runReaders, compilerMachine, compilePair, examples } from './shared-run.js?v=9bf2c7860a44';
 const run = document.querySelector('#run');
 const compile = document.querySelector('#compile');
 const status = document.getElementById('status');
@@ -103,7 +103,7 @@ openUsers.onclick = async () => {
                 if (field.disabled)
                     return;
                 button.disabled = field.disabled = true;
-                key.disabled = tty.phase !== 'command' || !/^(RUN|RR?)(?:\s|\()/i.test(line.trim());
+                key.disabled = tty.phase !== 'command' || !/^(IMP|RUN|RR?)(?:\s|\()/i.test(line.trim());
                 both.disabled = true;
                 log.textContent += tty.prompt + ' ' + (tty.phase === 'password' ? '' : line) + '\n';
                 try {

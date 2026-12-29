@@ -67,11 +67,14 @@ if(resident475) {
   standard.href='terminal.html';
   standard.textContent='Open the standard terminal for other interpreter versions';
   const mk=button('load-mk2'), pop=button('load-pop2');
-  mk.hidden=pop.hidden=false;
+  const logo=button('load-logo');
+  const guide=document.createElement('p');
+  guide.textContent='Load LOGO sources, enter PARM(NOLIST), then IMP AI2LOG72,LOGOBJ. Start with .AI2LOGO and finish with .END.';
+  mk.hidden=pop.hidden=logo.hidden=false;
   hanoi.textContent='Build and run HANOI';
   hanoi.id='resident-hanoi';
   hanoi.onclick=()=>void submit(hanoiCommands);
-  notes.append(intro,sources,mk,hanoi,pop,standard,document.createElement('br'),legacy);
+  notes.append(intro,sources,mk,hanoi,pop,guide,logo,standard,document.createElement('br'),legacy);
 } else try {
   term = new Terminal(initial, rescued, undefined, 'GUEST1', sints);
 } catch {
@@ -218,7 +221,7 @@ async function send(command: string) {
   if (phase !== 'edit' || command === '.END' || command === '.CANCEL')
     print(term.prompt + ' ' + (phase === 'password' ? '' : command));
   const revision = term.revision;
-  runningObject=resident475 && phase==='command' && /^(RUN|RR?)(?:\s|\()/i.test(command.trim());
+  runningObject=resident475 && phase==='command' && /^(IMP|RUN|RR?)(?:\s|\()/i.test(command.trim());
   if(runningObject) render();
   const task = term.line(command);
   if (term.active) render();

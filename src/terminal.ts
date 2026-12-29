@@ -642,7 +642,9 @@ export class Terminal {
     }
     if (this.edinburgh) return this.language(line);
     if(this.system.residentCommands) {
+      if(cmd==='.AI2LOGO') return this.language(line);
       if(cmd==='HELP') return [
+        'IMP AI2LOG72,LOGOBJ   .AI2LOGO   (finish with .END)',
         'R PROG(INPUT/OUTPUT)   At DATA: type .EOF for end of input',
         'IMPI   (finish with %ENDOFPROGRAM)   POP2   (finish with .END)',
         'FILES   NEW name   EDIT name   LIST name   E(name)   LOGOFF',
@@ -842,7 +844,8 @@ export class Terminal {
           d.prepareInterpreterLibrary('');
           external = true;
         }
-        const file = d.interpreterFile(target);
+        const file = this.system.residentCommands && writer && target==='#IMPIOBJ'
+          ? undefined : d.interpreterFile(target);
         if (destination) this.outputName = d.openOutput(destination, replace);
         try {
           this.interpreter = openImpi(

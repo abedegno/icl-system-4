@@ -354,14 +354,20 @@ export class Director {
     this.put(workspaceAt, workspace(object));
     return this.exchange(4, name).changed;
   }
+  private objectSlot() {
+    const at = new DataView(this.get(1356, 4).buffer).getUint32(0);
+    return at === 40 * segment && this.system.residentCommands
+      ? { at, size: 3 * segment } : { at: objectAt, size: 2 * segment };
+  }
   restoreObject(name: string, bytes: Uint8Array) {
-    if (bytes.length > 2 * segment) throw Error('Invalid System 4 program file');
+    const storage = this.objectSlot();
+    if (bytes.length > storage.size) throw Error('Invalid System 4 program file');
     const size = new Uint8Array(4);
     new DataView(size.buffer).setUint32(0, bytes.length);
     this.put(loc('ACTUAL'), size);
-    const slot = new Uint8Array(2 * segment);
+    const slot = new Uint8Array(storage.size);
     slot.set(bytes);
-    this.put(objectAt, slot);
+    this.put(storage.at, slot);
     return this.exchange(6, name).changed;
   }
   compilerProgram() {
@@ -711,7 +717,7 @@ export class Director {
         return 'L' + btoa(String.fromCharCode(...this.get(windowAt, size)));
       }
       if (snapshot && this.get(block + 21, 1)[0] === 79) {
-        if (size > 2 * segment) throw Error('Invalid file length');
+        if (size > this.objectSlot().size) throw Error('Invalid file length');
         const bytes = this.get(windowAt, size);
         let binary = '';
         for (let i = 0; i < size; i += 8192)

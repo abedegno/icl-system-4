@@ -1,0 +1,28 @@
+! PSRM 1.1.2 and 9.1.1. One foreground command per resident login.
+! QUIT leaves through R475's saved frame. The caller clears all
+! outstanding environments before unloading the command.
+%EXTERNALROUTINE QUIT475
+ %INTEGER A
+ INTEGER(SD+592)=1
+ A=ROOT+16
+ *L_1,A
+ *L_1,0(1)
+ *LM_4,15,16(1)
+ *BCR_15,15
+%END
+%EXTERNALROUTINE SUSP475
+ %INTEGER I,C
+ %STRING(16) REPLY
+ %CYCLE
+  WAIT475("INT:")
+  REPLY=""
+  %CYCLE I=1536,1,1551
+   C=BYTEINTEGER(I)
+   %EXIT %IF C=10
+   C=C-32 %IF 'a'<=C<='z'
+   REPLY=REPLY.TOSTRING(C)
+  %REPEAT
+  QUIT475 %IF REPLY="//QUIT"
+  %RETURN %IF REPLY="//RESUME" %OR REPLY="//RESUME 1"
+ %REPEAT
+%END

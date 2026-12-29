@@ -1,6 +1,6 @@
 import { activityBase } from './core.js?v=f6196021a563';
 import { mk2Activity, skimpai918 } from './skimp-mk2.js?v=e0e8dc29f11a';
-import { initialiseActivity, bootstrapPages } from './imp8.js?v=d071fd2b36bc';
+import { initialiseActivity, bootstrapPages } from './imp8.js?v=314fef1fcd20';
 import { impiDirector, impiRuntime } from './impi-runtime.js?v=faedfba3fade';
 import { skimpActivity, verifySkimpFile } from './skimp.js?v=e706d9a20315';
 const encoder = new TextEncoder();

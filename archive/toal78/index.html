@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCIS · Edinburgh 4/75</title>
+<style>
+*{box-sizing:border-box}
+body{background:#ede9df;color:#21342f;font:17px/1.52 system-ui,sans-serif;margin:0}
+main{max-width:920px;margin:auto;padding:4vh 4vw}
+header,form,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-top:5px solid #28463f;padding:12px 0;font-size:13px;font-weight:650;letter-spacing:.08em}
+h1{font:normal clamp(32px,5vw,51px)/1.07 Georgia,serif;margin:.5em 0}
+p{max-width:70ch}
+section{background:#132823;color:#c9f8cd;border:6px solid #314b42;border-radius:8px;padding:0 16px}
+pre,input,label,button,code{font:16px/1.5 ui-monospace,monospace}
+pre{height:36vh;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+input{min-width:0;flex:1;background:transparent;color:inherit;border:0;outline-color:#a8d4ae}
+form{border-top:1px solid #486659;padding:10px 0}
+button{background:#28463f;color:white;border:none;padding:.36em .8em;border-radius:4px;cursor:pointer}
+form button{color:#132823;background:#c9f8cd}
+button:disabled{opacity:.5;cursor:default}
+footer{font-size:14px;padding:14px 0}
+code{background:#dedbd0;padding:2px 4px;white-space:nowrap}
+a{color:inherit}
+</style>
+<main>
+<header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; 1978</span></header>
+<h1>Student command interpreter</h1>
+<p>Graham Toal’s surviving command loop runs in a paged 4/75 login. Ten missing routines have experimental replacements. The version label LOCAL identifies this reconstruction.</p>
+<section aria-label="Guest console">
+<pre id="paper" role="log"></pre>
+<form><label for="line">Starting…</label><input id="line" maxlength="135" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
+</section>
+<footer><span>GUEST1 &nbsp;·&nbsp; Private catalogue</span><button id="restart">Restart login</button></footer>
+<p>Enter <code>ECHO(HELLO)</code> in capitals. Try <code>DIVIDE(12)</code> to divide 42 by the length of the argument. Enter <code>DIVIDE</code> alone to trigger a divide fault, then <code>ECHO(OK)</code> to check recovery.</p>
+<p>Both commands are test programs. Enter <code>QUIT</code> to leave the interpreter.</p>
+<a href="https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8168313158">Graham’s notes on the original listings</a>
+</main>
+<script type="module">
+import {bootStudent} from 'student-machine';
+const form=document.querySelector('form'), label=form.querySelector('label');
+const input=form.querySelector('input'), button=form.querySelector('button');
+const paper=document.querySelector('pre');
+document.querySelector('#restart').onclick=()=>location.reload();
+function print(text) {
+  paper.textContent=(paper.textContent+text).slice(-30000);
+  paper.scrollTop=paper.scrollHeight;
+}
+function show({message,waiting,prompt}) {
+  print(message);
+  input.disabled=button.disabled=!waiting;
+  label.textContent=waiting?prompt.trim():'Ended';
+  if(waiting) input.focus();
+}
+try {
+  const session=await bootStudent(JSON.parse(document.querySelector('#volume').textContent));
+  show(session.first);
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(input.disabled) return;
+    const line=input.value;
+    if(/[^ -~]/.test(line)) {print('Use printable ASCII.\n');return;}
+    print(label.textContent+' '+line+'\n');
+    input.value='';
+    try { show(session.enter(line)); }
+    catch(err) {show({message:err.message});}
+  };
+} catch(err) {show({message:err.message});}
+</script>
+</html>

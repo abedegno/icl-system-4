@@ -79,6 +79,14 @@ The [resident I/O routines](src/streams475.imp) use this table for
 file input and output. Other descriptor chains and full monitor
 support remain incomplete.
 
+## Negative indices in the student interpreter
+
+The [September 1978 listing](TOAL78.md#memory-and-interface-audit)
+uses negative subscripts down to −978. It also locates PUBF at
+hexadecimal 1220. These are separate observations. The listing gives
+no absolute address for COMREG(0). The student trial isolates negative
+indices to avoid crossing into another subsystem file.
+
 ## The February 1978 Jobber material
 
 I searched 30 IMP files from the [Jobber directory][jobber] for

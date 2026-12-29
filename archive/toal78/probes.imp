@@ -1,0 +1,12 @@
+! Local test commands. The interpreter must load them by name.
+%EXTERNALROUTINE ECHO(%STRING(63) S)
+ PRINTSTRING("[".S."]")
+ NEWLINE
+%END
+%EXTERNALROUTINE DIVIDE(%STRING(63) S)
+ %INTEGER I
+ I=LENGTH(S)
+ WRITE(42//I,1)
+ NEWLINE
+%END
+%ENDOFFILE

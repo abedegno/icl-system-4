@@ -60,6 +60,8 @@ The two logins share executable pages for the command interpreter, IMP and ECCE.
 
 The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html?loader=475) also runs [POP-2 with a reconstructed dictionary](LOAD475.md#impi-and-pop-2-in-one-login) and [SKIMP Mk II](LOAD475.md#archived-applications). Compiled IMP programs can [catch processor and stream errors](LOAD475.md#command-recovery) and [read from the terminal or a file](LOAD475.md#terminal-and-file-streams). These facilities belong to the late-1970s experiment. The 1969 and EMAS 729 reconstructions remain separate.
 
+[Run Graham Toal’s student command interpreter](https://abedegno.github.io/icl-system-4/toal78.html) or [read the reconstruction notes](TOAL78.md). The surviving 1978 command loop calls guest programs and recovers from a divide fault. Ten missing routine bodies have experimental replacements.
+
 The guest can also [compile AI2LOGO 7.2](EDINBURGH.md#ai2logo-in-the-resident-login) and run it again from a saved catalogue. The [activity control example](ACP475.md) shows how to suspend a compiled IMP program, resume it with its variables intact or quit back to command input.
 
 Open the [paged loader experiment](https://abedegno.github.io/icl-system-4/terminal.html?loader=475) and choose **Run example session**. The guest compiles two IMP sources, indexes the routine in SS#LIB and runs the archived R and RR command bodies. The [loader report](LOAD475.md) describes the separate catalogue and the limits of the reconstruction. Run `npm run verify:load475` to check the single-login, shared and offline builds.

@@ -91,7 +91,7 @@ const basic=[fileCommands,prepareSource,packSource,unpackSource,buildSource].map
 const main=compile918(command);
 // A counted argument in the command scratch area, above the stream descriptors.
 const rrArgument=2457600+1728;
-const trialMain=compile918(command
+const trialSource=command
  .replace('k=22 %or k=23 %then %start',`k=22 %or k=23 %then %start
  byteinteger(${rrArgument})=0
  %if k#23 %and byteinteger(p)=40 %start
@@ -151,7 +151,8 @@ const trialMain=compile918(command
  integer((130<<16)+4)=X'4C483735'
  integer(${origin+loader.symbols.get('INIT')+4})=144<<16
  integer(1750940)=(144+integer(15508))<<16
- integer(1520)=1`).replace(/^ *!.*$/gm,""));
+ integer(1520)=1`).replace(/^ *!.*$/gm,"");
+const trialMain=compile918(trialSource);
 // For a mounted public file, use UNPACK's four address/length pairs
 // directly. Code and shared tables stay in their original file pages.
 // No private LPUT staging area or copy of the code is built.
@@ -160,10 +161,10 @@ const streamEntries={
   'S#IOCP':'IOC475','S#SIGNAL':'SIG475',
   'S#SUSPEN':'SUSP475','S#QUIT':'QUIT475',
 };
-function connected(source) {
+function connected(source, extra={}) {
   const shared = source.replace("64<=INTEGER(W)<=131072","64<=INTEGER(W)<=196608")
     .replace(' I=ENTER(3,"S#IOCP",PERM,PERM+4096,PERM+IOCP)',
-      Object.entries(streamEntries).map(([id,label])=>' I=ENTER(3,"'+id+'",STREAMBASE,GP,ENTRY'+label+')').join('\n')+'\n INIT475')
+      Object.entries({...streamEntries,...extra}).map(([id,label])=>' I=ENTER(3,"'+id+'",STREAMBASE,GP,ENTRY'+label+')').join('\n')+'\n INIT475')
     .replace('R(ID) %ELSE',`R(ID.STRING(${rrArgument})) %ELSE`)
     .replace('RR(ID,"",F)',`RR(ID,STRING(${rrArgument}),F)`)
     .replace(' INTEGER(ROOT+20)=TOP',' %IF INTEGER(SD+520)#0 %START\n  STRING(16384)="Stream error"\n  INTEGER(1324)=16385\n  INTEGER(1328)=BYTEINTEGER(16384)\n %FINISH\n INTEGER(ROOT+20)=TOP')
@@ -341,8 +342,7 @@ function trialModules() {
  assert.ok(commands.includes('MANAGR.#IMP918') && prepare.includes('b=(44<<16)+16'));
  return [compile918(commands.replace('%externalroutine imp',gate918()+'\n%externalroutine imp')),compile918(prepare),compile918(packing(true).replace('131072','196608')),compile918(unpacking(true).replace('131072','196608')),compile918('%externalroutine build\ninteger(1320)=1\n%end\n%endoffile')];
 }
-function make(addr,source,modules) {
- const entry=modules===basic ? main : trialMain;
+function make(addr,source,modules,entry) {
  const prefix=[entry,...modules].reduce((n,m)=>n+m.sections[0].length+m.sections[3].length,0);
  const moduleBase=230*65536+prefix;
  // These services live in the loader module. Give each a distinct
@@ -354,6 +354,7 @@ function make(addr,source,modules) {
      .replaceAll('STREAMBASE',String(moduleBase))
      .replace(/ENTRY([A-Z]+475)/g,(_,label)=>{
        if(!previous) return String(moduleBase+(placeholder+=4));
+       label=label.replace(/^SYS([A-Z]+)475$/, 'S#$1');
        assert.ok(entries.has(label),label);
        return String(moduleBase+entries.get(label));
      });
@@ -379,12 +380,15 @@ function make(addr,source,modules) {
  const end=text ? origin+image.length : code;
  return {bind,bytes:image.slice(0,end-origin),text};
 }
-export function loaderBCI(shared=false){
- const source=shared ? connected(src) : src;
+export function loaderBCI(shared=false, experiment){
+ if(experiment) assert.ok(shared);
+ let source=shared ? connected(src,experiment?.entries) : src;
+ if(experiment) source=experiment.adapt(source);
  // Bind the gate to the actual guest entry, then check placement is stable.
  const modules=shared ? trialModules() : basic;
- const first=make(origin,source,modules);
- const {bind,bytes,text}=make(first.bind,source,modules);
+ const entry=experiment?.entry ? compile918(experiment.entry(trialSource)) : shared ? trialMain : main;
+ const first=make(origin,source,modules,entry);
+ const {bind,bytes,text}=make(first.bind,source,modules,entry);
  assert.equal(bind,first.bind);
  const file=Buffer.alloc(16+bytes.length+(text?.bytes.length??0));
  if(text) {

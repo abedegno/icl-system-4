@@ -5,7 +5,7 @@ import {DiscMachine} from '../toal78/disc.mjs';
 const dir='build/toal78/dcap';
 const image=JSON.parse(readFileSync(dir+'/image.json'));
 const accounts=['ECSC04','GUEST2'];
-const ownerOnly=['DCAPA','GEOM','MATH','IMCAS','IMCF','LAYCOM'];
+const ownerOnly=['DCAPA','GEOM','MATH','IMCAS','IMCF','LAYCOM','PPSPOOL'];
 for(const k of ownerOnly){
  let obj=readFileSync(dir+'/'+k,'ascii');
  image.files.push([k,obj]);

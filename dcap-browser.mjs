@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 const root='build/toal78/dcap/';
 const pack=readFileSync(root+'installed.disc');
 checkDisc(pack,['ECSC04','GUEST2']);
-for(const id of ['DCAPA','DESIGN','GEOM','MATH']){
+for(const id of ['PPSPOOL','DCAPA','DESIGN','GEOM','MATH']){
  assert.ok(descriptor(indexPage(pack,0),id));
  assert.equal(descriptor(indexPage(pack,1),id),0);
 }
 assert.ok(descriptor(indexPage(pack,1),'DEMULT'));
-for(const id of ['LISTING','DATA','TAPE','DCAPLIST','DCAPFILE','DCAPTAPE','DCAPWORK','CIRCUIT'])
+for(const id of ['LISTING','DATA','TAPE','DCAPLIST','DCAPFILE','DCAPTAPE','DCAPWORK','CIRCUIT','PPJOB','PPROWS'])
  assert.equal(descriptor(indexPage(pack,1),id),0);
 const read=name=>readFileSync('archive/dcap/'+name,'utf8');
 const {imports}=studentImports('disc','archive/toal78/disc.mjs');

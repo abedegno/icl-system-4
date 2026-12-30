@@ -70,7 +70,7 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Run LAYOUT in your browser](https://abedegno.github.io/icl-system-4/layout.html) to edit a file in ECCE or print the 84-page PDP-16 guide. [Printing Edinburgh’s manuals](LAYOUT.md) compares two runs of the 1974 guide and explains how REDUCE regenerated the ARTHUR and SAM parser tables.
 
-[Run DCAP in the guest terminal](https://abedegno.github.io/icl-system-4/dcap-terminal.html) or [inspect the recorded run](https://abedegno.github.io/icl-system-4/dcap.html). [Rees’s DCAP circuit design program](DCAP.md) runs the two-bit demultiplexer from its manual on the late EMAS-A guest. The test decodes the paper tape and checks all 21 signal wires. The same trial assembles the Model 70 microprogram and prints the DCAP manual with LAY.
+[Run DCAP in the guest terminal](https://abedegno.github.io/icl-system-4/dcap-terminal.html) or [inspect the recorded run](https://abedegno.github.io/icl-system-4/dcap.html). [Rees’s DCAP circuit design program](DCAP.md) runs the two-bit demultiplexer from its manual on the late EMAS-A guest. Two reconstructed IMP commands queue and punch the tape on the guest disc. The WWM-600 simulation reads the resulting hole pattern and checks all 21 signal wires. The same trial assembles the Model 70 microprogram and prints the DCAP manual with LAY.
 
 [Run Edinburgh’s PDP-16 design aid](https://abedegno.github.io/icl-system-4/pdp16.html) on a separate EMAS-A disc. Choose a formula and select **Run example** to compile the 1974 guide’s example, draw its flowchart and simulate the circuit. After logout select **CHART** to see the drawing. The [reconstruction notes](PDP16.md) explain the experimental change to SAM.
 

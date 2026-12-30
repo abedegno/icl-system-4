@@ -45,6 +45,8 @@ self.onmessage=async ({data})=>{
       }
       if(!d.call(172,tape))result.tape=binary(d,tape);
     }
+    if(!d.call(172,'PPJOB'))result.job=binary(d,'PPJOB');
+    if(!d.call(172,'PPROWS'))result.rows=binary(d,'PPROWS');
     site.close(account);
     result.image=site.image();
     postMessage(result,[result.image.buffer]);

@@ -44,6 +44,39 @@ function file(label,name,data){
  b.textContent=label;b.className='secondary';b.onclick=()=>download(name,data);
  $('#files').append(b);
 }
+function punchRoute(r){
+ const route=$('#route'),jobs=$('#jobs');
+ $('#spool').hidden=false;
+ function action(label,line){
+   const button=document.createElement('button');
+   button.textContent=label;
+   button.onclick=()=>boot(new Blob([saved]),null,line);
+   jobs.append(button);
+ }
+ const name=r.names[2];
+ if(!r.job&&!r.rows){
+   route.textContent='DCAP finished. Inspect the file directly or queue a copy for one of the two documented punch modes.';
+   if(['TAPE','DCAPTAPE'].includes(name)){
+     for(const mode of ['.PP','.BPP'])action('Queue '+mode,'QUEUEPP('+name+','+mode+')');
+   }else route.textContent='Queue automation needs TAPE or DCAPTAPE. The file is available for direct inspection.';
+   return r.tape;
+ }
+ const mode=[null,'.PP','.BPP'][r.job?.[0]];
+ const same=b=>b.length===r.tape.length&&b.every((v,i)=>v===r.tape[i]);
+ if(!mode||!same(r.job.subarray(1)))throw Error('Queue snapshot does not match the guest file');
+ if(!r.rows){
+   route.textContent='PPJOB · '+mode+' · '+r.tape.length+' bytes queued on disc. Save and reopen to retain the job, or process it now.';
+   action('Process queued job','DEMONPP');
+   return null;
+ }
+ const strip=punchStrip(r.rows);
+ const tape=readStrip(strip,mode);
+ if(!same(tape))throw Error('Punch readback differs from DCAP output');
+ file('Punched bytes','PPROWS.bin',r.rows);
+ file('Hole pattern','PPROWS.txt',strip);
+ route.textContent='PPJOB → PPROWS → WWM-600 · '+mode+' · '+tape.length+' rows verified. The pointer now follows the strip readback. Restart for a new job.';
+ return tape;
+}
 function results(r){
  if(reopened)$('#note').textContent='Showing files from the reopened disc. These may be from a previous run.';
  if(r.listing){
@@ -65,8 +98,13 @@ function results(r){
    return;
  }
  try{
-   const wires=decode(r.tape,r.listing);
-   draw(wires,r.tape);
+   const tape=punchRoute(r);
+   if(!tape){
+     $('#summary').textContent='Awaiting punch output';
+     return;
+   }
+   const wires=decode(tape,r.listing);
+   draw(wires,tape);
    const warnings=r.listing.match(/^ *(\d+) WARNINGS/m);
    $('#summary').textContent=wires.length+' wires · '+new Set(wires.map(w=>w.net)).size+
      ' nets · '+r.tape.length+' tape bytes'+(warnings?' · '+warnings[1]+' warnings':' · incomplete listing');
@@ -260,15 +298,17 @@ $('#submit').onclick=()=>{
  if(fresh){$('#note').textContent='';sequence(lines);send(queue.shift()[1]);}
  else boot(null,lines);
 };
-async function boot(file,edited){
- if(started&&!confirm('Restart the machine and discard unsaved guest files?'))return;
+async function boot(file,edited,job){
+ if(!job&&started&&!confirm('Restart the machine and discard unsaved guest files?'))return;
  worker?.terminate();clearInterval(timer);
- worker=saved=null;started=waiting=false;fresh=!file;reopened=!!file;queue=[];
+ worker=saved=null;started=waiting=false;fresh=!file;reopened=!!file&&!job;queue=[];
  if(edited)sequence(edited);
+ if(job)queue=[['COMMAND:',job],['COMMAND:','QUIT']];
+ $('#spool').hidden=true;$('#jobs').replaceChildren();$('#route').textContent='';
  input.value=prompt.textContent=paper.textContent=$('#note').textContent='';
  $('#files').replaceChildren();$('tbody').replaceChildren();$('svg').replaceChildren();
  $('#drawing').hidden=true;$('#guide').hidden=false;
- $('#summary').textContent=file?'Enter QUIT to inspect saved outputs.':'Waiting for a guest tape and listing.';
+ $('#summary').textContent=job?'Guest processing '+job:file?'Enter QUIT to inspect saved outputs.':'Waiting for a guest tape and listing.';
  controls('Booting the 4/75…');
  $('#open').disabled=$('#reset').disabled=true;
  try{

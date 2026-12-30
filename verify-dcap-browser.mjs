@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {decode} from './archive/dcap/decode.mjs';
+import {decode,ppByte,punchStrip} from './archive/dcap/decode.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
@@ -97,7 +97,31 @@ try{
  assert.equal(await visible(),0);
  await el('#leave').click();
  assert.equal(await visible(),21);
+ async function punch(mode,source){
+   await p.getByRole('button',{name:'Queue '+mode,exact:true}).click();
+   await wait('Logged off');
+   assert.match(await el('#route').textContent(),/bytes queued on disc/);
+   assert.equal(await el('svg line').count(),0);
+   if(mode==='.PP'){
+     const queued=await download('Save disc');
+     await el('#file').setInputFiles(queued);
+     await wait('Waiting for input');
+     await el('#line').fill('QUIT');await el('#line').press('Enter');
+     await wait('Logged off');
+   }
+   await p.getByRole('button',{name:'Process queued job'}).click();
+   await wait('Logged off');
+   assert.match(await el('#route').textContent(),/871 rows verified/);
+   const expected=mode==='.PP'?source.map(ppByte):source;
+   assert.ok(readFileSync(await download('Punched bytes')).equals(expected));
+   assert.equal(readFileSync(await download('Hole pattern'),'ascii'),punchStrip(expected));
+   await el('#start').click();
+   await el('#advance').click();
+   assert.ok((await el('#position').textContent()).includes(mode==='.PP'?'E ·':'D ·'));
+   console.log(mode,'guest queue, punch and strip readback passed');
+ }
  const saved=await download('Save disc');
+ await punch('.PP',original);
  await el('#edit').click();
  const text=await el('#source').inputValue();
  await el('#source').fill(text.replace('A(5)<-A0','A(4)<-A0'));
@@ -110,6 +134,7 @@ try{
  assert.match(await el('#paper').textContent(),/NEW\(CIRCUIT\)/);
  await p.setViewportSize({width:390,height:844});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await punch('.BPP',changed);
  await el('#file').setInputFiles(saved);
  await wait('Waiting for input');
  await el('#line').fill('QUIT');await el('#line').press('Enter');

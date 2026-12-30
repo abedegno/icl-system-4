@@ -37,6 +37,48 @@ Try **Edit circuit**, change `A(5)<-A0` to `A(4)<-A0` and choose
 through `NEW(CIRCUIT)` and runs `DCAPA(CIRCUIT,LISTING,DATA,TAPE)`.
 The first wire starts at contact D instead of E, moving 50 steps down.
 
+### Run a queued job
+
+After **Run DEMULT**, choose **Queue .PP** or **Queue .BPP**. Save the
+disc at this point if you want to stop between jobs. To resume, open it
+and enter `QUIT`. **Process queued job** produces the punch rows. Select
+**Start WWM-600** and **Read next record**. The first wire should begin
+at E. With the circuit edit above it should begin at D.
+
+The direct diagram before submission is a preview. During queuing the
+diagram disappears. After processing, the reader gets its instructions
+from the simulated strip. The original file serves as a check. If the
+two differ, the page withholds the diagram. **Punched bytes** downloads
+the eight tracks. **Hole pattern** downloads a modern text representation,
+one row per line with `o` for a hole and `.` for unpunched paper. Column
+four carries the feed hole. The newline between rows is outside the tape.
+
+| Stage | What runs |
+| --- | --- |
+| Circuit assignment | Original DCAPA and board routines on the emulated 4/75 |
+| Submission | After DCAP logs off, the browser starts another session and types `QUEUEPP(TAPE,.PP)` or `QUEUEPP(TAPE,.BPP)`, then `QUIT` |
+| Queue | New IMP code connects TAPE through the reconstructed Director and snapshots it into PPJOB on the guest disc |
+| Service | Another login runs `DEMONPP` and `QUIT`. IMP reads PPJOB and writes PPROWS in the selected mode |
+| Punch and transport | Browser code converts PPROWS to nine physical hole positions per row. It assumes error-free transfer across the missing controller link |
+| Reader | Browser code checks feed holes, verifies and removes .PP parity or retains all .BPP bits, then interprets the resulting DCAP records |
+
+[The two IMP commands](archive/dcap/punch.imp) reconstruct a small part of
+the documented DEMONS role. The names, files and queue format are local
+choices. Both commands run as GUEST2 in the trial library. There is one
+job per fresh disc and no background system process, user arbitration,
+historical job envelope or emulated PDP-11 transport. The first payload
+byte of PPJOB is a private mode tag (1 or 2). It never goes to the punch.
+The catalogue retains the source file and snapshot. Edinburgh’s
+[SEND command](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=52)
+gave up the original file. We have no evidence that its destructive
+behaviour was part of the DCAP operator’s procedure.
+
+Run `npm run verify:dcap-punch` after installation. The [trial](archive/dcap/punch-test.mjs)
+boots again between submission and service, checks both sets of 871
+bytes against the reference, and tests detection of lost feed and parity
+holes. The browser test also saves and reopens a pending job and runs
+the edited design through the binary path.
+
 After installing the guest below, use `npm run build:dcap-browser` to
 package the terminal. With Chrome and playwright-core available,
 `npm run verify:dcap-browser` checks the manual example against the
@@ -254,6 +296,50 @@ has PP HEADER and PP TRAILER routines. They generate alternating FF/00
 rows, runout and a human-readable punched job label before the data,
 then 200 zero rows after it. These are leads for tracing the 4/75
 service. We have no evidence for imposing that envelope on the WWM-600.
+
+### What survives of the slow-device station
+
+[ERCM09’s Edinburgh TCP inventory](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/ercm09/emas-2900/edintcps.txt)
+lists **SDVS** with 32K store, a DUP-11 synchronous interface, loading
+and connection at Node 6, and devices LP, PR, PP, MP and CS. The
+interactive line count is blank. This is a candidate for a dedicated
+slow-device station. SCRI also has a punch and reader, together with
+a graph plotter and eight lines. The [configuration list](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/ercm09/emas-2900/config.txt)
+includes SCRI on node 6 but gives no corresponding SDVS entry. Neither
+inventory fixes the system in January 1978. A DUP-11 is the link
+interface. It cannot identify the processor model or the punch.
+
+The [RCO-RJE change proposal](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/ercm09/emas-2900/rjeprops.txt)
+says the ISO path supplied parity and inserted CR before LF. It
+proposes splitting punch facilities 6 and 23. The [March 1983 RJE
+server](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/fep/rjes10s.imp)
+maps PP to facility 6 and counts its output. Neither supplies a 1978
+station driver. DCAP writes CR without LF, so the extra rule would
+never fire in DEMULT. The [spooler inventory](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/spooler/readme.txt)
+identifies [CONF60](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/spooler/conf60.txt)
+as Kent’s configuration. We cannot attribute its PPA0 stream on TCPA to
+Edinburgh. I found no matching 4/75 DEMONS source, SDVS load image or
+Edinburgh equipment record naming the punch in these collections.
+
+### Manufacturer and simulator leads
+
+[Electronics Today International, February 1983](https://www.worldradiohistory.com/UK/Electronics-Today-UK/80s/Electronics-Today-1983-02.pdf#page=13)
+reports the British name change from OK Machine & Tool to OK Industries
+(UK). [Jonard’s catalogue](https://jonard.com/sites/default/files/2019-11/JonardCat_120%20%28for%20email%29.pdf#page=72)
+records the February 2003 acquisition of OK Industries and describes its
+wire-wrapping line. These are leads for service literature. The advert
+alone does not establish a transfer of Standard Logic’s engineering
+records to OK or Jonard.
+
+[JPL memorandum 33-739, pp. 1–2](https://ntrs.nasa.gov/api/citations/19750024391/downloads/19750024391.pdf#page=7)
+identifies the shop machine as a Standard 300. Its companion IMLAC tape
+editing system used a Digitronics reader and a Facit 4070 punch for EIA
+tapes. These details belong to JPL. They do not identify Edinburgh’s
+hardware or the WWM-600’s built-in reader. The [Imlac software collection](https://github.com/larsbrinkhoff/imlac-software)
+had 278 tree entries in the inventory checked. No WWM or JPL directory
+or file name emerged, and the Purdue block punch files do not establish
+a JPL connection. I have not located an executable or listing of WWM.
+The original simulator report remains the primary comparison.
 
 ## What ran where
 

@@ -84,6 +84,12 @@ footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 <form><label for="line"></label><input disabled id="line" aria-label="Guest input" autocomplete="off" spellcheck="false" autocapitalize="off"><button disabled>Send</button></form>
 </article>
 <nav id="files"></nav>
+<div id="spool" hidden>
+<h2>Guest punch queue</h2>
+<p id="route" role="status"></p>
+<nav id="jobs"></nav>
+<small>QUEUEPP and DEMONPP are reconstructed IMP commands. Each starts a new guest session on the current disc. The browser models the punch and reader. The network and peripheral firmware remain missing.</small>
+</div>
 <div id="note" role="alert"></div>
 <details open><summary>At the command prompt</summary>
 <p>Use Run DEMULT or enter these commands yourself.</p>

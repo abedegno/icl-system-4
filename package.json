@@ -19,6 +19,7 @@
     "verify:bcis-libraries": "node verify-bcis-libraries.mjs",
     "build:dcap": "node archive/dcap/compile.mjs && node archive/dcap/rebuild.mjs && node archive/dcap/install.mjs",
     "build:dcap-browser": "node dcap-browser.mjs",
+    "verify:dcap-punch": "node archive/dcap/run.mjs demo && node archive/dcap/punch-test.mjs",
     "verify:dcap-browser": "node archive/dcap/wwm-test.mjs && node verify-dcap-browser.mjs",
     "terminal:dcap": "node archive/dcap/run.mjs tty",
     "verify:dcap": "node archive/dcap/run.mjs demo && node archive/dcap/check.mjs && node archive/dcap/cold.mjs && node archive/dcap/inspect.mjs",

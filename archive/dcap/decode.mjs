@@ -133,3 +133,19 @@ export const tracks=[1,2,3,'F',4,5,6,7,8].map((name,i)=>({
   name,mm:9.96+(i-3)*2.54,diameter:name==='F'?1.17:1.83,
   mask:name==='F'?0:1<<(name-1)
 }));
+
+// Simulation interchange, not an Edinburgh file format. Columns in reference
+// edge order. The feed hole is mandatory even in an otherwise blank row.
+export function punchStrip(bytes){
+  return Array.from(bytes,b=>tracks.map(t=>!t.mask||(b&t.mask)?'o':'.').join('')+'\n').join('');
+}
+export function readStrip(strip,mode){
+  if(!['.PP','.BPP'].includes(mode)||!strip.endsWith('\n'))throw Error('Unknown punch format');
+  return Uint8Array.from(strip.slice(0,-1).split('\n'),(row,index)=>{
+    if(!/^[.o]{9}$/.test(row)||row[3]!=='o')throw Error('Invalid row or missing feed hole at '+(index+1));
+    const b=tracks.reduce((v,t,i)=>row[i]==='o'?v|t.mask:v,0);
+    if(mode==='.BPP')return b;
+    if(ppByte(b&127)!==b)throw Error('Parity error at row '+(index+1));
+    return b&127;
+  });
+}

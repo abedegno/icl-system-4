@@ -38,6 +38,8 @@ if(action==='login' && path && user) {
   else {
     const {studentImports}=await import('./toal78.mjs');
     const modules=studentImports('disc','archive/toal78/disc.mjs');
+    modules.imports.worker='data:text/javascript;base64,'+
+      readFileSync('archive/toal78/disc-worker.mjs').toString('base64');
     const html=read('archive/toal78/disc.html')
       .replace('<!--imports-->',()=>'<script type="importmap">'+JSON.stringify(modules)+'</script>')
       .replace('PACK_DATA',gzipSync(raw).toString('base64'));

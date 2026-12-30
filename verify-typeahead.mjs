@@ -1,0 +1,61 @@
+// Optional offline browser test. Pass the path to playwright-core/index.mjs
+// if Playwright is installed outside this project.
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const {chromium}=await import(process.argv[2] ?
+  pathToFileURL(resolve(process.argv[2])).href : 'playwright-core');
+const browser=await chromium.launch({channel:'chrome'});
+try {
+  const page=await browser.newPage({offline:true});
+  const log=()=>page.locator('#history').textContent();
+  const send=async text=>{
+    await page.fill('#line',text);
+    await page.press('#line','Enter');
+  };
+  const wait=async suffix=>{
+    await page.waitForFunction(s=>document.querySelector('#history').textContent.endsWith(s)
+      || document.querySelector('#state').textContent.includes('unchanged'),suffix);
+    assert.ok((await log()).endsWith(suffix),await page.locator('#state').textContent());
+  };
+  const paste=async text=>page.evaluate(s=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/plain',s);
+    document.querySelector('#line').dispatchEvent(new ClipboardEvent('paste',{clipboardData}));
+  },text);
+  await page.goto(new URL('./docs/toal-disc.html',import.meta.url).href);
+  await page.click('#boot');
+  await wait('COMMAND:');
+  await send('ECHO(');
+  await wait('Param:');
+  await send('TEST)');
+  await wait('COMMAND:');
+  assert.match(await log(),/Param:TEST\)\n\[TEST\]\n\r\nCOMMAND:$/);
+
+  // Both lines arrive in one event, before the intermediate read.
+  await paste('ECHO(\r\nAHEAD)\r\n');
+  await wait('COMMAND:');
+  assert.match(await log(),/ECHO\(\nAHEAD\)\n\[AHEAD\]\n\r\nCOMMAND:$/);
+  await paste('ECHO(\nPART');
+  await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('Connected'));
+  assert.ok((await log()).endsWith('ECHO(\n'));
+  assert.equal(await page.inputValue('#line'),'PART');
+  await send('PARTIAL)');
+  await wait('COMMAND:');
+  assert.match(await log(),/PARTIAL\)\n\[PARTIAL\]/);
+
+  await paste('IMP(HELLO,OBJ)\nR(OBJ)\n');
+  await wait('COMMAND:');
+  assert.match(await log(),/IMP\(HELLO,OBJ\)\nR\(OBJ\)\nCompiled OBJ\n 55\n/);
+  await paste('QUIT\nECHO(STALE)\n');
+  await page.waitForSelector('#save:enabled');
+  await page.click('#boot');
+  await wait('COMMAND:');
+  await send('R(OBJ)');
+  await wait('COMMAND:');
+  assert.match(await log(),/COMMAND:R\(OBJ\)\n 55\n\r\nCOMMAND:$/);
+  assert.doesNotMatch(await log(),/\[STALE\]/);
+  console.log('Offline terminal passed prompt, type-ahead, compilation and logout checks.');
+} finally {
+  await browser.close();
+}

@@ -109,3 +109,18 @@ Run `npm run verify:files77` and `npm run verify:toal-disc` for the
 persistent files and interpreter replacement tests. The separate
 student demonstration, EMAS 729 and the 1969 reconstruction retain
 their previous terminal paths.
+
+## Echo and type-ahead
+
+[Graham Toal’s account of terminal use](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8190453546) describes immediate echo at the front-end processor. When the host requested input, the terminal suppressed the prompt if input was already waiting. He remembers the usual prompts as `Command: ` and `Data: `, with programs such as ECCE choosing their own (`>`). He tentatively expands RIM as *Request Input Mode* and suggests an IOCP call. The current adapter cannot confirm either attribution.
+
+The [disc page](archive/toal78/disc.html) echoes input in the transcript while a [browser worker](archive/toal78/disc-worker.mjs) runs the 4/75. The page queues completed lines and releases one per guest read. It suppresses the prompt when a line is queued or typing has begun. The treatment of a partial line is a reconstruction. The surviving account does not settle that detail. Logout clears any remaining input before the next login.
+
+Try the opening ECHO example twice.
+
+1. Wait after `ECHO(`. The terminal displays `Param:` before you type `TEST)`.
+2. Paste both lines together, including a final newline. You should see both lines echoed and `[TEST]` printed once, without the intervening prompt.
+
+The guest selects the same prompt in both cases. Only its display changes. The browser receives guest output at input requests and logout. It does not reproduce individual FEP character timings.
+
+Run `node verify-typeahead.mjs` with Chrome and playwright-core installed, or pass the path to playwright-core’s index.mjs as the first argument. The test opens the saved page offline and also checks input queued during compilation and across logout.

@@ -7,17 +7,18 @@
 *{box-sizing:border-box}
 body{background:#ede9df;color:#21342f;font:17px/1.52 system-ui,sans-serif;margin:0}
 main{max-width:920px;margin:auto;padding:4vh 4vw}
-header,form,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{border-top:5px solid #28463f;padding:12px 0;font-size:13px;font-weight:650;letter-spacing:.08em}
 h1{font:normal clamp(32px,5vw,51px)/1.07 Georgia,serif;margin:.5em 0}
 p{max-width:70ch}
 section{background:#132823;color:#c9f8cd;border:6px solid #314b42;border-radius:8px;padding:0 16px}
-pre,input,label,button,code{font:16px/1.5 ui-monospace,monospace}
+pre,input,button,code{font:16px/1.5 ui-monospace,monospace}
 pre{height:36vh;min-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
-input{min-width:0;flex:1;background:transparent;color:inherit;border:0;outline-color:#a8d4ae}
-form{border-top:1px solid #486659;padding:10px 0}
+#line{background:transparent;color:inherit;border:0;padding:0;outline:none;max-width:100%;caret-color:#fff}
+#line:disabled{display:none}
+section:focus-within{border-color:#557667}
+form{padding:12px 0}
 button{background:#28463f;color:white;border:none;padding:.36em .8em;border-radius:4px;cursor:pointer}
-form button{color:#132823;background:#c9f8cd}
 button:disabled{opacity:.5;cursor:default}
 footer{font-size:14px;padding:14px 0}
 code{background:#dedbd0;padding:2px 4px;white-space:nowrap}
@@ -39,9 +40,9 @@ select{font:16px monospace;padding:6px}
 </nav>
 <p id="state" role="status">Trial disc ready · 12.5 MiB</p>
 <section aria-label="Guest console">
-<pre id="paper" role="log"></pre>
-<form><label for="line">Offline</label><input id="line" maxlength="127" autocomplete="off" autocapitalize="off" spellcheck="false" disabled><button disabled>Enter</button></form>
+<form><pre id="paper"><span id="history" role="log"></span><input id="line" aria-label="Terminal input" maxlength="127" autocomplete="off" autocapitalize="off" spellcheck="false" disabled></pre></form>
 </section>
+<p>You can type ahead while a command runs. The terminal skips the next prompt if input is already waiting.</p>
 <p>Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
 <p>Enter <code>MODEL</code> to watch the 1978 lift simulation. Press Enter for the next display or type <code>STOP</code> to return to the interpreter.</p>
 <p>For the reader and printer simulation enter <code>BUFFER1</code>, then <code>ABC&lt;E&gt;</code>. Answer the next three prompts with <code>1</code>. To finish, enter <code>X&lt;E&gt;</code> and give <code>-1</code> for repetitions.</p>
@@ -51,21 +52,39 @@ select{font:16px monospace;padding:6px}
 </main>
 <!--imports-->
 <script type="module">
-import {DiscMachine} from 'disc';
 import {checkDisc,size} from 'index78.mjs';
 const id=x=>document.getElementById(x);
 const paper=id('paper'), line=id('line'), form=document.querySelector('form');
-const label=form.querySelector('label'), send=form.querySelector('button');
-let raw, machine, session, url;
+const historyLog=id('history');
+let raw, worker, url, waiting=false;
+const pending=[];
 function controls(busy=false) {
-  id('boot').disabled=id('open').disabled=id('user').disabled=busy || !!session;
-  id('save').disabled=busy || !!session || !raw;
-  send.disabled=line.disabled=busy || !session;
+  id('boot').disabled=id('open').disabled=id('user').disabled=busy || !!worker;
+  id('save').disabled=busy || !!worker || !raw;
+  line.disabled=busy || !worker;
   if(!line.disabled) line.focus();
 }
-function print(text) {
-  paper.textContent+=text;
+function fit() {
+  line.style.width=(line.value.length+1)+'ch';
   paper.scrollTop=paper.scrollHeight;
+}
+line.oninput=fit;
+paper.onclick=()=>{ if(!getSelection().toString()) line.focus(); };
+function print(text) {
+  historyLog.append(text);
+  fit();
+}
+function finish(status) {
+  worker?.terminate();
+  worker=null;
+  pending.length=0;
+  waiting=false;
+  line.value='';
+  id('state').textContent=status;
+  controls();
+}
+function fail(message) {
+  finish(message+' · Working disc unchanged');
 }
 async function work(status,fn) {
   controls(true);
@@ -74,9 +93,7 @@ async function work(status,fn) {
     await new Promise(resolve=>setTimeout(resolve,30));
     await fn();
   } catch(e) {
-    session=machine=null;
-    label.textContent='Offline';
-    id('state').textContent=e.message+' · Working disc unchanged';
+    fail(e.message);
   } finally { controls(); }
 }
 id('open').onclick=()=>id('file').click();
@@ -89,7 +106,7 @@ id('file').onchange=()=>{
     const bytes=new Uint8Array(await file.arrayBuffer());
     checkDisc(bytes);
     raw=bytes;
-    paper.textContent='';
+    historyLog.textContent='';
     id('state').textContent=file.name+' · Ready';
   });
 };
@@ -100,10 +117,26 @@ id('save').onclick=()=>{
   a.download='emas-a.rdu';
   a.click();
 };
-function display(r) {
-  print(r.message);
-  label.textContent=r.waiting?r.prompt:'Offline';
-  id('state').textContent=r.waiting?id('user').value+' · Connected':'Disc updated · Download to keep a copy';
+// Module workers cannot see the document import map. Resolve the same
+// self-contained modules inside each worker, including when opened offline.
+const imports=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;
+function deliver() {
+  if(!waiting || !pending.length) return;
+  waiting=false;
+  id('state').textContent='Running…';
+  worker.postMessage({line:pending.shift()});
+}
+function display({data}) {
+  if(data.error) return fail(data.error);
+  print(data.message);
+  if(!data.waiting) {
+    raw=data.pack;
+    return finish('Disc updated · Download to keep a copy');
+  }
+  waiting=true;
+  if(!pending.length && !line.value) print(data.prompt);
+  id('state').textContent=id('user').value+' · Connected';
+  deliver();
 }
 id('boot').onclick=()=>work('Starting 4/75…',async()=>{
   if(!raw) {
@@ -111,25 +144,40 @@ id('boot').onclick=()=>work('Starting 4/75…',async()=>{
     const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     raw=new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  machine=new DiscMachine(raw);
-  session=await machine.login(id('user').value);
+  const script=Uint8Array.from(atob(imports.worker.split(',')[1]),c=>c.charCodeAt(0));
+  const entry=URL.createObjectURL(new Blob([script],{type:'text/javascript'}));
+  worker=new Worker(entry);
+  URL.revokeObjectURL(entry);
+  worker.onmessage=display;
+  worker.onerror=e=>fail(e.message || 'Machine failed to start');
   print('\n');
-  display(session.first);
+  // Keep the last committed disc on the page until a successful logout.
+  worker.postMessage({imports,pack:raw,user:id('user').value});
 });
+function submit(input) {
+  pending.push(input);
+  print(input+'\n');
+  deliver();
+}
 form.onsubmit=e=>{
   e.preventDefault();
+  if(line.disabled) return;
   const input=line.value;
-  print(label.textContent+input+'\n');
   line.value='';
-  return work('Running…',()=>{
-    const reply=session.enter(input);
-    if(!reply.waiting) {
-      machine.close(id('user').value);
-      raw=machine.image();
-      machine=session=null;
-    }
-    display(reply);
-  });
+  submit(input);
+};
+line.onpaste=e=>{
+  const text=e.clipboardData.getData('text/plain');
+  if(!/[\r\n]/.test(text)) return;
+  e.preventDefault();
+  const lines=(line.value.slice(0,line.selectionStart)+text+line.value.slice(line.selectionEnd)).split(/\r\n?|\n/);
+  if(lines.some(s=>s.length>line.maxLength)) {
+    id('state').textContent='Paste cancelled · Maximum 127 characters per line';
+    return;
+  }
+  line.value=lines.pop();
+  for(const input of lines) submit(input);
+  fit();
 };
 </script>
 </html>

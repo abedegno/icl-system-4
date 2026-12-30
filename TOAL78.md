@@ -1,10 +1,20 @@
-# Graham Toal’s student command interpreter
+# Graham Toal and Fred Pauson’s student command interpreter
 
 The [surviving IMP command loop](archive/toal78/bcis.imp) runs on the paged 4/75 emulator. The first printout dates from 15 September 1978. [Graham describes it](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8157035720) as a student replacement for the restricted subsystem. It provides direct evidence of the interfaces a student program used. It cannot establish the internal implementation of Edinburgh’s official command interpreter.
 
 [Open the interpreter in your browser](https://abedegno.github.io/icl-system-4/toal78.html) and try the commands below.
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
+
+## What belonged to the student interpreter
+
+In [his 29 December 2026 account](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8191433265), Toal credits Fred Pauson with most of the low-level calling and trap machinery. Toal wrote most of the interface. The [photographic record](archive/toal78/README.md) gives the account and listing details.
+
+* Ordinary commands and `#` built-ins followed the standard BCI. The students added `.` for macros and aliases and `$` for their own built-ins. In the [dispatch loop](archive/toal78/bcis.imp#L257-L308) an ordinary command can also reach DOTCO before LOADCO when QUICK is off. The loop substitutes strings in PARM. The syntax for defining the five possible pairs is lost with the missing routines.
+* Toal remembers both bracketed and space-separated arguments. [OPT(22)](archive/toal78/bcis.imp#L158-L164) selects between them. He attributes the input/output convention `in1,in2/out1,out2` to individual applications parsing CLIPARAM. The interpreter should leave that decision to each command.
+* Toal remembers recovering from one CPU limit and is unsure which. The [surviving handler](archive/toal78/bcis.imp#L202-L216) handles weight 132 as TIME EXCEEDED. A negative time result also produces a CPURATE diagnostic. Neither detail establishes which signals the Director allowed a user to trap.
+
+For the front-end processor’s role in prompting, see [terminal timing](TTY77.md#echo-and-type-ahead).
 
 ## Try it locally
 
@@ -261,6 +271,10 @@ The later [SSOWNF](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/em
 The [option experiment](verify-toal-options.mjs) supplies nonzero answers for 18 and 22 in the missing OPT body. The [photographed code](archive/toal78/bcis.imp#L158) uses 22 to switch from parentheses to a space and newline. The [dispatch sequence](archive/toal78/bcis.imp#L280) uses 18 to skip DOTCO for an unprefixed command. The experiment compiles and installs that variant. PROMPT TEST: fails to load, .PROMPT TEST: changes the prompt, IMP HELLO,OBJ compiles and R OBJ prints 55. The ordinary trial keeps both answers at zero.
 
 ### TRACE and messages
+
+Toal recalls that an early version logged commands to the two students’ accounts on different hosts. They later removed the feature. [TRACE](archive/toal78/bcis.imp#L103-L140) runs at startup and has two destinations. The photographs obscure their names and this fragment does not establish per-command logging.
+
+He also recalls placing one-line messages in unused space behind the read pointer of MANAGR’s circular SUGGEST file. New suggestions could overwrite them. BCIS checked at login and on return to the command prompt. Toal was unsure whether this version used that scheme. The transcription tentatively reads MESSGTXT and SS#MESSL and [calls DELIVER conditionally](archive/toal78/bcis.imp#L257). Its body is missing. There is no basis yet for treating either name as the SUGGEST file.
 
 The [1971 reference manual, Z3.2.9–10](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=67) identifies 168 as setting file permissions. Its eight-character filename, six-character user and integer permission match P5F. Service 169 mode 7 permits shared reading and writing. BCIS requests mode 7 for MESSGTXT and SS#MESSL, and passes 15 to 168. The meaning of a blank username in this version and the message record layout remain uncertain.
 

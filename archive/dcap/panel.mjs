@@ -128,12 +128,36 @@ function draw(wires,tape){
  const pointer=shape('path',{d:'M-13 0H13 M0 -13V13',stroke:'#ad2a13','stroke-width':3,'pointer-events':'none'});
  const advance=$('#advance'),status=$('#position'),machine=$('#machine');
  let reader,step,completed;
- function position(){
-   step=reader.next().value;
+ const single=$('#byte');
+ function trace({offset,buffer}){
+   const value=tape[offset];
+   $('#counter').textContent='Byte '+(offset+1)+' / '+tape.length;
+   $('#bits').textContent='0x'+value.toString(16).toUpperCase().padStart(2,'0')+' · '+value.toString(2).padStart(8,'0');
+   $('#partial').textContent=buffer+(value===13?'↵':'');
+   const strip=$('#strip');
+   strip.replaceChildren();
+   for(let i=offset-7;i<=offset+7;i++){
+     const cell=document.createElement('span');
+     if(i===offset)cell.className='head';
+     if(i>=0&&i<tape.length)cell.textContent=tape[i]===13?'↵':String.fromCharCode(tape[i]);
+     strip.append(cell);
+   }
+ }
+ function position(byByte=false){
+   let frame;
+   do{frame=reader.next().value}while(!byByte&&!frame.stop);
+   trace(frame);
+   step=frame.stop;
+   if(!step){
+     advance.textContent='Finish reading block';
+     status.textContent='Reading · pointer held';
+     return;
+   }
    const {x,y,type,record,id}=step;
    pointer.setAttribute('transform','translate('+(42+x)+' '+(height-y)+')');
    $('#record').textContent=record+'  ·  X '+x+'  Y '+y;
-   advance.disabled=type==='end';
+   advance.disabled=single.disabled=type==='end';
+   single.textContent=type==='first'||type==='second'?'Confirm and read one byte':'Read one byte';
    if(type==='end'){
      status.textContent='End of tape · '+completed+' wires completed';
      advance.textContent='Finished';
@@ -148,13 +172,15 @@ function draw(wires,tape){
      advance.textContent=type==='first'?'Confirm first wrap':'Confirm second wrap';
    }
  }
- advance.onclick=()=>{
-   if(step.type==='second')lines[completed++].style.visibility='';
-   position();
- };
+ function feed(byByte){
+   if(step?.type==='second')lines[completed++].style.visibility='';
+   position(byByte);
+ }
+ advance.onclick=()=>feed(false);
+ single.onclick=()=>feed(true);
  $('#start').onclick=()=>{
    choose(-1);
-   reader=readWWM(tape);completed=0;
+   reader=feedWWM(tape);completed=0;
    lines.forEach(line=>line.style.visibility='hidden');
    machine.hidden=false;pointer.style.display='';
    $('#browse').hidden=true;

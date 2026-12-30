@@ -161,6 +161,39 @@ copy. The physical tape encoding and parity, controls, motor timing,
 pointer trajectory and gun operation remain unverified. This simulation
 starts from the guest file before any physical tape punch.
 
+### Cabinet and reader evidence
+
+The [1972 photograph](https://www.worldradiohistory.com/Archive-Electronics/70s/72/Electronics-1972-08-26.pdf#page=110)
+on printed page 108 shows the pointer table between a rack and a
+two-reel cabinet. The text identifies a reader built by Standard Logic
+and mentions jog controls. An [OK Machine & Tool advert in Informatica
+1/1979](https://ideltaclub.com/wp-content/uploads/2024/02/Informatica_10-6-PB.pdf#page=100)
+shows a second WWM-600 with the rack above the cabinet. The photographs
+agree on a dark upper window and two reels below a central assembly.
+Neither resolves the legends or establishes the layout at Edinburgh.
+The advert assigns an 18-character display to the WWM-380. There is
+no basis here for fitting it to the 600. The browser leaves the window
+blank and places its own readout alongside the schematic.
+
+The [byte reader](archive/dcap/decode.mjs) consumes the original guest
+bytes in order. **Start WWM-600** reads through the first eight bytes
+(`S`, CR, `M69`, CR, `T`, CR). Choose **Read one byte** to see the
+`N` at byte 9. **Finish reading block** continues through byte 31 and
+moves the pointer to E. The next stop is byte 49. An operator can
+confirm either wrap and step into the next block one byte at a time.
+The last carriage return is byte 871.
+
+The program treats the CR following T as the point to commit a movement.
+DCAP's record structure suggests this boundary. The electrical timing
+remains unknown. The bit readout shows the file byte. Physical holes,
+parity, feed direction, reel speed and switch functions remain unknown.
+JPL describes ASCII and EIA input for its simulator. The [Harry Diamond
+Laboratories instructions](https://archive.org/details/DTIC_ADA075161)
+in Appendix E describe a Remex reader. Neither identifies Edinburgh’s
+punch or justifies adding those controls. A promising lead for the
+manufacturer’s manual is [JPL Archives](https://www.jpl.nasa.gov/who-we-are/slice-of-history/)
+using reference 4 of Technical Memorandum 33-738.
+
 ## What ran where
 
 The host verifies archive hashes, extracts both examples without source

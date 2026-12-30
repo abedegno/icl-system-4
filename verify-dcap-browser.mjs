@@ -56,6 +56,14 @@ try{
  assert.equal(schedule.length,wires.length);
  assert.equal(await visible(),0);
  assert.match(await el('#position').textContent(),/ZERO/);
+ assert.equal(await el('#counter').textContent(),'Byte 8 / 871');
+ await el('#byte').click();
+ assert.equal(await el('#bits').textContent(),'0x4E · 01001110');
+ assert.equal(await el('#strip .head').textContent(),'N');
+ assert.equal(await el('svg path').getAttribute('transform'),'translate(42 540)');
+ await p.setViewportSize({width:390,height:844});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.setViewportSize({width:1280,height:800});
  for(const [i,w] of wires.entries()){
    await el('#advance').click();
    assert.equal(await visible(),i);
@@ -69,6 +77,8 @@ try{
    assert.equal(await el('svg path').getAttribute('transform'),'translate('+(42+Number(u))+' '+(540-v)+')');
  }
  await el('#advance').click();
+ assert.equal(await el('#counter').textContent(),'Byte 871 / 871');
+ assert.ok(await el('#byte').isDisabled());
  assert.match(await el('#position').textContent(),/End of tape · 21 wires/);
  await el('#start').click();
  assert.equal(await visible(),0);

@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readWWM} from './decode.mjs';
+import {readWWM,feedWWM} from './decode.mjs';
 
 const original=readFileSync('docs/dcap/demult2.tap');
 const run=t=>Array.from(readWWM(t));
 const trace=run(original);
+const frames=Array.from(feedWWM(original));
+assert.equal(frames.length,871);
+assert.ok(frames.every((f,i)=>f.offset===i));
+const stops=frames.filter(f=>f.stop);
+assert.deepEqual(stops.slice(0,3).map(f=>f.offset+1),[8,31,49]);
+assert.equal(stops.at(-1).offset,870);
+assert.deepEqual(stops.map(f=>f.stop),trace);
+assert.throws(()=>run(original.subarray(0,-1)),/Incomplete/);
+assert.throws(()=>run(Buffer.concat([original,Buffer.of(13)])),/after R/);
+assert.throws(()=>run(Buffer.from('S\rM69\rT\rN0001M02X+0000Y+0200\rR\r')),/Missing T/);
+assert.throws(()=>run(Buffer.from([0xd3,13])),/Invalid DCAP tape byte/);
 assert.equal(trace.length,44);
 assert.deepEqual(trace.slice(0,3).map(p=>[p.type,p.x,p.y,p.inches]),[
  ['zero',0,0,undefined],['first',0,200,2],['second',220,50,undefined]

@@ -1,38 +1,75 @@
 // DCAPAS tape dialect only. Each yield is a pointer position or end of tape.
 // No listing, board geometry, BRD pin names or wrapping order supplied by the host.
 export function* readWWM(tape){
-  const records=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(tape).split('\r');
-  if(records.splice(0,3).join('\r')!=='S\rM69\rT'||records.splice(-2).join('\r')!=='R\r')
-    throw Error('Incomplete tape');
-  let x=0,y=0,count=0,pending=null;
-  yield {type:'zero',record:'M69',x,y};
-  for(let i=0;i<records.length;){
-    const record=records[i++];
+  for(const frame of feedWWM(tape))if(frame.stop)yield frame.stop;
+}
+
+// Read the logical guest file a byte at a time. DCAP emits CR, never CRLF.
+// Commit a movement only after its terminating T record has been consumed.
+export function* feedWWM(tape){
+  let buffer='',phase='S',record='',x=0,y=0,count=0,pending=null;
+  for(let offset=0;offset<tape.length;offset++){
+    const byte=tape[offset];
+    if(phase==='done')throw Error('Data after R');
+    if(byte!==13){
+      if(byte<32||byte>126||buffer.length>=20)throw Error('Invalid DCAP tape byte');
+      buffer+=String.fromCharCode(byte);
+      yield {offset,buffer};
+      continue;
+    }
+    const line=buffer;
+    buffer='';
+    let stop;
+    if(phase==='S'||phase==='M69'){
+      if(line!==phase)throw Error('Incomplete tape');
+      phase=phase==='S'?'M69':'initial T';
+    }else if(phase==='initial T'){
+      if(line!=='T')throw Error('Incomplete tape');
+      stop={type:'zero',record:'M69',x,y};
+      phase='command';
+    }else if(phase==='command'){
+      if(line==='R'){
+        if(pending)throw Error('Missing second post');
+        if(count===25)throw Error('Missing DCAP return to zero');
+        stop={type:'end',record:'R',x,y};
+        phase='done';
+      }else{
+        record=line;
+        phase='T';
+      }
+    }else{
+      if(line!=='T')throw Error('Missing T');
+      phase='command';
+      stop=move(record);
+    }
+    yield {offset,buffer:line,stop};
+  }
+  if(phase!=='done')throw Error('Incomplete tape');
+
+  function move(record){
     const match=/^(?:N(\d{4}))?M(\d\d)X([+-]\d{4})Y([+-]\d{4})$/.exec(record);
-    if(!match||records[i++]!=='T')throw Error('Invalid positioning record');
+    if(!match)throw Error('Invalid positioning record');
     const [,id,code,dx,dy]=match;
     x+=Number(dx);y+=Number(dy);
     if(count===25){
       if(id!=='0000'||code!=='69'||x||y)throw Error('Expected DCAP return to zero');
       count=0;
-      yield {type:'zero',record,x,y};
+      return {type:'zero',record,x,y};
     }else if(pending){
       if(id||code!=='68')throw Error('Missing second post');
-      yield {type:'second',record,id:pending,x,y};
+      const wire=pending;
       pending=null;
       count++;
+      return {type:'second',record,id:wire,x,y};
     }else{
       // WRITE2 uses octal for 0..38. 59 is an alert, not a length.
       if(!id||id==='0000'||!(code==='59'||/^[0-4][0-7]$/.test(code)&&code!=='47'))
         throw Error('Invalid DCAP wire selector');
       pending=id;
       const inches=code==='59'?null:1+parseInt(code,8)/2;
-      yield {type:'first',record,id,x,y,inches};
+      return {type:'first',record,id,x,y,inches};
     }
   }
-  if(pending)throw Error('Missing second post');
-  if(count===25)throw Error('Missing DCAP return to zero');
-  yield {type:'end',record:'R',x,y};
 }
 
 // DCAPAS writes positions as signed increments in 1/200 inch units.

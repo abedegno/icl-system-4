@@ -114,6 +114,9 @@ def locations(paths):
             yield extra,root+'os/emas/users/'+extra+'/',leaf
 
 
+details = []
+if '--content' in sys.argv:
+    from archive.layout.content import evidence
 rows = []
 contents = []
 indexes = {}
@@ -162,6 +165,8 @@ for key, paths in sorted(records.items()):
     if result == 'member extracts':
         assert [label for label,_ in copies] == list(members), name
     for label,b in copies:
+        if '--content' in sys.argv:
+            details.append([name,date,label,digest(b),*evidence(b)])
         match = matches(b)
         if match:
             local.append(label+'='+match)
@@ -169,6 +174,18 @@ for key, paths in sorted(records.items()):
     rows.append([name,date,kind,*dims,ids,result,len(copies),','.join(members),
                  ';'.join(local),';'.join(urls),';'.join(hashes)])
 assert len({row[0] for row in rows})==183
+if '--content' in sys.argv:
+    with open('arch475-payloads.tsv', newline='') as source:
+        rows_to_check = csv.reader(source, delimiter='\t')
+        next(rows_to_check)
+        expected = [row[:3] + [row[4]] for row in rows_to_check]
+    assert expected == [row[:4] for row in details]
+    with open('arch475-content.tsv','w',newline='') as out:
+        writer=csv.writer(out,delimiter='\t',lineterminator='\n')
+        writer.writerow(['name','date','payload','sha256','possible_exports','possible_imports','mentions'])
+        writer.writerows(details)
+    print(len(details),'payloads scanned')
+    sys.exit()
 for filename,header,data in [
         ('arch475.tsv','name date type end start allocation catalogue_lines evidence payloads members repository urls sha256',rows),
         ('arch475-payloads.tsv','name date payload bytes sha256 repository',contents)]:

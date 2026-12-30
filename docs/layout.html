@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAYOUT · Edinburgh 4/75</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f0e7;color:#173a32;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1480px;margin:auto;padding:24px 3vw}
+header,footer,nav,.row,form{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header{border-top:5px solid;padding:12px 0;font-size:13px;letter-spacing:.1em;font-weight:650}
+h1{font:normal clamp(36px,5vw,62px)/1 Georgia,serif;margin:12px 0}
+p{max-width:86ch;margin:.6em 0 1em}
+a{color:inherit}
+button,select{border:1px solid #345c4f;color:inherit;background:transparent;border-radius:4px;font:600 14px system-ui;padding:8px 12px;cursor:pointer}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+button.primary,button:hover:enabled{background:#204d40;color:white}
+form button{background:#caefd8;color:#12342a}
+section{display:grid;grid-template-columns:minmax(310px, .88fr) minmax(0,1.24fr);gap:20px;margin:20px 0}
+article{min-width:0}
+.console{background:#102a23;color:#ccf3d7;border-radius:6px;overflow:hidden}
+.row{padding:10px 12px;font-size:14px}
+.console .row{background:#264c41;color:#fff}
+pre,input,code,label{font:14px/1.45 ui-monospace,monospace}
+pre{height:36vh;min-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:14px}
+form{border-top:1px solid #41645a;flex-wrap:nowrap;padding:9px}
+input{min-width:0;flex:1;border:0;background:transparent;color:white}
+label{white-space:pre-wrap}
+aside{font-size:14px;margin-top:15px}
+aside code{background:#e6e2d6;padding:2px 4px}
+#tray{background:#dfdfd3;border:1px solid #b6b9aa;border-radius:5px;padding-bottom:10px;align-self:start}
+#window{overflow:auto;max-height:68vh;padding:0 12px}
+.sheet{background:#fffef8;color:#202723;min-height:44em;width:max-content;min-width:100%;padding:1.6em 2em;font:clamp(10px,.91vw,14px)/1.2 'Courier New',monospace;white-space:pre;box-shadow:0 2px 5px #16291d1c}
+.sheet div{position:relative;height:1.2em}
+.sheet span{position:absolute;left:0}
+#tray button,#tray select{padding:6px 9px}
+footer{border-top:1px solid #98aaa2;padding:14px 0;font-size:14px}
+#all{display:none}
+@media(max-width:850px){section{grid-template-columns:1fr}main{padding-top:12px}pre{height:220px}nav{gap:6px}}
+@media print{
+ @page{size:A4;margin:12mm}
+ body{background:white}
+ main{display:none}
+ #all{display:block}
+ .sheet{font:10pt/11.5pt Courier,monospace;box-shadow:none;break-after:page;padding:0;background:white;width:auto;min-height:0}
+ .sheet div{height:11.5pt}
+ .sheet:last-child{break-after:auto}
+}
+</style>
+<main>
+<header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; / &nbsp; JULY 1977</span></header>
+<h1>LAYOUT</h1>
+<p>Run Edinburgh’s document formatter on the emulated 4/75. Edit a short example with ECCE or print a manual from its archived source. The PDP-16 guide can take several minutes.</p>
+<nav>
+<button class="primary" id="edit" disabled>Edit with ECCE</button>
+<button id="manual" disabled>LAYOUT manual</button>
+<button id="guide" disabled>PDP-16 guide</button>
+<button id="save" disabled>Save disc</button>
+<button id="open">Open disc</button><input type="file" id="disc" hidden>
+<button id="reset">Restart</button>
+</nav>
+<section>
+<article>
+<div class="console">
+<div class="row"><b>GUEST1</b><span id="state" role="status">Booting…</span></div>
+<pre id="log" role="log" tabindex="0"></pre>
+<form><label for="line"></label><input id="line" maxlength="767" disabled autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Guest command"><button disabled>Send</button></form>
+</div>
+<aside>
+<b>At the terminal</b>
+<p>Try <code>E(SAMPLE/COPY)</code>, then <code>I/HELLO /</code> and <code>%C</code> to save. Enter <code>LAYOUT(COPY/DOC)</code> to print the edited file.</p>
+<p>Choose a catalogue file above the paper to inspect source or output. Save the disc before restarting. This session lives in your browser.</p>
+<p>These trials use the July 1977 LAYOUT recovered from a listing and reconstructed stream services. The printer uses modern type and paper sizes. Empty trailing ejects are hidden.</p>
+</aside>
+</article>
+<article id="tray">
+<div class="row"><select id="files" aria-label="Catalogue file"></select>
+<button id="raw" disabled>Download text</button><button id="print" disabled>Print / PDF</button></div>
+<div id="window" tabindex="0" aria-label="Line printer"><div class="sheet"></div></div>
+<div class="row"><button id="prev" disabled>Previous</button><span id="page">No file selected</span><button id="next" disabled>Next</button></div>
+</article>
+</section>
+<footer><a href="index.html">System 4</a><a href="pdp16.html">PDP-16 design aid</a><a href="https://github.com/abedegno/icl-system-4/blob/main/LAYOUT.md">Sources and reconstruction notes</a></footer>
+</main>
+<div id="all"></div>
+<script type="module" src="layout-panel.js"></script>
+</html>

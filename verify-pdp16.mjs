@@ -5,7 +5,7 @@ import {sources} from './archive/pdp16/sources.mjs';
 import {descriptor,indexPage} from './archive/toal78/index78.mjs';
 
 const appendix=sources('build/fep78/archweb/ecslib/emas-2900').pdp16pd_appendix;
-const dir='build/toal78/pdp16/';
+const dir=process.argv.includes('--regenerate')?'build/toal78/regenerated/':'build/toal78/pdp16/';
 const site=new DiscMachine(readFileSync(dir+'installed.disc'),{accounts:['CSDEPT','GUEST2'],libraries:true});
 const u=await site.login('GUEST2');
 const cli='\r\nCOMMAND:';

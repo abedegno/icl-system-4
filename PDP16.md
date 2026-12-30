@@ -51,6 +51,8 @@ the Director before closing the session. **Save disc** downloads the
 resulting pack. Reopen it with **Open disc** and try `LIST(WIRE)`.
 **Restart** boots the clean pack for a new simulation.
 
+The separate [LAYOUT trial](LAYOUT.md) prints the guide and runs REDUCE with a reconstructed SET STREAMS. The browser disc retains its earlier command set.
+
 ## Reproduce locally
 
 From a checkout with the generated emulator files in docs, use Node and curl.

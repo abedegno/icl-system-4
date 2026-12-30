@@ -5,9 +5,9 @@ import {libraryPack} from '../newcli/build-share.mjs';
 import {DiscMachine} from '../toal78/disc.mjs';
 import {descriptor,indexPage} from '../toal78/index78.mjs';
 
-const dir='build/toal78/pdp16';
-const archive=sources(process.argv[2]??'build/fep78/archweb/ecslib/emas-2900');
-const image=JSON.parse(readFileSync(dir+'/image.json'));
+const dir=process.argv.includes('--regenerate')?'build/toal78/regenerated':'build/toal78/pdp16';
+const archive=sources(process.argv.slice(2).find(x=>x!=='--regenerate')??'build/fep78/archweb/ecslib/emas-2900');
+const image=JSON.parse(readFileSync('build/toal78/pdp16/image.json'));
 const ownerOnly=Array.from({length:6},(_,i)=>'PO'+i);
 const accounts=['CSDEPT','GUEST2'];
 for(const k of ownerOnly) image.files.push([k,readFileSync(dir+'/'+k,'ascii')]);

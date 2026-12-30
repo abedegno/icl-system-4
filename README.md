@@ -68,6 +68,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Graham’s later NEWCLI](NEWCLI.md) runs as a guest program on a separate experimental disc. The notes compare it with the photographs and include an [inventory of the ARCH4/75 files](arch475.tsv).
 
+[Run LAYOUT in your browser](https://abedegno.github.io/icl-system-4/layout.html) to edit a file in ECCE or print the 84-page PDP-16 guide. [Printing Edinburgh’s manuals](LAYOUT.md) compares two runs of the 1974 guide and explains how REDUCE regenerated the ARTHUR and SAM parser tables.
+
 [Run Edinburgh’s PDP-16 design aid](https://abedegno.github.io/icl-system-4/pdp16.html) on a separate EMAS-A disc. Choose a formula and select **Run example** to compile the 1974 guide’s example, draw its flowchart and simulate the circuit. After logout select **CHART** to see the drawing. The [reconstruction notes](PDP16.md) explain the experimental change to SAM.
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.

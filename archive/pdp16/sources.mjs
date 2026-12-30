@@ -4,11 +4,13 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 
-export function sources(directory,fetchMissing=false) {
+export function sources(directory,fetchMissing=false,ids=['PDP16PD','ARTHUR','NEWSIMS','GRAPH16S']) {
   const rows=readFileSync('arch475.tsv','utf8').split('\n');
   const files={};
-  for(const id of ['PDP16PD','ARTHUR','NEWSIMS','GRAPH16S']) {
+  let expected=0;
+  for(const id of ids) {
     const row=rows.find(r=>r.startsWith('CSDEPT.'+id+'\t')).split('\t');
+    expected+=Number(row[8]);
     const hashes=row.at(-1).split(';');
     for(const [i,url] of row.at(-2).split(';').entries()) {
       const filename=url.split('/').pop();
@@ -23,7 +25,7 @@ export function sources(directory,fetchMissing=false) {
       files[filename.slice(0,-4)]=bytes.toString('latin1');
     }
   }
-  assert.equal(Object.keys(files).length,13);
+  assert.equal(Object.keys(files).length,expected);
   return files;
 }
 export function sample(text) {

@@ -18,6 +18,8 @@
     "verify:bcis-resident": "node verify-bcis-resident.mjs",
     "verify:bcis-libraries": "node verify-bcis-libraries.mjs",
     "build:pdp16": "node archive/pdp16/audit.mjs && node archive/pdp16/compile.mjs && node archive/pdp16/rebuild.mjs && node archive/pdp16/install.mjs",
+    "build:pdp16-browser": "npm run build:pdp16 && npm run verify:pdp16 && node pdp16-browser.mjs",
+    "verify:pdp16-browser": "node verify-pdp16-browser.mjs",
     "verify:pdp16": "node verify-pdp16.mjs",
     "verify:newcli": "node verify-newcli.mjs && node verify-bcis-options.mjs",
     "build:toal78": "node toal78.mjs --browser && node -e \"require('node:fs').copyFileSync('build/toal78/index.html','docs/toal78.html')\"",

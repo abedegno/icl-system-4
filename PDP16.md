@@ -37,6 +37,20 @@ and one embedded NUL. The separate 6 May catalogue record allows 41,074
 bytes after the header. We still lack an exact match for that record.
 The older sources are comparison material only.
 
+## Run in the browser
+
+[Open the PDP-16 terminal](https://abedegno.github.io/icl-system-4/pdp16.html).
+Choose FF1 and select **Run example**, or type the commands below. The
+browser boots the installed disc as GUEST2. The guided sequence sends
+one line at a time, checking the interpreter, SAM and GPI prompts before
+continuing. All program output comes from the emulated 4/75.
+
+After QUIT, select WIRE, CHART or DUMP from the terminal menu. This
+viewer is a modern convenience. It reads the completed text files through
+the Director before closing the session. **Save disc** downloads the
+resulting pack. Reopen it with **Open disc** and try `LIST(WIRE)`.
+**Restart** boots the clean pack for a new simulation.
+
 ## Reproduce locally
 
 From a checkout with the generated emulator files in docs, use Node and curl.
@@ -49,7 +63,11 @@ npm run verify:pdp16
 
 The first command downloads missing extracts into the existing archive cache.
 The build writes `build/toal78/pdp16/installed.disc`. The verification boots
-a fresh copy and writes `result.disc`. Neither pack is a release image.
+a fresh copy and writes `result.disc`. The browser bundles only the initial installed pack, without results.
+Run `node pdp16-browser.mjs` to package that disc, or use
+`npm run build:pdp16-browser` for a complete rebuild from cached sources.
+The optional `npm run verify:pdp16-browser` check uses playwright-core and
+Chrome to run both branches and reopen the downloaded disc.
 
 The separate IMP 9/18 emulator harness compiles the six program decks with
 options 0x810000. The resident compiler faulted on ARTHUR during development.

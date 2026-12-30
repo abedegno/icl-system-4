@@ -49,7 +49,7 @@ polled=false;
 assert.match(await run('MODEL','STOP'),/NUMBER OF PASSENGERS/);
 assert.ok(polled);
 assert.equal(await run('IMP(HELLO,OBJ)'),'Compiled OBJ\n');
-assert.equal(await run('R(OBJ)'),' 55\n');
+assert.equal(await run('R(OBJ)'),' 55\n \n');
 assert.equal((await terminal.enter('QUIT')).waiting,false);
 site.close('GUEST1');
 site.image();

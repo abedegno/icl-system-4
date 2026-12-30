@@ -40,3 +40,9 @@ archive/ecsc98-1980/* -text whitespace=-trailing-space,-blank-at-eof
 archive/ecsc03-1977/cs1packs.imp -text whitespace=-trailing-space,-blank-at-eof
 archive/toal78/buffers.txt -text whitespace=-trailing-space,-blank-at-eof
 archive/toal78/queues.txt -text whitespace=-trailing-space,-blank-at-eof
+
+# Preserve the recovered 2900 files byte for byte.
+archive/newcli/GT_*.txt -text whitespace=-trailing-space,-blank-at-eof
+
+# Empty final fields retain their tab separators.
+arch475*.tsv whitespace=-trailing-space

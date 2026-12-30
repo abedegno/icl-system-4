@@ -1,0 +1,15 @@
+ ! Candidate for the missing BCIS DOLLARCO, tested in a separate image.
+ ! The photograph sends #B and #NB here. The later CLI supplies the
+ ! delimiter pairs, skip flag and option names. State lasts one login.
+ %IF PARM="" %START
+  FLAG=0
+  %IF COMM="B" %THEN PST='(' %AND PFIN=')' %AND %RETURN
+  %IF COMM="NB" %THEN PST=' ' %AND PFIN=NL %AND %RETURN
+  %IF COMM="NOSKIP" %THEN SKIP=1 %AND %RETURN
+  %IF COMM="SKIP" %THEN SKIP=0 %AND %RETURN
+  %IF COMM="NOSHIFT" %THEN SHIFT=1 %AND %RETURN
+  %IF COMM="SHIFT" %THEN SHIFT=0 %AND %RETURN
+  ! In BCIS a nonzero QUICK skips the implicit DOTCO.
+  %IF COMM="QUICK" %THEN QUICK=1 %AND %RETURN
+  %IF COMM="FULL" %THEN QUICK=0 %AND %RETURN
+ %FINISH

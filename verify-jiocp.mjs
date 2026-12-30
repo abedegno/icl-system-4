@@ -1,4 +1,4 @@
-import {tables,body} from './archive/toal78/jiocp-test.mjs';
+import {tables,body} from './archive/toal78/jiocp.mjs';
 import {compileArchive,start} from './docs/imp-self.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';

@@ -32,11 +32,16 @@
 %externalroutinespec testrand(%string(15) s)
 %externalintegerfnspec cutnum(%longreal x)
 
+%externalroutinespec physical(%string(80) s)
 %externalroutine clear(%string(15) s)
+ %externalroutinespec unscratch(%string(8) s)
  %if s="STREAM52" %then writing=0 %and %return
  %if s="STREAM53" %then null=0 %and %return
  %if s="STREAM51" %then reading=0 %and %return
+ %return %if integer(2459220)=1 %and s#"STREAMS"
  %stop %unless s="STREAMS"
+ ! A failed MAKE INPUT can leave the scratch allocation in IOS.
+ unscratch("SM#1") %if integer(2459220)=1
  selected=0
  ins=0
  reading=0
@@ -49,11 +54,13 @@
  %if s="STREAM51,.TT" %then reading=51 %and %return
  %if s="STREAM52,.TT" %then writing=52 %and %return
  %if s="STREAM53,.NULL" %then null=53 %and %return
- %stop
+ %stop %unless integer(2459220)=1
+ physical(s)
 %end
 %externalroutine close stream(%integer n)
  %if n=reading %then pos=1 %and lim=0 %and %return
  %if n=writing %then selected=0 %and %return
+ %return %if integer(2459220)=1
  %stop %unless n=null
 %end
 %routine pause(%integer p)
@@ -108,6 +115,7 @@
 %end
 %systemintegermap comreg(%integer i)
  %owninteger pr=2459248
+ %result==integer(8589312+4*i) %if i=36
  %stop %unless i=50
  %result==pr
 %end
@@ -124,8 +132,10 @@
  %finish
  put tty output(c)
 %end
+%externalintegerfnspec jstream(%integer ep,x)
 %externalintegerfn ttyio(%integer ep,x)
  %integer i,c
+ %result=jstream(ep,x) %if integer(2459220)&1=1
  %if ep=8 %start
   %stop %unless x=0 %or x=reading %or x=null
   ins=x

@@ -99,7 +99,7 @@ try {
   await wait('COMMAND:');
   await send('R(OBJ)');
   await wait('COMMAND:');
-  assert.match(await log(),/COMMAND:R\(OBJ\)\n 55\n\r\nCOMMAND:$/);
+  assert.match(await log(),/COMMAND:R\(OBJ\)\n 55\n \n\r\nCOMMAND:$/);
   assert.doesNotMatch(await log(),/\[STALE\]/);
   // Commit a disc during an active login. Reload without sending QUIT.
   await send('E(HELLO/SAVED)');

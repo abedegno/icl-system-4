@@ -6,10 +6,22 @@
 %owninteger input
 %ownstring(63) problem
 %externalroutine edit77(%string(63) s)
+ %integer i
  clear("STREAMS")
+ ! RIM has restored the private JIOCP state. Use physical TT (0)
+ ! for the editor and its nested CHECK, without the IOS R stop gate.
+ %cycle i=2458624,4,2458652
+  integer(i)=0
+ %repeat
+ integer(2459208)=0
+ integer(2459212)=0
+ integer(2459156)=0
+ integer(2459160)=0
+ integer(2459220)=3
  input=154<<16
  problem="EDITOR FILE REQUEST REFUSED"
  e(s)
+ integer(2459220)=0
 %end
 %externalstringfn editmsg
  %result=problem.tostring(10)

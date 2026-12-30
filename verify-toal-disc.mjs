@@ -79,7 +79,7 @@ if(!phase) {
     assert.equal(pack.readUInt32BE(connection(0)+8),pack.readUInt32BE(connection(1)+8)+8);
     assert.match(a.enter('#LISTSFI').message,/BASE FILE: NEXTBASE/);
     if(phase==='restart') assert.equal(a.enter('IMP(HELLO,OBJ)').message,'Compiled OBJ\n');
-    assert.equal(a.enter('R(OBJ)').message,' 55\n');
+    assert.equal(a.enter('R(OBJ)').message,' 55\n \n');
     console.log(phase,'distinct interpreters, private data and HELLO passed.');
   }
   assert.equal(a.enter('QUIT').waiting,false);

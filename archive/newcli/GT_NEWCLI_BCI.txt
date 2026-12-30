@@ -1,0 +1,278 @@
+%EXTERNAL %INTEGER SS SEARCH        ;! 0 Quicksearch, 1  Fullsearch.
+%EXTERNAL %INTEGER SS CLASS         ;! 0 Normal user, 1  CS student.
+%EXTERNAL %INTEGER SS SHIFT         ;! 0 Case as normal, 1 Lower to uppercase
+%EXTERNAL %INTEGER SS SKIP          ;! 0 Skip spaces, 1  spaces are significant
+
+
+%SYSTEMROUTINE BCI
+
+%BYTEINTEGERARRAY BUFF,CPBUFF(0:255)    ;! for command input routine.
+%INTEGER I,LP,CHAR,CASE BIT
+
+%INTEGER SAVE COM 36, USED KI, MAX LEFT, NEW PAGE TURNS
+%INTEGER DR0, DR1, PC, LNB
+%INTEGER TYPE, FLAG
+
+%STRING(255) COMMAND, PARAM, FULL COMMAND, DUMMY
+
+%LONG %REAL NEW CPU TIME
+
+%OWN %LONG %REAL LAST CPU TIME = -1 000 000
+
+!###################################################################
+
+%ROUTINE GET BUFFER
+
+   BUFF(0)=1
+
+   %CYCLE
+
+      SIM2(0,ADDR(BUFF(1)),1,FLAG) %UNTIL FLAG#1
+      FLAG=FLAG-1
+
+      PRINTSTRING("Sim2 failure
+") %ANDRETURNIF FLAG<0
+
+      %IF BUFF(FLAG)=25 %START
+         BATCH STOP(0) %IF SS REASON=TEST REASON
+
+         %IF FD LEVEL>1 %START
+            *STLN   _   LNB
+            LNB = INTEGER(LNB)               ;! return from BCI
+            *LLN    _   LNB
+            %RETURN
+         %FINISH
+
+         BATCH STOP(0) %IF SS REASON=BATCH REASON
+         PRINTSTRING("End-of-file ignored
+")
+         FLAG = -1
+         %RETURN
+      %FINISH
+
+      %WHILE BUFF(FLAG)=' ' %THEN FLAG=FLAG-1
+
+   %REPEAT %UNTIL FLAG#0
+
+   LP=1
+
+%END
+
+!#################################################################
+!
+%CYCLE
+   TIDY:
+   *STLN   _   SAVE COM 36
+   SS COMREG(36) = SAVE COM 36
+   SS COMREG(34) = 0
+   RRC TOP = 0
+   CONTROL MODE = 0
+
+   SS CUR AUX = INTEGER(SS AUX DR1) %IF SS AUX DR1#0
+
+   %IF SS REASON=BATCH REASON %START
+      FLAG = D SFI(SS OWNER, SS OWN FSYS, 21, 0, ADDR(USED KI))
+      MAX LEFT = SESS KI C-USED KI
+      CURR KI = MAX LEFT %IF CURR KI>MAX LEFT
+      BATCH STOP(1) %IF MAX LEFT<KI PS
+   %FINISH
+
+   TIDY FILES %IF SS OPEN USED#0
+   NEWLINE %IF OUTPOS#0
+
+   INIT U STACK %IF SS U STACK USED#0
+   UNLOAD(SS COMREG(38))
+   CONTINUE:
+   %IF INT Q#0 %START
+      INT Q = 0
+      %RETURN %IF FD LEVEL>1
+   %FINISH
+
+   NEW CPU TIME = CPU TIME
+   FLAG = D SET IC(CURR KI) %AND LAST CPU TIME = NEW CPU TIME %C
+      %IF (NEW CPU TIME-LAST CPU TIME)>CURR KI/(100*KI PS)
+   NEW PAGE TURNS = PAGE TURNS
+
+   %IF MONITOR # 0 %START
+      WRITE(INT(NEW CPU TIME-OLD CPU TIME)*1000),4)
+      PRINTSTRING(" Msecs")
+      WRITE(NEW PAGE TURNS-OLD PAGE TURNS,4)
+      PRINTSTRING(" Pts
+")
+   %FINISH
+
+
+!
+! Routine GET COMMAND(string name COMMAND,PARAM, integer name TYPE)
+!
+! TYPE is filled in with :   '' (0) <Null>  = ordinary command
+!                        :   '.'          Already loaded command (System)
+!                        :   '#'          Subsystem interpreter command
+!                        :   '$'          run the file given as the command.
+!                        :                (set up streams from parameter)
+!                        :   '!' means 'do not check command syntax'
+! COMMAND returns the command
+! PARAM returns the parameter
+
+READ COMMAND:
+
+   CASE BIT = 32 %IF SS SHIFT#0
+   PROMPT(COMMAND PROMPT)
+
+GET BF:
+
+   GET BUFFER %UNTIL FLAG>0
+   LP = LP+1 %WHILE BUFF(LP)=' '
+   TYPE = BUFF(LP)
+
+   %IF M'a'<=TYPE!32<=M'z' %THEN TYPE = 0 %ELSESTART
+
+      %IF FLAG=LP %START
+         PRINTSTRING(TOSTRING(TYPE)." not valid
+");      ->GET BF
+      %FINISH
+
+      LP = LP+1
+   %FINISH
+
+   I = 0
+
+   %CYCLE
+
+      CHAR = BUFF(LP)
+      %EXITIF CHAR=SS L DELIM
+      CHAR = CHAR!!32 %IF SS SHIFT#0 %AND 'a'<=CHAR<='z'
+      I = I+1 %AND CPBUFF(I)=CHAR %IF CHAR#' ' %OR (SS SKIP#0 %AND TYPE=M'!')
+      %EXITIF I=31 %OR LP=FLAG
+      LP = LP+1
+
+   %REPEAT
+
+   CPBUFF(0) = I
+   COMMAND = STRING(ADDR(CPBUFF(0)))
+
+   %IF TYPE=M'@' %START
+      PARAM = COMMAND
+      COMMAND = "OBEY"
+      TYPE = M'.'
+      ->CALL
+   %FINISH
+
+   PRINTSTRING(TOSTRING(TYPE).COMMAND." not valid
+") %AND ->GET BF %UNLESS                                 %C
+      (TYPE=M'!' %AND SS CLASS=0)                        %C
+      %OR (                                              %C
+              (     TYPE=0                               %C
+               %OR  TYPE=M'.'                            %C
+               %OR (TYPE=M'#' %AND SSCLASS=0)            %C
+              )                                          %C
+           %AND CHECK COMMAND(COMMAND)=0                 %C
+           )                                             %C
+      %OR (                                              %C
+           TYPE=M'$' %AND CHECK FILE NAME(COMMAND)=0     %C
+          )
+
+   LP = LP+1 %WHILE BUFF(LP)#SS L DELIM %AND LP#FLAG
+   %IF BUFF(LP)#SS L DELIM %THEN PARAM = "" %AND ->CALL
+   LP = LP+1
+   I = 0
+
+   %CYCLE
+
+      %IF LP>FLAG %START
+         PROMPT("Param:")
+         GET BUFFER
+         ->READ COMMAND %IF FLAG<0
+      %FINISH
+
+      %CYCLE
+
+         CHAR = BUFF(LP)
+         %EXIT %IF CHAR=SS R DELIM
+         CHAR = CHAR!!CASE BIT %IF SS SHIFT#0 %AND 'a'<=CHAR<='z'
+
+         %IF CHAR#' ' %OR SS SKIP#0 %START
+            I = I+1
+            PRINTSTRING("Param too long
+") %AND ->READ COMMAND %IF I=256
+            CPBUFF(I) = CHAR
+            CASE BIT = CASE BIT!!32 %AND I = I-1 %IF CHAR='"' %AND SS SHIFT=0
+         %FINISH
+
+         LP = LP+1
+         %EXITIF LP>FLAG
+      %REPEAT
+
+      %IF CHAR=SS R DELIM %OR SS R DELIM=NL %START
+         CPBUFF(0) = I
+         PARAM = STRING(ADDR(CPBUFF(0)))
+         ->CALL
+      %FINISH
+
+   %REPEAT
+
+CALL:
+! end OF ROUTINE GET COMMAND
+
+
+   PROMPT("Data:")
+   FLAG=500
+   ->EXECUTE(TYPE&3) %IF TYPE#0
+   ->LOAD %IF SS SEARCH#0
+   EXECUTE(2):
+      FIND ENTRY(COMMAND, 0, 0, DUMMY, DR0, DR1, FLAG)
+
+      %IF FLAG#0 %AND TYPE=M'.' %START
+         PRINTSTRING(".".COMMAND." not valid
+")
+         ->READ COMMAND
+      %FINISH
+
+   LOAD:
+   EXECUTE(1):
+      %IF FLAG#0 %START
+         FULL COMMAND="Z".COMMAND
+         LOAD(FULL COMMAND, 0, FLAG)
+         %IF FLAG#0 %THEN LOAD(COMMAND, 0, FLAG) %ELSE COMMAND=FULL COMMAND
+         FIND ENTRY(COMMAND, 0, 0, DUMMY, DR0, DR1, FLAG) %IF FLAG#0
+      %FINISH
+
+      PRINTSTRING(FAILURE MESSAGE(FLAG)) %AND NEWLINE %AND %C
+         ->TIDY %IF FLAG#0
+
+      *JLK    _   3
+      *J      _   <ERROR>
+      *LSS    _   %TOS
+      *ST     _   PC
+      *STLN   _   LNB
+
+      SIGNAL(0, PC, LNB, FLAG)
+      ENTER(2, DR0, DR1, PARAM)
+
+      ->TIDY
+
+   EXECUTE(3):
+      HASH COMMAND(COMMAND,PARAMETER)
+
+      ->CONTINUE
+
+   EXECUTE(0):
+      PRINTSTRING("$".COMMAND." not implemented
+")
+      ! SET STREAMS(PARAM)
+      ! RUN(COMMAND)
+      ->TIDY
+
+   ERROR:
+      SS COMREG(36) = SAVE COM 36
+      N DIAG(INTEGER(DR1+16), %C
+             INTEGER(DR1+8),  %C
+             10,              %C
+             INTEGER(DR1))
+
+%REPEAT
+
+%END
+
+%ENDOFFILE
+

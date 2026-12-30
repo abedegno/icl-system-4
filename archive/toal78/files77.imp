@@ -3,6 +3,11 @@
 %ownstring(255) last
 %ownstring(80) info
 %ownintegerarray plist(0:4)
+! Private IOS scratch until NEWNAME commits a new text file.
+%integerfn scratchfile(%string(15) f)
+ %result=1 %if integer(2459220)=1 %and f="SM#1"
+ %result=0
+%end
 %routine call(%integer n,%integername flag)
  byteinteger(1037)=n
  byteinteger(1038)=119
@@ -25,6 +30,8 @@
 %end
 %systemroutine permit(%string(15) f,%string(6) user,%integer m, %c
  %integername flag)
+ flag=3 %and %return %if scratchfile(f)=1
+ %stop %if integer(2459220)=1
  flag=1
  %return %unless 0<length(f)<=8
  string(1048)=f
@@ -40,6 +47,14 @@
  %recordname cd(cdf)
  cd==record(addr(r))
  cd=0
+ %if scratchfile(f)=1 %start
+  cd_size=65536
+  cd_conad=168<<16
+  cd_type=3
+  cd_dend=cd_size
+  flag=0
+  %return
+ %finish
  string(1048)=f
  call(172,flag)
  %return %if flag#0
@@ -74,6 +89,7 @@
 %end
 %systemroutine connect(%string(15) f,%integer m,size,prot, %c
  %recordname r,%integername flag)
+ %if scratchfile(f)=1 %then finfo(f,1,r,flag) %and %return
  string(1048)=f
  %if f="SM#TTY" %or (m#0 %and m#2) %start
   last="FILE REQUEST REFUSED"
@@ -84,6 +100,7 @@
  call(169,flag)
 %end
 %systemroutine clearuse(%string(15) f,%integername flag)
+ flag=13 %and %return %if scratchfile(f)=1
  ! Only the explicit read connection may be released by the command.
  string(1048)=f
  call(172,flag)
@@ -92,10 +109,17 @@
  flag=1 %if byteinteger(1064)#0 %and byteinteger(1054)#2
 %end
 %systemroutine disconnect(%string(15) f,%integername flag)
+ flag=13 %and %return %if scratchfile(f)=1
  string(1048)=f
  call(170,flag)
 %end
 %systemroutine rename(%string(15) f,t,%integername flag)
+ %if scratchfile(f)=1 %start
+  %stop %unless string(2459104)="SM#1" %and 0<length(t)<=8
+  string(2459104)=t
+  flag=0
+  %return
+ %finish
  string(1048)=f
  integer(1060)=0
  integer(1064)=0
@@ -106,6 +130,7 @@
  call(164,flag)
 %end
 %systemroutine newgen(%string(15) f,t,%integername flag)
+ %stop %if integer(2459220)=1
  string(1048)=f
  integer(1060)=0
  integer(1064)=0

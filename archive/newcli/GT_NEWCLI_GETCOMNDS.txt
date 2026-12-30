@@ -1,0 +1,102 @@
+!)
+%SYSTEMSTRINGFNSPEC ITOS(%INTEGER I)
+%SYSTEMROUTINESPEC SIM2(%INTEGER EP,R1,R2,%INTEGERNAME FLAG)
+%SYSTEMINTEGERFNSPEC CHECK COMMAND(%STRING(255) COMM)
+%EXTERNALROUTINESPEC PROMPT(%STRING(15) ASK)
+
+! Comm Prompt  : The 'Command:' prompt - alterable if desired.
+! Shift        : non-0 means map lower to upper case
+! Pst          : Pst=space means NOBRACKETS   Pst='(' means brackets
+! Pfin         : Pst=space goes with Pfin=nl  likewise Pst='(' with Pfin=')'
+! Skip         : 0 means skip spaces within parameter strings,
+!                1 means that spaces are significant.
+! TYPE is filled in with :   '' (0) <Null>  = ordinary command
+!                        :   '.'          Specially loaded command
+!                        :   '#'          Subsystem interpreter command
+!                        :   '$'          special command
+!                        :   '!' means 'do not check command syntax'
+! COMM returns the command
+! PARM returns the parameter
+
+%EXTERNALROUTINE READCP( %C
+                       %STRING(15) COMM PROMPT, %C
+                       %INTEGER SHIFT,SKIP,PST,PFIN, %C
+                       %STRINGNAME COMM,PARM,%C
+                       %INTEGERNAME TYPE)
+%ROUTINESPEC GET BUFFER
+%BYTEINTEGERARRAY BUFF,CPBUFF(0:255)
+%INTEGER I,LP,FLAG,CHAR
+READ COMMAND:
+   PROMPT(COMM PROMPT)
+GET BF:
+   GET BUFFER %UNTIL FLAG>0
+   LP=LP+1 %WHILE BUFF(LP)=' '
+   TYPE=BUFF(LP)
+   %IF M'a'<=TYPE!32<=M'z' %THEN TYPE=0 %ELSESTART
+      %IF FLAG=LP %START
+         PRINTSTRING(TOSTRING(TYPE)." NOT VALID
+");      ->GET BF
+      %FINISH
+      LP=LP+1
+   %FINISH
+   I=0
+   %CYCLE
+      CHAR=BUFF(LP)
+      %EXITIF CHAR=PST
+      CHAR=CHAR!!32 %IF SHIFT=0 %AND 'A'!!32<=CHAR<='Z'!!32
+      I=I+1 %AND CPBUFF(I)=CHAR %IF CHAR#' ' %OR SKIP#0
+      %EXITIF I=31 %OR LP=FLAG
+      LP=LP+1
+   %REPEAT
+   CPBUFF(0)=I
+   COMM=STRING(ADDR(CPBUFF(0)))
+   PRINTSTRING(TOSTRING(TYPE).COMM." NOT VALID
+") %AND ->GET BF %UNLESS TYPE=M'!' %C
+      %OR ((TYPE=0 %OR TYPE=M'#' %OR TYPE=M'$' %OR TYPE=M'.') %C
+           %AND CHECK COMMAND(COMM)=0)
+   LP=LP+1 %WHILE BUFF(LP)#PST %AND LP#FLAG
+   %IF BUFF(LP)#PST %THEN PARM="" %AND ->CALL
+   LP=LP+1
+   I=0
+   %CYCLE
+      %IF LP>FLAG %START
+         PROMPT("Param:")
+         GET BUFFER
+         ->READ COMMAND %IF FLAG<0
+      %FINISH
+      %CYCLE
+         CHAR=BUFF(LP)
+         %EXIT %IF CHAR=PFIN
+         CHAR=CHAR!!32 %IF SHIFT=0 %AND 'A'!!32<=CHAR<='Z'!!32
+         %IF CHAR#' ' %OR SKIP#0 %START
+            I=I+1
+            PRINTSTRING("Param too long
+") %AND ->READ COMMAND %IF I=256
+            CPBUFF(I)=CHAR
+         %FINISH
+         LP=LP+1
+         %EXITIF LP>FLAG
+      %REPEAT
+      %IF CHAR=PFIN %OR PFIN=NL %START
+         CPBUFF(0)=I
+         PARM=STRING(ADDR(CPBUFF(0)))
+         ->CALL
+      %FINISH
+   %REPEAT
+%ROUTINE GET BUFFER
+   BUFF(0)=1
+L1: SIM2(0,ADDR(BUFF(1)),1,FLAG) %UNTIL FLAG#1
+   FLAG=FLAG-1
+   PRINTSTRING("Sim2 failure
+") %ANDRETURNIF FLAG<0
+   PRINTSTRING("End-of-file ignored
+") %AND FLAG=-1 %ANDRETURNIF BUFF(FLAG)=25
+   %WHILE BUFF(FLAG)=' ' %THEN FLAG=FLAG-1
+   ->L1 %IF FLAG=0
+   LP=1
+%END
+CALL:
+%END
+
+
+%ENDOFFILE

@@ -3,6 +3,7 @@
 import {readFileSync} from 'node:fs';
 import {StudentMachine} from './machine.mjs';
 import {residentTerminal} from '../../docs/shared-run.js';
+import {systemSource,readerSource} from './jiocp.mjs';
 import {withTerminal} from './terminal77.mjs';
 import {build77} from '../../ios77.mjs';
 import {compile918,compileArchive,start as startCPU} from '../../docs/imp-self.js';
@@ -35,7 +36,7 @@ export async function calls77(image) {
   await t.line('USERLIB(TOALLIB)');
   const log=await t.line('IMP PROBES,PROBEO');
   if(!log.includes('COMPILED SUCCESSFULLY')) throw Error(log);
-  t.director.saveSource('SRC6',withTerminal(new Map(image.files).get('SRC6').slice(1),read('archive/toal78/sim475.imp')));
+  t.director.saveSource('SRC6',withTerminal(new Map(image.files).get('SRC6').slice(1),read('archive/toal78/sim475.imp'),read('archive/toal78/run78.imp')));
   for(const cmd of ['IMP SRC6,MOD6','IMP BCIS,TOALOBJ','R(PACKO)']) {
     const r=await t.line(cmd);
     if(cmd.startsWith('IMP')&&!r.includes('COMPILED SUCCESSFULLY')) throw Error(r);
@@ -67,14 +68,26 @@ export function library77() {
     'dee98e2aee5ee07bbf5cdc8dd90a4f6517aeaee772e6a015caa35a8b0e3dabd7');
   const editorNames={'S#CONNEC':'EDIN','S#CONMEM':'EDMEMBER','S#OUTFIL':'EDOUT',
     'S#CHFSIZ':'EDSIZE','S#RENAME':'EDREFUSE','S#DISCON':'EDDIS','S#NEWGEN':'EDSAVE',SSFMESSA:'EDITMSG'};
-  const units=[...build77(),original('ecsc03-1977/cs1packs.imp',
+  const jiocp=compileArchive(Buffer.from(systemSource),0x810000);
+  const modules=build77();
+  const [ios]=modules;
+  const adapters=compile918(readerSource+read('archive/toal78/streams78.imp'));
+  const units=[...modules,original('ecsc03-1977/cs1packs.imp',
     '2efdc26e707372d5d815c5b8c4060029b2e4a08cdfc729b4790795852863495c'),
     compile918(read('archive/toal78/tty77.imp')),compile918(read('archive/toal78/files77.imp')),
     buffers,queues,editor,checker,compile918(read("archive/toal78/edit77.imp")),
-    compile918(read('examples/desk-services.imp')),compileArchive(Buffer.from(mathsSource()))];
+    compile918(read('examples/desk-services.imp')),compileArchive(Buffer.from(mathsSource())),
+    jiocp,adapters];
   const defs=new Map();
   let pc=start+512,g=start+2*65536;
+  // Keep the low PERM gates fixed. Place the local stream adapters
+  // above the private initialisation data in the third segment.
+  const extra=start+bytes.length-8192;
   for(const obj of units) {
+    if(obj===adapters) {
+      if(pc>start+120*1024) throw Error('Library overlaps PERM');
+      pc=extra;
+    }
     Object.assign(obj,{pc,g});
     const [code,data,,tables,privateData]=obj.sections;
     for(const {kind,name,offset} of obj.links) if(kind===11 || kind===14) {
@@ -88,6 +101,11 @@ export function library77() {
     pc+=code.length+tables.length;
     g+=data.length+privateData.length;
   }
+  // Keep the Edinburgh export for ordinary IMP. The library's other
+  // clients retain their own terminal path outside a foreground R.
+  const stream=defs.get('S#IOCP');
+  if(stream?.pc!==jiocp.pc) throw Error('Missing JIOCP entry');
+  defs.set('JSTREAM',stream);
   const aliases={'S#IOCP':'TTYIO','S#INT':'NEAREST','S#INTPT':'CUTNUM','S#FRACPT':'FRACTION',
     'S#PRINT':'SHOW','S#READ':'GETNUM','READ':'GETNUM','I#LOG':'ILOG',RUNMODEL:'MODEL'};
   for(const [id,name] of Object.entries(aliases)) {
@@ -96,7 +114,7 @@ export function library77() {
   }
   const perm=start+120*1024, low=perm+4096;
   defs.set('I#PERM',{pc:perm,g:g+4096,target:perm});
-  if(pc>perm || g+8192>start+bytes.length) throw Error('Library overlap');
+  if(pc>start+bytes.length || g+8192>start+bytes.length) throw Error('Library overlap');
   const vector=(p,d)=>{
     put(p,d.pc);
     put(p+4,d.g);
@@ -133,6 +151,20 @@ export function library77() {
  STM 4,15,352(11)
  L 12,2100(12)
  B 1500(12)`).bytes,perm-start+2112);
+  // SERVS MESSAGE uses STOP on failure before IOS R has established
+  // COMREG(36). Return to the saved call of R in this case. Preserve
+  // the previous low-page exit for other library users.
+  put(perm+24,0x47f0c000+2200);
+  bytes.set(assemble(` L 1,2240(12)
+ CLI 3(1),1
+ BNE 40
+ MVI 3(1),2
+ L 11,2244(12)
+ L 11,0(11)
+ LM 4,15,16(11)
+ BR 15`).bytes,perm-start+2200);
+  put(perm+2240,2459220);
+  put(perm+2244,2459164);
   put(perm+2100,low);
   put(low+460,0x47f0c000+1500);
   bytes.set(assemble(` LA 11,416(11)
@@ -146,6 +178,41 @@ export function library77() {
  BR 15`).bytes,low-start+1500);
   view.setUint16(low-start+1550,416);
   vector(low+1560,defs.get('TTYIO'));
+  // Separate copy of the MINPERM literals and BETA for R. Its return
+  // gate calls the all-IMP IOCP directly. ECCE uses the TTYIO gate.
+  bytes.copyWithin(low+2048-start,low-start,low+1600-start);
+  vector(low+2048+1560,defs.get('JSTREAM'));
+  const link=start+264;
+  vector(link,defs.get('JSTREAM'));
+  vector(link+12,defs.get('JREAD'));
+  vector(link+24,defs.get('R'));
+  vector(link+60,defs.get('SHOW'));
+  for(const [i,id] of ['S#LOAD','S#UNLOAD'].entries())
+    put(link+52+4*i,ios.g+ios.links.find(l=>l.name===id).offset);
+  for(const [i,id] of ['S#SIM2','S#SIGNAL'].entries())
+    put(link+36+4*i,jiocp.g+jiocp.links.find(l=>l.name===id).offset);
+  // P4, P14 and P30 use a private PERM copy. Keep P6 and dynamic
+  // linkage at their existing displacements in the trial BASEFILE.
+  const gates=assemble(` STM 4,15,352(11)
+ L 12,2500(12)
+ B 16(12)
+ LTR 2,2
+ BCR 13,15
+ STM 4,15,352(11)
+ L 12,2500(12)
+ B 56(12)
+ LR 1,15
+ SR 2,2
+ IC 2,0(1)
+ LA 15,2(2,15)
+ N 15,2504(12)
+ STM 4,15,352(11)
+ L 12,2500(12)
+ B 1500(12)`).bytes;
+  if(gates.length!==56) throw Error('Check RUN475 PERM offsets');
+  bytes.set(gates,352);
+  put(start+452,low+2048);
+  put(start+456,0xfffffffe);
   // The SIM2 adapter occupies 128. Two GLA copy descriptors follow at 140.
   if(entries.length*12>128) throw Error('Command vector overlap');
   ['INPUTMAR','OUTPUTMA','OBEYINT','APPROMPT','TESTINT'].forEach((id,i)=>vector(start+164+12*i,defs.get(id)));
@@ -159,7 +226,8 @@ export function library77() {
       if(kind===11 || kind===14) continue;
       if(kind===12) {
         // Unresolved entries have an invalid instruction at offset 256.
-        const symbol=o===editor ? editorNames[name]??name : o===queues && name==='RTOD'?'TIMEFMT':name;
+        const symbol=o===jiocp && name==='S#IOCP'?'JSTREAM':
+          o===editor ? editorNames[name]??name : o===queues && name==='RTOD'?'TIMEFMT':name;
         vector(p,defs.get(symbol)??{pc:start,g:o.g,target:start+256});
       } else if(kind===16) {
         put(p,1);
@@ -182,5 +250,10 @@ export function library77() {
     put(at+8,size);
     template+=size;
   }
+  const n=jiocp.sections[1].length+jiocp.sections[4].length;
+  if(template+n>extra) throw Error('No room for initial IOCP data');
+  bytes.copyWithin(template-start,jiocp.g-start,jiocp.g-start+n);
+  put(link+44,template);
+  put(link+48,n);
   return bytes;
 }

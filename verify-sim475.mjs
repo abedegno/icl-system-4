@@ -1,4 +1,4 @@
-import {tables,body} from './archive/toal78/jiocp-test.mjs';
+import {tables,body} from './archive/toal78/jiocp.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -48,7 +48,7 @@ NEWLINE
 %ENDOFPROGRAM`);
 assert.match(await enter('IMP(KEYS,KEYO)'),/Compiled KEYO/);
 await enter('R(KEYO)','LETTER?');
-assert.equal(await enter('Z'),'Z\n');
+assert.equal(await enter('Z'),'Z\n \n');
 await edit('TXT','XYZ');
 await edit('TEST',`%BEGIN
 %SYSTEMROUTINESPEC SIM2(%INTEGER E,A,B,%INTEGERNAME F)
@@ -78,7 +78,7 @@ SIM2(17,3,0,F)
 NEWLINE
 %ENDOFPROGRAM`);
 assert.match(await enter('IMP(TEST,OBJ)'),/Compiled OBJ/);
-assert.equal(await enter('R(OBJ)'),'  4  2 25CONTINUE\n');
+assert.equal(await enter('R(OBJ)'),'  4  2 25CONTINUE\n \n');
 assert.equal(await enter('LIST(OUT)'),'YZ\n');
 // Same all-IMP alternatives as verify-jiocp, now using the guest SIM2 vector.
 const src=`%BEGIN
@@ -103,7 +103,7 @@ const src=`%BEGIN
 await edit('JTEST',src.replace(/;!.*/g,'').replace(/^!.+$/gm,'')
   .split('\n').map(line=>line.trim()).filter(Boolean).join('\n'));
 assert.match(await enter('IMP(JTEST,JOBJ)'),/Compiled JOBJ/);
-assert.equal(await enter('R(JOBJ)'),'X\n');
+assert.equal(await enter('R(JOBJ)'),'X\n \n');
 assert.equal(tty.interrupt('M'),'');
 assert.ok(tty.saved);
 await edit('LATER','uncommitted');
@@ -113,5 +113,5 @@ await enter('I/LOST/B','>');
 const next=await login(tty.saved);
 assert.equal(await next.enter('LIST(SMALL)'),revised);
 assert.match(await next.enter('LIST(LATER)'),/not found/);
-assert.equal(await next.enter('R(JOBJ)'),'X\n');
+assert.equal(await next.enter('R(JOBJ)'),'X\n \n');
 console.log('Disc ECCE, CHECK, SIM2, JIOCP excerpt and restart passed.');

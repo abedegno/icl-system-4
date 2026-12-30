@@ -62,7 +62,11 @@ PR DC F'2459248'
 
 // BCIS retains its RIM and SIM2 calls. Link the local implementations
 // to the prelinked library via an ordinary three-word call vector.
-export function withTerminal(s,sim) {
+export function withTerminal(s,sim,run) {
+  const r=s.indexOf('%EXTERNALROUTINE RUN475');
+  const login=s.indexOf('%EXTERNALROUTINE LOGIN475',r);
+  if(r<0 || login<0 || !run) throw Error('Missing foreground runner');
+  s=s.slice(0,r)+run+s.slice(login);
   const a=s.indexOf('%EXTERNALROUTINE RIM475');
   const b=s.indexOf('%EXTERNALROUTINE CON475',a);
   if(a<0||b<a) throw Error('Missing console adapters');
@@ -84,23 +88,42 @@ export function withTerminal(s,sim) {
     const p=14418084+i*12;
     return ` I=ENTER(3,"${id}",INTEGER(${p}),INTEGER(${p+4}), %C\n  INTEGER(${p+8}))`;
   }).join('\n');
-  const fetch=input.indexOf(' WAIT475("DATA:")\n L=0');
-  const end=input.indexOf(' INTEGER(S+16)=P',fetch);
-  if(fetch<0 || end<fetch) throw Error('Missing terminal fetch');
-  const source=input.slice(0,fetch)+` %IF INTEGER(SD+616)=0 %THEN WAIT475("DATA:") %C
-  %ELSE WAIT475(STRING(2459248))
- P=AREA475(INTEGER(INSEL))
- P=170<<16 %IF INTEGER(INSEL)=0
- CALLTTY(1,P)
- L=INTEGER(2459264)-1
- IOERROR(140) %IF L<0
- IOERROR(140) %IF L=4 %AND INTEGER(P)=X'2E454F46'
-`+input.slice(end);
+  // No command-line stream list is passed to the internal pack/link
+  // jobs. Only the 1977 IOS R owns ordinary foreground streams.
+  function omit(code,from,to,replacement='') {
+    const i=code.indexOf(from),j=code.indexOf(to,i+from.length);
+    if(i<0 || j<0) throw Error('Missing SRC6 boundary '+from);
+    return code.slice(0,i)+replacement+code.slice(j);
+  }
+  let source=omit(input,'! The later IO listing','%EXTERNALROUTINE DEF475');
+  source=omit(source,'! A P1 terminal wait','%ROUTINE OUT475');
+  source=omit(source,'! One reconstructed record','%EXTERNALINTEGERFN IOC475');
+  source=omit(source,' %IF INTEGER(SD+544)#0','  IOERROR(152) %IF X>1 %AND');
+  source=omit(source,' %IF EP=1 %OR EP=2 %START\n  S=SLOT',' P=INTEGER(3400)');
+  // JIOCP has already applied margins to every output record.
+  source=omit(source,' Q=W+5\n LEFT=INTEGER(S+24)',' BYTEINTEGER(W+4)=83',
+    ' Q=INTEGER(S+16)-P\n TRANSFER475(P,W+5,Q)\n INTEGER(W)=Q+1\n');
+  source=source.replace('FULL: F=FCALL(S,170,0)\n','')
+    .replace('S,P,Q,W,C,RIGHT,LEFT,COL,F','S,P,Q,W,F')
+    .replace(',LINEBUF=11075584','');
+  const tail=omit(s.slice(b),'%ROUTINE STREAMS(', '%STRINGFN FAULTMESSAGE')
+    .replace(' STREAMS(STR)\n SELECT INPUT(1); SELECT OUTPUT(1)\n','')
+    .replace(' CLOSE\n UNLOAD(LOADNO)',' UNLOAD(LOADNO)')
+    .replace(' I=ENTER(3,"S#READ",V,GP,VECTOR475("NUM475",12))\n','');
   return (source+`%EXTERNALROUTINE RIM475(%INTEGER N,%STRING(15) P)
+ %CONSTINTEGER LINK=14418184
+ INTEGER(SD+596)=0
+ ! BCIS calls RIM with DATA: immediately before dispatch (line 272).
+ ! Restore the private IOCP before either E or R gains control.
+ %IF P="DATA:" %START
+  TRANSFER475(INTEGER(LINK+44),INTEGER(LINK+4),INTEGER(LINK+48))
+  TRANSFER475(FIND(3,"S#SIM2")+4,INTEGER(LINK+36),12)
+  TRANSFER475(FIND(3,"S#SIGNAL")+4,INTEGER(LINK+40),12)
+ %FINISH
  INTEGER(SD+616)=0
  CALLTTY(0,ADDR(P))
 %END
-${sim}`+s.slice(b)).replace(' I=ENTER(3,"S#SIM2"',imports+'\n I=ENTER(3,"S#SIM2"').replace('%ROUTINE FETCH475',`%ROUTINE CALLTTY(%INTEGER OP,X)
+${sim}`+tail).replace(' I=ENTER(3,"S#SIM2"',imports+'\n I=ENTER(3,"S#SIM2"').replace('%ROUTINE OUT475',`%ROUTINE CALLTTY(%INTEGER OP,X)
  %INTEGER SP,V
  V=14418048
  *ST_11,SP
@@ -111,7 +134,7 @@ ${sim}`+s.slice(b)).replace(' I=ENTER(3,"S#SIM2"',imports+'\n I=ENTER(3,"S#SIM2"
  *LM_12,14,0(1)
  *BALR_15,14
 %END
-%ROUTINE FETCH475`).replace('  X=X&127 %IF EP=3',`  X=X&127 %IF EP=3
+%ROUTINE OUT475`).replace('  X=X&127 %IF EP=3',`  X=X&127 %IF EP=3
   %IF INTEGER(OUTSEL)=0 %START
    CALLTTY(2,X)
    %RESULT=0

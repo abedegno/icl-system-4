@@ -1,0 +1,48 @@
+! Decode the physical definitions emitted by IOS MAKE INPUT STREAM
+! and STREAMS. Reserve slot 15 for the single output scratch file.
+%externalroutine physical(%string(80) s)
+ %constinteger sd=2458624
+ %string(80) key,list,pages,f
+ %integer n,k,p,prev
+ %stop %unless s->key.(",").list
+ %stop %unless list->list.(",").pages
+ %stop %unless length(key)=8
+ %stop %unless key->("STREAM").key
+ n=10*(charno(key,1)-48)+charno(key,2)-48
+ %if 19<=n<=47 %start
+  %stop %unless list="SM#1"
+  integer(sd+544)=n
+  n=15
+ %finish %else %start
+  %stop %unless 1<=n<=14
+ %finish
+ prev=0
+ %cycle
+  f=list %and list="" %unless list->f.("+").list
+  %stop %unless 1<=length(f)<=8
+  p=sd+32*n
+  %stop %if byteinteger(p)#0
+  string(p)=f
+  integer(p+24)=1
+  integer(p+28)=132
+  byteinteger(prev+9)=n %if prev#0
+  %exit %if list=""
+  prev=p
+  k=14
+  k=k-1 %while k>0 %and byteinteger(sd+32*k)#0
+  %stop %if k=0
+  n=k
+ %repeat
+%end
+%systemroutine outfile(%string(15) f,%integer l,m,prot, %c
+ %integername a,flag)
+ %stop %unless integer(2459220)=1 %and f="SM#1"
+ a=168<<16
+ flag=0
+%end
+%systemroutine fhp(%integer ep,%string(15) f,t,%integername flag)
+ ! Retention is fixed on the trial disc.
+ %stop %unless integer(2459220)=1 %and ep=1 %and t=""
+ flag=0
+%end
+%endoffile

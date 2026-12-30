@@ -174,7 +174,7 @@ The [catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-arch
 
 The [isolated experiment](verify-jiocp.mjs) takes the translation tables and the IOCP routine, omitting the other stream routines. It enables the source’s commented IMP loops at lines 1868–1872 and 1908–1911. The author explicitly describes letting entry 15 fall through to entry 7 for an all-IMP version at lines 1944–1945. The experiment follows that instruction. It gives IOCP local scope inside a test block and supplies a SIM2 fixture. SIGNAL and JTIDY would stop the test.
 
-Run `node verify-jiocp.mjs`. With input A, space and LF the guest peeks A, reads A and then reads LF. Printing A and newline sends a three-byte record to SIM2, LF followed by A and LF. [CS1PACKS](archive/ecsc03-1977/cs1packs.imp#L25-L42) sends A and LF to 208. The extra control byte matters. This evidence does not support substituting the module for the disc IOCP. That isolated test uses the emulator’s MINPERM environment. The paged test below supplies the same source excerpt with a real file.
+Run `node verify-jiocp.mjs`. With input A, space and LF the guest peeks A, reads A and then reads LF. Printing A and newline sends a three-byte record to SIM2, LF followed by A and LF. [CS1PACKS](archive/ecsc03-1977/cs1packs.imp#L25-L42) sends A and LF to 208. The extra control byte matters. The experiment established the record convention for a trial with ordinary programs. That isolated test uses the emulator’s MINPERM environment. The paged test below supplies the same source excerpt with a real file.
 
 The [download](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/jiocp01s.txt) was 71,968 bytes with SHA-256 `d089f1c031a64eb65feac2376eaff0da6fd79d039bb1f041515f94dfe8cc609b`. The local copy strips trailing whitespace and preserves line numbers.
 
@@ -193,15 +193,79 @@ The [June 1979 ALIB14S listing](https://gtoal.com/history.dcs.ed.ac.uk/archive/o
 | 0 | Return the selected record length through the last argument | BCIS uses mode 1. JIOCP uses 0. A file ends with EM and LF, length 2. |
 | 1 | The first byte controls carriage movement | Skip the control byte, preserve a final LF and supply one if absent. |
 | 2, 3 | The last argument supplies the stream number | Read or write one record without replacing the current selection. |
-| 15 | Select input or output, return packed margins | Use the existing trial stream numbers 0–15. ALIB14S also has special streams above 99. |
+| 15 | Select input or output, return packed margins | Use 0–15 for local descriptors. IOS defines 51 and 52 for the terminal and 53 for .NULL. |
 | 16 | The high and low bytes give left and right margins | Store both in the selected descriptor. The client handles input reconstruction. |
 | 17 | Refuse to close a selected stream | Report weight 29 for a stream in use. Finish the local file on a successful output close. |
 
 There is a boundary discrepancy. ALIB14S can copy 160 bytes and append LF. JIOCP01S supplies positions 1–160. The reconstruction limits the payload to 159 and consumes the remainder of a long file record. The trial terminal delivers at most 127 characters plus a terminator. Printer controls, arbitrary stream numbers and a general spool service remain outside this experiment.
 
-Run `node verify-sim475.mjs`. The guest uses [ECCE](DISC78.md#editing-a-file) to enter the [same IOCP excerpt](archive/toal78/jiocp-test.mjs) used by the isolated test. It compiles JTEST with IMP, selects stream 2, reads X from a file containing XYZ and prints X followed by one LF. The record that JIOCP sends already contains that LF. The test repeats the run after a cold boot. Its local SIGNAL and JTIDY routines stop on unexpected paths. This exercises a subset of the routine. Ordinary programs still use IOC475.
+Run `node verify-sim475.mjs`. The guest uses [ECCE](DISC78.md#editing-a-file) to enter the [same IOCP excerpt](archive/toal78/jiocp.mjs) used by the isolated test. It compiles JTEST with IMP, selects stream 2, reads X from a file containing XYZ and prints X followed by one LF. The record that JIOCP sends already contains that LF. The test repeats the run after a cold boot. Its local SIGNAL and JTIDY routines stop on unexpected paths. This exercises a subset of the routine. The foreground path is described below.
 
-The guest also compiles a separate program that calls SIM2 directly, explicitly selects and closes streams and checks EOF. It calls the original IOS INPUT MARGINS and SERVS OBEYINT through list 3. The latter test covers the empty interrupt queue. IOS OUTPUT MARGINS, PROMPT and TESTINT also have vectors. The ordinary terminal fetch uses CS1PACKS through the guest library. The local adapter still owns the descriptor table, stream mapping and the IOCP character interface. Terminal strings and numeric formatting can use other output paths, so mixed partial records remain a limitation.
+The guest also compiles a separate program that calls SIM2 directly, explicitly selects and closes streams and checks EOF. It calls the original IOS INPUT MARGINS and SERVS OBEYINT through list 3. The latter test covers the empty interrupt queue. IOS OUTPUT MARGINS, PROMPT and TESTINT also have vectors. Terminal records pass through CS1PACKS.
+
+## Ordinary IMP programs
+
+For a fresh [late EMAS-A disc](docs/toal-disc.html), try `IMP(HELLO,OBJ)` and `R(OBJ)`. The printed 55 goes through MINPERM and the resident IOCP. The final blank line comes from [CLOSE OUTPUT](archive/ecsc03-1977/ios.imp#L628-L640), which explicitly calls NEWLINE for a teletype. SIM2 represents the empty record as a space followed by LF.
+
+The [1977 IOS R](archive/ecsc03-1977/ios.imp#L946-L972) loads the program, sets up STREAMS, selects input and output, saves COMREG(36), calls the program and closes the streams before unloading. The emulator now executes that listing for ordinary foreground programs. The internal PACKO and JOINO jobs keep their separate bootstrap route.
+
+The [formatter](archive/toal78/commands77.mjs) compiles a [source selection](archive/toal78/jiocp.mjs) from JIOCP01S with IMP 9/18. The system entry retains its original calling convention. The translation tables, dispatch and record logic come from the listing, with the same all-IMP alternatives as the isolated experiment. JTIDY also compiles alongside JOPEN, JCLOSE, JCHARO and JRECOUT. The 2900 current-record reference always selects an element of JCNTL. The adaptation keeps that subscript in an own integer. Ordinary IMP does not open Algol J streams, so these runs do not verify Algol file handling.
+
+The [guest runner](archive/toal78/run78.imp) links IOS to the resident LOAD and UNLOAD. It adds temporary list 3 entries for S#IOCP, S#READ and I#PERM. A private PERM copy in segment 171 routes WRITE, repeated characters and inline text through the same output buffer as PRINTSYMBOL. The addresses, call gates and cleanup on a failed load are local conventions. The 1977 and 1978 listings do not establish that these versions were ever installed together at Edinburgh.
+
+### Files on R
+
+On a fresh disc enter the following commands. The program reads one number and the symbol after it. Its output goes to a new catalogue file.
+
+```
+NEW(TEST)
+%BEGIN
+%INTEGER N,C
+READ(N)
+READSYMBOL(C)
+WRITE(N,1)
+PRINTSYMBOL(C)
+NEWLINE
+%ENDOFPROGRAM
+.END
+IMP(TEST,TESTY)
+NEW(DATA)
+-42!
+.END
+R(TESTY(DATA/RESULT))
+LIST(RESULT)
+```
+
+The last command should print `-42!`. Try `R(TESTY(DATA/TT))` for terminal output or `R(TESTY(TT/.NULL))` to read a number and discard output. With `R(TESTY(A+B/RESULT2))`, the input consists of A followed by B. To see both files consumed by this particular example, give A a blank line and put the number in B.
+
+[BCIS](archive/toal78/bcis.imp#L343-L367) ends the parameter at the first closing parenthesis. [IOS R](archive/ecsc03-1977/ios.imp#L946-L972) accepts that string, separates the object name and passes the rest to [STREAMS](archive/ecsc03-1977/ios.imp#L459-L600). The browser has no parser for this syntax.
+
+[RESET](archive/ecsc03-1977/ios.imp#L420-L458) reserves physical 51 and 52 for terminal input and output and 53 for the null file. The first named input uses 1. IOS gives a new output file the file count plus 16. With two reserved files this gives 19 for terminal input, 20 with one named input and 21 with two distinct input files. [MAKE INPUT STREAM](archive/ecsc03-1977/ios.imp#L307-L331) emits one definition for the chain. The last field is a page count.
+
+The local [physical definitions](archive/toal78/streams78.imp) use a fixed allocation and ignore the requested page count. Slot 1 heads a chain with further slots allocated downwards from 14. The guest opens each file through the Director, copies its text and disconnects. Slot 15 holds the output for `SM#1`. IOS and SERVS run [CLOSE OUTPUT](archive/ecsc03-1977/ios.imp#L629-L677), [NEWNAME](archive/ecsc03-1977/servs.imp#L172-L193) and [UNSCRATCH](archive/ecsc03-1977/ios.imp#L785-L802). The [local adapter](archive/toal78/files77.imp) stages the name change in memory. The guest creates the catalogue file on successful return. The scratch extent, fixed retention and size reported to TRIM are local conventions. A missing input can leave scratch marked in use. The next reset calls UNSCRATCH before reusing it.
+
+The disc accepts one input chain of up to 14 distinct text files and one new output file. Each direction has one 64 KiB work area including space reserved for local file handling. The command guard restricts file names to eight alphanumeric characters and refuses replacement, multiple stream lists, repeated inputs and spool destinations. Direct program calls to DEFINE still have a separate local interface. The 1977 text check requires type 3, which FINFO now reports for catalogue entries marked `S`.
+
+### Numeric input and the editor
+
+[IMPI 8.5 INTSYS](archive/impi85/impis_intsys.txt#L99-L158) preserves NUMBER and the integer and real READ paths of I8IOCP. The [source selection](archive/toal78/jiocp.mjs) takes lines 63–66, 99–111, 116–151 and 155–157 from the checked archive file. It initialises VAL for a leading decimal point. SYMBOL and BACK use JIOCP lookahead in place of IMPI’s interpreter buffer. The result goes to the 9/18 integer or real descriptor. The local MONITOR stops the call without IMPI’s diagnostic context. The scanner retains the original `@` exponent syntax and special handling of exponent −99. This is evidence for the interpreter’s numeric syntax. The implementation of the 9/18 library entry remains unknown.
+
+[INTSYS entries 9 and 10](archive/impi85/impis_intsys.txt#L259-L262) call PRINT and PRINTFL. Neither body occurs there. [APRINTS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/impalgs_aprints.txt) has a two-word READ descriptor and a PRINT using LONGLONGREAL. The two ECSC03 copies of [IOCP](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/subsyss_iocp.txt) and [OLDSUBSYSS IOCP](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/oldsubsyss_iocp.txt) are byte-identical and dated 21 November 1986. They do not establish the native 1970s implementation. Decimal PRINT still uses [SHOW](examples/desk-services.imp#L54), with limited range and precision. PRINTFL remains unresolved.
+
+[BCIS line 272](archive/toal78/bcis.imp#L272) calls RIM with `DATA:` before dispatch. The local RIM uses that point to restore JIOCP’s private data and bind SIM2 and SIGNAL. The [editor adapter](archive/toal78/edit77.imp) selects terminal zero and enables the same IOCP for ECCE and its nested CHECK. The editor retains its own file connections. BCIS command input and the simulations retain their separate paths.
+
+### Evidence by component
+
+| Component | What runs on the late EMAS-A disc |
+| --- | --- |
+| Recovered System 4 source | 1977 IOS, SERVS, CONVS, CS1PACKS, EDSRC21 and the MINPERM integer formatting code. Local call gates connect these components. |
+| Adapted archive source | JIOCP01S using its IMP alternatives, the IMPI 8.5 reader and the surviving parts of Graham’s photographed command interpreter. Their use together is experimental. |
+| Reconstructed guest services | SIM475, RIM, physical definitions, scratch storage, signal handling, the Director catalogue interface, the PERM overlay and decimal PRINT. |
+| Modern host | Disc formatting and prelinking, emulation, keyboard and display transport, checkpoint storage and instruction tracing. |
+
+The [archive catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt) identifies MUPERMS on 27 June 1974. Its title says “IMP PERM FOR SIM2”. It [imports IOCP](docs/minperms.txt#L604-L606). It supplies no SIM2 body. ERCC07.VAXSIM2 is a VAX SIMULA assembler. Among 781 locally mirrored ERCC07 files under `emas-2900`, the eight containing calls, declarations or definitions matching `SIM2(` were ALIB14S, JIOCP01S, ALGOL60S, JALG01S and NRALG06S through NRALG09S. Only ALIB14S defines the routine there. The [TOTAL0115S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp) implementation is also for the 2900. The native 4/75 SIM2, physical DEFINE and full IOCP listings remain unidentified. These findings apply to the late disc trial alone. EMAS 729 and the 1969 reconstruction have separate histories and code paths.
+
+Run `npm run verify:sim475` for the isolated IOCP, editor, direct SIM2 calls and ordinary programs. [The instruction trace test](verify-iocp78.mjs) checks ECCE entries 4 and 18, IOS R, physical selections, scratch recovery, mixed terminal and file I/O, numeric lookahead and reopening redirected files after restart.
 
 ## RX02 directory recovery
 

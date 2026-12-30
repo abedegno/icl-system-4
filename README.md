@@ -70,6 +70,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Run LAYOUT in your browser](https://abedegno.github.io/icl-system-4/layout.html) to edit a file in ECCE or print the 84-page PDP-16 guide. [Printing Edinburgh’s manuals](LAYOUT.md) compares two runs of the 1974 guide and explains how REDUCE regenerated the ARTHUR and SAM parser tables.
 
+[Inspect the 21 wires in tape order](https://abedegno.github.io/icl-system-4/dcap.html). [Rees’s DCAP circuit design program](DCAP.md) runs the two-bit demultiplexer from its manual on the late EMAS-A guest. The test decodes the paper tape and checks all 21 signal wires. The same trial assembles the Model 70 microprogram and prints the DCAP manual with LAY.
+
 [Run Edinburgh’s PDP-16 design aid](https://abedegno.github.io/icl-system-4/pdp16.html) on a separate EMAS-A disc. Choose a formula and select **Run example** to compile the 1974 guide’s example, draw its flowchart and simulate the circuit. After logout select **CHART** to see the drawing. The [reconstruction notes](PDP16.md) explain the experimental change to SAM.
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.

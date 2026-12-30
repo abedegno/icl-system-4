@@ -1,9 +1,9 @@
-import { SharedProgram } from './shared-program.js?v=b75efb2e1242';
-import { residentTerminal } from './shared-run.js?v=f711e7231687';
-import { mk2Files, hanoiCommands } from './skimp-guest.js?v=2afefa53cadf';
-import { sourceLimit } from './director.js?v=0a36c88af52d';
-import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=6745777f9703';
-import { filename, hashes } from './edinburgh.js?v=22ac7239dc79';
+import { SharedProgram } from './shared-program.js?v=b229308774e3';
+import { residentTerminal } from './shared-run.js?v=f1d887763358';
+import { mk2Files, hanoiCommands } from './skimp-guest.js?v=24fb7362382c';
+import { sourceLimit } from './director.js?v=831bb1ca7318';
+import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=60ddec00ff02';
+import { filename, hashes } from './edinburgh.js?v=9e44e677f7b7';
 import { images } from './imp-images.js?v=c0b670b686fb';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);

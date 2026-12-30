@@ -1,4 +1,4 @@
-import { compileSystem, Exchange } from './multi.js?v=bff85b31fdb2';
+import { compileSystem, Exchange } from './multi.js?v=437114272886';
 const el = (id) => document.getElementById(id);
 const button = (id) => el(id);
 const key = 'emas.multi.1';

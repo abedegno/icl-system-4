@@ -1,4 +1,4 @@
-import { filename, hashes, required, runEdinburgh } from './edinburgh.js?v=22ac7239dc79';
+import { filename, hashes, required, runEdinburgh } from './edinburgh.js?v=9e44e677f7b7';
 const el = (id) => document.getElementById(id);
 const line = el('line');
 const paper = el('paper');

@@ -1,11 +1,11 @@
 import { fileRequests } from './skimp-fdp.js?v=1dd1cd9c756b';
 import { readInteger } from './skimp-read.js?v=956155e7f274';
-import { reconstruct } from './emas-stream.js?v=537daa8bebbd';
+import { reconstruct } from './emas-stream.js?v=5cdd18c2f83f';
 // ECSC04 teaching compiler and assembler/interpreter. Neither source is edited.
-import { compileArchive, start } from './imp-self.js?v=b69fc7c8c63c';
-import { gla, base, linkObject } from './imp-object.js?v=2d85f2095a6c';
+import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { gla, base, linkObject } from './imp-object.js?v=32f008e76478';
 import { systemCode } from './system-code.js?v=c07930373879';
-import { assemble } from './usercode.js?v=bed5334e4773';
+import { assemble } from './usercode.js?v=3d4d7360d753';
 export const skimpHashes = {
     skimps: '989c6570238ee75a19d03eed4c1724094a547b5405398ce4c8eee34165b02150',
     skimpps: 'd1e3355be0ec569eb0f2da4fa7618e1f00ab4adeda5fba23f77005843dd140dd',

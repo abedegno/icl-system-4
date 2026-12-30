@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const b=readFileSync('build/toal78/dcap/DOC');
+const pages=b.toString('latin1').split('\f').filter(x=>x.trim());
+assert.equal(pages.length,33);
+assert.match(pages[0],/David's Circuit Assignment Program/);
+assert.match(pages.at(-1),/input source and continues as follows:/);
+assert.equal(createHash('sha256').update(b).digest('hex'),'7dd16db5fe55fe38f418ea6cec8a60269cec1a37b4e21e6392a01b6d246209de');
+console.log(pages.length,'content pages from LAYCOM and MYLAYY');

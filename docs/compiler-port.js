@@ -1,5 +1,5 @@
 import { systemCode } from './system-code.js?v=c07930373879';
-import { base, file, gla, origin } from './imp-object.js?v=2d85f2095a6c';
+import { base, file, gla, origin } from './imp-object.js?v=32f008e76478';
 // Terminal IMP prepares source in segments 39–46 and sets COMREG in the compiler copy.
 // The five descriptors use the same P2 image channel as RUN.
 export const prepareSource = `%externalroutine prepimp

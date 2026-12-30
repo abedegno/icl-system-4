@@ -9,6 +9,20 @@ import { edinburgh } from './edinburgh.mjs';
 import { Machine } from './docs/machine.js';
 import { assemble } from './docs/usercode.js';
 
+test('AER and SER use only the high words and preserve the low destination', () => {
+  const asm = assemble(' AER 6,4\n SER 6,4\n SER 6,4\n SER 6,4');
+  assert.deepEqual([...asm.bytes], [0x3a,0x64,0x3b,0x64,0x3b,0x64,0x3b,0x64]);
+  const cpu = new Machine(asm, 4096);
+  cpu.fp[2] = 0x41100000ffffffffn;
+  cpu.fp[3] = 0x41100000deadbeefn;
+  for (const [high,cc] of [[0x41200000n,2],[0x41100000n,2],[0n,0],[0xc1100000n,1]]) {
+    cpu.step();
+    assert.equal(cpu.fp[3], (high << 32n) | 0xdeadbeefn);
+    assert.equal(cpu.cc,cc);
+    assert.equal(cpu.fp[2],0x41100000ffffffffn);
+  }
+});
+
 test('ME and MER produce a long product and CER ignores low halves', () => {
   const asm = assemble(' ME 4,128\n MER 0,2\n CER 0,4\n CER 0,6');
   assert.deepEqual([...asm.bytes], [0x7c,0x40,0,128,0x3c,2,0x39,4,0x39,6]);

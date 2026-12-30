@@ -7,6 +7,8 @@ const formats = {
         LCDR: 0x23,
         LDR: 0x28,
         CER: 0x39,
+        AER: 0x3a,
+        SER: 0x3b,
         MER: 0x3c,
         LPER: 0x30,
         DER: 0x3d,

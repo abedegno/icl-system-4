@@ -46,3 +46,4 @@ archive/newcli/GT_*.txt -text whitespace=-trailing-space,-blank-at-eof
 
 # Empty final fields retain their tab separators.
 arch475*.tsv whitespace=-trailing-space
+docs/dcap/*.tap binary

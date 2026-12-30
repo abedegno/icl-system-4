@@ -1,6 +1,6 @@
-import { interactiveAt } from './terminal-layout.js?v=d51233a607c7';
-import { loader, commandStart } from './linkage.js?v=d8ddff3f42af';
-import { base, origin } from './imp-object.js?v=2d85f2095a6c';
+import { interactiveAt } from './terminal-layout.js?v=a6c58adbf3ef';
+import { loader, commandStart } from './linkage.js?v=237b94b58c10';
+import { base, origin } from './imp-object.js?v=32f008e76478';
 // Job 1 uses segment 37 for the queue. Sections grow
 // up from segment 38, links down from 48. After discovery the file window
 // and UNPACK buffers (32..36) can be reused for records and symbols.

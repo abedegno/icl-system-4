@@ -1,11 +1,11 @@
 // Local resident ACP entry for the March package. P2 transfers the file
 // and bootstrap into empty activity storage. P1 expands the two sparse
 // MINPERM pages before entering the package's own IMP loader.
-import { assemble } from './usercode.js?v=bed5334e4773';
-import { impiRuntime } from './impi-runtime.js?v=9a5dcbe39671';
-import { impiEntry, impiFile } from './impi-load.js?v=ca689e8a7106';
-import { impiAt } from './terminal-layout.js?v=d51233a607c7';
-import { base } from './imp-object.js?v=2d85f2095a6c';
+import { assemble } from './usercode.js?v=3d4d7360d753';
+import { impiRuntime } from './impi-runtime.js?v=46f06637608d';
+import { impiEntry, impiFile } from './impi-load.js?v=8283aef6729e';
+import { impiAt } from './terminal-layout.js?v=a6c58adbf3ef';
+import { base } from './imp-object.js?v=32f008e76478';
 export const acpAt = 29 * 65536;
 const service = (name) => impiRuntime.symbols.get(name);
 const boot = assemble(` BALR 9,0

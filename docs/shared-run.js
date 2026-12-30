@@ -1,7 +1,7 @@
-import { Terminal } from './terminal.js?v=6745777f9703';
-import { Director } from './director.js?v=0a36c88af52d';
+import { Terminal } from './terminal.js?v=60ddec00ff02';
+import { Director } from './director.js?v=831bb1ca7318';
 import { volume } from './terminal-volume.js?v=34976341b178';
-import { compilerBase, programBase, SharedProgram } from './shared-program.js?v=b75efb2e1242';
+import { compilerBase, programBase, SharedProgram } from './shared-program.js?v=b229308774e3';
 import { timePage, frameMap } from './core.js?v=f6196021a563';
 export const counter = `%BEGIN
 %OWNINTEGER N=48

@@ -59,10 +59,10 @@ RIGHT DC F'80'`;
 // One named input file, one named output file and terminal output.
 // Each input line is reconstructed on first symbolic access. READCH
 // goes directly to the byte cursor. Switching output flushes the record.
-import { compileArchive, start } from './imp-self.js?v=b69fc7c8c63c';
-import { base, gla } from './imp-object.js?v=2d85f2095a6c';
+import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { base, gla } from './imp-object.js?v=32f008e76478';
 import { systemCode } from './system-code.js?v=c07930373879';
-import { assemble } from './usercode.js?v=bed5334e4773';
+import { assemble } from './usercode.js?v=3d4d7360d753';
 const support = 524288, raw = 3000000, print = 6100000, file = 4000000;
 export const drainOutput = `DRAIN L 8,BEGIN
  L 9,0(7)

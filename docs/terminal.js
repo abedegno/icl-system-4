@@ -1,16 +1,16 @@
-import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=2afefa53cadf';
-import { verifySkimp } from './skimp.js?v=836cc8ad31b9';
-import { guestEdinburgh } from './logo-guest.js?v=e5c742b52a12';
-import { openImpi } from './imp8.js?v=21896aab4af2';
-import { Director, bootDisc, simple, sourceLimit } from './director.js?v=0a36c88af52d';
-import { TimeShare, outcomes } from './timeshare.js?v=490f19cc69cb';
-import { unpack } from './imp-object.js?v=2d85f2095a6c';
-import { checkCompilerSource } from './imp-self.js?v=b69fc7c8c63c';
+import { guestSkimp, guestMk2, residentMk2Sources, mk2Files, checkMk2 } from './skimp-guest.js?v=24fb7362382c';
+import { verifySkimp } from './skimp.js?v=9c2b404959c8';
+import { guestEdinburgh } from './logo-guest.js?v=db1a9cf8239c';
+import { openImpi } from './imp8.js?v=b31ed7274153';
+import { Director, bootDisc, simple, sourceLimit } from './director.js?v=831bb1ca7318';
+import { TimeShare, outcomes } from './timeshare.js?v=708884fc97eb';
+import { unpack } from './imp-object.js?v=32f008e76478';
+import { checkCompilerSource } from './imp-self.js?v=ce96ae6bdd59';
 import { bciSource } from './bci.js?v=7e018e6b8648';
 import { fileCommands } from './file-commands.js?v=79468e880ebd';
-import { prepareSource } from './compiler-port.js?v=d0a78daefca8';
+import { prepareSource } from './compiler-port.js?v=1fd8b5105468';
 import { packSource, unpackSource } from './program-file.js?v=e2ad40c06b6e';
-import { buildSource } from './build-program.js?v=28ea9aa89579';
+import { buildSource } from './build-program.js?v=586ff4233288';
 import { factory } from './terminal-factory.js?v=171d0a53b1ca';
 const sources = {
     BCI: bciSource,

@@ -610,7 +610,7 @@ export class Machine {
       }
       if (!(code & 8)) this.cc = !(value & 0x00ffffffffffffffn) ? 0 : value & sign ? 1 : 2;
       this.fp[i] = short ? value | (this.fp[i] & 0xffffffffn) : value;
-    } else if (code === 0x39 || code === 0x3c || code === 0x3d) // CER, MER, DER
+    } else if (code >= 0x39 && code <= 0x3d) // CER, AER, SER, MER, DER
       this.floatingOp(code & 15, a, this.fp[this.fpIndex(b)] & ~0xffffffffn, true);
     else if (code >= 0x29 && code <= 0x2d) this.floatingOp(code & 15, a, this.fp[this.fpIndex(b)]);
     else if (code === 0x1e) {

@@ -1,18 +1,18 @@
 import { signal475 } from './signal475.js?v=80d291779917';
 // A separate two-login machine. The pack holds public PACKOBJ files and one-page indexes.
 // The local file-store channel uses the same frame allocator as BASEFILE.
-import { TimeShare } from './timeshare.js?v=490f19cc69cb';
+import { TimeShare } from './timeshare.js?v=708884fc97eb';
 import { SharedFrames } from './basefile-rdu.js?v=038bb0e0380d';
-import { code, directorSource, interrupts220 } from './terminal-boot.js?v=9d8b272d8a29';
-import { assemble } from './usercode.js?v=bed5334e4773';
-import { q, route, routeAt } from './runq.js?v=c28a72026974';
+import { code, directorSource, interrupts220 } from './terminal-boot.js?v=e5e5ead4b207';
+import { assemble } from './usercode.js?v=3d4d7360d753';
+import { q, route, routeAt } from './runq.js?v=84c8623825e0';
 import { timePage } from './core.js?v=f6196021a563';
-import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js?v=60330604cf95';
-import { flags } from './states.js?v=733e11df7ea1';
+import { supervisor, faultAt, signalWeight, consoleRequest, directorCounter } from './paged-imp.js?v=e8c4c9b68690';
+import { flags } from './states.js?v=24615989f9c5';
 import { AddressError } from './paging.js?v=551191824a37';
-import { acpAt, installMarch } from './impi-start475.js?v=8f2e9fb8a254';
-import { rduFault } from './basefile-director.js?v=90227c794127';
-import { index, count, segment, lateAt, catalogue, slotSize } from './terminal-layout.js?v=d51233a607c7';
+import { acpAt, installMarch } from './impi-start475.js?v=2dd4b4ecec37';
+import { rduFault } from './basefile-director.js?v=e2653b746733';
+import { index, count, segment, lateAt, catalogue, slotSize } from './terminal-layout.js?v=a6c58adbf3ef';
 class ProgramPages extends SharedFrames {
     segments = [];
     blockPage(block) {

@@ -18,6 +18,8 @@
     "verify:bcis-resident": "node verify-bcis-resident.mjs",
     "verify:bcis-libraries": "node verify-bcis-libraries.mjs",
     "build:dcap": "node archive/dcap/compile.mjs && node archive/dcap/rebuild.mjs && node archive/dcap/install.mjs",
+    "build:dcap-browser": "node dcap-browser.mjs",
+    "verify:dcap-browser": "node verify-dcap-browser.mjs",
     "terminal:dcap": "node archive/dcap/run.mjs tty",
     "verify:dcap": "node archive/dcap/run.mjs demo && node archive/dcap/check.mjs && node archive/dcap/cold.mjs && node archive/dcap/inspect.mjs",
     "verify:ecsc04": "node archive/dcap/run.mjs imc && node archive/dcap/micro.mjs && node archive/dcap/run.mjs lay && node archive/dcap/lay.mjs",

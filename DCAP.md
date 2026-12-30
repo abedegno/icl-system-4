@@ -15,9 +15,34 @@ subsystem. It is separate from EMAS 729 and the 1969 work.
 [Inspect the tape](https://abedegno.github.io/icl-system-4/dcap.html) ·
 [Download the results](https://abedegno.github.io/icl-system-4/dcap/ECSC04-results.zip)
 
-The web page displays the verified guest output. To run DCAP yourself,
-use the local terminal below. After running all trials, regenerate the
-web page and downloads with `python3 archive/dcap/package.py --pages`.
+## [Run DCAP in the browser](https://abedegno.github.io/icl-system-4/dcap-terminal.html)
+
+Choose **Run DEMULT** or enter the three commands below. The browser boots
+a copy of the installed disc with no output files. After %STOP ends the
+session, the [worker](archive/dcap/worker.mjs) reads LISTING and TAPE
+through the guest Director. **Save disc** keeps the files. Reopen that
+disc and enter `QUIT` to view them again.
+
+The [diagram](archive/dcap/decode.mjs) is a modern view of the wire-wrap
+machine instructions. It accumulates the tape movements in steps of
+1/200 inch and checks both endpoints and the length code against each
+numbered listing entry. The listing supplies net numbers and wrap layers.
+**Next wire** follows tape order. Straight lines show the two posts,
+without attempting to reconstruct the path of the physical wire.
+The decoder covers the manual’s board geometry. A disagreement leaves
+the raw outputs available for inspection.
+
+Try **Edit circuit**, change `A(5)<-A0` to `A(4)<-A0` and choose
+**Run edited circuit**. On a fresh disc the terminal enters the source
+through `NEW(CIRCUIT)` and runs `DCAPA(CIRCUIT,LISTING,DATA,TAPE)`.
+The first wire starts at contact D instead of E, moving 50 steps down.
+
+After installing the guest below, use `npm run build:dcap-browser` to
+package the terminal. With Chrome and playwright-core available,
+`npm run verify:dcap-browser` checks the manual example against the
+recorded tape, the changed circuit and a saved disc. After running all
+trials, regenerate the separate recorded page and downloads with
+`python3 archive/dcap/package.py --pages`.
 
 ## Running the guest
 

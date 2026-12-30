@@ -1,0 +1,213 @@
+const $=s=>document.querySelector(s);
+const imports=JSON.parse($('#modules').textContent);
+const paper=$('#paper'),input=$('#line'),prompt=$('label'),source=$('#source');
+const original=SOURCE_DATA;
+source.value=original;
+const setup=['APPENDLIB(ECSC04.DESIGN)','.CPULIMIT(5,0)'];
+const command=name=>'DCAPA('+name+',LISTING,DATA,TAPE)';
+$('#steps').textContent=[...setup,command('DEMULT')].join('\n');
+let worker,saved,reopened,queue=[],waiting=false,fresh=false,started=false,timer;
+function controls(status){
+ $('#state').textContent=status;
+ input.disabled=$('form button').disabled=!waiting||queue.length>0;
+ $('#run').disabled=!fresh||!waiting||!!input.value;
+ $('#submit').disabled=!worker||(!waiting&&!saved)||queue.length>0;
+ $('#save').disabled=!saved;
+}
+function print(text){
+ paper.textContent+=text;
+ paper.scrollTop=paper.scrollHeight;
+}
+function fail(text){
+ clearInterval(timer);waiting=false;queue=[];
+ controls('Machine stopped');$('#note').textContent=text+' Restart to try again.';
+}
+function send(line){
+ if(!waiting)return;
+ if(!/^[ -~]{0,767}$/.test(line)){controls('Use up to 767 ASCII characters');return}
+ waiting=fresh=false;started=true;
+ print(prompt.textContent+' '+line+'\n');
+ input.value=prompt.textContent='';
+ const title='Running '+line.slice(0,24);
+ const start=Date.now();
+ controls(title+'…');
+ timer=setInterval(()=>controls(title+' · '+Math.floor((Date.now()-start)/1000)+' s'),1000);
+ worker.postMessage({line});
+}
+function download(name,data){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function file(label,name,data){
+ const b=document.createElement('button');
+ b.textContent=label;b.className='secondary';b.onclick=()=>download(name,data);
+ $('#files').append(b);
+}
+function results(r){
+ if(reopened)$('#note').textContent='Showing files from the reopened disc. These may be from a previous run.';
+ if(r.listing){
+   file('Listing',r.names[0]+'.txt',Uint8Array.from(r.listing,c=>c.charCodeAt(0)));
+   const b=document.createElement('button');b.className='secondary';
+   const log=paper.textContent;
+   b.textContent='Read listing';
+   b.onclick=()=>{
+     const listing=b.textContent==='Read listing';
+     paper.textContent=listing?r.listing:log;paper.scrollTop=listing?0:paper.scrollHeight;
+     b.textContent=listing?'Terminal':'Read listing';
+   };
+   $('#files').append(b);
+ }
+ if(r.tape)file('Paper tape',r.names[2]+'.tap',r.tape);
+ if(!r.listing||!r.tape){
+   $('#summary').textContent='No complete tape and listing pair.';
+   if(r.listing)$('#note').textContent='Read the listing for guest diagnostics.';
+   return;
+ }
+ try{
+   const wires=decode(r.tape,r.listing);
+   draw(wires);
+   const warnings=r.listing.match(/^ *(\d+) WARNINGS/m);
+   $('#summary').textContent=wires.length+' wires · '+new Set(wires.map(w=>w.net)).size+
+     ' nets · '+r.tape.length+' tape bytes'+(warnings?' · '+warnings[1]+' warnings':' · incomplete listing');
+   const rows=['wire,net,listing_from,listing_to,layer,length_inches,first_post,second_post,first_x,first_y,second_x,second_y'];
+   for(const w of wires)rows.push([w.id,w.net,w.from.name,w.to.name,w.layer,w.length,w.first.name,w.second.name,w.first.x,w.first.y,w.second.x,w.second.y].join(','));
+   file('Wire list','wires.csv',rows.join('\n')+'\n');
+ }catch(e){$('#summary').textContent='Diagram unavailable';$('#note').textContent=e.message;}
+}
+function draw(wires){
+ const svg=$('svg'),body=$('tbody'),posts=new Map();
+ function shape(tag,attrs,text){
+   const el=document.createElementNS(svg.namespaceURI,tag);
+   for(const [key,v] of Object.entries(attrs))el.setAttribute(key,v);
+   if(text)el.textContent=text;
+   svg.append(el);return el;
+ }
+ const lines=[],rows=[];
+ function choose(n){
+   svg.classList.toggle('active',n>=0);
+   lines.forEach((line,i)=>{
+     line.classList.toggle('chosen',i===n);rows[i].classList.toggle('chosen',i===n);
+   });
+   const w=wires[n];
+   $('#detail').textContent=w?'Wire '+w.id+' · '+w.first.name+' → '+w.second.name+' · '+w.length.toFixed(1)+' in':'All signal wires';
+   $('#prev').disabled=n<=0;
+   $('#next').disabled=n===wires.length-1;
+   $('#prev').onclick=()=>choose(n-1);$('#next').onclick=()=>choose(n+1);
+ }
+ const chips=new Set();
+ for(const w of wires)for(const p of [w.first,w.second]){
+   posts.set(p.name,p);
+   if(p.name.includes('.'))chips.add(p.name.split('.')[0]);
+ }
+ const height=Math.max(320,...Array.from(posts.values(),p=>p.y+40));
+ svg.setAttribute('viewBox','0 0 660 '+(height+30));
+ for(const id of chips){
+   const x=42+220*Number(id[1]),y=height-80-'ABC'.indexOf(id[0])*120;
+   shape('rect',{x:x-12,y:y-43,width:144,height:86,fill:'#e1e9df',rx:4});
+   shape('text',{x:x+60,y:y+5},id);
+ }
+ for(const [i,w] of wires.entries()){
+   const a=w.first,b=w.second;
+   const line=shape('line',{x1:a.x+42,y1:height-a.y,x2:b.x+42,y2:height-b.y,class:w.layer});
+   line.onclick=()=>choose(i);lines.push(line);
+   const row=body.insertRow();rows.push(row);
+   const button=document.createElement('button');
+   button.textContent=w.id;button.onclick=()=>choose(i);row.insertCell().append(button);
+   for(const v of [w.net,a.name+' → '+b.name,w.layer,w.length.toFixed(1)])row.insertCell().textContent=v;
+ }
+ for(const p of posts.values()){
+   const x=p.x+42,y=height-p.y,n=p.name.split('.')[1];
+   shape('circle',{cx:x,cy:y,r:4});
+   shape('text',{x:n?x:x-18,y:y+(n?(+n<=7?18:-10):5)},n||p.name);
+ }
+ $('#drawing').hidden=false;$('#guide').hidden=true;
+ $('#all').onclick=()=>choose(-1);choose(-1);
+}
+function display({data:r}){
+ clearInterval(timer);
+ if(r.error)return fail(r.error);
+ print(r.message||'');
+ waiting=r.waiting;prompt.textContent=(r.prompt||'').trim();
+ if(!waiting){
+   queue=[];saved=r.image;controls('Logged off');results(r);return;
+ }
+ if(queue.length){
+   const [expected,line,ack=""]=queue.shift();
+   if(prompt.textContent===expected&&(!started||r.message.trim()===ack)){send(line);return}
+   queue=[];controls('Sequence paused · check terminal');return;
+ }
+ controls('Waiting for input');
+}
+function sequence(edited){
+ queue=setup.map(line=>['COMMAND:',line]);
+ if(edited){
+   queue.push(['COMMAND:','NEW(CIRCUIT)']);
+   for(const line of edited)queue.push(['Source:',line]);
+   queue.push(['Source:','.END']);
+ }
+ queue.push(['COMMAND:',command(edited?'CIRCUIT':'DEMULT'),edited?'CIRCUIT saved':'']);
+}
+$('#run').onclick=()=>{sequence();send(queue.shift()[1])};
+$('form').onsubmit=e=>{e.preventDefault();send(input.value)};
+input.oninput=()=>controls('Waiting for input');
+$('#edit').onclick=()=>{$('#editor').hidden=!$('#editor').hidden;if(!$('#editor').hidden)source.focus()};
+$('#restore').onclick=()=>{source.value=original};
+$('#submit').onclick=()=>{
+ const text=source.value.replace(/\n$/,'');
+ const lines=text.split('\n');
+ if(!text||text.length>=4096||lines.some(s=>!/^[ -~]{0,80}$/.test(s)||s==='.END')){
+   $('#note').textContent='Use 1–4096 ASCII bytes including newlines, at most 80 characters per line. The terminal supplies .END.';return;
+ }
+ if(fresh){$('#note').textContent='';sequence(lines);send(queue.shift()[1]);}
+ else boot(null,lines);
+};
+async function boot(file,edited){
+ if(started&&!confirm('Restart the machine and discard unsaved guest files?'))return;
+ worker?.terminate();clearInterval(timer);
+ worker=saved=null;started=waiting=false;fresh=!file;reopened=!!file;queue=[];
+ if(edited)sequence(edited);
+ input.value=prompt.textContent=paper.textContent=$('#note').textContent='';
+ $('#files').replaceChildren();$('tbody').replaceChildren();$('svg').replaceChildren();
+ $('#drawing').hidden=true;$('#guide').hidden=false;
+ $('#summary').textContent=file?'Enter QUIT to inspect saved outputs.':'Waiting for a guest tape and listing.';
+ controls('Booting the 4/75…');
+ $('#open').disabled=$('#reset').disabled=true;
+ try{
+    if(file && file.size!==PACK_SIZE)throw Error('Unexpected disc size');
+    const stream=file?file.stream():new Blob([Uint8Array.from(atob('PACK_DATA'),c=>c.charCodeAt(0))])
+      .stream().pipeThrough(new DecompressionStream('gzip'));
+    const pack=new Uint8Array(await new Response(stream).arrayBuffer());
+    function bootstrap(){
+      self.onmessage=async ({data:{imports,pack}})=>{
+        try {
+          const urls=new Map();
+          function url(key) {
+            if(!urls.has(key)){
+              const bytes=Uint8Array.from(atob(imports[key].split(',')[1]),c=>c.charCodeAt(0));
+              const src=new TextDecoder().decode(bytes).replace(/from '([\w.-]+)'/g,
+                (m,k)=>Object.hasOwn(imports,k)?"from '"+url(k)+"'":m);
+              urls.set(key,URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+            }
+            return urls.get(key);
+          }
+          await import(url('entry'));
+          self.onmessage({data:{pack}});
+        } catch(err){postMessage({error:err.message});}
+      };
+    }
+    const loader='('+bootstrap.toString()+')()';
+    const entry=URL.createObjectURL(new Blob([loader],{type:'text/javascript'}));
+    worker=new Worker(entry);
+    URL.revokeObjectURL(entry);
+    worker.onmessage=display;
+    worker.onerror=e=>fail(e.message || 'Cannot start worker');
+    worker.postMessage({imports,pack},[pack.buffer]);
+ }catch(e){fail(e.message)}
+ finally{$('#open').disabled=$('#reset').disabled=false}
+}
+$('#reset').onclick=()=>boot();
+$('#save').onclick=()=>download('dcap.disc',saved);
+$('#open').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(f)boot(f);e.target.value=''};
+boot();

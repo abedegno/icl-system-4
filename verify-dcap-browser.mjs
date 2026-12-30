@@ -1,0 +1,69 @@
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {decode} from './archive/dcap/decode.mjs';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const browser=await chromium.launch({channel:'chrome',headless:true});
+try{
+ const p=await browser.newPage();
+ p.setDefaultTimeout(150000);
+ p.on('pageerror',e=>console.error(e.message.slice(0,300)));
+ p.on('dialog',d=>d.accept());
+ const el=s=>p.locator(s);
+ const wait=async state=>{
+   await p.waitForFunction(state=>[state,'Machine stopped'].includes(document.querySelector('#state').textContent)||document.querySelector('#state').textContent.includes('paused'),state);
+   console.log(await el('#state').textContent(),await el('#summary').textContent(),await el('#note').textContent(),(await el('#paper').textContent()).slice(-110));
+   assert.equal(await el('#state').textContent(),state);
+ };
+ const download=async name=>{
+   const event=p.waitForEvent('download');
+   await p.getByRole('button',{name,exact:true}).click();
+   return (await event).path();
+ };
+ const result=async()=>{
+   await wait('Logged off');
+   assert.equal(await el('svg line').count(),21);
+   assert.equal(await el('circle').count(),33);
+   assert.match(await el('#summary').textContent(),/21 wires · 12 nets · 871 tape bytes · 0 warnings/);
+   for(let i=0;i<21;i++){
+     await el('td button').nth(i).click();
+     assert.equal(await el('line.chosen').count(),1);
+   }
+   await el('#all').click();
+   await el('#next').click();
+   return readFileSync(await download('Paper tape'));
+ };
+ await p.goto(process.argv[2]||new URL('docs/dcap-terminal.html',import.meta.url).href);
+ await wait('Waiting for input');
+ assert.equal(await el('svg line').count(),0);
+ await el('#run').click();
+ const original=await result();
+ assert.deepEqual(original,readFileSync('docs/dcap/demult2.tap'));
+ assert.match(await el('#detail').textContent(),/E → A1.1/);
+ const listing=readFileSync(await download('Listing'),'latin1');
+ const wires=decode(original,listing);
+ assert.equal(wires.length,21);
+ const alter=(a,b)=>Buffer.from(original.toString('ascii').replace(a,b));
+ assert.throws(()=>decode(original.subarray(0,-2),listing),/Incomplete tape/);
+ assert.throws(()=>decode(alter('M68','M67'),listing),/Missing second post/);
+ assert.throws(()=>decode(alter('N0001M02','N0001M03'),listing),/Length mismatch/);
+ assert.throws(()=>decode(alter('N0002','N0001'),listing),/No unique listing entry/);
+ const saved=await download('Save disc');
+ await el('#edit').click();
+ const text=await el('#source').inputValue();
+ await el('#source').fill(text.replace('A(5)<-A0','A(4)<-A0'));
+ await el('#submit').click();
+ const changed=await result();
+ assert.ok(!changed.equals(original));
+ assert.throws(()=>decode(changed,listing),/Tape and board disagree/);
+ assert.match(changed.toString(),/N0001M02X\+0000Y\+0150/);
+ assert.match(await el('#detail').textContent(),/D → A1.1/);
+ assert.match(await el('#paper').textContent(),/NEW\(CIRCUIT\)/);
+ await p.setViewportSize({width:390,height:844});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await el('#file').setInputFiles(saved);
+ await wait('Waiting for input');
+ await el('#line').fill('QUIT');await el('#line').press('Enter');
+ assert.deepEqual(await result(),original);
+ console.log('Original, changed input, saved disc and mobile layout passed');
+}finally{await browser.close()}

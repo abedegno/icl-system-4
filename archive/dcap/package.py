@@ -37,6 +37,7 @@ if '--pages' in sys.argv:
     for file in [archive, base / 'demult2.tap', base / 'wires.csv']:
         (pages / file.name).write_bytes(file.read_bytes())
     nav = """<nav><a href="index.html">System 4</a> ·
+<a href="dcap-terminal.html">Run DCAP</a> ·
 <a href="https://github.com/abedegno/icl-system-4/blob/main/DCAP.md">Reconstruction notes</a> ·
 <a download href="dcap/demult2.tap">Paper tape</a> ·
 <a download href="dcap/wires.csv">Wire list</a> ·

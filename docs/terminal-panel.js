@@ -1,5 +1,5 @@
-import { SharedProgram } from './shared-program.js?v=7e9fb747ac93';
-import { residentTerminal } from './shared-run.js?v=d5813ac653e2';
+import { SharedProgram } from './shared-program.js?v=b75efb2e1242';
+import { residentTerminal } from './shared-run.js?v=f711e7231687';
 import { mk2Files, hanoiCommands } from './skimp-guest.js?v=2afefa53cadf';
 import { sourceLimit } from './director.js?v=0a36c88af52d';
 import { Terminal, banner, interpreterCommands, systemSources, buildCommands, systemFile, } from './terminal.js?v=6745777f9703';

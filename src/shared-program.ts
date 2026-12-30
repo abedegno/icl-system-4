@@ -440,6 +440,7 @@ export class SharedProgram extends TimeShare {
   // Optional late-1970s Director pack. Its code connections are physical
   // disc offsets written by P2 in the shared control page, one per reader.
   protected readonly indexed:boolean;
+  protected libraryWindows=false;
   protected readonly indexFrames=0x4e000;
   protected prepareIndex(space:Uint8Array,director:Uint8Array,user:string,reader:number,slot:number) {
     throw Error('Missing disc Director');
@@ -673,6 +674,13 @@ export class SharedProgram extends TimeShare {
         }
         if(seg===baseSegment) {
           if(write || (connection && !view.getUint32(connection)) || memory[slot+16+reader]!==baseSegment || at%segment>=extent) throw Error('Read-only '+(privateBase ?? 'MANAGR.BASEFILE'));
+          return;
+        }
+        // Late-A account pack. P2 alone selects the extent and grants access.
+        if(this.libraryWindows && connection && seg>=222 && seg<230) {
+          const extent=view.getUint32(directory+3856+reader*32+(seg-222)*4);
+          if(write || !extent) throw new AddressError('No shared read connection at '+at);
+          bind(seg,extent);
           return;
         }
         if(seg>=130 && seg<152) {

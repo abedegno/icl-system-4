@@ -1,0 +1,139 @@
+# Two users of one EMAS-A library
+
+GUEST1 compiles a command and permits GUEST2 to use it. Both users append
+`GUEST1.MATH` to their own library indexes. The Director resolves the name
+and connects the same disc extent in each process. The guest loader leaves
+the instructions there and relocates the global area (GLA) separately for
+each caller.
+
+This is a separate late EMAS-A experiment with the student interpreter.
+It combines evidence from 1976 to 1980. It makes no claim about the
+library format of EMAS 729 or the 1969 design.
+
+## Run it
+
+From the project root, run `npm run verify:bcis-sharing`. The rebuild takes
+several minutes. It leaves the disc with GUEST1's compiled command in
+`build/toal78/libraries.disc`. Run `node library-terminal.mjs` to log both
+users into one machine. Prefix each line with the terminal number and
+a space. The switch strips this prefix before the guest reads the line.
+
+```text
+2 LIBANAL(GUEST1.MATH)
+1 USERLIB(LOCAL)
+2 USERLIB(LOCAL)
+1 APPENDLIB(GUEST1.MATH)
+2 APPENDLIB(GUEST1.MATH)
+1 MYTEST(A)
+2 MYTEST(B)
+2 REMOVELIB(GUEST1.MATH)
+2 INSERTFILE(GUEST1.TESTO)
+2 LIBANAL
+2 MYTEST(C)
+1 QUIT
+2 QUIT
+```
+
+To start two commands together, put both numbered records on one line
+with a literal tab between them. For example, in a shell run
+
+```sh
+printf '1 USERLIB(LOCAL)\t2 USERLIB(LOCAL)\n1 APPENDLIB(GUEST1.MATH)\t2 APPENDLIB(GUEST1.MATH)\n1 MYTEST(A)\t2 MYTEST(B)\n1 QUIT\t2 QUIT\n' | node library-terminal.mjs
+```
+
+The keyboard switch works on a temporary copy by default. To save a new
+disc give it two paths, for example
+`node library-terminal.mjs build/toal78/libraries.disc build/toal78/next.disc`.
+Both users must quit. An existing output file is never overwritten.
+Use the new path as the first argument on the next run.
+
+## What survived
+
+The [1976 Users’ Guide, printed pages 55–59][guide] gives a 4,096-byte
+index, 238 hash cells, two cells per foreign file and room for 16 appended
+indexes. The search follows each appended index and its descendants before
+moving to the next sibling. The 16-level recursion limit is a separate
+constraint. The [permission examples on printed pages 38–39][rights]
+give the shared-read bit as 8 and the default as RS.
+
+The useful reader is in [ECSC98.PUBSYSL][pub], SERVAS statement numbers
+213–261. It is a **local routine inside L**. The listing bears the date
+4 March 1980 and the archive identification is [ARCH4/75][ident].
+It shows how to read several fields even though the writer is missing.
+
+| Bytes | Evidence in SERVAS |
+|---|---|
+| 0–3 | The reader subtracts 288 from the end offset and divides by 16 to find the number of cells. |
+| 24–27 | The end offset of the append list. The first name starts at 32. |
+| 32–287 | Counted names at 16-byte intervals, in search order. |
+| 288–4095 | Each LRF record contains a flag byte, a counted name of up to eight characters, then three short integers FL, CL and HL. |
+| Flag F | Local file name. |
+| Flag S | File component of a foreign name. The next cell contains the owner. |
+
+The 1977 [SERVS source][servs] also calls PERMITLIB with CANCEL or a
+hexadecimal permission. The guide says that a permission applies to the
+index, existing objects owned by the same user and later insertions.
+Our [guest commands][tools] implement these cases for the two-account
+pack. LIBANAL prints entries and append order to the terminal. The
+guide's optional output file, wildcard user groups and separate LOADLIB
+and MODLIB selections seen in 1980 are outside this experiment.
+
+## Reconstruction choices
+
+* [The index code][cells] uses the later [TOTAL0115S][total] hash at
+  lines 7484–7490 with a modulus of 238. Linear probing, deleted cells,
+  E and U flags, a one-based file cell number in FL and unused CL and
+  HL are local choices. The original hash and link chains remain unknown.
+  The local LH75 marker and bytes 8–23 for inherited public and named
+  grants are private to this trial. The older browser trial has different
+  cells. The formatter rebuilds its indexes from source.
+* [The build][build] compiles MOD1, MOD6 and BCIS and links a 63,680-byte
+  BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
+  and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
+  PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS
+  fallback is experimental. These are reconstructed commands. No original
+  TOOLS library or Edinburgh installation procedure is implied.
+* [P2 Usercode][channel] checks the account index and the shared-read bit,
+  counts connections and releases them by extent. The local call marker,
+  seven retained windows at segments 222–228 and one temporary window at
+  229 are emulator conventions. Private reads alone do not permit these
+  shared connections. Only qualified names use this path. This limits the
+  number of foreign files retained during one search. Public files must
+  fit in one segment.
+* The [disc adapter][disc] reassembles each cold extent's eight-byte prefix
+  and body before login. Both processes fault pages from that generation.
+  Grants affect subsequent connections immediately. Publishing changed
+  **contents** requires logout and a new cold mount. Concurrent replacement
+  of connected files, write locks and recovery of abandoned reader counts
+  on abnormal process exits are unverified. This trial does not implement
+  a general multi-user writable store.
+
+## How to tell whether the users really share code
+
+The [test][test] queues both terminal records before the next processor
+slice. It observes the two Director reader counts, samples the active page
+tables while both users execute [the counting loop][count] and checks both
+private frame records at one scheduling boundary. The code frame must
+equal the frame cached for TESTO's actual extent. Each user prints 10000.
+The test also checks that no shared frame was written and that the reader
+counts return to zero.
+
+The same sessions compile HELLO and MYLIST concurrently through #IMP918.
+The test exercises denied connections, duplicate insertion, permission
+withdrawal and restoration. After logout it independently reads the S cell
+and its neighbour and the append-list end from saved sectors. A second
+cold machine then invokes MYTEST through the saved foreign entry.
+
+[guide]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=59
+[rights]: https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=42
+[pub]: https://www.gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc98/emas-2900/pubsysl
+[ident]: IMPI85-LIBRARY.md#what-pubsysl-contains
+[servs]: archive/ecsc03-1977/servs.imp#L446-L447
+[total]: https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp
+[tools]: archive/newcli/tools.imp
+[cells]: archive/newcli/index80.imp
+[build]: archive/newcli/build-share.mjs
+[channel]: archive/toal78/library-channel.mjs
+[disc]: archive/toal78/disc.mjs
+[test]: verify-bcis-sharing.mjs
+[count]: archive/newcli/count.imp

@@ -64,6 +64,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Try resident command search](https://abedegno.github.io/icl-system-4/bcis-resident.html) in the experimental student interpreter. Compile your own LIST command with `IMP(MYLIST,MINE)`. [Compare FULLSEARCH and QUICKSEARCH](BCIS-SEARCH.md#give-the-user-a-list-of-their-own) at the terminal and inside a compiled program. The same trial reproduces [the six-library search in the 1976 Users’ Guide](BCIS-SEARCH.md#library-commands-and-the-page-57-example).
 
+[Run two users of one EMAS-A library](LIBRARIES-A.md) with `npm run verify:bcis-sharing`. GUEST1 grants access to a library, then compiles a command into it. Both users run the command from the same physical code page with private data. A March 1980 System 4 listing supplies the file name layout and the append-list boundary.
+
 [Graham’s later NEWCLI](NEWCLI.md) runs as a guest program on a separate experimental disc. The notes compare it with the photographs and include an [inventory of the ARCH4/75 files](arch475.tsv).
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.

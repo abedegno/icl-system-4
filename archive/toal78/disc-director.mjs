@@ -3,9 +3,10 @@
 import {assemble} from '../../docs/usercode.js';
 import {indexServices} from './index-services.mjs';
 import {terminalServices} from './terminal77.mjs';
+import {libraryChannel} from './library-channel.mjs';
 import {area} from './index78.mjs';
 
-export function installDirector(service,space,director,n,reader,slot) {
+export function installDirector(service,space,director,n,reader,slot,libraries=false) {
   const sym=k=>service.symbols.get(k);
   const rel=k=>sym(k)-sym('REL');
   const addr=0x4a000;
@@ -38,6 +39,7 @@ export function installDirector(service,space,director,n,reader,slot) {
  BE TTYIN
  CLI 1037,208
  BE TTYOUT
+${libraries?' CLI 1038,118\n BE LIBCON':''}
  CLI 1038,119
  BE INDEXOP
  CLI 1037,161
@@ -326,6 +328,7 @@ PRIVATE LA 1,16
  A 1,12(2)
  ST 1,12(2)
  BCR 15,14
+${libraries?libraryChannel(reader,rel)+`OTHGLA DC F'${(area(1-n)+80)*16}'`:''}
 ${terminalServices}
 ${indexServices.replace('@OTHER@',String(9-n)).replace('@PAGE@',String(0x48000+(1-n)*4096))}
 OWNER DC F'${0x48000+n*4096}'

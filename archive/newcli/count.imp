@@ -1,0 +1,12 @@
+! Private OWN storage must survive scheduling while text is read shared.
+%EXTERNALROUTINE MYTEST(%STRING(63) S)
+ %OWNINTEGER A=0
+ %INTEGER I
+ %CYCLE I=1,1,10000
+  A=A+1
+ %REPEAT
+ PRINTSTRING(S)
+ WRITE(A,1)
+ NEWLINE
+%END
+%ENDOFFILE

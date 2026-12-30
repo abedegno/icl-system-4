@@ -12,6 +12,10 @@ export async function formatDisc(image,updates=[]) {
   const {files,base}=await calls77(image);
   const pack=await formatAccounts({...image,files:[...new Map([...files,...updates])]},base);
   pack.set(library77(),96*65536);
+  return bootDisc(pack);
+}
+
+export function bootDisc(pack) {
   const text=id=>readFileSync('docs/'+id+'.txt','utf8');
   const ops=emasOperations(text('asss'));
   function deck(id) {

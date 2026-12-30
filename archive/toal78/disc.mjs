@@ -30,8 +30,9 @@ function backing(disc,n,job,save) {
 
 // Import the existing guest-built distribution once. No emulator process
 // or saved architectural state is serialised.
-export async function formatAccounts(image,base) {
+export async function formatAccounts(image,base,prepare) {
   const s=await bootStudent(image);
+  if(prepare) await prepare(s);
   s.enter('QUIT');
   s.site.flush(s.director.process);
   const memory=s.director.process.memory;
@@ -71,9 +72,10 @@ export async function formatAccounts(image,base) {
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack) {
+  constructor(pack,{libraries=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
     super(16,'INDEX',pack.subarray(0,16384));
+    this.libraryWindows=libraries;
     this.disc=Uint8Array.from(pack);
     checkDisc(this.disc);
     // Install the ordinary manager and shared compiler before attaching
@@ -91,6 +93,13 @@ export class DiscMachine extends StudentMachine {
     for(const n of users.keys()) for(let i=4;i<80;i++) {
       const b=area(n)+i;
       this.basefile.segments[b]=this.disc.subarray(b*segment,(b+1)*segment);
+      if(!libraries) continue;
+      // BASEFILE skips the prefix. Ordinary connected files include it.
+      // Present a stable generation of each cold extent to the RDU.
+      const raw=this.store.segments[b]=new Uint8Array(segment);
+      const prefix=meta(n)+2048+i*8;
+      raw.set(this.disc.subarray(prefix,prefix+8));
+      raw.set(this.basefile.segments[b].subarray(0,segment-8),8);
     }
     this.sessions=new Map();
   }
@@ -109,7 +118,7 @@ export class DiscMachine extends StudentMachine {
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
-    installDirector(this.serviceImage,space,director,n,reader,slot);
+    installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows);
   }
   async login(user) {
     if(!users.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');

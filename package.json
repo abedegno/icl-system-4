@@ -13,6 +13,7 @@
     "verify:permissions78": "node verify-permissions78.mjs",
     "build:toal-disc": "node toal-disc.mjs --browser",
     "verify:toal-disc": "node verify-toal-disc.mjs",
+    "verify:bcis-sharing": "node verify-bcis-sharing.mjs",
     "verify:bcis-resident": "node verify-bcis-resident.mjs",
     "verify:bcis-libraries": "node verify-bcis-libraries.mjs",
     "verify:newcli": "node verify-newcli.mjs && node verify-bcis-options.mjs",

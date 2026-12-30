@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared libraries · Edinburgh 4/75</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1eee5;color:#193b33;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1260px;margin:auto;padding:3vh 3vw}
+header,nav,footer,.bar,form,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.bar{justify-content:space-between}
+header{border-top:5px solid;padding-top:11px;font-size:13px;letter-spacing:.09em;font-weight:650}
+h1{font:normal clamp(34px,4.5vw,54px)/1.1 Georgia,serif;margin:.48em 0 .16em}
+p{margin:.6em 0 1em;max-width:80ch}
+button{background:#204d40;color:white;border:1px solid #204d40;font:600 14px system-ui;padding:9px 15px;border-radius:4px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button:not(:disabled):hover{background:#366653;color:white}
+.secondary{background:transparent;color:inherit}
+#state{margin-left:auto;font-size:14px}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 10px}
+article{background:#132923;color:#c7f5d4;border:5px solid #294a41;border-radius:8px;min-width:0}
+article:focus-within{border-color:#538468}
+.bar{background:#294a41;color:#f5f4e9;padding:5px 12px 9px;font-size:13px;letter-spacing:.05em}
+.bar b{letter-spacing:.1em}
+pre,input,code,label,output{font:15px/1.45 ui-monospace,monospace}
+pre{height:clamp(200px,32vh,420px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px}
+form{border-top:1px solid #47655b;padding:10px 12px;flex-wrap:nowrap}
+input{background:transparent;border:none;min-width:0;flex:1;color:white;caret-color:white;outline:none}
+label{white-space:pre-wrap;overflow-wrap:anywhere;max-width:38%}
+form button{background:#bce5c4;color:#122923;padding:6px 12px}
+.actions{margin:12px 0 20px}
+output{font-size:14px}
+details,footer{border-top:1px solid #a7b7ae;padding:12px 0}
+summary{cursor:pointer;font-weight:600}
+code{background:#e0ded4;padding:2px 4px;overflow-wrap:anywhere}
+footer{font-size:14px}a{color:inherit}
+@media(max-width:760px){#pair{grid-template-columns:1fr}pre{height:175px}#state{margin:0;width:100%}main{padding-top:12px}nav{gap:6px}button{padding:8px 10px}}
+</style>
+<main>
+<header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; / &nbsp; RECONSTRUCTION</span></header>
+<h1>Two users, one library</h1>
+<p>Both terminals share one time-sharing machine. Run the example to connect both users to <code>GUEST1.MATH</code> and watch each copy of the counter reach 10000.</p>
+<nav aria-label="Machine controls">
+<button id="example" disabled>Run example</button>
+<button id="reset" class="secondary">Restart trial</button>
+<button id="open" class="secondary">Open disc</button>
+<input type="file" hidden id="file">
+<button id="save" class="secondary" disabled>Save disc</button>
+<span id="state" role="status">Booting the 4/75…</span>
+</nav>
+<div id="pair"></div>
+<template id="terminal">
+<article>
+<div class="bar"><b></b><span>Starting…</span></div>
+<pre role="log" tabindex="0"></pre>
+<form><label></label><input disabled autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="767"><button disabled>Send</button></form>
+</article>
+</template>
+<div class="actions"><button id="both" disabled>Send both</button><output id="monitor">The monitor samples physical addresses during shared execution.</output></div>
+<details>
+<summary>Commands to try</summary>
+<p>Enter <code>USERLIB(LOCAL)</code> and then <code>APPENDLIB(GUEST1.MATH)</code> at each terminal. Type <code>MYTEST(A)</code> on the left and <code>MYTEST(B)</code> on the right. Select <strong>Send both</strong> to queue both lines before the next CPU slice. The guest Supervisor chooses which process runs.</p>
+<p>Inspect the index with <code>LIBANAL(GUEST1.MATH)</code>. Try compiling <code>IMP(HELLO,ONEOBJ)</code> and <code>IMP(MYLIST,TWOOBJ)</code> together. Run <code>R(ONEOBJ)</code> on the first terminal.</p>
+<p>Enter <code>QUIT</code> on both terminals to enable Save disc. Open a saved library trial disc to cold boot it. File contents shared across accounts come from the last cold boot. Restart trial restores the supplied disc.</p>
+</details>
+<footer><a href="bcis-resident.html">Resident command search</a><a href="https://github.com/abedegno/icl-system-4/blob/main/LIBRARIES-A.md">Sources and reconstruction notes</a></footer>
+</main>
+<script type="application/json" id="modules">MODULE_DATA</script>
+<script type="module">
+const id=k=>document.getElementById(k);
+const imports=JSON.parse(id('modules').textContent);
+let worker,ready=false,clean=false,saved,steps=[],loading=false;
+const monitor=id('monitor'), initial=monitor.textContent;
+const users=[0,1].map(i=>{
+  const panel=id('terminal').content.firstElementChild.cloneNode(true);
+  id('pair').append(panel);
+  const get=s=>panel.querySelector(s);
+  const name='GUEST'+(i+1),input=get('input');
+  get('b').textContent=name;
+  input.setAttribute('aria-label',name+' input');
+  get('pre').setAttribute('aria-label',name+' output');
+  input.id=get('label').htmlFor='line'+i;
+  get('form').onsubmit=e=>{
+    e.preventDefault();
+    if(!input.disabled) send(i?[null,input.value]:[input.value,null]);
+  };
+  input.oninput=controls;
+  return {input,paper:get('pre'),prompt:get('label'),button:get('button'),status:get('span')};
+});
+function controls(){
+  for(const u of users) {
+    u.input.disabled=u.button.disabled=!ready || !u.wait || steps.length>0;
+    u.status.textContent=u.closed?'Logged off':u.wait?'Waiting for input':ready?'Running':'Starting…';
+  }
+  id('both').disabled=users.some(u=>u.input.disabled || !u.input.value);
+  id('example').disabled=!clean || !ready || users.some(u=>!u.wait || u.input.value);
+  id('save').disabled=!saved;
+  id('open').disabled=id('reset').disabled=loading;
+}
+function print(u,text){
+  u.paper.textContent=(u.paper.textContent+text).slice(-100000);
+  u.paper.scrollTop=u.paper.scrollHeight;
+}
+function send(lines){
+  if(lines.some(s=>s!==null && !/^[\t -~]{0,767}$/.test(s))) {
+    id('state').textContent='Use ASCII input up to 767 characters.'; return;
+  }
+  clean=false;
+  for(const [i,s] of lines.entries()) {
+    if(s===null) continue;
+    const u=users[i];
+    print(u,u.prompt.textContent+' '+s+'\n');
+    u.prompt.textContent='';
+    u.input.value='';
+    u.wait=false;
+  }
+  if(users.every(u=>!u.wait && !u.closed)) monitor.textContent=initial;
+  controls();
+  worker.postMessage({lines});
+}
+function fail(message){
+  worker?.terminate();
+  ready=loading=false;
+  steps=[];
+  controls();
+  for(const u of users) u.status.textContent='Stopped';
+  id('state').textContent='Machine stopped. '+message;
+}
+function display({data:r}){
+  if(r.error) return fail(r.error);
+  if(r.ready) { ready=true; loading=false; id('state').textContent='Two users logged in'; }
+  if(r.sharing){
+    const hex=n=>"X'"+n.toString(16).toUpperCase()+"'";
+    monitor.textContent='Shared code '+hex(r.sharing.code)+' · Private data '+r.sharing.data.map(hex).join(' and ');
+  }
+  if(r.chunk!==undefined) return print(users[r.terminal],r.chunk);
+  if(r.i!==undefined){
+    const u=users[r.i];
+    print(u,r.message);
+    u.wait=r.waiting;
+    u.closed=!u.wait;
+    u.prompt.textContent=r.waiting?r.prompt.trim():'';
+    if(u.closed) id('state').textContent='One user logged in';
+  }
+  if(r.image){
+    saved=r.image;
+    id('state').textContent='Both users logged off';
+  }
+  if(steps.length && users.every(u=>u.wait)) return send(steps.shift());
+  controls();
+  if(r.i!==undefined && users[r.i].wait && document.activeElement===document.body)
+    users[r.i].input.focus();
+}
+async function start(file){
+  if(ready && !clean && !confirm('Replace this machine and discard unsaved changes?')) return;
+  worker?.terminate();
+  saved=null;
+  ready=false;
+  loading=true;
+  clean=!file;
+  steps=[];
+  monitor.textContent=initial;
+  for(const u of users){
+    u.paper.textContent=u.prompt.textContent=u.input.value='';
+    u.closed=u.wait=false;
+  }
+  controls();
+  id('state').textContent='Booting the 4/75…';
+  try {
+    if(file && file.size!==PACK_SIZE) throw Error('Unexpected library disc size');
+    const stream=file?file.stream():new Blob([Uint8Array.from(atob('PACK_DATA'),c=>c.charCodeAt(0))])
+      .stream().pipeThrough(new DecompressionStream('gzip'));
+    const pack=new Uint8Array(await new Response(stream).arrayBuffer());
+    function bootstrap(){
+      self.onmessage=async ({data:{imports,pack}})=>{
+        try {
+          const urls=new Map();
+          function url(key) {
+            if(!urls.has(key)){
+              const bytes=Uint8Array.from(atob(imports[key].split(',')[1]),c=>c.charCodeAt(0));
+              const src=new TextDecoder().decode(bytes).replace(/from '([\w.-]+)'/g,
+                (m,k)=>Object.hasOwn(imports,k)?"from '"+url(k)+"'":m);
+              urls.set(key,URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+            }
+            return urls.get(key);
+          }
+          await import(url('entry'));
+          self.onmessage({data:{pack}});
+        } catch(err){postMessage({error:err.message});}
+      };
+    }
+    const loader='('+bootstrap.toString()+')()';
+    const entry=URL.createObjectURL(new Blob([loader],{type:'text/javascript'}));
+    worker=new Worker(entry);
+    URL.revokeObjectURL(entry);
+    worker.onmessage=display;
+    worker.onerror=e=>fail(e.message || 'Cannot start worker');
+    worker.postMessage({imports,pack},[pack.buffer]);
+  } catch(e){fail(e.message);}
+}
+id('both').onclick=()=>send(users.map(u=>u.input.value));
+id('example').onclick=()=>{
+  steps=[['USERLIB(LOCAL)','USERLIB(LOCAL)'],['APPENDLIB(GUEST1.MATH)','APPENDLIB(GUEST1.MATH)'],['MYTEST(A)','MYTEST(B)']];
+  send(steps.shift());
+};
+id('reset').onclick=()=>start();
+id('open').onclick=()=>id('file').click();
+id('file').onchange=e=>{
+  const f=e.target.files[0];
+  if(f) start(f);
+  e.target.value='';
+};
+id('save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([saved]));
+  a.download='libraries.disc';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+start();
+</script>
+</html>

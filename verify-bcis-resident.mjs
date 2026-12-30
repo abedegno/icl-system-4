@@ -183,7 +183,7 @@ const demo=html.replace(embedded,()=>JSON.stringify(image).replaceAll('<','\\u00
   .replace('<h1>Student command interpreter</h1>','<h1>Resident command search</h1>')
   .replace(/<p><a href="toal-disc.html".*?<\/p>/,
     '<p>Try replacing the standard LIST command. Enter <code>$FULL</code>, <code>IMP(MYLIST,MINE)</code> and <code>LIST(HELLO)</code>. Your routine prints <code>USER LIST HELLO</code>. Enter <code>$QUICK</code> and repeat <code>LIST(HELLO)</code> to see the source instead.</p>')
-  .replace('<footer>',`<p>The separate <a href="https://github.com/abedegno/icl-system-4/blob/main/LIBRARIES-A.md">two-user library trial</a> runs locally with Node.js. Both users execute the same command from one physical page while keeping their own data.</p>
+  .replace('<footer>',`<p>Open the <a href="libraries.html">two-user library trial</a> in your browser. Both users execute the same command from one physical page while keeping their own data.</p>
 <details><summary>Try the 1976 library search order</summary>
 <p>Start a fresh login. Enter one line at a time. Each library has its own version of WHICH. The first call finds LIBC through LIB1 and LIBB before it reaches LIB2.</p>
 <pre>$QUICK

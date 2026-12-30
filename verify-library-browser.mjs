@@ -1,0 +1,61 @@
+// Optional smoke test. Requires playwright-core and a local Chrome installation.
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const browser=await chromium.launch({channel:'chrome',headless:true});
+try {
+  const page=await browser.newPage({viewport:{width:1250,height:830}});
+  page.setDefaultTimeout(90000);
+  page.on('dialog',d=>d.accept());
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(process.argv[2] || new URL('docs/libraries.html',import.meta.url).href);
+  const at=s=>page.locator(s);
+  const paper=i=>at('pre').nth(i).innerText();
+  async function idle() {
+    await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('stopped')
+      || [...document.querySelectorAll('form input')].every(i=>!i.disabled));
+    assert.doesNotMatch(await at('#state').innerText(),/stopped/);
+  }
+  async function pair(a,b) {
+    await at('#line0').fill(a);
+    await at('#line1').fill(b);
+    await at('#both').click();
+    await idle();
+  }
+  async function send(i,line) {
+    await at('#line'+i).fill(line);
+    await at('#line'+i).press('Enter');
+  }
+  await idle();
+  await at('#example').click();
+  await idle();
+  const monitor=await at('#monitor').innerText();
+  console.log(monitor);
+  const m=monitor.match(/Shared code X'([A-F0-9]+)' · Private data X'([A-F0-9]+)' and X'([A-F0-9]+)'/);
+  assert.ok(m && m[2]!==m[3]);
+  assert.match(await paper(0),/A 10000/);
+  assert.match(await paper(1),/B 10000/);
+  await pair('IMP(HELLO,ONEOBJ)','IMP(MYLIST,TWOOBJ)');
+  assert.match(await paper(0),/Compiled ONEOBJ/);
+  assert.match(await paper(1),/Compiled TWOOBJ/);
+  await send(0,'QUIT');
+  await page.waitForFunction(()=>document.querySelector('#state').innerText==='One user logged in');
+  await send(1,'MYTEST(C)');
+  await page.waitForFunction(()=>document.querySelectorAll('pre')[1].innerText.includes('C 10000'));
+  await send(1,'QUIT');
+  const download=page.waitForEvent('download');
+  await at('#save').click();
+  await at('#file').setInputFiles(await (await download).path());
+  await idle();
+  await pair('USERLIB(LOCAL)','USERLIB(LOCAL)');
+  await pair('MYTEST(D)','MYTEST(E)');
+  assert.match(await paper(0),/D 10000/);
+  assert.match(await paper(1),/E 10000/);
+  await page.setViewportSize({width:375,height:820});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=375));
+  assert.deepEqual(errors,[]);
+  console.log('Concurrent compilation, independent logout, saved library links and narrow layout passed.');
+} finally {
+  await browser.close();
+}

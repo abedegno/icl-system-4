@@ -10,7 +10,38 @@ This is a separate late EMAS-A experiment with the student interpreter.
 It combines evidence from 1976 to 1980. It makes no claim about the
 library format of EMAS 729 or the 1969 design.
 
-## Run it
+## Browser trial
+
+[Open the two guest terminals](https://abedegno.github.io/icl-system-4/libraries.html)
+and select **Run example** on a fresh disc. The page sends the three pairs
+of records shown below. You can also type them yourself.
+
+| GUEST1 | GUEST2 |
+|---|---|
+| `USERLIB(LOCAL)` | `USERLIB(LOCAL)` |
+| `APPENDLIB(GUEST1.MATH)` | `APPENDLIB(GUEST1.MATH)` |
+| `MYTEST(A)` | `MYTEST(B)` |
+
+**Send** resumes just that terminal. **Send both** queues both records
+before the next slice. One [browser worker](archive/newcli/library-worker.mjs)
+runs one 4/75 and its guest run queue. The keyboard controls and physical
+address display are modern instrumentation. The display checks the same
+backing page and physical frame in both instruction traces, then reads both
+private frame records at the same instant. Addresses can vary between runs.
+
+Type `QUIT` on both terminals to save the disc. Reopen it with **Open disc**
+and select `USERLIB(LOCAL)` in both sessions. The saved indexes already
+contain the append. All processing stays in the browser. The supplied
+disc is embedded in the page and opening a local copy works offline.
+
+Run `npm run build:bcis-sharing` to rebuild and verify the guest disc and
+package the standalone page. With an existing verified disc, run
+`node library-browser.mjs` to update the browser code alone.
+With Chrome and the optional `playwright-core` package installed, run
+`node verify-library-browser.mjs` to test the page offline. Pass a page
+URL as the first argument to test a deployment.
+
+## Local keyboard switch
 
 From the project root, run `npm run verify:bcis-sharing`. The rebuild takes
 several minutes. It leaves the disc with GUEST1's compiled command in

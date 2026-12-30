@@ -66,7 +66,7 @@ function results(r){
  }
  try{
    const wires=decode(r.tape,r.listing);
-   draw(wires);
+   draw(wires,r.tape);
    const warnings=r.listing.match(/^ *(\d+) WARNINGS/m);
    $('#summary').textContent=wires.length+' wires · '+new Set(wires.map(w=>w.net)).size+
      ' nets · '+r.tape.length+' tape bytes'+(warnings?' · '+warnings[1]+' warnings':' · incomplete listing');
@@ -75,7 +75,7 @@ function results(r){
    file('Wire list','wires.csv',rows.join('\n')+'\n');
  }catch(e){$('#summary').textContent='Diagram unavailable';$('#note').textContent=e.message;}
 }
-function draw(wires){
+function draw(wires,tape){
  const svg=$('svg'),body=$('tbody'),posts=new Map();
  function shape(tag,attrs,text){
    const el=document.createElementNS(svg.namespaceURI,tag);
@@ -85,6 +85,9 @@ function draw(wires){
  }
  const lines=[],rows=[];
  function choose(n){
+   machine.hidden=true;pointer.style.display='none';
+   $('#browse').hidden=false;$('#start').textContent='Start WWM-600';
+   lines.forEach(line=>line.style.visibility='');
    svg.classList.toggle('active',n>=0);
    lines.forEach((line,i)=>{
      line.classList.toggle('chosen',i===n);rows[i].classList.toggle('chosen',i===n);
@@ -121,6 +124,44 @@ function draw(wires){
    shape('circle',{cx:x,cy:y,r:4});
    shape('text',{x:n?x:x-18,y:y+(n?(+n<=7?18:-10):5)},n||p.name);
  }
+ // The operator confirms each hand wrap. Only completed wires are visible.
+ const pointer=shape('path',{d:'M-13 0H13 M0 -13V13',stroke:'#ad2a13','stroke-width':3,'pointer-events':'none'});
+ const advance=$('#advance'),status=$('#position'),machine=$('#machine');
+ let reader,step,completed;
+ function position(){
+   step=reader.next().value;
+   const {x,y,type,record,id}=step;
+   pointer.setAttribute('transform','translate('+(42+x)+' '+(height-y)+')');
+   $('#record').textContent=record+'  ·  X '+x+'  Y '+y;
+   advance.disabled=type==='end';
+   if(type==='end'){
+     status.textContent='End of tape · '+completed+' wires completed';
+     advance.textContent='Finished';
+   }else if(type==='zero'){
+     status.textContent='X Y ZERO · Pointer at origin';
+     advance.textContent='Read next record';
+   }else{
+     const w=wires[completed];
+     const length=w.length.toFixed(1)+' in';
+     const action=type==='first'?(step.inches===null?'SONALERT · check listing for '+length:'Select '+step.inches.toFixed(1)+' in'):'Second end';
+     status.textContent='Wire '+id+' · '+action+' · '+w[type].name+' · '+(w.layer==='B'?'bottom':'top')+' wrap';
+     advance.textContent=type==='first'?'Confirm first wrap':'Confirm second wrap';
+   }
+ }
+ advance.onclick=()=>{
+   if(step.type==='second')lines[completed++].style.visibility='';
+   position();
+ };
+ $('#start').onclick=()=>{
+   choose(-1);
+   reader=readWWM(tape);completed=0;
+   lines.forEach(line=>line.style.visibility='hidden');
+   machine.hidden=false;pointer.style.display='';
+   $('#browse').hidden=true;
+   $('#start').textContent='Rewind';
+   position();
+ };
+ $('#leave').onclick=()=>choose(-1);
  $('#drawing').hidden=false;$('#guide').hidden=true;
  $('#all').onclick=()=>choose(-1);choose(-1);
 }

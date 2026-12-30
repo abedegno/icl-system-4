@@ -48,6 +48,32 @@ try{
  assert.throws(()=>decode(alter('M68','M67'),listing),/Missing second post/);
  assert.throws(()=>decode(alter('N0001M02','N0001M03'),listing),/Length mismatch/);
  assert.throws(()=>decode(alter('N0002','N0001'),listing),/No unique listing entry/);
+ await el('#start').click();
+ // Horizontal and vertical SVG segments have zero-area bounding boxes.
+ const visible=()=>el('svg line').evaluateAll(lines=>lines.filter(l=>
+   getComputedStyle(l).visibility==='visible' && l.getTotalLength()>0).length);
+ const schedule=readFileSync('docs/dcap/wires.csv','utf8').trim().split('\n').slice(1);
+ assert.equal(schedule.length,wires.length);
+ assert.equal(await visible(),0);
+ assert.match(await el('#position').textContent(),/ZERO/);
+ for(const [i,w] of wires.entries()){
+   await el('#advance').click();
+   assert.equal(await visible(),i);
+   const [id,,,,,a,b,x,y,u,v]=schedule[i].trim().split(',');
+   assert.equal(w.id,id);
+   assert.ok((await el('#position').textContent()).includes(a));
+   assert.equal(await el('svg path').getAttribute('transform'),'translate('+(42+Number(x))+' '+(540-y)+')');
+   await el('#advance').click();
+   assert.equal(await visible(),i);
+   assert.ok((await el('#position').textContent()).includes(b));
+   assert.equal(await el('svg path').getAttribute('transform'),'translate('+(42+Number(u))+' '+(540-v)+')');
+ }
+ await el('#advance').click();
+ assert.match(await el('#position').textContent(),/End of tape · 21 wires/);
+ await el('#start').click();
+ assert.equal(await visible(),0);
+ await el('#leave').click();
+ assert.equal(await visible(),21);
  const saved=await download('Save disc');
  await el('#edit').click();
  const text=await el('#source').inputValue();

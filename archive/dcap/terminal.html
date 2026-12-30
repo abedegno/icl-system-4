@@ -44,6 +44,10 @@ tr.chosen{background:#ffe4ae}
 #note{color:#814414}
 #steps{height:auto;padding:0;font-size:13px}
 #files{margin:12px 0}
+[hidden]{display:none!important}
+#machine{padding:10px;background:#122921;color:white;margin:8px 0}
+#record,#position{display:block;margin:4px 0;font:14px/1.5 monospace}
+#machine button{border-color:#b6cfbf;color:white}
 footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 @media(max-width:800px){section{grid-template-columns:100%}aside{padding:10px}th,td{font-size:12px;padding:3px}button{padding:8px 10px}}
 </style>
@@ -84,9 +88,18 @@ footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 <div id="guide">The board faces the operator, posts out. The origin is at the lower left. Power and ground appear separately in the listing.</div>
 <div id="drawing" hidden>
 <svg role="img" aria-label="Wire positions from guest paper tape" viewBox="0 0 660 570"></svg>
+<button id="start">Start WWM-600</button>
+<div id="machine" hidden>
+<code id="record"></code>
+<output id="position" aria-live="polite"></output>
+<nav><button id="advance"></button><button class="secondary" id="leave">Exit to diagram</button></nav>
+</div>
+<div id="browse">
 <output id="detail"></output>
 <nav><button id="all" class="secondary">All wires</button><button id="prev" class="secondary">Previous</button><button id="next">Next wire</button></nav>
-<p>Solid lines show bottom wraps and dashed lines show top wraps. Rows follow tape order. Straight lines connect the measured endpoints.</p>
+</div>
+<p>The Standard Logic WWM-600 pointed to each post. The operator wrapped the wire by hand with a gun. In this simulation the red cross marks the pointer, X and Y count 1/200 inch steps and you confirm each wrap. Pin labels and layers come from the listing.</p>
+<p>Solid lines show bottom wraps and dashed lines show top wraps. Select any row to inspect the finished wiring in tape order. Straight lines connect the measured endpoints.</p>
 <table><thead><tr><th>Wire</th><th>Net</th><th>Posts</th><th>Wrap</th><th>Inches</th></tr></thead><tbody></tbody></table>
 </div>
 </aside>

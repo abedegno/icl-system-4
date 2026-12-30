@@ -109,6 +109,58 @@ The board is viewed from the posts, with its origin at bottom left.
 The inspection view uses straight lines between endpoints. It does
 not model the shape of the installed wire. No physical machine was tested.
 
+## The ERCC wire-wrapping machine
+
+[DCAPDOC][manual], under *The Wire-wrap Facility*, names the ERCC
+**WWM-600**. A [photograph and product report in Electronics,
+28 August 1972](https://www.worldradiohistory.com/Archive-Electronics/70s/72/Electronics-1972-08-26.pdf#page=110)
+identify Standard Logic Inc. of Santa Ana, California. The board stayed
+fixed. Belt-driven motors moved a pointer, the machine indicated a wire
+length and an operator used a hand-held wrapping gun. This describes the
+model. The photograph does not establish the precise Edinburgh installation.
+
+After **Run DEMULT**, choose **Start WWM-600** and **Read next record**.
+The pointer starts at zero. The first move is to E at (0, 200).
+Select a two-inch wire and confirm the first wrap. The next movement
+adds (220, −150), placing the pointer at A1 pin 1 at (220, 50).
+Confirming the second wrap completes the wire. Rewind starts the exercise
+again with an empty board. The cross, confirmation buttons, readout and
+rewind behaviour are simulation aids. No automatic wrapping is assumed.
+
+The [reader](archive/dcap/decode.mjs) needs only the bytes DCAP writes.
+The browser separately uses the listing to check the board, name the
+contacts and annotate the wrap layers. The T separator appears after
+both positions regardless of wrap layer. The reader interprets only
+the sequences emitted by [DCAPAS][dcap].
+
+| Tape record | Interpretation in this reconstruction |
+| --- | --- |
+| S, M69, T | Start at X Y ZERO |
+| N followed by a wire number, M selector and X/Y changes | Indicate the first post and wire length |
+| M68 with X/Y changes | Indicate the other end of that wire |
+| N0000M69 with X/Y changes | Return to zero after 25 complete wires |
+| R | End, with no extra move inferred |
+
+The IMP routine WRITE2 encodes selectors 0 through 38 as octal 00
+through 46. M59 signals an exception for longer wires. It supplies no
+exact length. The view flags SONALERT and refers the operator to the
+listing. The 25-wire return and M59 tests use [synthetic records](archive/dcap/wwm-test.mjs).
+The 21-wire example has only the initial zero and no alerts.
+
+An independent contemporary simulator provides a useful cross-check.
+[JPL Technical Memorandum 33-738, section V, pp. 12–13](https://ntrs.nasa.gov/api/citations/19750025324/downloads/19750025324.pdf#page=16)
+covers Standard Logic models 300 and 600. It identifies M69, M59 and R
+and describes an IMLAC display. It refers to absolute positions and a
+25-cycle interval. Edinburgh explicitly subtracts the previous position
+and increments XYCHECK after the second post. Treating the second move
+as absolute would place the pointer below the board. Edinburgh’s writer
+therefore governs this implementation.
+
+JPL cites an undated Standard Logic *WWM Manual*. I have not located a
+copy. The physical tape encoding and parity, controls, motor timing,
+pointer trajectory and gun operation remain unverified. This simulation
+starts from the guest file before any physical tape punch.
+
 ## What ran where
 
 The host verifies archive hashes, extracts both examples without source

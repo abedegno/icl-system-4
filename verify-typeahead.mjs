@@ -70,14 +70,29 @@ try {
   await paste('IMP(HELLO,OBJ)\nR(OBJ)\n');
   await wait('COMMAND:');
   assert.match(await log(),/IMP\(HELLO,OBJ\)\nR\(OBJ\)\nCompiled OBJ\n 55\n/);
-  // Interrupt a live display before its artificial page stop.
+  await page.press('#line','Control+y');
+  await wait('COMMAND:');
+  await page.press('#line','Tab');
+  assert.equal(await page.inputValue('#line'),'      ');
+  await page.press('#line','Control+x');
+  await send('BUFFER1');
+  await wait('INPUT: ');
+  for(const key of ['M','T','Q']) {
+    await page.press('#line','Escape');
+    await send(key);
+    await wait(key==='Q'?'COMMAND:':'INPUT: ');
+  }
+  assert.match(await log(),/MSECS +[0-9]+ PTS +1 USERS/);
+  assert.match(await log(),/SIGNAL WT 128 +TERMINATION REQUESTED/);
+  // Let the application advance through multiple displays without a line.
+  const before=(await log()).length;
   await send('MODEL');
-  await page.waitForFunction(()=>document.querySelector('#history').textContent.includes('NUMBER OF PASSENGERS'));
+  await page.waitForFunction(()=>document.querySelector('#history').textContent.includes('TIME SINCE START= 1000.000'));
   assert.equal(await page.locator('#state').textContent(),'Running…');
   await page.press('#line','Escape');
   await send('Q');
   await wait('COMMAND:');
-  assert.match(await log(),/INT:[^]*SIGNAL WT 128 +TERMINATION REQUESTED/);
+  assert.match((await log()).slice(before),/INT:[^]*SIGNAL WT 128 +TERMINATION REQUESTED/);
   await paste('QUIT\nECHO(STALE)\n');
   await page.waitForSelector('#save:enabled');
   await page.click('#boot');
@@ -86,7 +101,23 @@ try {
   await wait('COMMAND:');
   assert.match(await log(),/COMMAND:R\(OBJ\)\n 55\n\r\nCOMMAND:$/);
   assert.doesNotMatch(await log(),/\[STALE\]/);
-  console.log('Offline terminal passed prompt, type-ahead, compilation and logout checks.');
+  // Commit a disc during an active login. Reload without sending QUIT.
+  await send('E(HELLO/SAVED)');
+  await wait('>');
+  await send('%C');
+  await wait('COMMAND:');
+  await page.press('#line','Escape');
+  await send('M');
+  await wait('COMMAND:');
+  await page.waitForFunction(()=>document.querySelector('#checkpoint').textContent.includes('saved in this browser'));
+  await page.reload();
+  await page.click('#recover:enabled');
+  await page.click('#boot');
+  await wait('COMMAND:');
+  await send('LIST(SAVED)');
+  await wait('COMMAND:');
+  assert.match(await log(),/%CYCLE I=1,1,10/);
+  console.log('Offline terminal, ECCE, type-ahead and INT M recovery passed.');
 } finally {
   await browser.close();
 }

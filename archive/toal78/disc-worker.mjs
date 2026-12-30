@@ -21,14 +21,27 @@ self.onmessage=async ({data})=>{
       machine=new DiscMachine(data.pack);
       session=await machine.login(user);
       tty=new Console78(machine,session.director,chunk=>self.postMessage({chunk}));
+      tty.onSave=checkpoint=>self.postMessage({checkpoint});
       tty.notice=notice=>self.postMessage({notice});
       reply=session.first;
+    } else if(data.readInterrupt) {
+      const key=data.readInterrupt;
+      if(/^[ACQH]$/.test(key)) reply=await tty.interruptWait(key);
+      else {
+        const problem=tty.interrupt(key);
+        if(problem) tty.notice(problem);
+      }
+      if(!reply) {
+        if(/^[ACQH]$/.test(key)) tty.notice('This disc lacks the interruptible input adapter');
+        self.postMessage({waiting:true,message:'',prompt:data.prompt});
+        return;
+      }
     } else if(data.interrupt) {
       const problem=tty?.interrupt(data.interrupt) ?? 'No active console';
       if(problem) self.postMessage({notice:problem});
       return;
     } else {
-      reply=await tty.enter(data.line);
+      reply=await tty.enter(data.line,data.em);
     }
     const {waiting,message,prompt}=reply;
     if(waiting) self.postMessage({waiting,message,prompt});

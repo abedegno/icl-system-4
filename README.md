@@ -64,6 +64,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
 
+The disc also runs the [March 1977 ECCE editor](DISC78.md#editing-a-file). Try `E(HELLO/COPY)`, then `P` and `%C`. Use `LIST(COPY)` to see the saved file. [INT M](DISC78.md#recovering-a-disc) saves a recovery copy in the browser. The [SIM2 notes](TTY77.md#sim2-and-the-paged-iocp-experiment) describe which parts of Edinburgh’s IOCP run on the paged machine.
+
 On a fresh disc try `MODEL` for the 1978 lift simulation or `BUFFER1` to watch a reader feed a printer. While MODEL runs, press Escape and enter `Q` at `INT:` to interrupt it. The [terminal notes](TTY77.md#editing-and-interrupt-keys) cover the 1977 CS1PACKS source, the guest Director calls and the reconstructed parts. The [RBASE investigation](archive/erci20/) recovered the 29 IMP declarations printed in Austin Tate’s manual. The library is still missing.
 
 Graham’s interpreter now runs six of [Michaelson’s 1977 file commands](IOS77.md) on the [trial disc](docs/toal-disc.html). Try `PERMIT(HELLO/GUEST2:8)` and `PERMISSION(HELLO)`, then log out and back in to check the saved grant.

@@ -34,18 +34,25 @@ select{font:16px monospace;padding:6px}
 <nav aria-label="Disc and account">
 <input id="file" type="file" hidden>
 <button id="open">Open disc</button>
+<button id="recover" disabled>Recover INT M</button>
 <select id="user" aria-label="Account"><option>GUEST1</option><option>GUEST2</option></select>
 <button id="boot">Log in</button>
 <button id="esc" disabled>Esc · Interrupt</button>
 <button id="save" disabled>Download disc</button>
 </nav>
 <p id="state" role="status">Trial disc ready · 12.5 MiB</p>
+<output id="checkpoint"></output>
 <section aria-label="Guest console">
 <form><pre id="paper"><span id="history" role="log"></span><input id="line" aria-label="Terminal input" maxlength="127" autocomplete="off" autocapitalize="off" spellcheck="false" disabled></pre></form>
 </section>
-<p>You can type ahead while a command runs. The terminal skips the next prompt if input is already waiting. During execution press <kbd>Esc</kbd> and enter <code>Q</code> to interrupt, <code>A</code> to abort or <code>C</code> to abort and clear queued lines. Try <code>STOP</code> during MODEL. An empty interrupt cancels the request. Backspace echoes deleted characters between backslashes as on a paper terminal. Ctrl-X cancels the current line. Ctrl-A opens <code>SET:</code> where <code>L</code> preserves case and <code>U</code> restores upper case.</p>
-<p>Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
-<p>Enter <code>MODEL</code> to watch the 1978 lift simulation. Press Enter for the next display or type <code>STOP</code> to return to the interpreter.</p>
+<p>Type ahead while a command runs. Press <kbd>Esc</kbd> for <code>INT:</code> and enter <code>Q</code> to interrupt, <code>T</code> for usage or <code>M</code> to checkpoint the disc.</p>
+<details><summary>Terminal controls</summary>
+<p>At <code>INT:</code>, <code>A</code> aborts the command and <code>C</code> also clears queued input. An empty reply cancels. Use <code>QUIT</code> to save the working disc before downloading it.</p>
+<p>Backspace echoes deletions between backslashes. Ctrl-X cancels a line, Ctrl-Y sends end-of-message and Tab advances to the next stop. Ctrl-A opens <code>SET:</code>. Choose <code>U</code> for upper case, <code>L</code> to preserve case, <code>G</code> for unformatted output, <code>N</code> or <code>W</code> for 72 or 132 columns, or <code>P0</code> through <code>P9</code> for invisible padding.</p>
+</details>
+<p>Esc then M replaces the recovery copy in this browser. It contains files from both accounts. A request during a program waits for the next command prompt. Choose Recover INT M before login to restore the last checkpoint. Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
+<p>Try <code>E(HELLO/COPY)</code> to edit a copy in ECCE. Enter <code>P</code> to print the first line, then <code>%C</code> to close and <code>LIST(COPY)</code> to read it back.</p>
+<p>Enter <code>MODEL</code> to watch the 1978 lift simulation. Displays follow automatically. Press Escape and enter <code>STOP</code> to return to the interpreter.</p>
 <p>For the reader and printer simulation enter <code>BUFFER1</code>, then <code>ABC&lt;E&gt;</code>. Answer the next three prompts with <code>1</code>. To finish, enter <code>X&lt;E&gt;</code> and give <code>-1</code> for repetitions.</p>
 <p>Try the 1977 file commands with <code>CNNCT(HELLO)</code> and <code>DISCONNECT(HELLO)</code>. As GUEST1, enter <code>PERMIT(HELLO/GUEST2:8)</code> and <code>PERMISSION(HELLO)</code>. Log out and back in to check the grant, then remove it with <code>RESTRICT(HELLO)</code>.</p>
 <p>To replace the interpreter as GUEST1, enter <code>IMP(BCIS,BCIO)</code>, <code>LINK(RELINK)</code>, <code>#SETBASE(NEXTBASE)</code> and <code>QUIT</code>. Log in again and compare <code>#LISTSFI</code> for each account. Compilation and linking can take a minute.</p>
@@ -53,11 +60,12 @@ select{font:16px monospace;padding:6px}
 </main>
 <!--imports-->
 <script type="module">
+import {Tcp78} from 'tcp78.mjs';
 import {checkDisc,size} from 'index78.mjs';
 const id=x=>document.getElementById(x);
 const paper=id('paper'), line=id('line'), form=document.querySelector('form');
 const historyLog=id('history');
-let raw, worker, url, waiting=false, mode='', upper=true, heldPrompt='', prompt='';
+let raw, worker, url, waiting=false, mode='', tcp=new Tcp78(), heldPrompt='', prompt='';
 const pending=[];
 // A hard-copy terminal cannot erase its paper. Keep the surviving prefix
 // separate after a rubout, and echo subsequent text at the paper edge.
@@ -75,6 +83,7 @@ function takeLine() {
 }
 function controls(busy=false) {
   id('boot').disabled=id('open').disabled=id('user').disabled=busy || !!worker;
+  id('recover').disabled=busy || !!worker || !recovery;
   id('save').disabled=busy || !!worker || !raw;
   id('esc').disabled=line.disabled=busy || !worker;
   if(!line.disabled) line.focus();
@@ -89,7 +98,15 @@ line.oninput=()=>{
 };
 paper.onclick=()=>{ if(!getSelection().toString()) line.focus(); };
 function print(text) {
-  historyLog.append(text);
+  // Serial padding consumes transmission time on a physical device.
+  // NUL pads do not mark the paper.
+  if(!text) return;
+  // A continuously running simulation can otherwise grow the DOM forever.
+  if(historyLog.childNodes.length>=4096) {
+    const tail=historyLog.textContent.slice(-131072);
+    historyLog.textContent=tail;
+  }
+  historyLog.append(tcp.output(text).replaceAll('\0',''));
   fit();
 }
 function finish(status) {
@@ -98,7 +115,7 @@ function finish(status) {
   prefix='';
   deleting=false;
   mode='';
-  upper=true;
+  tcp=new Tcp78();
   prompt='';
   heldPrompt='';
   line.maxLength=127;
@@ -121,6 +138,38 @@ async function work(status,fn) {
     fail(e.message);
   } finally { controls(); }
 }
+// Host persistence only. The guest has already built and checked the pack.
+let recovery, database;
+const storage=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('toal78-checkpoints',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('packs');
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>resolve(request.result);
+});
+function transaction(bytes) {
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction('packs',bytes?'readwrite':'readonly');
+    const store=tx.objectStore('packs');
+    const op=bytes?store.put(bytes,'latest'):store.get('latest');
+    tx.oncomplete=()=>resolve(op.result);
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+storage.then(async db=>{
+  database=db;
+  const bytes=await transaction();
+  if(bytes && !recovery) {
+    checkDisc(bytes);
+    recovery=bytes;
+    if(!worker && !id('boot').disabled) id('recover').disabled=false;
+  }
+}).catch(()=>{});
+id('recover').onclick=()=>{
+  raw=recovery.slice();
+  historyLog.textContent='';
+  id('state').textContent='Recovered INT M disc · Ready';
+  controls();
+};
 id('open').onclick=()=>id('file').click();
 id('file').onchange=()=>{
   const file=id('file').files[0];
@@ -149,9 +198,18 @@ function deliver() {
   if(mode || !waiting || !pending.length) return;
   waiting=false;
   id('state').textContent='Running…';
-  worker.postMessage({line:pending.shift()});
+  worker.postMessage(pending.shift());
 }
 function display({data}) {
+  if(data.checkpoint) {
+    const bytes=data.checkpoint;
+    checkDisc(bytes);
+    recovery=raw=bytes;
+    storage.then(()=>transaction(bytes)).then(()=>{
+      id('checkpoint').textContent='Disc checkpoint saved in this browser.';
+    }).catch(()=>{ id('checkpoint').textContent='Checkpoint in memory only. Browser storage unavailable.'; });
+    return;
+  }
   if(data.error) return fail(data.error);
   if(data.chunk!==undefined) return print(data.chunk);
   if(data.notice) {
@@ -205,6 +263,20 @@ line.onkeydown=e=>{
   } else if(e.ctrlKey && e.key.toLowerCase()==='a') {
     e.preventDefault();
     control('SET');
+  } else if(!mode && e.ctrlKey && e.key.toLowerCase()==='y') {
+    e.preventDefault();
+    const echo=line.value+'*';
+    submit(takeLine(),echo,true);
+  } else if(!mode && (e.key==='Tab'&&!e.shiftKey || e.ctrlKey&&e.key.toLowerCase()==='i')) {
+    const at=line.selectionStart;
+    const left=prefix+line.value.slice(0,at);
+    const spaces=tcp.input(left+'\t').length-left.length;
+    if(spaces>0 && line.value.length+spaces<=line.maxLength) {
+      e.preventDefault();
+      line.setRangeText(' '.repeat(spaces),at,line.selectionEnd,'end');
+      closeDelete();
+      fit();
+    }
   } else if((e.key==='Backspace'||e.key==='Delete') &&
       line.selectionStart===line.value.length && (line.value || prefix)) {
     e.preventDefault();
@@ -224,7 +296,7 @@ line.onkeydown=e=>{
     fit();
   }
 };
-function submit(input,echo=input) {
+function submit(input,echo=input,em=false) {
   if(mode) {
     const request=mode;
     mode='';
@@ -232,12 +304,15 @@ function submit(input,echo=input) {
     print(echo+'\n');
     const key=input.replaceAll(' ','').toUpperCase();
     if(request==='SET') {
-      if(key==='U' || key==='L') upper=key==='U';
-      else if(key) id('state').textContent='Only SET U and L are implemented';
-    } else if(key && !waiting) {
+      if(key && !tcp.set(key)) id('state').textContent='Unknown SET option';
+    } else if(key) {
       if(key==='C') pending.length=0;
-      worker.postMessage({interrupt:key});
-    } else if(key) id('state').textContent='No running command';
+      if(waiting) {
+        waiting=false;
+        heldPrompt='';
+        worker.postMessage({readInterrupt:key,prompt});
+      } else worker.postMessage({interrupt:key});
+    }
     if(heldPrompt && !pending.length) print(heldPrompt);
     heldPrompt='';
     deliver();
@@ -247,7 +322,12 @@ function submit(input,echo=input) {
     id('state').textContent='Use ASCII terminal characters';
     return;
   }
-  pending.push(upper?input.toUpperCase():input);
+  const record=tcp.input(input);
+  if(record.length>127) {
+    id('state').textContent='Line too long after tab expansion';
+    return;
+  }
+  pending.push({line:record,em});
   print(echo+'\n');
   deliver();
 }
@@ -263,7 +343,7 @@ line.onpaste=e=>{
   if(mode) { e.preventDefault(); return; }
   e.preventDefault();
   const lines=(line.value.slice(0,line.selectionStart)+text+line.value.slice(line.selectionEnd)).split(/\r\n?|\n/);
-  if(lines.some((s,i)=>s.length>(i?127:line.maxLength))) {
+  if(lines.some((s,i)=>tcp.input((i?'':prefix)+s).length>127)) {
     id('state').textContent='Paste cancelled · Maximum 127 characters per line';
     return;
   }

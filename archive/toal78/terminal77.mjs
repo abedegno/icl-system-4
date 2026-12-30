@@ -62,20 +62,45 @@ PR DC F'2459248'
 
 // BCIS retains its RIM and SIM2 calls. Link the local implementations
 // to the prelinked library via an ordinary three-word call vector.
-export function withTerminal(s) {
+export function withTerminal(s,sim) {
   const a=s.indexOf('%EXTERNALROUTINE RIM475');
   const b=s.indexOf('%EXTERNALROUTINE CON475',a);
   if(a<0||b<a) throw Error('Missing console adapters');
-  return (s.slice(0,a)+`%EXTERNALROUTINE RIM475(%INTEGER N,%STRING(15) P)
+  // An FF byte cannot begin an ASCII line. Advertise the wake-up
+  // convention to the console so older disc images can be recognised.
+  const input=s.slice(0,a).replace(' *SVC_253\n INTEGER(1320)=0',` INTEGER(1536)=-1
+ *SVC_253
+ %IF BYTEINTEGER(1536)=255 %START
+  INTEGER(1048)=2
+  INTEGER(1052)=128
+  INTEGER(1056)=BYTEINTEGER(1537)<<16
+  BYTEINTEGER(1037)=218
+  *BAL_15,256
+ %FINISH
+ INTEGER(1320)=0`);
+  if(input===s.slice(0,a)) throw Error('Missing WAIT475 return');
+  if(!sim?.includes('%EXTERNALROUTINE SIM475')) throw Error('Missing SIM2 source');
+  const imports=['INPUTMAR','OUTPUTMA','OBEYINT','PROMPT','TESTINT'].map((id,i)=>{
+    const p=14418084+i*12;
+    return ` I=ENTER(3,"${id}",INTEGER(${p}),INTEGER(${p+4}), %C\n  INTEGER(${p+8}))`;
+  }).join('\n');
+  const fetch=input.indexOf(' WAIT475("DATA:")\n L=0');
+  const end=input.indexOf(' INTEGER(S+16)=P',fetch);
+  if(fetch<0 || end<fetch) throw Error('Missing terminal fetch');
+  const source=input.slice(0,fetch)+` %IF INTEGER(SD+616)=0 %THEN WAIT475("DATA:") %C
+  %ELSE WAIT475(STRING(2459248))
+ P=AREA475(INTEGER(INSEL))
+ P=170<<16 %IF INTEGER(INSEL)=0
+ CALLTTY(1,P)
+ L=INTEGER(2459264)-1
+ IOERROR(140) %IF L<0
+ IOERROR(140) %IF L=4 %AND INTEGER(P)=X'2E454F46'
+`+input.slice(end);
+  return (source+`%EXTERNALROUTINE RIM475(%INTEGER N,%STRING(15) P)
+ INTEGER(SD+616)=0
  CALLTTY(0,ADDR(P))
 %END
-%EXTERNALROUTINE SIM475(%INTEGER EP,DEST,MODE,%INTEGERNAME FLAG)
- IOFAIL %UNLESS EP=0 %AND MODE=1
- WAIT475(STRING(PR))
- CALLTTY(1,DEST)
- FLAG=INTEGER(PR+16)
-%END
-`+s.slice(b)).replace('%EXTERNALINTEGERFN IOC475',`%ROUTINE CALLTTY(%INTEGER OP,X)
+${sim}`+s.slice(b)).replace(' I=ENTER(3,"S#SIM2"',imports+'\n I=ENTER(3,"S#SIM2"').replace('%ROUTINE FETCH475',`%ROUTINE CALLTTY(%INTEGER OP,X)
  %INTEGER SP,V
  V=14418048
  *ST_11,SP
@@ -86,8 +111,8 @@ export function withTerminal(s) {
  *LM_12,14,0(1)
  *BALR_15,14
 %END
-%EXTERNALINTEGERFN IOC475`).replace('  X=X&127 %IF EP=3',`  X=X&127 %IF EP=3
-  %IF EP=3 %AND INTEGER(OUTSEL)=0 %START
+%ROUTINE FETCH475`).replace('  X=X&127 %IF EP=3',`  X=X&127 %IF EP=3
+  %IF INTEGER(OUTSEL)=0 %START
    CALLTTY(2,X)
    %RESULT=0
   %FINISH`);

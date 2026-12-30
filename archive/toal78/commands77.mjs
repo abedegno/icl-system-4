@@ -13,7 +13,7 @@ import {mathsSource} from '../../make-maths.mjs';
 import {createHash} from 'node:crypto';
 
 const read=file=>readFileSync(file,'latin1');
-export const entries=['PERMIT','PERMISSI','RESTRICT','CNNCT','DISCONNE','NEWNAME','BUFFER1','MODEL','TESTRAND'];
+export const entries=['PERMIT','PERMISSI','RESTRICT','CNNCT','DISCONNE','NEWNAME','BUFFER1','MODEL','TESTRAND','E'];
 export async function calls77(image) {
   const {bci}=JSON.parse(read('docs/shared475.json'));
   const t=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',image.files);
@@ -35,7 +35,7 @@ export async function calls77(image) {
   await t.line('USERLIB(TOALLIB)');
   const log=await t.line('IMP PROBES,PROBEO');
   if(!log.includes('COMPILED SUCCESSFULLY')) throw Error(log);
-  t.director.saveSource('SRC6',withTerminal(new Map(image.files).get('SRC6').slice(1)));
+  t.director.saveSource('SRC6',withTerminal(new Map(image.files).get('SRC6').slice(1),read('archive/toal78/sim475.imp')));
   for(const cmd of ['IMP SRC6,MOD6','IMP BCIS,TOALOBJ','R(PACKO)']) {
     const r=await t.line(cmd);
     if(cmd.startsWith('IMP')&&!r.includes('COMPILED SUCCESSFULLY')) throw Error(r);
@@ -61,10 +61,16 @@ export function library77() {
     'b1e920dc3b8899f95382680956f5826031e6c8229bbe3aa67df5a1006070ecee');
   const queues=original('toal78/queues.txt',
     '1ca337ec936ac9ab261ccadabaddda2fb494c45e9a0dad301f62d87931735ae2');
+  const editor=original('../docs/edsrc21.txt',
+    '00931e15beb0c1856808de85ca174b301a199a3c864e8dff363b9d72bdc4fbcd');
+  const checker=original('late-emas/check.imp',
+    'dee98e2aee5ee07bbf5cdc8dd90a4f6517aeaee772e6a015caa35a8b0e3dabd7');
+  const editorNames={'S#CONNEC':'EDIN','S#CONMEM':'EDMEMBER','S#OUTFIL':'EDOUT',
+    'S#CHFSIZ':'EDSIZE','S#RENAME':'EDREFUSE','S#DISCON':'EDDIS','S#NEWGEN':'EDSAVE',SSFMESSA:'EDITMSG'};
   const units=[...build77(),original('ecsc03-1977/cs1packs.imp',
     '2efdc26e707372d5d815c5b8c4060029b2e4a08cdfc729b4790795852863495c'),
     compile918(read('archive/toal78/tty77.imp')),compile918(read('archive/toal78/files77.imp')),
-    buffers,queues,
+    buffers,queues,editor,checker,compile918(read("archive/toal78/edit77.imp")),
     compile918(read('examples/desk-services.imp')),compileArchive(Buffer.from(mathsSource()))];
   const defs=new Map();
   let pc=start+512,g=start+2*65536;
@@ -113,6 +119,20 @@ export function library77() {
  L 12,2100(12)
  B ${entry}(12)`).bytes,perm-start+gate);
   }
+  // MINPERM NPT1 rounds the inline text return address down to even.
+  // Enter the same local IOCP gate as P4, keeping R1 on the IMP string.
+  put(perm+120,0x47f0c000+2112);
+  put(perm+20,0x47f0c000+2132);
+  put(perm+2104,0xfffffffe);
+  bytes.set(assemble(` LR 1,15
+ SR 2,2
+ IC 2,0(1)
+ LA 15,2(2,15)
+ N 15,2104(12)
+ B 20(12)
+ STM 4,15,352(11)
+ L 12,2100(12)
+ B 1500(12)`).bytes,perm-start+2112);
   put(perm+2100,low);
   put(low+460,0x47f0c000+1500);
   bytes.set(assemble(` LA 11,416(11)
@@ -128,8 +148,9 @@ export function library77() {
   vector(low+1560,defs.get('TTYIO'));
   // The SIM2 adapter occupies 128. Two GLA copy descriptors follow at 140.
   if(entries.length*12>128) throw Error('Command vector overlap');
+  ['INPUTMAR','OUTPUTMA','OBEYINT','APPROMPT','TESTINT'].forEach((id,i)=>vector(start+164+12*i,defs.get(id)));
   vector(start+128,defs.get('TTYCALL'));
-  entries.forEach((id,i)=>vector(start+12*i,defs.get(({MODEL:'LIFT',BUFFER1:'BUFFERS',TESTRAND:'RANDOM'})[id]??id)));
+  entries.forEach((id,i)=>vector(start+12*i,defs.get(({E:'EDIT77',MODEL:'LIFT',BUFFER1:'BUFFERS',TESTRAND:'RANDOM'})[id]??id)));
   for(const o of units) {
     const [code,data]=o.sections;
     const areas=[o.pc+code.length,o.g+data.length,o.pc,o.g];
@@ -138,7 +159,7 @@ export function library77() {
       if(kind===11 || kind===14) continue;
       if(kind===12) {
         // Unresolved entries have an invalid instruction at offset 256.
-        const symbol=o===queues && name==='RTOD'?'TIMEFMT':name;
+        const symbol=o===editor ? editorNames[name]??name : o===queues && name==='RTOD'?'TIMEFMT':name;
         vector(p,defs.get(symbol)??{pc:start,g:o.g,target:start+256});
       } else if(kind===16) {
         put(p,1);

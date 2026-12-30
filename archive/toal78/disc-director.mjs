@@ -43,7 +43,13 @@ export function installDirector(service,space,director,n,reader,slot) {
  CLI 1037,161
  BE SETFILE
  CLI 1037,0
- BE FLUSH
+ BNE TRYCON
+ CLI 1048,0
+ BNE FLUSH
+ L 2,OWNER
+ BAL 11,REINDEX
+ B OK
+TRYCON EQU *
  CLI 1037,169
  BNE PASS
  CLI 1065,32

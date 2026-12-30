@@ -12,14 +12,14 @@ director.process.trace=pc=>{
   if(pc===0x4a000 && site.cpu.regs[11]===220) polled=true;
 };
 const terminal=new Console78(site,director,chunk=>{
-  assert.equal(director.process.status,'ready');
+  if(!chunk.includes(' MSECS ')) assert.equal(director.process.status,'ready');
   output+=chunk;
   if(interrupt) {
     assert.equal(terminal.interrupt(interrupt),'');
     interrupt='';
   }
 });
-terminal.notice=problem=>assert.fail(problem);
+terminal.notice=problem=>assert.match(problem,/^Checkpoint pending/);
 async function run(line,key='') {
   output='';
   interrupt=key;
@@ -28,7 +28,17 @@ async function run(line,key='') {
   assert.equal(r.prompt,'\r\nCOMMAND:');
   return output+r.message;
 }
-assert.equal(terminal.interrupt('A'),'No running command');
+assert.equal((await terminal.enter('',true)).prompt,'\r\nCOMMAND:');
+assert.equal((await terminal.enter('ECHO(')).prompt,'Param:');
+assert.equal((await terminal.interruptWait('A')).prompt,'\r\nCOMMAND:');
+assert.equal((await terminal.enter('BUFFER1')).prompt,'INPUT: ');
+assert.equal(terminal.interrupt('M'),'');
+assert.equal(terminal.interrupt('T'),'');
+assert.match(output,/\d+ MSECS +\d+ PTS +1 USERS/);
+const wake=await terminal.interruptWait('Q');
+assert.match(output+wake.message,/SIGNAL WT 128 +TERMINATION REQUESTED/);
+assert.equal(wake.prompt,'\r\nCOMMAND:');
+assert.ok(terminal.saved);
 assert.match(await run('MODEL','Q'),/SIGNAL WT 128 +TERMINATION REQUESTED/);
 assert.match(await run('ECHO(AFTER)'),/\[AFTER\]/);
 for(const key of ['C','A','H']) {

@@ -1,0 +1,123 @@
+! Adapter for EDSRC21 on the local catalogue. Private work segments
+! 154-157 are scratch only during this foreground command.
+%externalroutinespec e(%string(63) s)
+%externalroutinespec clear(%string(15) s)
+%constinteger temp=10223616
+%owninteger input
+%ownstring(63) problem
+%externalroutine edit77(%string(63) s)
+ clear("STREAMS")
+ input=154<<16
+ problem="EDITOR FILE REQUEST REFUSED"
+ e(s)
+%end
+%externalstringfn editmsg
+ %result=problem.tostring(10)
+%end
+%externalintegerfn testint(%integer c,%string(15) s)
+ integer(1048)=c
+ string(1052)=s
+ byteinteger(1037)=220
+ *bal_15,256
+ %result=integer(1048)
+%end
+%externalroutine move(%integer n,a,b)
+ integer(1480)=a
+ integer(1484)=b
+ integer(1488)=n
+ integer(1492)=0
+ *bal_15,848
+%end
+%externallongrealfn cputime
+ byteinteger(1037)=214
+ *bal_15,256
+ %result=integer(1048)/1000000
+%end
+%integerfn file(%integer op,%string(15) s,%integer mode)
+ %integer j
+ %cycle j=1048,4,1064
+  integer(j)=0
+ %repeat
+ string(1048)=s
+ integer(1060)=16 %if op=162
+ integer(1064)=(33<<16)+mode %if op=169
+ byteinteger(1037)=op
+ *bal_15,256
+ %result=integer(1048)
+%end
+%recordformat finf(%integer conad,filesize,%byteinteger rup, %c
+ eep,mode,cons,arch,%string(6) tran,%shortinteger filetype,numiperms, %c
+ %integer datastart,dataend,plistptr)
+%externalroutine edin(%string(15) s,%integer a,m,p,%c
+ %recordname r,%integername f)
+ %recordspec r(finf)
+ %integer w,n
+ f=1
+ %return %unless 1<=length(s)<=8 %and input<temp
+ f=file(169,s,2)
+ %return %if f#0
+ w=integer(1344)
+ n=integer(w)-1
+ n=-1 %unless byteinteger(w+4)=83 %and 0<=n<=65531
+ move(n,w+5,input) %if n>0
+ f=file(170,s,0)
+ %return %if f#0
+ r_filetype=0
+ %return %if n<0
+ r_conad=input
+ r_datastart=0
+ r_dataend=n
+ r_filetype=3
+ input=input+65536
+%end
+%externalroutine edmember(%string(15) s,%string(8) m,%integer p,%c
+ %recordname r,%integername f)
+ problem="PARTITIONED FILES UNAVAILABLE"
+ f=1
+%end
+%externalroutine edout(%string(15) s,%integer l,m,p,%integername c,f)
+ c=temp
+ integer(c+4)=16
+ integer(c+8)=m
+ f=0
+%end
+%externalroutine edsize(%string(15) s,%integer c,%integername n,f)
+ f=0
+ f=1 %unless 16<=n<=integer(temp+8)
+%end
+%externalroutine edsave(%string(15) s,t,%integername f)
+ %integer w,n,new,x
+ n=integer(temp)-16
+ f=1
+ %return %unless 0<=n<=65531 %and n+16<=integer(temp+8)
+ new=0
+ f=file(169,t,2)
+ %if f=0 %start
+  x=byteinteger(integer(1344)+4)
+  f=file(170,t,0)
+  %return %if f#0
+  f=1 %and %return %unless x=83
+ %finish %else %start
+  f=file(162,t,0)
+  %return %if f#0
+  new=1
+ %finish
+ f=file(169,t,3)
+ %if f#0 %start
+  x=file(163,t,0) %if new#0
+  %return
+ %finish
+ w=integer(1344)
+ move(n,temp+16,w+5) %if n>0
+ byteinteger(w+4)=83
+ integer(w)=n+1
+ integer(1332)=1
+%end
+%externalroutine eddis(%string(15) s,%integername f)
+ f=file(170,s,0)
+%end
+! Do not interpret a local failure code as permission to rename SS#ETEMP.
+%externalroutine edrefuse(%string(15) s,t,%integername f)
+ f=1
+%end
+%endoffile

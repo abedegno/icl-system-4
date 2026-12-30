@@ -3,6 +3,12 @@
 %externalroutinespec put tty output(%byteinteger c)
 %externalroutinespec get tty input(%byteintegerarrayname b, %c
  %integername l)
+! Ordinary IMP clients set a prompt via CS1PACKS. RIM clears this
+! local flag when BCIS takes the terminal back.
+%externalroutine apprompt(%string(15) p)
+ integer(2459240)=1
+ prompt(p)
+%end
 %externalroutine ttycall(%integer op,x)
  %byteintegerarray b(1:128)
  %integer i,l
@@ -56,7 +62,15 @@
  integer(1324)=16385
  integer(1328)=integer(3400)-16385
  integer(3400)=16385
+ integer(1536)=-1
  *svc_253
+ %if byteinteger(1536)=255 %start
+  integer(1048)=2
+  integer(1052)=128
+  integer(1056)=byteinteger(1537)<<16
+  byteinteger(1037)=218
+  *bal_15,256
+ %finish
  integer(1320)=0
 %end
 %externalintegerfn this char
@@ -98,17 +112,15 @@
  %result==pr
 %end
 %routine sendchar(%integer c)
- %ownstring(15) more="Enter or STOP: "
  %return %if selected#0 %and selected=null
- %if (model=1 %and c=12) %or integer(3400)>20000 %start
-  %if integer(3400)>16385 %start
-   pause(addr(more))
-   %if integer(1536)&x'DFDFDFDF'=x'53544F50' %and %c
-    byteinteger(1540)=10 %start
-    integer(1987624)=1
-    string(1987628)="STOP"
-   %finish
-  %finish
+ ! Local output transfer only. Do not read a line or manufacture STOP.
+ %if integer(3400)>20000 %start
+  integer(1320)=16
+  integer(1324)=16385
+  integer(1328)=integer(3400)-16385
+  integer(3400)=16385
+  *svc_253
+  integer(1320)=0
  %finish
  put tty output(c)
 %end
@@ -125,9 +137,16 @@
   selected=x
   %result=0
  %finish
- %if ep=1 %or ep=2 %start
+ %if ep=12 %or ep=13 %start
+  ! IOS has checked the pair. Set the active BCIS stream bounds.
+  i=2458624+32*integer(2459208+4*(ep-12))
+  integer(i+24)=x>>16
+  integer(i+28)=x&65535
+  %result=0
+ %finish
+ %if ep=1 %or ep=2 %or ep=4 %or ep=18 %start
   c=this char
-  pos=pos+1 %if ep=1
+  pos=pos+1 %if ep=1 %or ep=4
   %result=c
  %finish
  %if ep=3 %or ep=5 %then sendchar(x) %and %result=0

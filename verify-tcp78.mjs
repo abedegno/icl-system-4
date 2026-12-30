@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {Tcp78} from './archive/toal78/tcp78.mjs';
+
+const tcp=new Tcp78();
+assert.equal(tcp.input('Abc'),'ABC');
+assert.equal(tcp.input('\tA\tB'),'      A  B');
+assert.equal(tcp.input('\t'.repeat(9)).length,45);
+assert.equal(tcp.output('A'.repeat(72)),'A'.repeat(72));
+assert.equal(tcp.output('B\n'),'\nB\n');
+assert.ok(tcp.set('W'));
+assert.equal(tcp.output('A'.repeat(133)),'A'.repeat(132)+'\nA');
+assert.ok(tcp.set('N'));
+assert.ok(tcp.set('P3'));
+assert.equal(tcp.output('\na')+tcp.output('b\nc'),'\n\0\0\0ab\n\0\0\0c');
+assert.ok(tcp.set('G'));
+const raw=String.fromCharCode(...Array.from({length:256},(_,i)=>i));
+assert.equal(tcp.output(raw),raw);
+assert.equal(tcp.input('Mixed'),'Mixed');
+assert.ok(tcp.set('L'));
+assert.equal(tcp.input('Mixed'),'Mixed');
+assert.ok(tcp.set('P0'));
+assert.ok(tcp.set('U'));
+assert.equal(tcp.input('Mixed'),'MIXED');
+assert.equal(tcp.set('P10'),false);
+console.log('Terminal input tabs, case, carriage, padding and unformatted output passed.');

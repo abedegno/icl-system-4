@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import {gzipSync} from 'node:zlib';
-import {DiscMachine} from './archive/toal78/disc.mjs';
+import {DiscMachine,Console78} from './archive/toal78/disc.mjs';
 
 const [action,path,user]=process.argv.slice(2);
 if(action==='login' && path && user) {
@@ -10,11 +10,16 @@ if(action==='login' && path && user) {
   const t=await machine.login(user);
   const input=createInterface({input:process.stdin,crlfDelay:Infinity});
   const show=r=>process.stdout.write(r.message+(r.waiting?r.prompt:''));
+  const tty=new Console78(machine,t.director,text=>process.stdout.write(text));
+  input.on('SIGINT',()=>{
+    if(tty.running) tty.interrupt('Q');
+    else input.close();
+  });
   show(t.first);
   let saved=false;
   try {
     for await(const line of input) {
-      const reply=t.enter(line);
+      const reply=await tty.enter(line);
       show(reply);
       if(reply.waiting) continue;
       machine.close(user);
@@ -38,6 +43,7 @@ if(action==='login' && path && user) {
   else {
     const {studentImports}=await import('./toal78.mjs');
     const modules=studentImports('disc','archive/toal78/disc.mjs');
+    Object.assign(modules.imports,studentImports('tcp78.mjs','archive/toal78/tcp78.mjs').imports);
     modules.imports.worker='data:text/javascript;base64,'+
       readFileSync('archive/toal78/disc-worker.mjs').toString('base64');
     const html=read('archive/toal78/disc.html')

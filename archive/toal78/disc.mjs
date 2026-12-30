@@ -123,6 +123,21 @@ export class DiscMachine extends StudentMachine {
     this.sessions.set(user,d);
     return {director:d,first,enter:line=>d.continueInput(line)};
   }
+  checkpoint(d) {
+    const job=d.process;
+    if(this.sessions.size!==1 || job.status!=='input' || !d.awaitingLine ||
+       String.fromCharCode(...d.get(2459264,4))!=='CHK1')
+      throw Error('No guest index barrier at this prompt');
+    const n=users.findIndex(user=>this.sessions.get(user)===d);
+    if(n<0) throw Error('Unknown session');
+    this.flush(job);
+    this.indexIO('out');
+    const copy=this.disc.slice();
+    backing(copy,n,job.memory,true);
+    copy.set(job.memory.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
+    checkDisc(copy);
+    return copy;
+  }
   close(user) {
     const d=this.sessions.get(user);
     if(!d || d.process.status!=='input' || d.awaitingLine) throw Error('Log off before closing');

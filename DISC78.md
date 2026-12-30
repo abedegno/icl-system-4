@@ -53,6 +53,27 @@ Each descriptor has a counted filename at 0, owner and everyone-else permissions
 
 The disc version of Graham’s interpreter uses [CS1PACKS and the 1977 IOS routines](TTY77.md). Try `MODEL` or `BUFFER1` on a fresh trial disc. Existing downloads retain their own BASEFILE and library. The formatter now builds TOALBASE with the guest compiler and PACKO before installing it.
 
+## Editing a file
+
+Log in to a fresh disc as GUEST1. Try the following lines. The B command breaks the line after the inserted IMP comment.
+
+```
+E(HELLO/COPY)
+I/!A COPY/B
+%C
+LIST(COPY)
+```
+
+The guest executes the original [EDSRC21](docs/edsrc21.txt) dated 8 March 1977, including its outer E routine. Its command loop uses CS1PACKS for prompts and character records. The formatter also links [CHECKINNER](archive/late-emas/check.imp) for `%CHECK`. A CHECK diagnostic concerns the text being edited. The IMP compiler can accept programs that this checker queries.
+
+The [local file routines](archive/toal78/edit77.imp) copy text from the Director window into private work areas. E edits there until it calls NEWGEN. The adapter writes a single text file through the guest Director. It refuses non-text destinations and partition members. It does not implement generations, RECAP or atomic replacement. Save to a different name to keep the original. Work areas 154–157 and the library’s MINPERM linkage are local choices.
+
+## Recovering a disc
+
+Press Escape at the command prompt and enter `M`. Wait for the browser to confirm that it saved the disc. Reload, choose **Recover INT M**, then log in and enter `LIST(COPY)`. The browser keeps one recovery copy for this site, including both accounts. Each successful request replaces it. It survives a page reload while the site retains IndexedDB storage. Use QUIT and download the disc for a portable copy. A memory-only warning means reloading will lose the new copy.
+
+At the BCIS record wait a local P2 operation refreshes the owner’s index without releasing the BASEFILE. The console accepts a checkpoint only for a single session at a marked input boundary. It flushes the process, copies the index, working directory, file bodies and private GLA, then validates the copy and clears transient connection counts there. IndexedDB commits the entire pack in one transaction. Starting over boots from that disc. It does not resume the interrupted program or replay later writes. Older discs without the guest marker need the logout path.
+
 ## File commands on the disc
 
 Use a freshly formatted pack. Previous downloads lack the command entries and library. The [1977 file command notes](IOS77.md) describe the six entries, their limits and the separate listing tests. The formatter places a prelinked library in blocks 96–98. At login the emulator copies it to private segments 220–222. The ordinary command library calls it through short IMP routines. The [P2 services](archive/toal78/index-services.mjs) refresh the hashed index from the working directory on each request so a new compiler output is visible before logout. This refresh and the library placement are local choices.
@@ -63,7 +84,7 @@ The later 2900 sources answer a different question. [C03FORMATS](https://www.gto
 
 The 12.5 MiB pack is a local format. The [formatter](archive/toal78/format.mjs) assembles the project's BOOTS, SUPERS and DIRS decks using the scatter list in [SYSGENS](docs/sysgens.txt). The first 16 KiB hold the system load records. Pages 8 and 9 hold the indexes. The system files begin at 64 KiB. The remaining space includes two fixed account areas. The emulator still provides process creation, login handling, terminal supplements and the late Director and paging extensions. We have no original 1978 IPL pack or build recipe. This trial is separate from EMAS 729 and the 1969 reconstruction.
 
-Ordinary commands still use the terminal's working directory, with 76 persistent slots and a compatibility area for prefixes and exports. The host copies these regions and the fixed single-segment SS#BGLA at segment 131. P2 checks the data identifier and its extent. Arbitrary data-file relocation, a general disc allocator, live updates of all ordinary descriptors and crash recovery remain open. The logout checkpoint is local to this trial.
+Ordinary commands still use the terminal's working directory, with 76 persistent slots and a compatibility area for prefixes and exports. The host copies these regions and the fixed single-segment SS#BGLA at segment 131. P2 checks the data identifier and its extent. Arbitrary data-file relocation, a general disc allocator, live updates of all ordinary descriptors and recovery of work after the last checkpoint remain open. Both checkpoint paths are local to this trial.
 
 ## Verification
 

@@ -10,7 +10,7 @@ The manual describes the **standard** subsystem. [Graham’s account](https://gi
 
 [Open the experimental interpreter](https://abedegno.github.io/icl-system-4/bcis-resident.html) or build it locally.
 
-Run `npm run verify:bcis-resident` from the project root and open `build/toal78/resident.html`. The [test](verify-bcis-resident.mjs) first compiles the revised loader as MOD6, then creates a separate user library. It keeps the photographed portion byte for byte. It substitutes an [experimental tail](archive/newcli/resident.imp) for part of our earlier reconstruction, retaining the CPULIMIT code. The guest compiles BCIS, links NEXTBASE, selects it with #SETBASE and logs in again. For the offline page the same linked bytes become the initial TOALBASE. The standard page and disc are unchanged.
+Run `npm run verify:bcis-resident` from the project root and open `build/toal78/resident.html`. The [test](verify-bcis-resident.mjs) first compiles the revised file routines and loader as MOD1 and MOD6, then creates a separate user library. It keeps the photographed portion byte for byte. It substitutes an [experimental tail](archive/newcli/resident.imp) for part of our earlier reconstruction, retaining the CPULIMIT code. The guest compiles BCIS, links NEXTBASE, selects it with #SETBASE and logs in again. For the offline page the same linked bytes become the initial TOALBASE. The standard page and disc are unchanged.
 
 ```text
 $QUICK
@@ -51,6 +51,41 @@ To remove the override in this disposable session, `IMP(HELLO,MINE)` **replaces 
 The previous loader registered both standard commands and active procedures on COMREG(3). It therefore found the resident LIST before it ever searched the user's index. The [experimental source changes](archive/newcli/fullsearch.mjs) make the guest collect command adapters on a separate chain at login. The existing service bindings remain active. The loader can reuse an active user procedure, search the current index and its appended libraries, and fall back to the standard command if the search misses. A reported installation failure does not trigger that fallback. Static references use the same separation when the guest binds them. The chain is a reconstruction. The original implementation of the standard command directory is unknown.
 
 The first trial uncovered a real collision. The earlier TOALLIB contained the subsystem build objects. MOD1 exported an internal LIST with no string parameter, so a user-first search reached the wrong interface. The guest now compiles MOD6 before selecting a fresh TOALLIB and inserts the ECHO and DIVIDE test routines there. Build objects remain available by filename. The browser supplies source files and the initial system image. IMP code in the guest indexes MINE, resolves calls and releases its load level.
+
+## Library commands and the page 57 example
+
+Open **Try the 1976 library search order** below the [guest terminal](docs/bcis-resident.html) for a short demonstration. Run `npm run verify:bcis-libraries` to exercise all six indexes in the packaged page. To test a newly built page use `node verify-bcis-libraries.mjs build/toal78/resident.html`.
+
+The [diagram on printed page 57](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=61) places LIBC below LIBB. That makes it possible to distinguish depth-first lookup from a scan of the immediate children.
+
+```text
+ROOTLIB
+├── LIB1
+│   ├── LIBA
+│   └── LIBB
+│       └── LIBC
+└── LIB2
+```
+
+The [terminal test](verify-bcis-libraries.mjs) selects each index with USERLIB and compiles a separate IMP routine called WHICH into it. Each routine prints its own library name. For example, `USERLIB(LIBC)` and `IMP(SLIBC,OLIBC)` create the LIBC copy. The test then builds the links with APPENDLIB. Starting from ROOTLIB each time, it calls WHICH, selects the winning library and removes that entry. The guest prints **ROOTLIB → LIB1 → LIBA → LIBB → LIBC → LIB2**. After the last removal the loader reports that it cannot load WHICH.
+
+| Command | Effect in the trial |
+|---|---|
+| `USERLIB(WORK)` | Select or create WORK. A bare USERLIB returns to SS#LIB. The demo initially selects TOALLIB for the test commands. |
+| `APPENDLIB(LIB1,LIB2)` | Check both indexes and append in the order supplied. The current index is always searched first. |
+| `REMOVELIB(LIB1)` | Remove the link and retain the order of the remaining links. |
+| `INSERTFILE(OLIBC)` | Read the object, unpack its exported names and enter them in the current index. |
+| `REMOVEFILE(OLIBC)` | Remove the object's entries from the current index. The object itself stays in the catalogue. |
+
+The [1976 guide, printed pages 55–58](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=59) specifies a 4,096-byte index with 238 hash cells and up to 16 appended indexes. The 16-level search limit is separate. The guest rejects a direct self-append. An indirect cycle can be created and fails during search. Use `$QUICK` to reach standard commands such as REMOVELIB even if the current library structure prevents a normal search.
+
+### Evidence and limits
+
+The [1977 SERVS listing](archive/ecsc03-1977/servs.imp#L529-L533) calls USERLIB with SS#LIB. The [later SYSTEM4S aliases](archive/newcli/GT_JUNK_BASEMENT_SYSTEM4S.txt) refer to SS#DIR and OPTION. Neither supplies the original command bodies. The [guest adapters](archive/newcli/libraries.imp) and [build changes](archive/newcli/libraries.mjs) reconstruct local-file behaviour. JavaScript prepares the source decks. Guest IMP performs command dispatch, index updates, object inspection and recursive lookup. The hash and cell layout, internal operation numbers and diagnostic wording remain provisional.
+
+Only local names of up to eight characters are supported by the new commands. Edinburgh also allowed qualified names, two-cell entries for other owners and shared access checks. Those are outside this one-login demonstration. Changes survive switching indexes within the session. Restarting the page restores the initial image.
+
+To keep the linked BASEFILE within one 64 KiB segment, the experimental SRC1 omits the unused stock BCI entry points FILES, RUN, EDIT, RENAME and DESTROY. The existing RUN475 handles RUN. Other emulator builds retain their original decks.
 
 ## How the guest finds a procedure
 

@@ -6,9 +6,10 @@ import {decks} from './share.mjs';
 import {formatAccounts} from '../toal78/disc.mjs';
 import {bootDisc} from '../toal78/format.mjs';
 
-export async function distribution() {
+export async function distribution(adapt) {
   const image=JSON.parse(readFileSync('docs/bcis-resident.html','utf8').split('id="volume">')[1].split('</script>')[0]);
   const {cell,inherit}=decks(image);
+  adapt?.(image);
   const {bci}=JSON.parse(readFileSync('docs/shared475.json','ascii'));
   const files=new Map(image.files);
   const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',
@@ -38,7 +39,7 @@ export async function distribution() {
 
 // Have the new subsystem create its own indexes. Earlier TOALLIB cells
 // use a different layout and must never be reinterpreted as SERVAS LRF.
-export async function libraryPack(image) {
+export async function libraryPack(image,options) {
   const files=image.files.filter(([k])=>!['TOALLIB','PROBEO'].includes(k));
   files.push(['PROBES','S'+readFileSync('archive/toal78/probes.imp','ascii')],
     ['DEMOX','S'+readFileSync('archive/newcli/count.imp','ascii')]);
@@ -48,5 +49,5 @@ export async function libraryPack(image) {
       ['USERLIB(TOOLS)','USERLIB TOOLS\n'],
       ['IMP(LIBSRC,LIBOBJ)','Compiled LIBOBJ\n']])
       assert.equal(s.enter(command).message,result,command);
-  }));
+  },options));
 }

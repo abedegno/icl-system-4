@@ -68,6 +68,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Graham’s later NEWCLI](NEWCLI.md) runs as a guest program on a separate experimental disc. The notes compare it with the photographs and include an [inventory of the ARCH4/75 files](arch475.tsv).
 
+The [PDP-16 design aid](PDP16.md) runs on a separate local disc. A second user attaches CSDEPT.PDP16LIB, compiles the 1974 guide’s example, draws its flowchart and tests both branches in an experimental build of SAM.
+
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.
 
 The disc also runs the [March 1977 ECCE editor](DISC78.md#editing-a-file). Try `E(HELLO/COPY)`, then `P` and `%C`. Use `LIST(COPY)` to see the saved file. [INT M](DISC78.md#recovering-a-disc) saves a recovery copy in the browser. Programs launched with `R` run through [the 1977 IOS and a port of JIOCP01S](TTY77.md#ordinary-imp-programs). Try [R(TESTY(DATA/RESULT))](TTY77.md#files-on-r) to read and write guest files. ECCE uses the same resident IOCP. The native System 4 IOCP listing remains unidentified.

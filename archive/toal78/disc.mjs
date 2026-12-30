@@ -30,7 +30,7 @@ function backing(disc,n,job,save) {
 
 // Import the existing guest-built distribution once. No emulator process
 // or saved architectural state is serialised.
-export async function formatAccounts(image,base,prepare) {
+export async function formatAccounts(image,base,prepare,{accounts=users,ownerOnly=[]}={}) {
   const s=await bootStudent(image);
   if(prepare) await prepare(s);
   s.enter('QUIT');
@@ -41,8 +41,8 @@ export async function formatAccounts(image,base,prepare) {
     const id=image.selection[0];
     const names=image.selection.slice();
     names[1]='SS#BGLA';
-    if(n) names[0]=users[0]+'.'+id;
-    initialise(disc,n,names);
+    if(n) names[0]=accounts[0]+'.'+id;
+    initialise(disc,n,names,accounts);
     const a=indexPage(disc,n);
     if(!n) {
       let i=count-1;
@@ -55,7 +55,7 @@ export async function formatAccounts(image,base,prepare) {
       const saved=base??new Map(image.catalogue).get(id);
       memory.set(Uint8Array.from(atob(saved.slice(1)),c=>c.charCodeAt(0)),(48+i)*segment);
     } else {
-      for(let i=4;i<count;i++) if(name(memory,index+24*i)===id)
+      for(let i=4;i<count;i++) if([id,...ownerOnly].includes(name(memory,index+24*i)))
         memory.fill(0,index+24*i,index+24*i+20);
     }
     backing(disc,n,memory,true);
@@ -65,19 +65,20 @@ export async function formatAccounts(image,base,prepare) {
     }
     insert(a,'SS#BGLA',area(n)+80);
   }
-  checkDisc(disc);
+  checkDisc(disc,accounts);
   return disc;
 }
 
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack,{libraries=false}={}) {
+  constructor(pack,{libraries=false,accounts=users}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
     super(16,'INDEX',pack.subarray(0,16384));
     this.libraryWindows=libraries;
+    this.accounts=accounts.slice();
     this.disc=Uint8Array.from(pack);
-    checkDisc(this.disc);
+    checkDisc(this.disc,this.accounts);
     // Install the ordinary manager and shared compiler before attaching
     // the account drive. No private interpreter or selection is supplied.
     const system=new Uint8Array(376000);
@@ -112,7 +113,7 @@ export class DiscMachine extends StudentMachine {
     }
   }
   prepareIndex(space,director,user,reader,slot) {
-    const n=users.indexOf(user);
+    const n=this.accounts.indexOf(user);
     if(n<0) throw Error('Unknown account');
     backing(this.disc,n,space,false);
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
@@ -121,7 +122,7 @@ export class DiscMachine extends StudentMachine {
     installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows);
   }
   async login(user) {
-    if(!users.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');
+    if(!this.accounts.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');
     const terminal=new Terminal(JSON.stringify([['#SYS','V'+this.systemImage]]),false,this,user,'8.5');
     await terminal.line(user);
     const result=await terminal.line('DEMO');
@@ -137,14 +138,14 @@ export class DiscMachine extends StudentMachine {
     if(this.sessions.size!==1 || job.status!=='input' || !d.awaitingLine ||
        String.fromCharCode(...d.get(2459264,4))!=='CHK1')
       throw Error('No guest index barrier at this prompt');
-    const n=users.findIndex(user=>this.sessions.get(user)===d);
+    const n=this.accounts.findIndex(user=>this.sessions.get(user)===d);
     if(n<0) throw Error('Unknown session');
     this.flush(job);
     this.indexIO('out');
     const copy=this.disc.slice();
     backing(copy,n,job.memory,true);
     copy.set(job.memory.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
-    checkDisc(copy);
+    checkDisc(copy,this.accounts);
     return copy;
   }
   close(user) {
@@ -153,7 +154,7 @@ export class DiscMachine extends StudentMachine {
     // Local checkpoint entry. P2 builds the new page and owns the SFI.
     if(d.call(0,'INDEX')) throw Error('Index checkpoint failed');
     this.flush(d.process);
-    const bytes=d.process.memory, n=users.indexOf(user);
+    const bytes=d.process.memory, n=this.accounts.indexOf(user);
     this.indexIO('out');
     backing(this.disc,n,bytes,true);
     this.disc.set(bytes.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
@@ -163,7 +164,7 @@ export class DiscMachine extends StudentMachine {
   }
   image() {
     if(this.sessions.size) throw Error('Active users on disc');
-    checkDisc(this.disc);
+    checkDisc(this.disc,this.accounts);
     return this.disc.slice();
   }
 }

@@ -79,4 +79,6 @@ Of the 104 text candidates, 99 have the expected length. The exceptions below wa
 
 All seven members of [ECSC98.IMPIS from 16 March 1978](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc98/emas-2900/impis2) match [our IMPI 8.5 sources](archive/impi85) byte for byte. The [11 June 1980 copy](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc98/emas-2900/impis) matches six. INTSYS changes the date stamp and replaces the machine-dependent choice of ECSC98 or ECSC03 with ECSC98.
 
+The [PDP-16 audit](PDP16.md) found WOMBLE 2.0 inside the April 1975 ARTHUR file. Its length differs from the separate May WOMBLES record by 24 bytes.
+
 The 23 unlocated records include six text entries (WOMBLES, two SKIMPAIS versions, SKIMPPS, SPLITS and START) and all 17 type 4 entries. The best lead is **ECMI05.EXEC26** on 12 September 1979 and 13 February 1980, each with 2,236 payload bytes. [LOGO 7.2](docs/ecmi05/ai2log72.txt#L6888) passes EXEC26 to LOAD42 for the GT42. We cannot yet identify its internal format. [INITLOGS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/initlogs.txt) and [MAKELOGS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/makelogs.txt) use LOGODIR and LOGOFILE as data. Treating all type 4 files as mainframe executables would be misleading.

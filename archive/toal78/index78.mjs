@@ -23,10 +23,10 @@ export function descriptor(a,id,create=false) {
   }
   throw Error('Index full');
 }
-export function initialise(disc,n,selection) {
+export function initialise(disc,n,selection,accounts=users) {
   const a=indexPage(disc,n), v=new DataView(a.buffer,a.byteOffset,page);
   a.fill(0);
-  string(a,0,users[n],8);
+  string(a,0,accounts[n],8);
   v.setUint16(8,224);
   v.setUint16(10,3200);
   for(let p=3200;p<4092;p+=4) v.setUint16(p+2,p+4);
@@ -43,11 +43,13 @@ export function insert(a,id,block,shared=false) {
   v.setUint32(12,v.getUint32(12)+16);
 }
 // Inventory checks at restart. No examination of the selected name.
-export function checkDisc(disc) {
+export function checkDisc(disc,accounts=users) {
+  if(accounts.length!==2 || accounts[0]===accounts[1] ||
+    accounts.some(u=>!/^([A-Z0-9]{6})$/.test(u))) throw Error('Invalid account pair');
   if(disc.length!==size) throw Error('Incorrect pack length');
   for(let n=0;n<users.length;n++) {
     const a=indexPage(disc,n), v=new DataView(a.buffer,a.byteOffset,page);
-    if(name(a,0)!==users[n]) throw Error('Index owner mismatch');
+    if(name(a,0)!==accounts[n]) throw Error('Index owner mismatch');
     for(let i=16;i<128;i+=16) if(a[i]>15) throw Error('Invalid subsystem identifier length');
     const used=new Set(), cells=new Set();
     function claim(at) {

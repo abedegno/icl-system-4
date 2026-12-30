@@ -185,14 +185,75 @@ The last carriage return is byte 871.
 
 The program treats the CR following T as the point to commit a movement.
 DCAP's record structure suggests this boundary. The electrical timing
-remains unknown. The bit readout shows the file byte. Physical holes,
-parity, feed direction, reel speed and switch functions remain unknown.
+remains unknown. The bit readout shows the file byte. The comparison below shows possible hole patterns. The actual punch
+selection, feed direction, reel speed and switch functions remain unknown.
 JPL describes ASCII and EIA input for its simulator. The [Harry Diamond
 Laboratories instructions](https://archive.org/details/DTIC_ADA075161)
 in Appendix E describe a Remex reader. Neither identifies Edinburgh’s
 punch or justifies adding those controls. A promising lead for the
 manufacturer’s manual is [JPL Archives](https://www.jpl.nasa.gov/who-we-are/slice-of-history/)
 using reference 4 of Technical Memorandum 33-738.
+
+### From the 4/75 to the paper tape punch
+
+The January 1978 *EMAS User’s Guide* update gives us the route and the
+punch modes. [Figure 7, printed p. 8](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide_Update_1.pdf#page=4)
+shows paper tape I/O on the **Local Slow Devices Processor**, connected
+to the PDP-11/45 Network Control Processor serving the two 4/75s.
+[Chapter 4](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide_Update_1.pdf#page=9)
+assigns file I/O to DEMONS. The diagram names the network processor.
+It gives no manufacturer or model for the punch, and does not show
+which device handled any particular DCAP job.
+
+[The device table and punch notes, printed pp. 19–20](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide_Update_1.pdf#page=11)
+distinguish two routes.
+
+| Device | Accepted files | Behaviour |
+| --- | --- | --- |
+| .PP | Character or data | Add even parity on track 8. Values above 127 become SUB before parity. |
+| .BPP | Data, F80 listed | Preserve all eight bits. |
+
+[DCAPAS][dcap] writes bytes by direct array assignment and sets the file
+end. It never selects either punch. The DEMULT payload has 871 bytes,
+including 88 carriage returns and no line feeds or high bits. No framing
+into 80-byte records is evident. The table places F80 against .BPP,
+yet the following page also requires 80-byte records in its example
+using DEFINE with .PP. DCAP creates its tape file directly
+through OUTFILE, outside that DEFINE example. File length alone cannot
+distinguish the two modes. I have found no submission command or original
+punched specimen that fixes the choice.
+
+In the terminal, run DEMULT, start the WWM-600 and open **Compare EMAS
+punch modes**. The slider inspects the whole guest payload without
+advancing the reader. Both views are conditional reconstructions. Neither
+adds a leader, label, record padding or trailer to the guest file.
+
+| First eight rows | S | CR | M | 6 | 9 | CR | T | CR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Guest / .BPP (hex) | 53 | 0D | 4D | 36 | 39 | 0D | 54 | 0D |
+| .PP (hex) | 53 | 8D | 4D | 36 | 39 | 8D | D4 | 8D |
+
+On .PP, exactly 300 of the 871 rows gain a track 8 hole. On both strips
+the separate feed hole occurs once per row and is excluded from parity.
+For example CR punches tracks 1, 3 and 4. The normal punch adds track 8
+to make four code holes. Both versions also have the smaller feed hole.
+
+The view uses [ECMA-10, second edition, §3.3](https://www.ecma-international.org/wp-content/uploads/ECMA-10_2nd_edition_july_1970.pdf)
+and [ISO 1154:1975, §3](https://cdn.standards.iteh.ai/samples/5722/b82cf4ee8c074600a75e1e3c2075c842/ISO-1154-1975.pdf#page=3)
+as period interchange conventions. From the reference edge the tracks
+are 1, 2, 3, feed, 4, 5, 6, 7, 8. Track 1 carries the least significant
+bit. The model uses 25.4 mm tape, 2.54 mm pitch, 1.83 mm code holes and
+1.17 mm feed holes centred 9.96 mm from the reference edge. The display
+orientation is a viewing choice. No Edinburgh tape has been measured.
+
+**Later evidence.** All 128 seven-bit values agree with the parity
+table in the [2900 subsystem’s CONVERTPAPERTAPE](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp).
+That routine masks the high bit and adjusts some line endings. Neither
+detail changes this example. The [2900 spooler](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/spooler/sp.imp)
+has PP HEADER and PP TRAILER routines. They generate alternating FF/00
+rows, runout and a human-readable punched job label before the data,
+then 200 zero rows after it. These are leads for tracing the 4/75
+service. We have no evidence for imposing that envelope on the WWM-600.
 
 ## What ran where
 

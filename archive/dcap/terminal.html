@@ -57,6 +57,9 @@ tr.chosen{background:#ffe4ae}
 #strip span{flex:1;max-width:25px;text-align:center;background:#ede0b8;color:#312d1e;font:14px/2 monospace}
 #strip .head{background:#ffb377;box-shadow:inset 0 0 0 2px #922f13}
 #machine small{display:block;margin:8px 0;color:#d2e6dc}
+#holes,#row{display:block;width:100%;max-width:520px;margin:8px auto}
+#row{accent-color:#ffb377;padding:0}
+#compare{display:block;font:14px monospace}
 #machine button{border-color:#b6cfbf;color:white}
 footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 @media(max-width:800px){section{grid-template-columns:100%}aside{padding:10px}th,td{font-size:12px;padding:3px}button{padding:8px 10px}}
@@ -108,6 +111,15 @@ footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 </div>
 <div id="strip" aria-hidden="true"></div>
 <small>Guest bytes in reading order · ↵ marks carriage return. The cabinet is schematic. The trace and controls are modern aids.</small>
+<details id="punch">
+<summary>Compare EMAS punch modes</summary>
+<small>Possible encodings of this guest file. The original punch setting is unknown. Both strips read left to right, track 1 at the top. F is the smaller feed hole.</small>
+<canvas id="holes" width="744" height="242" role="img" aria-label="Even parity and binary tape rows aligned at the highlighted character"></canvas>
+<output id="compare"></output>
+<input id="row" type="range" min="1" aria-label="Inspect tape row">
+<small id="difference"></small>
+<small>.PP sets track 8 for even parity. .BPP copies all eight bits. Slide to inspect any row without moving the pointer. Reading resumes at the guest byte above.</small>
+</details>
 <code id="record"></code>
 <output id="position" aria-live="polite"></output>
 <nav><button id="advance"></button><button class="secondary" id="byte">Read one byte</button><button class="secondary" id="leave">Exit to diagram</button></nav>

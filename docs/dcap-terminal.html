@@ -57,6 +57,9 @@ tr.chosen{background:#ffe4ae}
 #strip span{flex:1;max-width:25px;text-align:center;background:#ede0b8;color:#312d1e;font:14px/2 monospace}
 #strip .head{background:#ffb377;box-shadow:inset 0 0 0 2px #922f13}
 #machine small{display:block;margin:8px 0;color:#d2e6dc}
+#holes,#row{display:block;width:100%;max-width:520px;margin:8px auto}
+#row{accent-color:#ffb377;padding:0}
+#compare{display:block;font:14px monospace}
 #machine button{border-color:#b6cfbf;color:white}
 footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 @media(max-width:800px){section{grid-template-columns:100%}aside{padding:10px}th,td{font-size:12px;padding:3px}button{padding:8px 10px}}
@@ -108,6 +111,15 @@ footer{border-top:1px solid #bdcbbf;margin:22px 0;padding:14px 0}
 </div>
 <div id="strip" aria-hidden="true"></div>
 <small>Guest bytes in reading order · ↵ marks carriage return. The cabinet is schematic. The trace and controls are modern aids.</small>
+<details id="punch">
+<summary>Compare EMAS punch modes</summary>
+<small>Possible encodings of this guest file. The original punch setting is unknown. Both strips read left to right, track 1 at the top. F is the smaller feed hole.</small>
+<canvas id="holes" width="744" height="242" role="img" aria-label="Even parity and binary tape rows aligned at the highlighted character"></canvas>
+<output id="compare"></output>
+<input id="row" type="range" min="1" aria-label="Inspect tape row">
+<small id="difference"></small>
+<small>.PP sets track 8 for even parity. .BPP copies all eight bits. Slide to inspect any row without moving the pointer. Reading resumes at the guest byte above.</small>
+</details>
 <code id="record"></code>
 <output id="position" aria-live="polite"></output>
 <nav><button id="advance"></button><button class="secondary" id="byte">Read one byte</button><button class="secondary" id="leave">Exit to diagram</button></nav>
@@ -249,6 +261,19 @@ export function decode(tape,listing){
   return wires;
 }
 
+// Payload comparison only. The January 1978 EMAS guide, pp. 19–20,
+// specifies the character punch and the binary punch. Neither includes
+// the separate feed hole in its eight data tracks.
+export function ppByte(byte){
+  let value=byte>127?26:byte;
+  for(let n=value;n;n>>=1)if(n&1)value^=128;
+  return value;
+}
+export const tracks=[1,2,3,'F',4,5,6,7,8].map((name,i)=>({
+  name,mm:9.96+(i-3)*2.54,diameter:name==='F'?1.17:1.83,
+  mask:name==='F'?0:1<<(name-1)
+}));
+
 const $=s=>document.querySelector(s);
 const imports=JSON.parse($('#modules').textContent);
 const paper=$('#paper'),input=$('#line'),prompt=$('label'),source=$('#source');
@@ -380,7 +405,38 @@ function draw(wires,tape){
  const advance=$('#advance'),status=$('#position'),machine=$('#machine');
  let reader,step,completed;
  const single=$('#byte');
+ // Inspect the two possible punch payloads without changing reader state.
+ const slider=$('#row'),canvas=$('#holes'),ctx=canvas.getContext('2d');
+ slider.max=tape.length;
+ $('#difference').textContent=tape.reduce((n,b)=>n+(ppByte(b)!==b),0)+' of '+tape.length+' rows differ on this tape.';
+ function compare(index){
+   slider.value=index+1;
+   const byte=tape[index];
+   const hex=n=>n.toString(16).toUpperCase().padStart(2,'0');
+   $('#compare').textContent='Row '+(index+1)+' · '+(byte===13?'CR':String.fromCharCode(byte))+' · .PP '+hex(ppByte(byte))+' · .BPP '+hex(byte)+' (hex)';
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   // Both strips have the reference edge at the top. Scale in pixels/mm.
+   const scale=8,pitch=scale*2.54;
+   ctx.font='18px monospace';ctx.textAlign='center';
+   for(const [name,left,convert] of [['.PP',50,ppByte],['.BPP',418,b=>b]]){
+     ctx.fillStyle='#fff';ctx.fillText(name,left+pitch*7.5,19);
+     for(const track of tracks)ctx.fillText(track.name,left-20,36+track.mm*scale);
+     for(let i=-7;i<=7;i++){
+       const pos=index+i;
+       if(pos<0||pos>=tape.length)continue;
+       const code=convert(tape[pos]),x=left+(i+7.5)*pitch;
+       ctx.fillStyle=i===0?'#ffb377':'#ede0b8';
+       ctx.fillRect(x-pitch/2,30,pitch+.3,25.4*scale);
+       ctx.fillStyle='#122921';
+       for(const t of tracks)if(!t.mask||(code&t.mask)){
+         ctx.beginPath();ctx.arc(x,30+t.mm*scale,t.diameter*scale/2,0,Math.PI*2);ctx.fill();
+       }
+     }
+   }
+ }
+ slider.oninput=()=>compare(Number(slider.value)-1);
  function trace({offset,buffer}){
+   compare(offset);
    const value=tape[offset];
    $('#counter').textContent='Byte '+(offset+1)+' / '+tape.length;
    $('#bits').textContent='0x'+value.toString(16).toUpperCase().padStart(2,'0')+' · '+value.toString(2).padStart(8,'0');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readWWM,feedWWM} from './decode.mjs';
+import {readWWM,feedWWM,ppByte,tracks} from './decode.mjs';
 
 const original=readFileSync('docs/dcap/demult2.tap');
 const run=t=>Array.from(readWWM(t));
@@ -38,3 +38,17 @@ assert.throws(()=>run(sample('47',zero)),/selector/);
 assert.throws(()=>run(sample('00','')),/zero/);
 assert.throws(()=>run(sample('00',zero.replace('-0025','-0024'))),/zero/);
 console.log('WWM-600 tape positions, return to zero and alert passed');
+
+const punched=original.map(ppByte);
+assert.equal(punched.subarray(0,8).toString('hex'),'538d4d36398dd48d');
+assert.equal(punched.filter((b,i)=>b!==original[i]).length,300);
+assert.deepEqual(punched.map(b=>b&127),original);
+for(let i=0;i<128;i++){
+  assert.equal(ppByte(i)&127,i);
+  assert.equal(ppByte(i).toString(2).replaceAll('0','').length%2,0);
+}
+assert.equal(ppByte(255),0x9a);
+assert.deepEqual(tracks.map(t=>t.mask),[1,2,4,0,8,16,32,64,128]);
+assert.equal(tracks[3].mm,9.96);
+assert.equal(tracks[3].diameter,1.17);
+console.log('Even parity, binary comparison and feed track passed');

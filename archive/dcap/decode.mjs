@@ -120,3 +120,16 @@ export function decode(tape,listing){
   require(wires.length&&!schedule.size,'Missing connections');
   return wires;
 }
+
+// Payload comparison only. The January 1978 EMAS guide, pp. 19–20,
+// specifies the character punch and the binary punch. Neither includes
+// the separate feed hole in its eight data tracks.
+export function ppByte(byte){
+  let value=byte>127?26:byte;
+  for(let n=value;n;n>>=1)if(n&1)value^=128;
+  return value;
+}
+export const tracks=[1,2,3,'F',4,5,6,7,8].map((name,i)=>({
+  name,mm:9.96+(i-3)*2.54,diameter:name==='F'?1.17:1.83,
+  mask:name==='F'?0:1<<(name-1)
+}));

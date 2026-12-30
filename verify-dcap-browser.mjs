@@ -57,7 +57,20 @@ try{
  assert.equal(await visible(),0);
  assert.match(await el('#position').textContent(),/ZERO/);
  assert.equal(await el('#counter').textContent(),'Byte 8 / 871');
+ await el('#punch summary').click();
+ assert.match(await el('#compare').textContent(),/CR · .PP 8D · .BPP 0D/);
+ assert.match(await el('#difference').textContent(),/^300 of 871/);
+ // Track 8 is punched on the .PP strip only. Feed is present on both.
+ assert.deepEqual(await el('#holes').evaluate(canvas=>{
+   const c=canvas.getContext('2d');
+   return [110,211].flatMap(y=>[202,570].map(x=>c.getImageData(x,y,1,1).data[0]));
+ }),[18,18,18,255]);
+ await el('#row').press('Home');
+ assert.match(await el('#compare').textContent(),/^Row 1 · S/);
+ assert.equal(await el('#counter').textContent(),'Byte 8 / 871');
  await el('#byte').click();
+ assert.equal(await el('#row').inputValue(),'9');
+ await el('#punch summary').click();
  assert.equal(await el('#bits').textContent(),'0x4E · 01001110');
  assert.equal(await el('#strip .head').textContent(),'N');
  assert.equal(await el('svg path').getAttribute('transform'),'translate(42 540)');

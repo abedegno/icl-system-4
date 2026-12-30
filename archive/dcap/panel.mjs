@@ -129,7 +129,38 @@ function draw(wires,tape){
  const advance=$('#advance'),status=$('#position'),machine=$('#machine');
  let reader,step,completed;
  const single=$('#byte');
+ // Inspect the two possible punch payloads without changing reader state.
+ const slider=$('#row'),canvas=$('#holes'),ctx=canvas.getContext('2d');
+ slider.max=tape.length;
+ $('#difference').textContent=tape.reduce((n,b)=>n+(ppByte(b)!==b),0)+' of '+tape.length+' rows differ on this tape.';
+ function compare(index){
+   slider.value=index+1;
+   const byte=tape[index];
+   const hex=n=>n.toString(16).toUpperCase().padStart(2,'0');
+   $('#compare').textContent='Row '+(index+1)+' · '+(byte===13?'CR':String.fromCharCode(byte))+' · .PP '+hex(ppByte(byte))+' · .BPP '+hex(byte)+' (hex)';
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   // Both strips have the reference edge at the top. Scale in pixels/mm.
+   const scale=8,pitch=scale*2.54;
+   ctx.font='18px monospace';ctx.textAlign='center';
+   for(const [name,left,convert] of [['.PP',50,ppByte],['.BPP',418,b=>b]]){
+     ctx.fillStyle='#fff';ctx.fillText(name,left+pitch*7.5,19);
+     for(const track of tracks)ctx.fillText(track.name,left-20,36+track.mm*scale);
+     for(let i=-7;i<=7;i++){
+       const pos=index+i;
+       if(pos<0||pos>=tape.length)continue;
+       const code=convert(tape[pos]),x=left+(i+7.5)*pitch;
+       ctx.fillStyle=i===0?'#ffb377':'#ede0b8';
+       ctx.fillRect(x-pitch/2,30,pitch+.3,25.4*scale);
+       ctx.fillStyle='#122921';
+       for(const t of tracks)if(!t.mask||(code&t.mask)){
+         ctx.beginPath();ctx.arc(x,30+t.mm*scale,t.diameter*scale/2,0,Math.PI*2);ctx.fill();
+       }
+     }
+   }
+ }
+ slider.oninput=()=>compare(Number(slider.value)-1);
  function trace({offset,buffer}){
+   compare(offset);
    const value=tape[offset];
    $('#counter').textContent='Byte '+(offset+1)+' / '+tape.length;
    $('#bits').textContent='0x'+value.toString(16).toUpperCase().padStart(2,'0')+' · '+value.toString(2).padStart(8,'0');

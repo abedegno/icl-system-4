@@ -19,7 +19,8 @@ const {bci}=JSON.parse(readFileSync('docs/shared475.json'));
 const t=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',[]);
 await t.line('GUEST1');
 await t.line('DEMO');
-for(const [id,source] of Object.entries({PPSPOOL:readFileSync('archive/dcap/punch.imp','ascii'),DCAPA:get('DCAPAS'),GEOM:board,MATH:mathsSource(),IMCAS:get('IMCASSS'),IMCF:get('IMCFORMS'),MYLAYY:get('LAY'),LAYCOM:get('LAYCOM')})){
+const station=process.argv.includes('--station');
+for(const [id,source] of Object.entries(station?{SDVSLINK:readFileSync('archive/sdvs/service.imp','ascii')}:{PPSPOOL:readFileSync('archive/dcap/punch.imp','ascii'),DCAPA:get('DCAPAS'),GEOM:board,MATH:mathsSource(),IMCAS:get('IMCASSS'),IMCF:get('IMCFORMS'),MYLAYY:get('LAY'),LAYCOM:get('LAYCOM')})){
 
  if(process.argv.includes("--punch-only")&&id!=="PPSPOOL")continue;
  const result=compileArchive(Buffer.from(source,'latin1'),0x810000);

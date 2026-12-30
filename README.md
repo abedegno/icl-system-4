@@ -72,6 +72,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Run DCAP in the guest terminal](https://abedegno.github.io/icl-system-4/dcap-terminal.html) or [inspect the recorded run](https://abedegno.github.io/icl-system-4/dcap.html). [Rees’s DCAP circuit design program](DCAP.md) runs the two-bit demultiplexer from its manual on the late EMAS-A guest. Two reconstructed IMP commands queue and punch the tape on the guest disc. The WWM-600 simulation reads the resulting hole pattern and checks all 21 signal wires. The same trial assembles the Model 70 microprogram and prints the DCAP manual with LAY.
 
+[Connect the 4/75 to a PDP-11 in SIMH](SDVS.md) for a local two-emulator trial. A separate EMAS-A login sends the queued DCAP job to a reconstructed PDP-11 punch service.
+
 [Run Edinburgh’s PDP-16 design aid](https://abedegno.github.io/icl-system-4/pdp16.html) on a separate EMAS-A disc. Choose a formula and select **Run example** to compile the 1974 guide’s example, draw its flowchart and simulate the circuit. After logout select **CHART** to see the drawing. The [reconstruction notes](PDP16.md) explain the experimental change to SAM.
 
 The [persistent disc trial](DISC78.md) lets two users share an interpreter and select different replacements. Open [the disc terminal](https://abedegno.github.io/icl-system-4/toal-disc.html), log out with `QUIT` and download the pack. When you reopen it, the guest Director finds the selected BASEFILE in the account index.

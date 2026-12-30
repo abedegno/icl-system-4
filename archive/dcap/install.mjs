@@ -6,6 +6,8 @@ const dir='build/toal78/dcap';
 const image=JSON.parse(readFileSync(dir+'/image.json'));
 const accounts=['ECSC04','GUEST2'];
 const ownerOnly=['DCAPA','GEOM','MATH','IMCAS','IMCF','LAYCOM','PPSPOOL'];
+const station=process.argv.includes('--station');
+if(station)ownerOnly.push('SDVSLINK');
 for(const k of ownerOnly){
  let obj=readFileSync(dir+'/'+k,'ascii');
  image.files.push([k,obj]);
@@ -19,4 +21,4 @@ for(const line of ['USERLIB(DESIGN)',...ownerOnly.map(k=>'INSERTFILE('+k+')'),'L
  if(line.startsWith('INSERT')||line.startsWith('PERMIT'))assert.equal(r.message,'');
 }
 site.close(accounts[0]);
-writeFileSync(dir+'/installed.disc',site.image());
+writeFileSync(dir+(station?'/station.disc':'/installed.disc'),site.image());

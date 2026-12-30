@@ -10,7 +10,7 @@ The manual describes the **standard** subsystem. [Graham’s account](https://gi
 
 [Open the experimental interpreter](https://abedegno.github.io/icl-system-4/bcis-resident.html) or build it locally.
 
-Run `npm run verify:bcis-resident` from the project root and open `build/toal78/resident.html`. The [test](verify-bcis-resident.mjs) keeps the photographed portion byte for byte. It substitutes an [experimental tail](archive/newcli/resident.imp) for part of our earlier reconstruction, retaining the CPULIMIT code. The guest compiles BCIS, links NEXTBASE, selects it with #SETBASE and logs in again. For the offline page the same linked bytes become the initial TOALBASE. The standard page and disc are unchanged.
+Run `npm run verify:bcis-resident` from the project root and open `build/toal78/resident.html`. The [test](verify-bcis-resident.mjs) first compiles the revised loader as MOD6, then creates a separate user library. It keeps the photographed portion byte for byte. It substitutes an [experimental tail](archive/newcli/resident.imp) for part of our earlier reconstruction, retaining the CPULIMIT code. The guest compiles BCIS, links NEXTBASE, selects it with #SETBASE and logs in again. For the offline page the same linked bytes become the initial TOALBASE. The standard page and disc are unchanged.
 
 ```text
 $QUICK
@@ -29,7 +29,28 @@ The program prints 55. Both LIST calls produce the same file. The trace distingu
 | PARM | PARM475 | LOAD → PARM475 → UNLOAD |
 | ECHO(HI) | LOAD → UNLOAD around the external command | Ordinary loader path |
 
-RUN under QUICK enters RUN475 directly. RUN475 then calls LOAD and UNLOAD for the program itself. A missing command returns to the prompt and a subsequent ECHO works. This test establishes the route taken. The local loader still consults its active symbols before searching the library. We have yet to demonstrate a user routine shadowing a standard command under FULLSEARCH.
+RUN under QUICK enters RUN475 directly. RUN475 then calls LOAD and UNLOAD for the program itself. A missing command returns to the prompt and a subsequent ECHO works.
+
+## Give the user a LIST of their own
+
+Start with a fresh login. [MYLIST](archive/newcli/mylist.imp) is a small IMP routine with the same external name and string parameter as the standard command. [CALLLIST](archive/newcli/calllist.imp) is a separate main program with a static reference to LIST. Neither is precompiled in the demo.
+
+| Enter at the command prompt | Result |
+|---|---|
+| `$FULL` followed by `LIST(HELLO)` | Standard source listing |
+| `IMP(MYLIST,MINE)` | The compiler inserts LIST from MINE into TOALLIB |
+| `LIST(HELLO)` | USER LIST HELLO |
+| `$QUICK` followed by `LIST(HELLO)` | Standard source listing |
+| `IMP(CALLLIST,CALLER)` followed by `RUN(CALLER)` | USER LIST HELLO, even under QUICK |
+| `$FULL` followed by `LIST(HELLO)` | USER LIST HELLO again |
+
+To remove the override in this disposable session, `IMP(HELLO,MINE)` **replaces the MINE object** with a main program that exports no LIST. The original MYLIST source survives. Under FULL, `LIST(HELLO)` now prints the source again. The [1976 guide, pages 55–56](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=59) describes automatic removal of the old index entries at compilation and insertion of the new entries on success.
+
+### Where the search changed
+
+The previous loader registered both standard commands and active procedures on COMREG(3). It therefore found the resident LIST before it ever searched the user's index. The [experimental source changes](archive/newcli/fullsearch.mjs) make the guest collect command adapters on a separate chain at login. The existing service bindings remain active. The loader can reuse an active user procedure, search the current index and its appended libraries, and fall back to the standard command if the search misses. A reported installation failure does not trigger that fallback. Static references use the same separation when the guest binds them. The chain is a reconstruction. The original implementation of the standard command directory is unknown.
+
+The first trial uncovered a real collision. The earlier TOALLIB contained the subsystem build objects. MOD1 exported an internal LIST with no string parameter, so a user-first search reached the wrong interface. The guest now compiles MOD6 before selecting a fresh TOALLIB and inserts the ECHO and DIVIDE test routines there. Build objects remain available by filename. The browser supplies source files and the initial system image. IMP code in the guest indexes MINE, resolves calls and releases its load level.
 
 ## How the guest finds a procedure
 

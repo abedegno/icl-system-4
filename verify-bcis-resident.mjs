@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fullSearch} from './archive/newcli/fullsearch.mjs';
 import {volume} from './docs/terminal-volume.js';
-import {bootStudent,nextLogin} from './archive/toal78/machine.mjs';
+import {residentTerminal} from './docs/shared-run.js';
+import {StudentMachine,bootStudent,nextLogin} from './archive/toal78/machine.mjs';
 const read=p=>readFileSync(p,'ascii');
 const html=readFileSync('docs/toal78.html','utf8');
 const embedded=html.split('id="volume">')[1].split('</script>')[0];
@@ -12,11 +14,30 @@ assert.ok(start>src[1].indexOf('! Reconstruction begins'));
 const limit=src[1].match(/ %RETURN %UNLESS COMM="CPULIMIT"[^]*? FLAG=0\n%END/)[0].split('\n%END')[0];
 src[1]=src[1].slice(0,start)+read('archive/newcli/resident.imp').replace(' ! INCLUDE CPULIMIT',limit);
 assert.ok(src[1].startsWith('S'+read('archive/toal78/bcis.imp')));
+const loader=image.files.find(([n])=>n==='SRC6');
+loader[1]=fullSearch(loader[1]);
+// The original TOALLIB also indexes implementation modules. MOD1's LIST
+// takes no string argument. Compile the loader outside the user index.
+const {bci}=JSON.parse(read('docs/shared475.json'));
+const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',
+  [['SRC6',loader[1]],['PROBES','S'+read('archive/toal78/probes.imp')]]);
+await builder.line('GUEST1');
+await builder.line('DEMO');
+assert.match(await builder.line('IMP SRC6,MOD6'),/COMPILED SUCCESSFULLY/);
+assert.equal(await builder.line('USERLIB(TOALLIB)'),'USERLIB TOALLIB');
+assert.match(await builder.line('IMP PROBES,PROBEO'),/COMPILED SUCCESSFULLY/);
+for(const name of ['MOD6','PROBEO','TOALLIB'])
+  image.files.find(([n])=>n===name)[1]=builder.director.read(name,true);
+await builder.line('LOGOFF');
+image.files.push(['MYLIST','S'+read('archive/newcli/mylist.imp')]);
+console.log('Guest built MOD6 and separate TOALLIB');
+image.files.push(['CALLLIST','S'+read('archive/newcli/calllist.imp')]);
 const s=await bootStudent(image);
 assert.equal(s.enter('IMP(BCIS,BCIO)').message,'Compiled BCIO\n');
 assert.equal(s.enter('LINK(RELINK)').message,'Linked NEXTBASE\n');
 assert.equal(s.enter('#SETBASE(NEXTBASE)').message,'BASEFILE SET TO NEXTBASE\n');
 assert.equal(s.enter('QUIT').waiting,false);
+
 const built=s.director.read("NEXTBASE",true);
 const t=await nextLogin(s);
 const base=Buffer.from(t.site.basefile.segments[0]);
@@ -76,6 +97,19 @@ check('LIST(HELLO)',/^%BEGIN/,['LOAD','LST475','UNLOAD']);
 check('PARM','',['LOAD','PARM475','UNLOAD']);
 check('MISSING','Cannot load\n',['LOAD']);
 check('ECHO(BACK)','[BACK]\n',['LOAD','UNLOAD']);
+check('IMP(CALLLIST,CALLER)','Compiled CALLER\n');
+check('RUN(CALLER)',/^%BEGIN/,['LOAD','RUN475','LOAD','LST475','UNLOAD','UNLOAD']);
+check('IMP(MYLIST,MINE)','Compiled MINE\n');
+check('LIST(HELLO)','USER LIST HELLO\n',['LOAD','UNLOAD']);
+check('$QUICK');
+check('LIST(HELLO)',/^%BEGIN/,['LST475']);
+// Chapter 10 excludes program calls from the QUICK shortcut.
+check('RUN(CALLER)','USER LIST HELLO\n',['RUN475','LOAD','UNLOAD']);
+check('$FULL');
+check('LIST(HELLO)','USER LIST HELLO\n',['LOAD','UNLOAD']);
+// Compiling into the same file removes the old library entries first.
+check('IMP(HELLO,MINE)','Compiled MINE\n');
+check('LIST(HELLO)',/^%BEGIN/,['LOAD','LST475','UNLOAD']);
 check('#NB');
 check('$NOSKIP');
 check('ECHO A B','[A B]\n');
@@ -128,8 +162,12 @@ const demo=html.replace(embedded,()=>JSON.stringify(image).replaceAll('<','\\u00
   .replace('<title>BCIS','<title>Resident search trial')
   .replace('<h1>Student command interpreter</h1>','<h1>Resident command search</h1>')
   .replace(/<p><a href="toal-disc.html".*?<\/p>/,
-    '<p>This experimental BCIS uses the 1976 search rules. Enter <code>$QUICK</code>, <code>LIST(HELLO)</code>, <code>IMP(HELLO,OBJ)</code> and <code>RUN(OBJ)</code>. Enter <code>$FULL</code> and repeat <code>LIST(HELLO)</code> through the loader. The macro and alias syntax is conjectural.</p>');
+    '<p>Try replacing the standard LIST command. Enter <code>$FULL</code>, <code>IMP(MYLIST,MINE)</code> and <code>LIST(HELLO)</code>. Your routine prints <code>USER LIST HELLO</code>. Enter <code>$QUICK</code> and repeat <code>LIST(HELLO)</code> to see the source instead.</p>')
+  .replace('<footer>', '<p>To try a call from a program, enter <code>IMP(CALLLIST,CALLER)</code> and <code>RUN(CALLER)</code>. Even under QUICKSEARCH the program calls your LIST. Restart the demo to discard your changes. The alias and macro syntax is experimental.</p>\n<footer>');
 const cold=await bootStudent(JSON.parse(demo.split('id="volume">')[1].split('</script>')[0]));
+assert.equal(cold.enter('$FULL').message,'');
+assert.equal(cold.enter('IMP(MYLIST,MINE)').message,'Compiled MINE\n');
+assert.equal(cold.enter('LIST(HELLO)').message,'USER LIST HELLO\n');
 assert.equal(cold.enter('$QUICK').message,'');
 assert.equal(cold.enter('LIST(HELLO)').message,read('archive/toal78/hello.imp'));
 assert.equal(cold.enter('QUIT').waiting,false);

@@ -44,8 +44,7 @@ local console convention. Typing STOP there puts an identifier in the
 guest queue. The [1977 OBEYINT](archive/ecsc03-1977/servs.imp#L990)
 uses service 220 with A equal to −2 to collect pending identifiers.
 The reconstructed Director accepts a stack destination as well as the
-existing fixed reply area. General OBEY actions and an asynchronous
-operator keyboard are outside this trial.
+existing fixed reply area. The browser also supports [interrupts during execution](#editing-and-interrupt-keys). General OBEY actions remain incomplete.
 
 ## What runs
 
@@ -121,6 +120,36 @@ Try the opening ECHO example twice.
 1. Wait after `ECHO(`. The terminal displays `Param:` before you type `TEST)`.
 2. Paste both lines together, including a final newline. You should see both lines echoed and `[TEST]` printed once, without the intervening prompt.
 
-The guest selects the same prompt in both cases. Only its display changes. The browser receives guest output at input requests and logout. It does not reproduce individual FEP character timings.
+The guest selects the same prompt in both cases. Only its display changes. The browser also shows output during execution. Exact character timings remain unknown.
 
 Run `node verify-typeahead.mjs` with Chrome and playwright-core installed, or pass the path to playwright-core’s index.mjs as the first argument. The test opens the saved page offline and also checks input queued during compilation and across logout.
+
+## The terminal control processor
+
+The [1976 User’s Guide, pp. 23–25](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=27) describes a full-duplex terminal attached to a terminal control processor (TCP). A network control processor (NCP) connected the TCPs to both EMAS hosts. [Figure 7 in the January 1978 update](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide_Update_1.pdf#page=4) identifies the NCP as a PDP-11/45. [The revised page 25](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide_Update_1.pdf#page=13) confirms prompt suppression and mentions that a busy system could lose queued input. The browser does not simulate lost input.
+
+The [surviving ring FEP](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/fep/aareadme.txt) has a separate prompt path. Its [ITPS9X header](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/fep/itps9x.imp) identifies EMAS 2900 and 25 March 1982. The [Edinburgh TCP equipment table](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercm09/emas-2900/edintcps.txt) is catalogued in 1983. Neither establishes the 1978 packet format. The browser implements the documented terminal behaviour. There is no PDP-11 or network link in this trial.
+
+### Editing and interrupt keys
+
+* Type `ECHO(DEIL`, press Backspace twice and finish with `LIVER)`. The transcript shows `ECHO(DEIL\LI\LIVER)`. The program receives `DELIVER`. Backspace and Delete at the line end perform the paper terminal’s DEL operation. Ctrl-X cancels the line.
+* Press Ctrl-A, enter `L` at `SET:` and try `ECHO(Mixed)`. The TCP now preserves case. Repeat with `U` to restore upper-case conversion. BCIS has its own SHIFT setting downstream. Graphics, padding, carriage widths and the other TCP controls remain outside this trial.
+* Start `MODEL`. While it runs, press Escape or use the interrupt button. Enter `Q` at `INT:`. The guest should print its termination message and return to command input. An empty reply cancels the interrupt. If the simulation has already paused at `Enter or STOP:`, use that prompt or advance a screen first.
+
+The [standard subsystem’s interrupt table](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=33) and the [student handler](archive/toal78/bcis.imp#L188-L241) differ. BCIS handles A and C by abandoning the current operation. C also discards queued input at the terminal. BCIS groups H and Q together and prints a termination message. The documented standard H resumes after certain diagnostics. M and T have no implemented handlers here.
+
+For a longer reply the [guide, p. 93](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=97) specifies two to fifteen characters, ignored spaces, duplicate suppression and eight outstanding entries. Try `STOP` while MODEL runs. The [original QUEUES loop](archive/toal78/queues.txt#L495-L499) polls every tenth event via [OBEYINT](archive/ecsc03-1977/servs.imp#L990), which uses Director 220. That is a cooperative stop. Other identifiers depend on the client and its available libraries.
+
+### Asynchronous delivery
+
+The [console](archive/toal78/console78.mjs) yields between batches of supervisor slices. It reads the committed part of the trial’s terminal buffer through the current page mapping. It ignores redirected compiler listings and checks the delivered prefix against the final reply. [CS1PACKS](archive/ecsc03-1977/cs1packs.imp#L25-L42) buffers characters until newline, ETX or 127 bytes. A partial record can remain in that buffer across an interrupt. The browser does not clear guest memory to tidy the display.
+
+For a single letter the existing supervisor posts weight 128. The [disc Director](archive/toal78/disc-director.mjs) checks for a pending weight before dispatching the service number left by the last call. It lets A reach the current handler. The generic login path had routed A to the outermost frame, bypassing BCIS. Only the late disc Director is changed. Requests during Director execution wait for a return to user execution. Interrupting a program already asleep in an input wait remains unsupported.
+
+Run `node verify-console78.mjs` to exercise all four signal letters, STOP, the subsequent compiler run and logout. The Chrome test also interrupts MODEL before its page stop.
+
+### Does IOCP implement RIM?
+
+In [IMPI 8.5](archive/impi85/impis_intsys.txt#L255-L256), I8IOCP entry 36 implements PROMPT by calling RIM with console zero and a string of up to 15 characters. This confirms one direction of the call. The body of RIM is still missing.
+
+The [archive catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt) marks ERCC07.JIOCP01S as ARCH4/75 on 5 October 1978, despite its [current directory](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/jiocp01s.txt). Its IOCP entries 8 and 9 select streams via SIM2 entry 15. Lines 1987 and 2042 use SIM2 entries 0 and 1 for input and output. This source supplies no RIM body. The [ECSC03 IOCP listing](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/subsysl_iocp.txt) in an emas-a directory identifies an Imp80 compilation in September 1984. Its PRMPT wrapper is later evidence. The local RIM to CS1PACKS adapter remains provisional.

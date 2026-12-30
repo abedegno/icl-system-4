@@ -18,8 +18,18 @@ export function installDirector(service,space,director,n,reader,slot) {
  BCR 15,15
  DS 2C
  DC F'${addr}'`).bytes,jump);
+  // BCIS explicitly handles A alongside C in ERR. The generic terminal
+  // forces A past ERR into the outer login handler. Keep its other uses
+  // of OUTERMOST (including deliberate signals) intact.
+  const abort=sym('DELIBERATE')-sym('SUPERV')-4;
+  if(view.getUint32(abort)!==0x47f0a000+rel('OUTERMOST')) throw Error('Signal gate moved');
+  view.setUint32(abort,0x47f0a000+rel('CURRENT'));
   const src=`HERE EQU *
  USING HERE,15
+* An asynchronous trap can leave a previous DSNO in the call record.
+* Dispatch the pending weight before inspecting any service parameters.
+ CLI ${rel('WEIGHT')+3}(10),0
+ BC 7,${rel('SIG218')}(10)
  CLI 1037,220
  BE POLLTTY
  CLI 1037,203

@@ -11,18 +11,24 @@ function moduleURL(name,imports) {
   return urls.get(name);
 }
 
-let machine, session, user;
+let machine, session, user, tty;
 self.onmessage=async ({data})=>{
   try {
     let reply;
     if(data.pack) {
-      const {DiscMachine}=await import(moduleURL('disc',data.imports));
+      const {DiscMachine,Console78}=await import(moduleURL('disc',data.imports));
       user=data.user;
       machine=new DiscMachine(data.pack);
       session=await machine.login(user);
+      tty=new Console78(machine,session.director,chunk=>self.postMessage({chunk}));
+      tty.notice=notice=>self.postMessage({notice});
       reply=session.first;
+    } else if(data.interrupt) {
+      const problem=tty?.interrupt(data.interrupt) ?? 'No active console';
+      if(problem) self.postMessage({notice:problem});
+      return;
     } else {
-      reply=session.enter(data.line);
+      reply=await tty.enter(data.line);
     }
     const {waiting,message,prompt}=reply;
     if(waiting) self.postMessage({waiting,message,prompt});

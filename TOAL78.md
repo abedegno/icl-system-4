@@ -288,3 +288,31 @@ There is a date mismatch in TRACE. The [1971 service 195](https://www.gtoal.com/
 * [The service adapters](archive/toal78/services.imp) implement only the observed console calls and the private map. Unsupported imports stop the trial if invoked. The boot entry and adapters are modern additions.
 
 Run `node verify-toal78.mjs` to check the incomplete listing, cold login, syntax errors, parameter continuation and limits, in-process compilation, source entry, compiler errors, listings, object replacement, dynamic calls, divide recovery and exit. Run `npm run verify:load475` to check the ordinary loader separately.
+
+## Testing the surviving macro loop
+
+The [definition table](archive/toal78/bcis.imp#L66-L73) contains the four-character entries `DEF ` and `CLEA`. Only the [substitution loop](archive/toal78/bcis.imp#L259-L271) survives. It works on PARM after the command name has been read. This is evidence for parameter substitution. It cannot establish how an alias for a command name was installed or expanded.
+
+Run `node verify-toal-macros.mjs` for a controlled experiment. The [test](verify-toal-macros.mjs) replaces the initial empty state in a disposable copy with five invented pairs, then has the guest compile, link, select and restart BCIS. The substitution instructions are unchanged.
+
+| Input to ECHO | Observed effect |
+| --- | --- |
+| `@X@X` | Both matches become `@Y`, then the next pair turns both into `OK`. |
+| `@Z` | The third pair produces `@X`. The first pair is never revisited. |
+| Seven copies of `@L` | Expanding each to ten characters trips the 63-character guard. BCIS returns to command input. |
+
+The loop searches again after each substitution within a pair. A definition that reproduces its own key can loop indefinitely. We do not know what validation the missing code performed. The normal disc starts with zero pairs. No speculative definition syntax is installed.
+
+## SUGGESTION and the two message files
+
+The [1976 guide, p. 126](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=130) documents the user command SUGGESTION. It asks for a surname and text ending in an asterisk. It gives no file layout. Toal [recalls](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8191433265) using spare space in a circular MANAGR file.
+
+In [TOTAL0115S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp), line 52 names SUBSYS.SUGGESTION. Lines 7131–7201 connect it, check the available space and advance CURRENT TOP. This later 2900 routine returns flag 89 on insufficient space. It shows no wraparound in that operation. It cannot supply the missing 4/75 cyclic layout or explain [BCIS’s two connections](archive/toal78/bcis.imp#L128-L141). DELIVER remains unimplemented.
+
+## Looking for Pauson’s copy
+
+The [twelve photographs](https://gtoal.com/emas/) remain the direct evidence. [Toal identifies](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8191433265) ECMU10 as Fred Pauson’s AI2 account and credits him with most of the low-level calling and trap code. This supports joint authorship. It does not identify the author of every instruction. The two readings of the interrupt branch are preserved in the [transcription notes](archive/toal78/README.md).
+
+I found no ECMU10, Pauson or BCIS match in the [EMAS archive catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt), [users index](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/index.txt), [DEIMOS index](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/deimos/index.txt) or [DVD comparison](https://gtoal.com/history.dcs.ed.ac.uk/archive/diffs.txt). ECMI01.ECMU05 and ECMI01.ECMU19 are different names.
+
+One lead remains. The archive catalogue at lines 2884–2900 lists a 16-member partitioned file ECSLIB.TOALS dated 10 August 1981. Its members include NEWCLI, SYSTEM4 and NOTIFY. The [Edinburgh directory](https://history.dcs.ed.ac.uk/archive/os/emas/users/ecslib/emas-2900/) and [Toal mirror](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecslib/emas-2900/) expose TOALS_VIEW extracts. I could not retrieve the parent or those three members. Repeated catalogue paths have the same header fields and do not establish independent surviving copies. A copy of the partitioned file would allow comparison with BCIS. The names alone establish no connection with Pauson or the 1978 interpreter.

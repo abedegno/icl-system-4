@@ -68,6 +68,8 @@ export async function formatAccounts(image,base) {
   return disc;
 }
 
+export {Console78} from './console78.mjs';
+
 export class DiscMachine extends StudentMachine {
   constructor(pack) {
     if(pack.length!==size) throw Error('Incorrect pack length');

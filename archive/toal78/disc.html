@@ -36,13 +36,14 @@ select{font:16px monospace;padding:6px}
 <button id="open">Open disc</button>
 <select id="user" aria-label="Account"><option>GUEST1</option><option>GUEST2</option></select>
 <button id="boot">Log in</button>
+<button id="esc" disabled>Esc · Interrupt</button>
 <button id="save" disabled>Download disc</button>
 </nav>
 <p id="state" role="status">Trial disc ready · 12.5 MiB</p>
 <section aria-label="Guest console">
 <form><pre id="paper"><span id="history" role="log"></span><input id="line" aria-label="Terminal input" maxlength="127" autocomplete="off" autocapitalize="off" spellcheck="false" disabled></pre></form>
 </section>
-<p>You can type ahead while a command runs. The terminal skips the next prompt if input is already waiting.</p>
+<p>You can type ahead while a command runs. The terminal skips the next prompt if input is already waiting. During execution press <kbd>Esc</kbd> and enter <code>Q</code> to interrupt, <code>A</code> to abort or <code>C</code> to abort and clear queued lines. Try <code>STOP</code> during MODEL. An empty interrupt cancels the request. Backspace echoes deleted characters between backslashes as on a paper terminal. Ctrl-X cancels the current line. Ctrl-A opens <code>SET:</code> where <code>L</code> preserves case and <code>U</code> restores upper case.</p>
 <p>Try <code>#LISTSFI</code>, then <code>IMP(HELLO,OBJ)</code> and <code>R(OBJ)</code>. Enter <code>QUIT</code> to update the working disc. Download it before leaving. Reopen the file and try <code>R(OBJ)</code> under the same account.</p>
 <p>Enter <code>MODEL</code> to watch the 1978 lift simulation. Press Enter for the next display or type <code>STOP</code> to return to the interpreter.</p>
 <p>For the reader and printer simulation enter <code>BUFFER1</code>, then <code>ABC&lt;E&gt;</code>. Answer the next three prompts with <code>1</code>. To finish, enter <code>X&lt;E&gt;</code> and give <code>-1</code> for repetitions.</p>
@@ -56,19 +57,36 @@ import {checkDisc,size} from 'index78.mjs';
 const id=x=>document.getElementById(x);
 const paper=id('paper'), line=id('line'), form=document.querySelector('form');
 const historyLog=id('history');
-let raw, worker, url, waiting=false;
+let raw, worker, url, waiting=false, mode='', upper=true, heldPrompt='', prompt='';
 const pending=[];
+// A hard-copy terminal cannot erase its paper. Keep the surviving prefix
+// separate after a rubout, and echo subsequent text at the paper edge.
+let prefix='', deleting=false;
+function closeDelete() {
+  if(deleting) print('\\');
+  deleting=false;
+}
+function takeLine() {
+  closeDelete();
+  const value=prefix+line.value;
+  prefix=line.value='';
+  line.maxLength=mode?15:127;
+  return value;
+}
 function controls(busy=false) {
   id('boot').disabled=id('open').disabled=id('user').disabled=busy || !!worker;
   id('save').disabled=busy || !!worker || !raw;
-  line.disabled=busy || !worker;
+  id('esc').disabled=line.disabled=busy || !worker;
   if(!line.disabled) line.focus();
 }
 function fit() {
   line.style.width=(line.value.length+1)+'ch';
   paper.scrollTop=paper.scrollHeight;
 }
-line.oninput=fit;
+line.oninput=()=>{
+  closeDelete();
+  fit();
+};
 paper.onclick=()=>{ if(!getSelection().toString()) line.focus(); };
 function print(text) {
   historyLog.append(text);
@@ -77,6 +95,13 @@ function print(text) {
 function finish(status) {
   worker?.terminate();
   worker=null;
+  prefix='';
+  deleting=false;
+  mode='';
+  upper=true;
+  prompt='';
+  heldPrompt='';
+  line.maxLength=127;
   pending.length=0;
   waiting=false;
   line.value='';
@@ -121,20 +146,27 @@ id('save').onclick=()=>{
 // self-contained modules inside each worker, including when opened offline.
 const imports=JSON.parse(document.querySelector('script[type=importmap]').textContent).imports;
 function deliver() {
-  if(!waiting || !pending.length) return;
+  if(mode || !waiting || !pending.length) return;
   waiting=false;
   id('state').textContent='Running…';
   worker.postMessage({line:pending.shift()});
 }
 function display({data}) {
   if(data.error) return fail(data.error);
+  if(data.chunk!==undefined) return print(data.chunk);
+  if(data.notice) {
+    id('state').textContent=data.notice;
+    return;
+  }
   print(data.message);
   if(!data.waiting) {
     raw=data.pack;
     return finish('Disc updated · Download to keep a copy');
   }
   waiting=true;
-  if(!pending.length && !line.value) print(data.prompt);
+  prompt=data.prompt;
+  if(mode) heldPrompt=prompt;
+  else if(!pending.length && !prefix && !line.value) print(data.prompt);
   id('state').textContent=id('user').value+' · Connected';
   deliver();
 }
@@ -154,27 +186,90 @@ id('boot').onclick=()=>work('Starting 4/75…',async()=>{
   // Keep the last committed disc on the page until a successful logout.
   worker.postMessage({imports,pack:raw,user:id('user').value});
 });
-function submit(input) {
-  pending.push(input);
-  print(input+'\n');
+function control(request) {
+  if(line.disabled || mode) return;
+  closeDelete();
+  print(line.value+'\n'+request+':');
+  takeLine();
+  if(waiting) heldPrompt=prompt;
+  mode=request;
+  line.maxLength=15;
+  line.focus();
+  fit();
+}
+id('esc').onclick=()=>control('INT');
+line.onkeydown=e=>{
+  if(e.key==='Escape') {
+    e.preventDefault();
+    control('INT');
+  } else if(e.ctrlKey && e.key.toLowerCase()==='a') {
+    e.preventDefault();
+    control('SET');
+  } else if((e.key==='Backspace'||e.key==='Delete') &&
+      line.selectionStart===line.value.length && (line.value || prefix)) {
+    e.preventDefault();
+    if(!deleting) print(line.value+'\\');
+    prefix+=line.value;
+    line.value='';
+    deleting=true;
+    print(prefix.slice(-1));
+    prefix=prefix.slice(0,-1);
+    line.maxLength=(mode?15:127)-prefix.length;
+    fit();
+  } else if(e.ctrlKey && e.key.toLowerCase()==='x' && line.selectionStart===line.selectionEnd) {
+    e.preventDefault();
+    closeDelete();
+    print(line.value+'↑\n');
+    takeLine();
+    fit();
+  }
+};
+function submit(input,echo=input) {
+  if(mode) {
+    const request=mode;
+    mode='';
+    line.maxLength=127;
+    print(echo+'\n');
+    const key=input.replaceAll(' ','').toUpperCase();
+    if(request==='SET') {
+      if(key==='U' || key==='L') upper=key==='U';
+      else if(key) id('state').textContent='Only SET U and L are implemented';
+    } else if(key && !waiting) {
+      if(key==='C') pending.length=0;
+      worker.postMessage({interrupt:key});
+    } else if(key) id('state').textContent='No running command';
+    if(heldPrompt && !pending.length) print(heldPrompt);
+    heldPrompt='';
+    deliver();
+    return;
+  }
+  if(/[^\t -~]/.test(input)) {
+    id('state').textContent='Use ASCII terminal characters';
+    return;
+  }
+  pending.push(upper?input.toUpperCase():input);
+  print(echo+'\n');
   deliver();
 }
 form.onsubmit=e=>{
   e.preventDefault();
   if(line.disabled) return;
-  const input=line.value;
-  line.value='';
-  submit(input);
+  const echo=line.value;
+  submit(takeLine(),echo);
 };
 line.onpaste=e=>{
   const text=e.clipboardData.getData('text/plain');
   if(!/[\r\n]/.test(text)) return;
+  if(mode) { e.preventDefault(); return; }
   e.preventDefault();
   const lines=(line.value.slice(0,line.selectionStart)+text+line.value.slice(line.selectionEnd)).split(/\r\n?|\n/);
-  if(lines.some(s=>s.length>line.maxLength)) {
+  if(lines.some((s,i)=>s.length>(i?127:line.maxLength))) {
     id('state').textContent='Paste cancelled · Maximum 127 characters per line';
     return;
   }
+  line.value=lines.shift();
+  const echo=line.value;
+  submit(takeLine(),echo);
   line.value=lines.pop();
   for(const input of lines) submit(input);
   fit();

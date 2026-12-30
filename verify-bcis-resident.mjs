@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {volume} from './docs/terminal-volume.js';
+import {bootStudent,nextLogin} from './archive/toal78/machine.mjs';
+const read=p=>readFileSync(p,'ascii');
+const html=readFileSync('docs/toal78.html','utf8');
+const embedded=html.split('id="volume">')[1].split('</script>')[0];
+const image=JSON.parse(embedded);
+const src=image.files.find(([n])=>n==='BCIS');
+const start=src[1].indexOf('%ROUTINE DOLLARCO\n');
+assert.ok(start>src[1].indexOf('! Reconstruction begins'));
+const limit=src[1].match(/ %RETURN %UNLESS COMM="CPULIMIT"[^]*? FLAG=0\n%END/)[0].split('\n%END')[0];
+src[1]=src[1].slice(0,start)+read('archive/newcli/resident.imp').replace(' ! INCLUDE CPULIMIT',limit);
+assert.ok(src[1].startsWith('S'+read('archive/toal78/bcis.imp')));
+const s=await bootStudent(image);
+assert.equal(s.enter('IMP(BCIS,BCIO)').message,'Compiled BCIO\n');
+assert.equal(s.enter('LINK(RELINK)').message,'Linked NEXTBASE\n');
+assert.equal(s.enter('#SETBASE(NEXTBASE)').message,'BASEFILE SET TO NEXTBASE\n');
+assert.equal(s.enter('QUIT').waiting,false);
+const built=s.director.read("NEXTBASE",true);
+const t=await nextLogin(s);
+const base=Buffer.from(t.site.basefile.segments[0]);
+assert.equal(built[0],'O');
+assert.deepEqual(Buffer.from(built.slice(1),'base64').subarray(8),base.subarray(0,base.readUInt32BE(0)));
+console.log('NEXTBASE length',base.readUInt32BE(0));
+const link=base.readUInt32BE(12);
+const table=new Map();
+for(let h=base.readUInt32BE(link+4);h;h=base.readUInt32BE(link+h)){
+  const p=link+h;
+  const id=base.toString('ascii',p+21,p+21+base[p+20]);
+  table.set(0x200010+base.readUInt32BE(p+12),[id,0x200010+base.readUInt32BE(p+4),
+    (131<<16)+8192+base.readUInt32BE(p+8)]);
+}
+assert.ok([...table.values()].some(([n])=>n==="LST475"));
+let seen=[];
+const job=t.director.process;
+const trace=()=>{
+  const pc=t.site.cpu.pc; // trace runs after each instruction. Capture the branch, before the entry prologue.
+  const entry=table.get(pc);
+  if(!entry)return;
+  const [id,block,gla]=entry;
+  if(['LOAD','UNLOAD','PARM475','IMP475','LST475','RUN475','LINK475'].includes(id)){
+    seen.push(id);
+    if(id.endsWith('475'))assert.deepEqual(Array.from(t.site.cpu.regs.slice(12,15)),[block,gla,pc]);
+  }
+};
+function check(input,out='',route){
+  seen=[];
+  job.trace=trace;
+  const result=t.enter(input);
+  if(route)console.log(input,seen.join(' → ') || 'local');
+  if(out instanceof RegExp)assert.match(result.message,out);
+  else assert.equal(result.message,out);
+  if(route)assert.deepEqual(seen,route);
+  return result;
+}
+check('$QUICK');
+check('LIST(HELLO)',/^%BEGIN/,['LST475']);
+check('PARM', '',['PARM475']);
+check('IMP(HELLO,OBJ)','Compiled OBJ\n',['IMP475']);
+check('RUN(OBJ)',' 55\n',['RUN475','LOAD','UNLOAD']);
+check('ECHO(HI)','[HI]\n',['LOAD','UNLOAD']);
+check('.LIST(HELLO)','.LIST NOT VALID\n',[]);
+assert.equal(check('LINK','',['LINK475']).prompt,'LINK:');
+check('.END');
+check('EMPTY','Invalid LINK request\n');
+check('.CPULIMIT(,30)');
+check('.DEF(SHOW,LIST)');
+check('.SHOW(HELLO)',/^%BEGIN/,['LOAD','LST475','UNLOAD']);
+check('SHOW(HELLO)','Cannot load\n',['LOAD']);
+check('$FULL');
+check('SHOW(HELLO)',/^%BEGIN/,['LOAD','LST475','UNLOAD']);
+check('.CLEAR');
+check('.SHOW(HELLO)','.SHOW NOT VALID\n',[]);
+check('LIST(HELLO)',/^%BEGIN/,['LOAD','LST475','UNLOAD']);
+check('PARM','',['LOAD','PARM475','UNLOAD']);
+check('MISSING','Cannot load\n',['LOAD']);
+check('ECHO(BACK)','[BACK]\n',['LOAD','UNLOAD']);
+check('#NB');
+check('$NOSKIP');
+check('ECHO A B','[A B]\n');
+check('$SKIP');
+check('#B');
+check('.SHIFT');
+check('echo(Mixed)','[MIXED]\n');
+check('.NOSHIFT');
+check('ECHO(Mixed)','[Mixed]\n');
+check('$DEF(LONG,X)');
+check('ECHO(LONGLONG)','[XX]\n');
+for(let i=1;i<=4;i++)check('$DEF(P'+i+',Y)');
+check('$DEF(LAST,Z)','$DEF INVALID\n');
+check('ECHO(P1P2P3P4)','[YYYY]\n');
+check('$CLEAR');
+check('$DEF(A,A)','$DEF INVALID\n');
+check('$QUICKER','$QUICKER INVALID\n');
+check('ECHO(LONG)','[LONG]\n');
+check('$QUICK');
+check('$MASK(Q)');
+function interruptListing(){
+  seen=[];
+  job.trace=trace;
+  t.director.put(volume.symbols.LINE,Buffer.from('LIST(BCIS)\n'));
+  t.site.resumeTerminal(job);
+  while(!seen.includes('LST475'))assert.ok(job.status==='ready' && t.site.runSlice());
+  assert.ok(t.site.interrupt(job));
+  const symbols=t.site.serviceImage.symbols;
+  const offset=name=>symbols.get(name)-symbols.get('SUPERV');
+  const q='Q'.charCodeAt(0);
+  job.terminal[offset('OPKEY')]=q;
+  t.site.awaitInput(job);
+  const response=t.director.response();
+  assert.equal(job.terminal[offset('OPKEY')],0);
+  assert.equal(job.terminal[offset('LASTWT')+3],128);
+  assert.equal(job.terminal[offset('LASTEX')+1],q);
+  return response.message;
+}
+assert.doesNotMatch(interruptListing(),/TERMINATION REQUESTED/);
+check('$UNMASK');
+assert.match(interruptListing(),/TERMINATION REQUESTED/);
+check('ECHO(AFTER)','[AFTER]\n');
+assert.equal(check('QUIT').waiting,false);
+
+console.log('Macros, aliases, options and Director 218 interrupts passed.');
+// Repackage the exact linked file as the starting TOALBASE for a fresh
+// standalone trial. No session state or address patches are exported.
+image.catalogue[0][1]=built;
+const demo=html.replace(embedded,()=>JSON.stringify(image).replaceAll('<','\\u003c'))
+  .replace('<title>BCIS','<title>Resident search trial')
+  .replace('<h1>Student command interpreter</h1>','<h1>Resident command search</h1>')
+  .replace(/<p><a href="toal-disc.html".*?<\/p>/,
+    '<p>This experimental BCIS uses the 1976 search rules. Enter <code>$QUICK</code>, <code>LIST(HELLO)</code>, <code>IMP(HELLO,OBJ)</code> and <code>RUN(OBJ)</code>. Enter <code>$FULL</code> and repeat <code>LIST(HELLO)</code> through the loader. The macro and alias syntax is conjectural.</p>');
+const cold=await bootStudent(JSON.parse(demo.split('id="volume">')[1].split('</script>')[0]));
+assert.equal(cold.enter('$QUICK').message,'');
+assert.equal(cold.enter('LIST(HELLO)').message,read('archive/toal78/hello.imp'));
+assert.equal(cold.enter('QUIT').waiting,false);
+mkdirSync('build/toal78',{recursive:true});
+writeFileSync('build/toal78/resident.html',demo);
+console.log('Cold boot passed. Open build/toal78/resident.html');

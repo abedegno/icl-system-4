@@ -13,6 +13,7 @@
     "verify:permissions78": "node verify-permissions78.mjs",
     "build:toal-disc": "node toal-disc.mjs --browser",
     "verify:toal-disc": "node verify-toal-disc.mjs",
+    "verify:bcis-resident": "node verify-bcis-resident.mjs",
     "verify:newcli": "node verify-newcli.mjs && node verify-bcis-options.mjs",
     "build:toal78": "node toal78.mjs --browser && node -e \"require('node:fs').copyFileSync('build/toal78/index.html','docs/toal78.html')\"",
     "imp8": "node imp8.mjs",

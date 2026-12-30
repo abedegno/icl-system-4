@@ -21,6 +21,8 @@ The [four checksums](archive/newcli/SHA256SUMS) cover the downloaded bytes. The 
 
 ## Running the two experiments
 
+The separate [resident command trial](BCIS-SEARCH.md) tests the 1976 QUICKSEARCH and FULLSEARCH rules against a guest-built BASEFILE. It also tests the case switches, parameter substitution, an experimental alias and masked interrupts. Run `npm run verify:bcis-resident` to build the offline terminal.
+
 Run `npm run verify:newcli` from the repository root. IMP 9/18 emits 1,280 code bytes for GETCOMNDS, 960 for CLIS and 288 for CALLS after adding line continuations. These individual compilations precede any changes to linkage. BCI produces 60 diagnostics including the 2900 STLN instruction and undeclared SS REASON. The test checks for those failures and leaves the fragment intact.
 
 To make a separate disc, choose an unused output filename.

@@ -68,6 +68,8 @@ The [October 1972 library trial](archive/subsystem72/README.md) runs separately.
 
 [Open two EMAS-A terminals](https://abedegno.github.io/icl-system-4/libraries.html) and select **Run example**. See the [reconstruction and verification notes](LIBRARIES-A.md). GUEST1 grants access to a library, then compiles a command into it. Both users run the command from the same physical code page with private data. A March 1980 System 4 listing supplies the file name layout and the append-list boundary.
 
+Open **Trace a missing IMP routine** to see [Edinburgh’s December 1974 monitor](NATIVE-MONITOR.md) print local variables from a failed dynamic call. The guest compiles the original PDIAGS source. The interface to the loader is reconstructed.
+
 Try `FLIST(,V)` on either terminal. The [paging trial](COMMAND-PRESSURE.md) follows the command through eviction and reuse. The [subsystem archive notes](SUBSYSTEM-BINARIES.md) describe the recovered 2900 OPTIONFILE and the limits of the 4/75 reconstruction.
 
 [Graham’s later NEWCLI](NEWCLI.md) runs as a guest program on a separate experimental disc. The notes compare it with the photographs and include an [inventory of the ARCH4/75 files](arch475.tsv).

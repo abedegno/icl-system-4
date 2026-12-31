@@ -170,15 +170,15 @@ is confined to the separate 1972 trial.
 |---|---|---|
 | DYNAMIC | No | Prints DONE and returns to BCIS |
 | EXTERNAL | No | Reports an unsatisfied reference, prints DONE and returns |
-| EXTERNAL | Yes | Warns during loading, reports an illegal call and returns |
-| DYNAMIC | Yes | Reports an illegal call on first use and returns |
+| EXTERNAL | Yes | Warns during loading, reports an illegal call and traces the stack |
+| DYNAMIC | Yes | Reports an illegal call on first use and traces the stack |
 
-The [guest invocation routine](archive/newcli/invoke.imp) temporarily
-points the missing-call gate at the command's saved registers. The gate
-records the failing name and restores the command frame. INVOKE restores
-COMREG(36), prints the name while it is still accessible, and unloads
-nested objects. This covers both R through LOADCO and the direct RUN
-route. The normal BCIS command loop then asks for another line.
+The [guest invocation routine](archive/newcli/invoke.imp) preserves the
+application stack until [Edinburgh’s PDIAGS](NATIVE-MONITOR.md) has had
+a chance to print the frames. Both R through LOADCO and the direct RUN
+route return to the command loop. Try **Trace a missing IMP routine**
+on the two-terminal page. Use a fresh disc for the new command and
+monitor objects.
 
 The test compiles the missing NOWHERE routine in the same login. The
 unchanged caller now prints HERE and DONE. Removing the provider from
@@ -188,8 +188,10 @@ cannot survive the command that owned it.
 The [manual and the later 2900 object](SUBSYSTEM-BINARIES.md#what-follows-a-failed-call)
 distinguish load-time warnings from run-time failure. The documented
 EXTERNAL diagnostic is also used here for DYNAMIC as a reconstruction.
-There is no original MONITORSTOP traceback or local variable dump on this
-path. The recovery test covers terminal I/O and ordinary routine calls.
+The guest runs the December 1974 PDIAG and INDIAGS routines. The
+connection from the missing-call gate is local. Compile with
+`PARM(NODIAG)` for a command-level error without a stack trace. Use
+`PARM` to reset the compiler options.
 
 ## FLIST and shared memory
 
@@ -220,7 +222,7 @@ across core, drum and disc.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD6 and BCIS and links a 64,272-byte
+* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,104-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
   PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS

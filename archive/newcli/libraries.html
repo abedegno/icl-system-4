@@ -65,6 +65,26 @@ footer{font-size:14px}a{color:inherit}
 <p>Try <code>OPTION(NOBRACKETS)</code> on one terminal. <code>OPTION(?)</code> shows the current login’s settings. After saving and reopening the disc, use <code>ECHO Hello</code> and <code>OPTION BRACKETS</code> on that terminal. Use <code>OPTION(FULLSEARCH)</code> to search your own library before standard commands at the next login. <code>OPTION(QUICKSEARCH)</code> restores the default. The other account keeps its own settings. Run the paired example with both accounts in bracket mode.</p>
 <p>Enter <code>QUIT</code> on both terminals to enable Save disc. Open a saved library trial disc to cold boot it. File contents shared across accounts come from the last cold boot. Restart trial restores the supplied disc.</p>
 </details>
+<details>
+<summary>Trace a missing IMP routine</summary>
+<p>At a fresh terminal, enter these lines one at a time. The guest compiles the example with IMP 9/18. Edinburgh’s 1974 PDIAGS prints the local variables when NOWHERE fails to load.</p>
+<code id="trace-example" style="display:block;white-space:pre-wrap">NEW(TRACE)
+%BEGIN
+%DYNAMICROUTINESPEC NOWHERE
+%INTEGER TOTAL
+%ROUTINE INNER(%INTEGER ARG)
+%INTEGER ANSWER
+ANSWER=ARG+7
+NOWHERE
+%END
+TOTAL=35
+INNER(TOTAL)
+%ENDOFPROGRAM
+.END
+IMP(TRACE,TRACEO)
+R(TRACEO)</code>
+<p>Look for ANSWER = 42 and ARG = 35 in INNER, then TOTAL = 35 in the calling block. The command prompt should return. The connection between the loader and the monitor is reconstructed.</p>
+</details>
 <footer><a href="bcis-resident.html">Resident command search</a><a href="https://github.com/abedegno/icl-system-4/blob/main/LIBRARIES-A.md">Sources and reconstruction notes</a><a href="pdp16.html">PDP-16 design aid</a></footer>
 </main>
 <script type="application/json" id="modules">MODULE_DATA</script>

@@ -2,9 +2,29 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {residentTerminal} from '../../docs/shared-run.js';
 import {StudentMachine,bootStudent} from '../toal78/machine.mjs';
+import {assemble} from '../../docs/usercode.js';
+import {imp8Sources} from '../../imp8.mjs';
 import {decks} from './share.mjs';
 import {formatAccounts} from '../toal78/disc.mjs';
 import {bootDisc} from '../toal78/format.mjs';
+
+function invocation() {
+  const gates=assemble(readFileSync('archive/newcli/monitor-gates.uc','ascii'));
+  const at=gates.symbols.get('MONITOR');
+  const bytes=Buffer.from(gates.bytes.subarray(at));
+  assert.ok(at>=2324 && bytes.length<=256 && bytes.length%4===0);
+  const words=bytes.toString('hex').toUpperCase().match(/.{8}/g);
+  const table=' %CONSTINTEGERARRAY GATES(0:'+ (words.length-1) +')=%C\n'+
+    words.map(x=>" X'"+x+"'").join(',%C\n');
+  const install=[' PCOUNT=ADDR(GATES(0))',' *L_1,PCOUNT',' *L_2,PERM',' *MVC_'+at+'('+bytes.length+',2),0(1)'];
+  for(const [n,key] of [[31,'MONITOR'],[17,'TVC1'],[23,'ABC10']]){
+    const target=gates.symbols.get(key);
+    assert.ok(target>=at && target<at+bytes.length);
+    install.push(" INTEGER(PERM+"+(4*n)+")=X'"+(0x47f0c000+target).toString(16).toUpperCase()+"'");
+  }
+  return readFileSync('archive/newcli/invoke.imp','ascii')
+    .replace(' ! GATE WORDS',table).replace(' ! INSTALL GATES',install.join('\n'));
+}
 
 export async function distribution(adapt,{options=false}={}) {
   const image=JSON.parse(readFileSync('docs/bcis-resident.html','utf8').split('id="volume">')[1].split('</script>')[0]);
@@ -13,19 +33,36 @@ export async function distribution(adapt,{options=false}={}) {
   const {bci}=JSON.parse(readFileSync('docs/shared475.json','ascii'));
   const files=new Map(image.files);
   if(options) {
+    // IMP 9/18 exports system procedures as S# followed by up to six letters.
+    const check='      %RETURN %IF LIST=1 %AND X=35 %AND STRING(E)#"S#GO"';
+    assert.ok(files.get('SRC4').includes(check));
+    files.set('SRC4',files.get('SRC4').replace(check,
+      "      %IF LIST=1 %AND X=35 %THEN %START\n       %RETURN %IF I#2 %OR BYTEINTEGER(E+1)#83 %OR BYTEINTEGER(E)<3\n      %FINISH"));
+    // Preserve the packaging options for the system modules. Ordinary
+    // IMP commands retain lines, symbol tables and the unassigned sentinel.
+    const flags='  INTEGER((131<<16)+4204)=INTEGER((131<<16)+4204)!INTEGER(15492)';
+    assert.ok(files.get('SRC1').includes(flags));
+    files.set('SRC1',files.get('SRC1').replace(flags,
+      "  %IF INTEGER(15492)&64=0 %AND INTEGER(1524)=0 %THEN %C\n   INTEGER((131<<16)+4204)=X'800028'\n"+flags));
+    const parm=' %IF S="MAP" %THEN INTEGER(15492)=32768 %AND %RETURN';
+    assert.ok(files.get('SRC6').includes(parm));
+    files.set('SRC6',files.get('SRC6').replace(parm,
+      ' %IF S="NODIAG" %THEN INTEGER(15492)=64 %AND %RETURN\n'+parm)
+      .replace('PARM(MAP) or PARM(NOLIST)','PARM(MAP), PARM(NOLIST) or PARM(NODIAG)'));
     const stub='%BYTEINTEGERFN OPT(%BYTEINTEGER SH)\n %RESULT=0\n%END';
     assert.ok(files.get('BCIS').includes(stub));
     const original=files.get('BCIS');
     const begin=original.indexOf('%ROUTINE INVOKE('),end=original.indexOf('%ROUTINE DOTCO\n',begin);
     assert.ok(begin>0 && end>begin);
-    const recovered=original.slice(0,begin)+readFileSync('archive/newcli/invoke.imp','ascii')+original.slice(end);
+    const recovered=original.slice(0,begin)+invocation()+original.slice(end);
     files.set('BCIS',recovered.replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
   }
+  const modules=options?[1,4,6]:[1,6];
   const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',
-    ['SRC1','SRC6'].map(k=>[k,files.get(k)]));
+    modules.map(i=>['SRC'+i,files.get('SRC'+i)]));
   await builder.line('GUEST1');
   await builder.line('DEMO');
-  for(const i of [1,6]) {
+  for(const i of modules) {
     assert.match(await builder.line('IMP SRC'+i+',MOD'+i),/COMPILED SUCCESSFULLY/);
     files.set('MOD'+i,builder.director.read('MOD'+i,true));
     console.log('Compiled MOD'+i);
@@ -44,7 +81,10 @@ export async function distribution(adapt,{options=false}={}) {
     +cell+inherit+readFileSync('archive/newcli/tools.imp','ascii');
   const tools=options?source.replace('%ENDOFFILE',readFileSync('archive/newcli/option.imp','ascii')+'%ENDOFFILE'):source;
   image.files.push(['LIBSRC',tools]);
-  if(options) image.files.push(['FLSRC','S'+readFileSync('archive/newcli/flist.imp','ascii')]);
+  if(options) image.files.push(
+    ['FLSRC','S'+readFileSync('archive/newcli/flist.imp','ascii')],
+    ['MONRT','S'+readFileSync('archive/newcli/monitor.imp','ascii')],
+    ['PDIAGS','S'+imp8Sources().get('pdiags').toString('latin1')]);
   return image;
 }
 
@@ -55,11 +95,17 @@ export async function libraryPack(image,options) {
   files.push(['PROBES','S'+readFileSync('archive/toal78/probes.imp','ascii')],
     ['DEMOX','S'+readFileSync('archive/newcli/count.imp','ascii')]);
   return bootDisc(await formatAccounts({...image,files},undefined,s=>{
-    for(const [command,result] of [
+    const commands=[
+      ...(files.some(([name])=>name==='PDIAGS')?[['PARM(NODIAG)','']]:[]),
       ['IMP(PROBES,PROBEO)','Compiled PROBEO\n'],
       ['USERLIB(TOOLS)','USERLIB TOOLS\n'],
       ['IMP(LIBSRC,LIBOBJ)','Compiled LIBOBJ\n'],
-      ...(files.some(([name])=>name==='FLSRC')?[["IMP(FLSRC,FLOBJ)",'Compiled FLOBJ\n']]:[])])
+    ];
+    if(files.some(([name])=>name==='FLSRC')) commands.push(['IMP(FLSRC,FLOBJ)','Compiled FLOBJ\n']);
+    if(files.some(([name])=>name==='PDIAGS')) commands.push(
+      ['IMP(MONRT,MONRTO)','Compiled MONRTO\n'],
+      ['IMP(PDIAGS,PDIAGO)','Compiled PDIAGO\n']);
+    for(const [command,result] of commands)
       assert.equal(s.enter(command).message,result,command);
   },options));
 }

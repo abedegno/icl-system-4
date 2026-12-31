@@ -73,11 +73,13 @@ async function maintenance() {
   source(u,'ERR',['%BEGIN','BOGUS = 3','%ENDOFPROGRAM']);
   command(u,'IMP(ERR,TESTER)',/FAULT 16/);
   command(u,'LIBANAL');
+  const illegal='ILLEGAL CALL ON ROUTINE NOWHERE\n\nMONITOR ENTERED FROM IMPS \n\n'+
+    'ENTERED FROM LINE 5 OF BLOCK STARTING AT LINE 1\nI = 1\n\n\n';
   for(const [id,type,i,result] of [
     ['DYN0','DYNAMIC',0,'DONE\n'],
     ['EXT0','EXTERNAL',0,'Unsatisfied reference NOWHERE\nDONE\n'],
-    ['EXT1','EXTERNAL',1,'Unsatisfied reference NOWHERE\nILLEGAL CALL ON ROUTINE NOWHERE\n'],
-    ['DYN1','DYNAMIC',1,'ILLEGAL CALL ON ROUTINE NOWHERE\n']
+    ['EXT1','EXTERNAL',1,'Unsatisfied reference NOWHERE\n'+illegal],
+    ['DYN1','DYNAMIC',1,illegal]
   ]) {
     source(u,id,['%BEGIN','%'+type+'ROUTINESPEC NOWHERE','%INTEGER I',
       'I='+i,'NOWHERE %IF I=1','PRINTSTRING("DONE")','NEWLINE','%ENDOFPROGRAM']);
@@ -94,7 +96,7 @@ async function maintenance() {
   command(u,'IMP(PROVIDE,SUPPLY)','Compiled SUPPLY\n');
   command(u,'R(DYNO)','HERE\nDONE\n');
   command(u,'REMOVEFILE(SUPPLY)');
-  command(u,'R(DYNO)','ILLEGAL CALL ON ROUTINE NOWHERE\n');
+  command(u,'R(DYNO)',illegal);
   command(u,'QUIT');
   s.close('GUEST1');
   console.log('Automatic replacement, failed compile and unresolved calls passed');

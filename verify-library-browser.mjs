@@ -52,6 +52,17 @@ try {
   await pair('MYTEST(D)','MYTEST(E)');
   assert.match(await paper(0),/D 10000/);
   assert.match(await paper(1),/E 10000/);
+  const example=await at('#trace-example').textContent();
+  for(const line of example.split('\n')){
+    await send(0,line);
+    await idle();
+  }
+  assert.match(await paper(0),/ILLEGAL CALL ON ROUTINE NOWHERE[\s\S]*ANSWER = 42[\s\S]*TOTAL = 35/);
+  assert.doesNotMatch(await paper(1),/MONITOR ENTERED/);
+  await pair('MYTEST(F)','MYTEST(G)');
+  assert.match(await paper(0),/F 10000/);
+  assert.match(await paper(1),/G 10000/);
+  console.log('The page example traced both levels and returned to the same terminal.');
   await page.setViewportSize({width:375,height:820});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=375));
   assert.deepEqual(errors,[]);

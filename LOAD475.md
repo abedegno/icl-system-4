@@ -553,7 +553,8 @@ A missing initial request fails. A missing static dependency allows
 the program to run until it tries the call. The test checks both paths,
 then runs the original CREATE DUMMY REFS and checks its three writes
 and clearing of COMREG(7). The offline test uses a stop at the missing entry. The paged test
-returns to the command interpreter. Neither reproduces MONITORSTOP.
+returns to the command interpreter. For MONITORSTOP and local variables
+see the separate [two-account BCIS experiment](NATIVE-MONITOR.md).
 
 ## What a load level means
 

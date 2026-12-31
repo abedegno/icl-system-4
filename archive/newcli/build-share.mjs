@@ -32,7 +32,30 @@ export async function distribution(adapt,{options=false}={}) {
   adapt?.(image);
   const {bci}=JSON.parse(readFileSync('docs/shared475.json','ascii'));
   const files=new Map(image.files);
+  let commands='';
   if(options) {
+    // Only the late-A two-terminal pack. Move the MODIFY dialogue into
+    // LIBOBJ. LINK still needs the common JOINO entry during installation.
+    const deck=files.get('SRC6');
+    const start=deck.indexOf('%EXTERNALROUTINE MOD475(');
+    const endModify=deck.indexOf("! Users' Guide p.52",start);
+    assert.ok(start>0 && endModify>start);
+    commands=deck.slice(start,endModify).replace('MOD475','MODIFY')
+      .replace(' %CONSTINTEGER CTL',` %EXTERNALROUTINESPEC WAIT475(%STRING(15) S)
+ %EXTERNALROUTINESPEC COMB475(%STRING(8) S)
+ %CONSTINTEGER CTL`).replace('COMBINE475','COMB475').replace('NOTICE475','SAY');
+    const obey=readFileSync('archive/newcli/obey.imp','ascii');
+    files.set('SRC6',(deck.slice(0,start)+deck.slice(endModify))
+      .replace(/%ROUTINE RR\([\s\S]*?(?=%EXTERNALROUTINE PARM475)/,'')
+      .replace('%ROUTINE WAIT475(',obey+'%EXTERNALROUTINE WAIT475(')
+      .replace(' STRING(SD+600)=PROMPT',' %RETURN %IF RECORD475#0\n STRING(SD+600)=PROMPT')
+      .replace('%ROUTINE COMBINE475','%EXTERNALROUTINE COMB475')
+      .replace('COMBINE475(ITEM)','COMB475(ITEM)')
+      .replace(' ! Split off only',` I=ENTER(3,"WAIT475",V,GP,VECTOR475("WAIT475",12))
+ I=ENTER(3,"COMB475",V,GP,VECTOR475("COMB475",12))
+ ! Split off only`)
+      .replace(/^ I=ENTER\(3,"MODIFY".*$/m,' I=ENTER(3,"OBEYFILE",V,GP,VECTOR475("OBEYFILE",12))'));
+
     // IMP 9/18 exports system procedures as S# followed by up to six letters.
     const check='      %RETURN %IF LIST=1 %AND X=35 %AND STRING(E)#"S#GO"';
     assert.ok(files.get('SRC4').includes(check));
@@ -82,7 +105,7 @@ export async function distribution(adapt,{options=false}={}) {
   console.log('Linked BASEFILE',Buffer.from(built.slice(1),'base64').readUInt32BE(8));
   const source='S%CONTROL 0\n%TRUSTEDPROGRAM\n%CONSTINTEGER LIB=8519680,CELLS=8519968\n'
     +cell+inherit+readFileSync('archive/newcli/tools.imp','ascii');
-  const tools=options?source.replace('%ENDOFFILE',readFileSync('archive/newcli/option.imp','ascii')+'%ENDOFFILE'):source;
+  const tools=options?source.replace('%ENDOFFILE',commands+readFileSync('archive/newcli/option.imp','ascii')+'%ENDOFFILE'):source;
   image.files.push(['LIBSRC',tools]);
   if(options) image.files.push(
     ['FLSRC','S'+readFileSync('archive/newcli/flist.imp','ascii')],

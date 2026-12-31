@@ -67,6 +67,28 @@ footer{font-size:14px}a{color:inherit}
 <p>Enter <code>QUIT</code> on both terminals to enable Save disc. Open a saved library trial disc to cold boot it. File contents shared across accounts come from the last cold boot. Restart trial restores the supplied disc.</p>
 </details>
 <details>
+<summary>Inspect a suspended IMP program</summary>
+<p>Enter these lines on a fresh terminal. WATCH is a local reconstruction. It pauses at an explicit %MONITOR before the archived diagnostic routine prints the variables.</p>
+<code id="watch-example" style="display:block;white-space:pre-wrap">NEW(PAUSE)
+%BEGIN
+%INTEGER X
+X=17
+%MONITOR
+X=X+1
+WRITE(X,1)
+NEWLINE
+%ENDOFPROGRAM
+.END
+IMP(PAUSE,PAUSEO)
+WATCH(ON)
+R(PAUSEO)
+WRITE(MON_X,3)
+MON_X=42
+$RESUME
+WATCH(OFF)</code>
+<p>At MON: the first enquiry prints 17. After $RESUME look for X = 42 and the program’s answer of 43. The other terminal can continue working while this one waits.</p>
+</details>
+<details>
 <summary>Trace a missing IMP routine</summary>
 <p>At a fresh terminal, enter these lines one at a time. The guest compiles the example with IMP 9/18. Edinburgh’s 1974 PDIAGS prints the local variables when NOWHERE fails to load.</p>
 <code id="trace-example" style="display:block;white-space:pre-wrap">NEW(TRACE)

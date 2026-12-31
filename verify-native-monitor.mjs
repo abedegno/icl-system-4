@@ -78,7 +78,7 @@ command(u,'IMP(OVER,TESTO)','Compiled TESTO\n');
 run(/DIVIDE ERROR\nENTERED FROM LINE 5[\s\S]*J =-1\nI =-2147483648/,true,{division:'overflow'});
 source(u,'FLOAT',['%BEGIN','%REAL R','R=0','R=42/R','%ENDOFPROGRAM']);
 command(u,'IMP(FLOAT,TESTO)','Compiled TESTO\n');
-run(/DIVIDE ERROR\nENTERED FROM LINE 4[\s\S]*R = \[real output unavailable\]/,true,{division:'real'});
+run(/DIVIDE ERROR\nENTERED FROM LINE 4[\s\S]*R = 0\.0000000@-99/,true,{division:'real'});
 command(u,'PARM(NODIAG)');
 command(u,'IMP(DIVTEST,TESTO)','Compiled TESTO\n');
 run('\nSIGNAL WEIGHT 104\n');

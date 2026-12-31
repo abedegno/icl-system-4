@@ -80,6 +80,16 @@ try {
   assert.match(await paper(0),/F 10000/);
   assert.match(await paper(1),/G 10000/);
   console.log('The page example traced both levels and returned to the same terminal.');
+  for(const line of (await at('#watch-example').textContent()).split('\n')){
+    await send(0,line);
+    await idle();
+    if(line==='MON_X=42'){
+      await send(1,'MYTEST(H)');
+      await idle();
+      assert.match(await paper(1),/H 10000/);
+    }
+  }
+  assert.match(await paper(0),/MON_X=42[\s\S]*X = 42\s+43/);
   await page.setViewportSize({width:375,height:820});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=375));
   assert.deepEqual(errors,[]);

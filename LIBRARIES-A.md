@@ -274,10 +274,10 @@ names can escape this scan.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,464-byte
+* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,144-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
-  PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS
+  PERMITLIB, MODIFY and LIBANAL reach it through the ordinary loader. The TOOLS
   fallback is experimental. These are reconstructed commands. No original
   TOOLS library or Edinburgh installation procedure is implied.
 * [P2 Usercode][channel] checks the account index and the shared-read bit,
@@ -324,3 +324,69 @@ cold machine then invokes MYTEST through the saved foreign entry.
 [disc]: archive/toal78/disc.mjs
 [test]: verify-bcis-sharing.mjs
 [count]: archive/newcli/count.imp
+
+## Command files and resident code
+
+On the [two-terminal page](docs/libraries.html), try these lines in a fresh session.
+
+```
+NEW(JOB)
+ECHO(FIRST)
+MODIFY(PROBEO,COPYO)
+CLOSE
+ECHO(LAST)
+.END
+OBEYFILE(JOB)
+```
+
+BCIS dispatches ECHO and MODIFY. The latter reads CLOSE from JOB in
+response to its Operation prompt. Expect [FIRST], Linked COPYO and [LAST].
+The guest handles every record, including the return to terminal input.
+
+The [December 1976 guide, printed page 124](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128)
+allows commands and data in the same file, four levels of nesting and
+output redirection at the outer level. ELOGOS30 also declares
+[OBEYFILE with a string parameter](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/elogos30.txt).
+Our [guest implementation](archive/newcli/obey.imp) supports local
+text files with lines up to 135 bytes. It ignores nested output arguments
+and rejects outer redirection. It reads a record at each WAIT475, releasing
+segment 33 before dispatch. It cannot reproduce a synchronous subroutine
+call that must finish the whole file before returning to an IMP caller.
+
+[Graham's account](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8191433265)
+identifies dot aliases and dollar commands as student extensions.
+The command file test combines the existing experimental .DEF and $DEF
+with OBEYFILE. The later [NEWCLI](archive/newcli/GT_NEWCLI_BCI.txt#L154-L159)
+translates @file to .OBEY. The [2900 subsystem][total] distinguishes
+FSTARTFILE and BSTARTFILE. I found no equivalent login-file rule in the
+photographed BCIS startup or the guide's OPTION list. Login continues
+to read the saved options and prompt for a command. No user file runs
+implicitly.
+
+### What stays resident
+
+The [test](verify-late-session.mjs) follows TOALBASE's extent in the
+Director index and reads the linked procedure chain. In this build
+the code starts at byte 16, the GLA pattern at 58,056 and the linkage
+table at 63,544. The end offset is 65,144, leaving 392 bytes in one
+segment. The previous build left 72. These offsets describe our pack.
+
+| Resident name | Entry offset from code start | Role |
+|---|---:|---|
+| OBEYFILE | 26,712 | Push a private input cursor |
+| WAIT475 | 27,524 | Obtain a file record or wait for the terminal |
+| USERLIB | 35,932 | Select an index |
+| COMB475 | 38,376 | Call JOINO for LINK and MODIFY |
+| LINK475 | 38,988 | Process the link recipe |
+| LOGIN475 | 40,528 | Establish process bindings |
+
+The [builder](archive/newcli/build-share.mjs) omits the unused local
+RR wrapper and moves the MODIFY dialogue into LIBOBJ. WAIT475 and COMB475
+are service bindings. LINK remains available during the initial build.
+The two users retain separate cursor stacks in their private data.
+This division tests [Graham's description of command loading](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8245564459).
+An Edinburgh BASEFILE link map would let us check the actual division.
+
+For the other new example, open **Inspect a suspended IMP program** on
+the page. See [native diagnostics](NATIVE-MONITOR.md#inspecting-a-suspended-program)
+for the limits of WATCH and the evidence for the PERM entries.

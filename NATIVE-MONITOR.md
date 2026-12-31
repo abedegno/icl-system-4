@@ -178,8 +178,8 @@ These calling sequences are reconstructions. The saved register window
 supports native IMP stack walking. It does not supply a full processor
 dump with a verified fault PC and floating registers. The [service
 module](archive/newcli/monitor.imp) supplies the subset of AGENCY, FINDEP
-and ERMESS needed here. Interpreter frames, assembler dumps and real
-number formatting remain unavailable in this trial. Arrays and records
+and ERMESS needed here. Interpreter frames and assembler dumps remain unavailable in this trial.
+The [two-terminal build](LIBRARIES-A.md#command-files-and-resident-code) adds a reconstructed PRINTFL and an optional pause. Arrays and records
 lack scalar diagnostic entries in DTABLE. No substitute values are printed.
 
 ## Reproducing the checks
@@ -207,3 +207,52 @@ The compiler also emits cycle checks in this mode. The trial adapts
 the [existing one-dimensional bounds check](make-interactive.mjs#L38)
 for P23. Neither supplies a general PERM fault handler. The extension
 is confined to the two-account late EMAS-A disc.
+
+## Inspecting a suspended program
+
+WATCH(ON) enables a local guest experiment for a requested monitor.
+While PDIAG is calling ERMESS with fault zero, the [guest code](archive/newcli/monitor.imp)
+uses the saved R13 and the block markers used by INDIAGS. It accepts
+`WRITE(MON_X,3)`, `MON_X=42` and `$RESUME` at MON:. The name may be
+any direct fullword integer in the current block whose address is inside
+the suspended stack. The assignment parser accepts signed decimal
+magnitudes up to 2147483647. The original diagnostic routine then prints
+the edited value. A following STOP still stops. Hardware faults never
+offer this prompt. WATCH(OFF) restores ordinary behaviour.
+
+The [two-user test](verify-late-session.mjs) stops two copies with X at
+17, changes them independently to 42 and −8, and gets 43 and −7 back.
+It also observes six recursive frames. PDIAG walks to COMREG(36).
+BRIEF changes how unassigned variables print. It follows the second
+byte of COMREG(25) used by INDIAGS, adapting the address expression in
+[the interpreter's BRIEF](archive/impis.txt#L10681). No depth switch
+was inferred. [9/18 DTABLE](docs/imp918s.txt#L4003-L4015) excludes
+arrays and admits only types 1, 2 and 5. A general record or array
+inspector would need more information.
+
+The archived [IMPMON](archive/impis.txt#L12768-L12795) compares a line
+and optionally a block, then transfers control to IMPI as a coroutine.
+WATCH borrows a small part of its command vocabulary. It has no line
+traps, expression evaluator or interpreter coroutine. It leaves the
+3,504 bytes of compiled PDIAGS unchanged.
+
+### PERM evidence and floating output
+
+Both [MINPERMS](docs/minperms.txt#L158-L174) and the
+[ERCC07 MUPERMS copy](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ercc07/emas-2900/muperms.txt)
+put MONITOR, MONST1 and STOP1 at the same IDL. [INTPERMS](docs/intperms.txt#L42-L44)
+uses P5 and P7 and assigns P31 to RTNDSC. [9/18](docs/imp918s.txt#L4697-L4706)
+emits P31 and P6 for native MONITORSTOP with diagnostics. The two
+ECSLIB.IPERM entries in the [catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt)
+are 1986 text files under emas-2900. None of these establishes the
+production native handler. The [private gates](archive/newcli/monitor-gates.uc)
+remain reconstructed.
+
+[INDIAGS](archive/impis.txt#L11083-L11088) requests seven decimal places
+for REAL and fourteen for LONGREAL. The new guest PRINTFL uses the
+sign, seven fraction bytes and excess-64 hexadecimal exponent. It
+converts with integer decimal digits and rounds once. The @ separator,
+WRITE exponent width and zero exponent of −99 follow
+[later TOTAL0115S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp).
+They remain provisional for the 4/75. The test covers negative REAL,
+zero on a genuine divide error and a positive LONGREAL.

@@ -109,6 +109,69 @@ pack. LIBANAL prints entries and append order to the terminal. The
 guide's optional output file, wildcard user groups and separate LOADLIB
 and MODLIB selections seen in 1980 are outside this experiment.
 
+## Login options and case
+
+On the supplied disc, enter `OPTION(NOBRACKETS)` and check the saved value
+with `OPTION(?)`. Keep using parentheses until logout. Quit both sessions,
+save the disc and reopen it. Try `ECHO Hello`, then `OPTION BRACKETS` to
+restore parentheses at the following login. The other user is unaffected.
+The student interpreter's `$B` and `$NB` change the current session only.
+
+[Graham's comments](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8242757559)
+and [follow-up](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8245564459)
+prompted this trial. [Chapter 21 of the Users' Guide](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128)
+gives the next-login rule. [BCIS](archive/toal78/bcis.imp#L156-L160)
+samples OPT(22) at startup. The build replaces the stub in its working
+copy with [a guest reader](archive/newcli/readopt.imp). [OPTION](archive/newcli/option.imp)
+is an ordinary IMP command in TOOLS. Its 16-byte SS#OPT record, OPT1 tag,
+bit assignment and query display are local choices. OPT(18) still returns
+zero. Older saved discs retain their own commands and BASEFILE.
+
+* The terminal login wrapper folds the account name and compares the
+  demonstration password literally. The browser supplies fixed accounts.
+* BCIS starts with SHIFT=1. `ECHO(Mix)` preserves the argument and
+  `echo(Mix)` fails command lookup. After `$SHIFT`, `echo(Mix)` prints
+  `[MIX]`. `$NOSHIFT` restores the starting behaviour.
+* File lookup compares the resulting name literally. A source saved as
+  `MiXeD` cannot be listed as `MIXED`. The OPTION routine folds its own
+  keywords. No global conversion is applied to source records.
+
+## Compilation and missing procedures
+
+Run `npm run verify:bcis-behaviour` to exercise the packaged disc. The
+[trial](verify-bcis-behaviour.mjs) uses NEW, IMP, LIBANAL and R at the
+guest prompt. The existing SRC1 calls INDEX475 and PUTINDEX before
+CALL918 and inserts exports after a successful save. Replacing TESTER
+with a main program removes MYTEST. A deliberately faulty replacement
+also leaves the old entry absent. The [1972 filename rule](archive/subsystem72/README.md)
+is confined to the separate 1972 trial.
+
+| Missing NOWHERE declaration | Call reached | Observed result |
+|---|---|---|
+| DYNAMIC | No | Prints DONE and returns to BCIS |
+| EXTERNAL | No | Reports an unsatisfied reference, prints DONE and returns |
+| DYNAMIC | Yes | Reports an illegal call and leaves no input prompt |
+
+The last case is a recovery limitation. The harness discards that
+machine. These diagnostics describe the reconstructed loader.
+
+## How long does FLIST stay in memory?
+
+The test compiles [a small FLIST](archive/newcli/flist.imp) into GUEST1.MATH
+and remounts the disc. Each user calls it twice in alternation. The test
+checks the instruction page against the physical frame for FLO, checks
+the private listings and samples the Director reader count after each
+return. There was one shared page read on the first call and zero on the
+remaining three. All four used the same frame even though the connection
+count fell to zero after every call.
+
+This measures the emulator's [shared frame pool](src/basefile-rdu.ts).
+It does not establish Edinburgh's eviction policy. The test command
+sorts private directory names for terminal output only. The [1972 manual,
+printed page 16](https://gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/Bob_Eager/EMAS_Manuals/User_Manuals/Edinburgh_Multi_Access_System_User_Manual.pdf#page=17)
+also describes destination selection and archive marks. Neither is modelled.
+No original FLIST source is implied or installed on the supplied disc.
+
 ## Reconstruction choices
 
 * [The index code][cells] uses the later [TOTAL0115S][total] hash at
@@ -118,7 +181,7 @@ and MODLIB selections seen in 1980 are outside this experiment.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD6 and BCIS and links a 63,680-byte
+* [The build][build] compiles MOD1, MOD6 and BCIS and links a 63,904-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
   PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS

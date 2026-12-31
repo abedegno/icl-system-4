@@ -64,6 +64,8 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Try resident command search](https://abedegno.github.io/icl-system-4/bcis-resident.html) in the experimental student interpreter. Compile your own LIST command with `IMP(MYLIST,MINE)`. [Compare FULLSEARCH and QUICKSEARCH](BCIS-SEARCH.md#give-the-user-a-list-of-their-own) at the terminal and inside a compiled program. The same trial reproduces [the six-library search in the 1976 Users’ Guide](BCIS-SEARCH.md#library-commands-and-the-page-57-example).
 
+The [October 1972 library trial](archive/subsystem72/README.md) runs separately. It tests Edinburgh’s initial library tree, search order and automatic indexing rules with the later IMP compiler.
+
 [Open two EMAS-A terminals](https://abedegno.github.io/icl-system-4/libraries.html) and select **Run example**. See the [reconstruction and verification notes](LIBRARIES-A.md). GUEST1 grants access to a library, then compiles a command into it. Both users run the command from the same physical code page with private data. A March 1980 System 4 listing supplies the file name layout and the append-list boundary.
 
 [Graham’s later NEWCLI](NEWCLI.md) runs as a guest program on a separate experimental disc. The notes compare it with the photographs and include an [inventory of the ARCH4/75 files](arch475.tsv).

@@ -8,7 +8,7 @@ import {distribution,libraryPack} from './archive/newcli/build-share.mjs';
 
 const root='build/toal78';
 mkdirSync(root,{recursive:true});
-const pack=await libraryPack(await distribution());
+const pack=await libraryPack(await distribution(undefined,{options:true}));
 const machine=bytes=>new DiscMachine(bytes,{libraries:true});
 function command(u,line,expected='') {
   const response=u.enter(line);

@@ -106,11 +106,13 @@ The trial inspects all 28 keys in [DEFINED](archive/toal78/bcis.imp#L66-L70). It
 
 ### What persisted across logins?
 
-[Chapter 21, printed pages 124–125](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128) describes OPTION as a per-user setting. Only the named options change. They take effect at the next login. Chapter 10 gives QUICKSEARCH as the standard default. That does not establish which options were set for either student. The trial retains its existing zero answers to OPT, so it starts in FULL with brackets. Use $QUICK to select the direct route. Changes in this experiment last only for the login.
+[Chapter 21, printed pages 124–125](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128) describes OPTION as a per-user setting. Only the named options change. They take effect at the next login. Chapter 10 gives QUICKSEARCH as the standard default. That does not establish which options were set for either student. The standalone resident trial retains its existing zero answers to OPT, so it starts in FULL with brackets. Use $QUICK to select the direct route. Changes in this experiment last only for the login.
 
 [BCIS](archive/toal78/bcis.imp#L158-L159) uses OPT(18) and OPT(22). [The nonzero test](verify-toal-options.mjs) demonstrates the branch effects without assuming a storage address. [IMP 9/18](docs/imp918s.txt#L303-L319) already uses bit 18 of COMREG(27) for DIAGS2. Equating that word with the interpreter options on the strength of a shift count could change the compiler diagnostics.
 
 The [archive catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt) has 44 SS#OPT header occurrences representing 21 dated account/name combinations, all under ARCHIVE, type 9. None has an ARCH4/75 label. In [TOTAL0115S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp) lines 4413–4442 connect the options file, check the version against the defaults and read delimiter fields. Lines 6726–6734 set them explicitly. This gives a later example of the effect of the option. The original location and encoding of the 4/75 options are still unknown.
+
+The [two-terminal disc](LIBRARIES-A.md#login-options-and-case) now supplies OPT(22) from a per-account file. This extension is confined to that build.
 
 ### Messages
 

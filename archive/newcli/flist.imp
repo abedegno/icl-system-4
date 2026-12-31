@@ -1,0 +1,28 @@
+! Experimental workload for the late-A page-sharing trial.
+! The directory addresses belong to the reconstructed Director.
+%EXTERNALROUTINE FLIST(%STRING(63) S)
+ %INTEGER I,J,P,N
+ %INTEGERARRAY A(1:80)
+ %IF S#"" %AND S#".TT" %THEN %RETURN
+ N=0
+ %CYCLE I=4,1,79
+  P=8192+24*I
+  %IF 0<BYTEINTEGER(P)<=8 %START
+   J=N
+   %CYCLE
+    %EXIT %IF J=0
+    %EXIT %IF STRING(A(J))<=STRING(P)
+    A(J+1)=A(J)
+    J=J-1
+   %REPEAT
+   A(J+1)=P
+   N=N+1
+  %FINISH
+ %REPEAT
+ %RETURN %IF N=0
+ %CYCLE I=1,1,N
+  PRINTSTRING(STRING(A(I)))
+  NEWLINE
+ %REPEAT
+%END
+%ENDOFFILE

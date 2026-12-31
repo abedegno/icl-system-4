@@ -6,12 +6,17 @@ import {decks} from './share.mjs';
 import {formatAccounts} from '../toal78/disc.mjs';
 import {bootDisc} from '../toal78/format.mjs';
 
-export async function distribution(adapt) {
+export async function distribution(adapt,{options=false}={}) {
   const image=JSON.parse(readFileSync('docs/bcis-resident.html','utf8').split('id="volume">')[1].split('</script>')[0]);
   const {cell,inherit}=decks(image);
   adapt?.(image);
   const {bci}=JSON.parse(readFileSync('docs/shared475.json','ascii'));
   const files=new Map(image.files);
+  if(options) {
+    const stub='%BYTEINTEGERFN OPT(%BYTEINTEGER SH)\n %RESULT=0\n%END';
+    assert.ok(files.get('BCIS').includes(stub));
+    files.set('BCIS',files.get('BCIS').replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
+  }
   const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',
     ['SRC1','SRC6'].map(k=>[k,files.get(k)]));
   await builder.line('GUEST1');
@@ -33,7 +38,8 @@ export async function distribution(adapt) {
   console.log('Linked BASEFILE',Buffer.from(built.slice(1),'base64').readUInt32BE(8));
   const source='S%CONTROL 0\n%TRUSTEDPROGRAM\n%CONSTINTEGER LIB=8519680,CELLS=8519968\n'
     +cell+inherit+readFileSync('archive/newcli/tools.imp','ascii');
-  image.files.push(['LIBSRC',source]);
+  const tools=options?source.replace('%ENDOFFILE',readFileSync('archive/newcli/option.imp','ascii')+'%ENDOFFILE'):source;
+  image.files.push(['LIBSRC',tools]);
   return image;
 }
 

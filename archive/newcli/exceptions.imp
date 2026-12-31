@@ -1,6 +1,11 @@
 ! Local extension of BCIS ERR for an active INVOKE only.
 ! Director popped ERR. Re-arm it before transferring to the saved caller.
-%IF WT=104 %AND INTEGER(2464016)=2458112 %START
+%IF INTEGER(2464016)=2458112 %AND %C
+ (WT=84 %OR WT=88 %OR WT=92 %OR WT=100 %OR %C
+  WT=104 %OR WT=120) %START
+ ! P2 has copied the FP registers to USERDUMP. Clear the shared call
+ ! header before SIG475 sets the next DSNO. FPR0 can hold a real value.
+ *XC_1036(12,0),1036(0)
  SIGNAL(0,RECOVINF,0,FLAG)
  %IF FLAG=0 %START
   INTEGER(2458120)=USERDUMP

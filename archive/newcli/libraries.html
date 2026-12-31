@@ -39,7 +39,7 @@ footer{font-size:14px}a{color:inherit}
 <main>
 <header><span>EDINBURGH &nbsp; / &nbsp; ICL 4/75</span><span>EMAS-A &nbsp; / &nbsp; RECONSTRUCTION</span></header>
 <h1>Two users, one library</h1>
-<p>Both terminals share one time-sharing machine. Run the example to connect both users to <code>GUEST1.MATH</code> and watch each copy of the counter reach 10000.</p>
+<p>Select <strong>Run example</strong> to watch two users execute the same code page at different virtual addresses on one 4/75. Each user’s private counter should reach 10000.</p>
 <nav aria-label="Machine controls">
 <button id="example" disabled>Run example</button>
 <button id="reset" class="secondary">Restart trial</button>
@@ -51,7 +51,7 @@ footer{font-size:14px}a{color:inherit}
 <div id="pair"></div>
 <template id="terminal">
 <article>
-<div class="bar"><b></b><span>Starting…</span></div>
+<div class="bar"><b></b><select><option value="U">Upper mode</option><option value="L">Lower mode</option></select><span>Starting…</span></div>
 <pre role="log" tabindex="0"></pre>
 <form><label></label><input disabled autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="767"><button disabled>Send</button></form>
 </article>
@@ -59,10 +59,11 @@ footer{font-size:14px}a{color:inherit}
 <div class="actions"><button id="both" disabled>Send both</button><output id="monitor">The monitor samples physical addresses during shared execution.</output></div>
 <details>
 <summary>Commands to try</summary>
-<p>Enter <code>USERLIB(LOCAL)</code> and then <code>APPENDLIB(GUEST1.MATH)</code> at each terminal. Type <code>MYTEST(A)</code> on the left and <code>MYTEST(B)</code> on the right. Select <strong>Send both</strong> to queue both lines before the next CPU slice. The guest Supervisor chooses which process runs.</p>
+<p>Enter <code>USERLIB(LOCAL)</code> at both terminals. On the left enter <code>APPENDLIB(GUEST1.MATH)</code>. On the right enter <code>INSERTFILE(GUEST1.TESTO)</code>. Type <code>MYTEST(A)</code> on the left and <code>MYTEST(B)</code> on the right. Select <strong>Send both</strong> to queue both lines before the next CPU slice. The guest Supervisor chooses which process runs.</p>
+<p>Upper mode converts the entire input line to capitals, including quoted strings. Choose Lower mode to preserve case. The guest’s <code>$SHIFT</code> command separately converts command names and arguments. Use <code>$NOSHIFT</code> to cancel it.</p>
 <p>Inspect the index with <code>LIBANAL(GUEST1.MATH)</code>. Try compiling <code>IMP(HELLO,ONEOBJ)</code> and <code>IMP(MYLIST,TWOOBJ)</code> together. Run <code>R(ONEOBJ)</code> on the first terminal.</p>
 <p>List your files with <code>FLIST</code> or <code>FLIST(,V)</code>. Enter <code>FLIST(FLFILE)</code> to create a new listing and <code>LIST(FLFILE)</code> to read it.</p>
-<p>Try <code>OPTION(NOBRACKETS)</code> on one terminal. <code>OPTION(?)</code> shows the current login’s settings. After saving and reopening the disc, use <code>ECHO Hello</code> and <code>OPTION BRACKETS</code> on that terminal. Use <code>OPTION(FULLSEARCH)</code> to search your own library before standard commands at the next login. <code>OPTION(QUICKSEARCH)</code> restores the default. The other account keeps its own settings. Run the paired example with both accounts in bracket mode.</p>
+<p>Try <code>OPTION(NOBRACKETS)</code> on one terminal. <code>OPTION(?)</code> shows the current login’s settings. After saving and reopening the disc, use <code>USERLIB LOCAL</code>, <code>MYTEST Hello</code> and <code>OPTION BRACKETS</code> on that terminal. Use <code>OPTION(FULLSEARCH)</code> to search your own library before standard commands at the next login. <code>OPTION(QUICKSEARCH)</code> restores the default. The other account keeps its own settings. Run the paired example with both accounts in bracket mode.</p>
 <p>Enter <code>QUIT</code> on both terminals to enable Save disc. Open a saved library trial disc to cold boot it. File contents shared across accounts come from the last cold boot. Restart trial restores the supplied disc.</p>
 </details>
 <details>
@@ -104,12 +105,26 @@ IMP(DIVTEST,DIVO)
 R(DIVO)</code>
 <p>Look for DIVIDE ERROR, X = 42 and D = 0 in INNER, then N = 0 in the calling block. Repeat <code>R(DIVO)</code> to check that the terminal recovers.</p>
 </details>
+<details>
+<summary>Trace an illegal opcode</summary>
+<p>Edinburgh’s interpreter used <code>*PUT_0</code> to generate an illegal instruction. Try the same halfword in compiled IMP. The monitor should show the last numbered IMP statement and the value of N.</p>
+<code id="opcode-example" style="display:block;white-space:pre-wrap">NEW(TRAP)
+%BEGIN
+%INTEGER N
+N=37
+*PUT_0
+%ENDOFPROGRAM
+.END
+IMP(TRAP,TRAPO)
+R(TRAPO)</code>
+</details>
 <footer><a href="bcis-resident.html">Resident command search</a><a href="https://github.com/abedegno/icl-system-4/blob/main/LIBRARIES-A.md">Sources and reconstruction notes</a><a href="pdp16.html">PDP-16 design aid</a></footer>
 </main>
 <script type="application/json" id="modules">MODULE_DATA</script>
 <script type="module">
 const id=k=>document.getElementById(k);
 const imports=JSON.parse(id('modules').textContent);
+const {Tcp78}=await import(imports.tcp);
 let worker,ready=false,clean=false,saved,steps=[],loading=false;
 const monitor=id('monitor'), initial=monitor.textContent;
 const users=[0,1].map(i=>{
@@ -117,6 +132,9 @@ const users=[0,1].map(i=>{
   id('pair').append(panel);
   const get=s=>panel.querySelector(s);
   const name='GUEST'+(i+1),input=get('input');
+  const tcp=new Tcp78(),mode=get('select');
+  mode.setAttribute('aria-label',name+' input mode');
+  mode.onchange=()=>tcp.set(mode.value);
   get('b').textContent=name;
   input.setAttribute('aria-label',name+' input');
   get('pre').setAttribute('aria-label',name+' output');
@@ -126,7 +144,7 @@ const users=[0,1].map(i=>{
     if(!input.disabled) send(i?[null,input.value]:[input.value,null]);
   };
   input.oninput=controls;
-  return {input,paper:get('pre'),prompt:get('label'),button:get('button'),status:get('span')};
+  return {input,tcp,mode,paper:get('pre'),prompt:get('label'),button:get('button'),status:get('span')};
 });
 function controls(){
   for(const u of users) {
@@ -143,13 +161,14 @@ function print(u,text){
   u.paper.scrollTop=u.paper.scrollHeight;
 }
 function send(lines){
-  if(lines.some(s=>s!==null && !/^[\t -~]{0,767}$/.test(s))) {
+  if(lines.some((s,i)=>s!==null && (!/^[\t -~]{0,767}$/.test(s) || users[i].tcp.input(s).length>767))) {
     id('state').textContent='Use ASCII input up to 767 characters.'; return;
   }
   clean=false;
   for(const [i,s] of lines.entries()) {
     if(s===null) continue;
     const u=users[i];
+    lines[i]=u.tcp.input(s);
     print(u,u.prompt.textContent+' '+s+'\n');
     u.prompt.textContent='';
     u.input.value='';
@@ -172,7 +191,7 @@ function display({data:r}){
   if(r.ready) { ready=true; loading=false; id('state').textContent='Two users logged in'; }
   if(r.sharing){
     const hex=n=>"X'"+n.toString(16).toUpperCase()+"'";
-    monitor.textContent='Shared code '+hex(r.sharing.code)+' · Private data '+r.sharing.data.map(hex).join(' and ');
+    monitor.textContent='Virtual pages '+r.sharing.pages.map(hex).join(' and ')+' · Shared code '+hex(r.sharing.code)+' · Private data '+r.sharing.data.map(hex).join(' and ');
   }
   if(r.chunk!==undefined) return print(users[r.terminal],r.chunk);
   if(r.i!==undefined){
@@ -203,6 +222,8 @@ async function start(file){
   monitor.textContent=initial;
   for(const u of users){
     u.paper.textContent=u.prompt.textContent=u.input.value='';
+    u.mode.value='U';
+    u.tcp.set('U');
     u.closed=u.wait=false;
   }
   controls();
@@ -241,7 +262,7 @@ async function start(file){
 }
 id('both').onclick=()=>send(users.map(u=>u.input.value));
 id('example').onclick=()=>{
-  steps=[['USERLIB(LOCAL)','USERLIB(LOCAL)'],['APPENDLIB(GUEST1.MATH)','APPENDLIB(GUEST1.MATH)'],['MYTEST(A)','MYTEST(B)']];
+  steps=[['USERLIB(LOCAL)','USERLIB(LOCAL)'],['APPENDLIB(GUEST1.MATH)','INSERTFILE(GUEST1.TESTO)'],['MYTEST(A)','MYTEST(B)']];
   send(steps.shift());
 };
 id('reset').onclick=()=>start();

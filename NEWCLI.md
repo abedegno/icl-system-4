@@ -82,3 +82,35 @@ All seven members of [ECSC98.IMPIS from 16 March 1978](https://gtoal.com/history
 The [PDP-16 audit](PDP16.md) found WOMBLE 2.0 inside the April 1975 ARTHUR file. Its length differs from the separate May WOMBLES record by 24 bytes.
 
 The 23 unlocated records include six text entries (WOMBLES, two SKIMPAIS versions, SKIMPPS, SPLITS and START) and all 17 type 4 entries. The best lead is **ECMI05.EXEC26** on 12 September 1979 and 13 February 1980, each with 2,236 payload bytes. [LOGO 7.2](docs/ecmi05/ai2log72.txt#L6888) passes EXEC26 to LOAD42 for the GT42. We cannot yet identify its internal format. [INITLOGS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/initlogs.txt) and [MAKELOGS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/makelogs.txt) use LOGODIR and LOGOFILE as data. Treating all type 4 files as mainframe executables would be misleading.
+
+## Follow-up on the missing 4/75 records
+
+The 31 December 2026 recheck found the same catalogue digest as
+[audit-arch475.py](audit-arch475.py). All 45 listed-only URLs returned
+HTTP 403. The public account indexes still yielded no verified copy of
+the 23 unlocated records. A forbidden response gives no evidence about
+file contents or whether the original media survive.
+
+There are three distinct ECMI05.EXEC26 records in the [catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt).
+Each appears twice, under different archive paths.
+
+| Date | Label | Catalogue lines | Stored leaf |
+|---|---|---|---|
+| 12 September 1979 | ARCH4/75 | 4920, 16524 | exec26 |
+| 13 February 1980 | ARCH4/75 | 4961, 16565 | exec26[2] |
+| 10 November 1980 | ARCHIVE | 5039, 16643 | exec26[1] |
+
+All three specify start X'20', end X'8DC' and allocation X'1000'.
+Equal sizes leave their contents unresolved. The November record is
+outside the 183-name audit. The [public ECMI05 directory](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/)
+did not supply the three files. ECMI05.GT42SYS (lines 4903 and 16507)
+is a separate type 1 record dated 18 August 1981. It could help
+identify LOAD42, though the name alone does not establish that.
+
+Two other account names occur in surviving IMP. [ELOGOS30](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/elogos30.txt)
+and [ELOGOSDV](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/elogosdv.txt)
+specify ECMI50.EXEC26. [LINGOS30](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/lingos30.txt)
+specifies ESAV01.EXEC26. The sources call LOAD42 and include EXEC26 in
+their system file lists. I found neither account in the catalogue or
+at the corresponding public user directory. These are installation
+references, insufficient to identify a surviving binary.

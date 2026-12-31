@@ -32,10 +32,15 @@ try {
   await idle();
   const monitor=await at('#monitor').innerText();
   console.log(monitor);
+  assert.match(monitor,/Virtual pages X'DF0000' and X'DE0000'/);
   const m=monitor.match(/Shared code X'([A-F0-9]+)' · Private data X'([A-F0-9]+)' and X'([A-F0-9]+)'/);
   assert.ok(m && m[2]!==m[3]);
   assert.match(await paper(0),/A 10000/);
   assert.match(await paper(1),/B 10000/);
+  await at('select').nth(1).selectOption('L');
+  await pair('mytest(Mix)','MYTEST(Mix)');
+  assert.match(await paper(0),/MIX 10000/);
+  assert.match(await paper(1),/Mix 10000/);
   await pair('IMP(HELLO,ONEOBJ)','IMP(MYLIST,TWOOBJ)');
   assert.match(await paper(0),/Compiled ONEOBJ/);
   assert.match(await paper(1),/Compiled TWOOBJ/);
@@ -65,6 +70,12 @@ try {
   }
   assert.match(await paper(1),/DIVIDE ERROR[\s\S]*X = 42[\s\S]*D = 0[\s\S]*N = 0/);
   assert.doesNotMatch(await paper(0),/DIVIDE ERROR/);
+  for(const line of (await at('#opcode-example').textContent()).split('\n')){
+    await send(0,line);
+    await idle();
+  }
+  assert.match(await paper(0),/ILLEGAL OPCODE\s+ENTERED FROM LINE 3 OF BLOCK[\s\S]*N = 37/);
+  assert.doesNotMatch(await paper(1),/ILLEGAL OPCODE/);
   await pair('MYTEST(F)','MYTEST(G)');
   assert.match(await paper(0),/F 10000/);
   assert.match(await paper(1),/G 10000/);

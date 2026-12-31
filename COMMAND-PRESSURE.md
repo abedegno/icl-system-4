@@ -25,28 +25,33 @@ how long a disconnected FLIST page survived on the late service.
 ## Experiment
 
 GUEST1 compiles the [test FLIST](archive/newcli/flist.imp) into FLO in
-MATH and logs off. After a cold mount both users append GUEST1.MATH.
+MATH and logs off. After a cold mount GUEST1 appends GUEST1.MATH. GUEST2 runs
+INSERTFILE(GUEST1.FLO). Reading the exports during insertion brings
+FLO into core before either FLIST call. GUEST1 runs it in segment 223
+and GUEST2 in segment 222.
 The driver observes the Director reader count, the physical frame in the
 instruction mapping and transfers of the first page of FLO. No operation
 in the driver forces an eviction.
 
 | Guest operation | FLO frame address | Shared pool reads | FLO reads |
 |---|---:|---:|---:|
-| GUEST1 FLIST | 135168 | 1 | 1 |
+| GUEST1 FLIST | 135168 | 0 | 0 |
 | GUEST2 FLIST | 135168 | 0 | 0 |
 | GUEST1 FLIST | 135168 | 0 | 0 |
 | GUEST2 FLIST | 135168 | 0 | 0 |
 | GUEST2 IMP(HELLO,LOADTEST) | Absent on return | 34 | 0 |
-| GUEST1 FLIST | 159744 | 2 | 1 |
-| GUEST2 FLIST | 159744 | 0 | 0 |
+| GUEST1 FLIST | 131072 | 2 | 1 |
+| GUEST2 FLIST | 131072 | 0 | 0 |
 
-These are observations with the 64,272-byte BASEFILE. The compiler
+These are observations with the 65,464-byte BASEFILE. The compiler
 caused 20 shared page evictions. The next FLIST needed two shared reads.
 Counting transfers by backing buffer showed that only one fetched FLO.
 The second user then executed the same physical page without another
 FLO read. The Director reader count fell to zero after each command.
 GUEST1 saw its original directory throughout. LOADTEST appeared in
 GUEST2's listing.
+
+The command releases its connection between calls. Only the physical page stays available for reuse. There is no assumed timeout or permanent pin.
 
 The assertions allow frame addresses and compiler read counts to vary.
 They require reuse across users, eviction during compilation, exactly

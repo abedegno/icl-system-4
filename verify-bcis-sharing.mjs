@@ -62,7 +62,7 @@ console.log('Both users have appended GUEST1.MATH');
 // descriptor in the running machine and sample PTEs after retirement.
 const ds=[a.director,b.director];
 const view=new DataView(site.cpu.memory.buffer);
-function together(lines,compiler=false) {
+function together(lines,compiler=false,direct=false) {
   let turns=0,last=-1,privateFrames;
   const rows=ds.map((d,i)=>{
     const r={overlap:0};
@@ -73,7 +73,8 @@ function together(lines,compiler=false) {
       if(last!==i) { turns++; last=i; }
       r.overlap++;
       if(!compiler && r.overlap===5000) {
-        assert.equal(readers(site,raw,'MATH'),2);
+        assert.equal(readers(site,raw,'MATH'),direct?1:2);
+        r.segment=seg;
         r.code=(view.getUint32(timePage(pc>>>12))&4095)<<12;
         r.gla=site.cpu.regs[13];
       }
@@ -102,13 +103,21 @@ function together(lines,compiler=false) {
     assert.ok(x.code && x.gla && privateFrames);
     assert.equal(x.code,y.code);
     assert.equal(x.code,site.store.frame(extent(raw,0,'TESTO')));
-    assert.equal(x.gla,y.gla);
+    assert.deepEqual([x.segment,y.segment],direct?[223,222]:[223,223]);
+    if(!direct) assert.equal(x.gla,y.gla);
     assert.notEqual(privateFrames[0],privateFrames[1]);
     for(const id of ['TESTO','MATH']) assert.equal(readers(site,raw,id),0);
   }
   return output;
 }
 assert.deepEqual(together(['MYTEST(A)','MYTEST(B)']),['A 10000\n','B 10000\n']);
+// GUEST2 now needs no foreign index connection. Both loaders allocate
+// first-fit windows, so the same TESTO text must move in GUEST2.
+command(b,'REMOVELIB(GUEST1.MATH)');
+command(b,'INSERTFILE(GUEST1.TESTO)');
+assert.deepEqual(together(['MYTEST(C)','MYTEST(D)'],false,true),['C 10000\n','D 10000\n']);
+command(b,'REMOVEFILE(GUEST1.TESTO)');
+command(b,'APPENDLIB(GUEST1.MATH)');
 assert.deepEqual(together(['IMP(HELLO,ONEOBJ)','IMP(MYLIST,TWOOBJ)'],true),
   ['Compiled ONEOBJ\n','Compiled TWOOBJ\n']);
 assert.equal(site.store.writes,0);

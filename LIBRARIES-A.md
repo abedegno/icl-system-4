@@ -1,7 +1,6 @@
 # Two users of one EMAS-A library
 
-GUEST1 compiles a command and permits GUEST2 to use it. Both users append
-`GUEST1.MATH` to their own library indexes. The Director resolves the name
+GUEST1 compiles a command and permits GUEST2 to use it. GUEST1 appends `GUEST1.MATH`. GUEST2 indexes `GUEST1.TESTO` directly. The Director resolves the name
 and connects the same disc extent in each process. The guest loader leaves
 the instructions there and relocates the global area (GLA) separately for
 each caller.
@@ -19,8 +18,15 @@ of records shown below. You can also type them yourself.
 | GUEST1 | GUEST2 |
 |---|---|
 | `USERLIB(LOCAL)` | `USERLIB(LOCAL)` |
-| `APPENDLIB(GUEST1.MATH)` | `APPENDLIB(GUEST1.MATH)` |
+| `APPENDLIB(GUEST1.MATH)` | `INSERTFILE(GUEST1.TESTO)` |
 | `MYTEST(A)` | `MYTEST(B)` |
+
+The guest chooses the first available connection. GUEST1 uses segment 222
+for MATH and 223 for TESTO. GUEST2 needs only segment 222 for TESTO.
+Chrome showed X'DF0000' and X'DE0000' mapping the same code frame at
+X'21000'. Each counter reached 10000. The [test](verify-bcis-sharing.mjs)
+first runs both users through MATH, then changes only GUEST2's index
+and verifies relocation, private GLAs and unchanged object bytes.
 
 **Send** resumes just that terminal. **Send both** queues both records
 before the next slice. One [browser worker](archive/newcli/library-worker.mjs)
@@ -30,8 +36,7 @@ backing page and physical frame in both instruction traces, then reads both
 private frame records at the same instant. Addresses can vary between runs.
 
 Type `QUIT` on both terminals to save the disc. Reopen it with **Open disc**
-and select `USERLIB(LOCAL)` in both sessions. The saved indexes already
-contain the append. All processing stays in the browser. The supplied
+and select `USERLIB(LOCAL)` in both sessions. The saved indexes retain the two different routes to MYTEST. All processing stays in the browser. The supplied
 disc is embedded in the page and opening a local copy works offline.
 
 Run `npm run build:bcis-sharing` to rebuild and verify the guest disc and
@@ -149,12 +154,33 @@ writing. Older saved discs retain their own commands and BASEFILE.
 
 * The terminal login wrapper folds the account name and compares the
   demonstration password literally. The browser supplies fixed accounts.
-* BCIS starts with SHIFT=1. `ECHO(Mix)` preserves the argument and
+* The [1976 guide, printed page 25](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=29)
+  gives the TCP an upper-case default. The browser uses [that input
+  convention](archive/toal78/tcp78.mjs) independently at each terminal.
+  Select Lower mode to preserve case, including quoted source strings.
+  In the shared example, try `mytest(Mix)` in Upper mode and
+  `MYTEST(Mix)` in Lower mode. The outputs start with MIX and Mix.
+  The selectors are modern controls. The direct record tests bypass the TCP.
+* With case preserved, BCIS starts with SHIFT=1. `ECHO(Mix)` preserves the argument and
   `echo(Mix)` fails command lookup. After `$SHIFT`, `echo(Mix)` prints
   `[MIX]`. `$NOSHIFT` restores the starting behaviour.
 * File lookup compares the resulting name literally. A source saved as
   `MiXeD` cannot be listed as `MIXED`. The OPTION routine folds its own
   keywords. No global conversion is applied to source records.
+
+## Did a dot mean RUN?
+
+[Graham recalls this shortcut in some interpreters](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8245564459).
+[IMP 9/18](docs/imp918s.txt#L295) confirms his recollection of S#GO.
+The [4/75 R listing][pub] at statements 747–772 loads by file with type
+F, selects streams, saves COMREG(36) and enters through R12–R14.
+The [photographed BCIS](archive/toal78/bcis.imp#L278-L292) sends a dot
+to DOTCO and explicitly rejects an unrecognised name. The surviving
+[later CLIS](archive/newcli/GT_NEWCLI_CLIS.txt#L41-L50) calls CALL COMM.
+Neither supplies the missing DOTCO body. The two-terminal build keeps
+`R(PROG)` and `RUN(PROG)`. The test checks `.PROG` under both search
+modes and exercises the experimental alias `.DEF(PROG,R)` with
+`.PROG(PROG)`. An implicit RUN fallback remains unverified.
 
 ## Compilation and missing procedures
 
@@ -213,6 +239,32 @@ retrieved it and the other user reused it. The test measures the local
 frame allocator. Edinburgh also tracked pages in transit and working sets
 across core, drum and disc.
 
+## Checking the hash
+
+The [1976 guide, printed page 55][guide] specifies hashing and the
+capacity. SERVAS enumerates the cells without following CL or HL.
+[ECSC04.HASHS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecsc04/hashs.txt)
+uses 171 instruction mnemonics and 64 buckets. It describes a different
+table. I found the padding string in two 2900 listings, TOTAL0115S and
+[TOTAL0302LS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0302ls.imp).
+That establishes a later implementation only.
+
+[The collision test](verify-library-hash.mjs) independently computes the
+trial hash from the first three big-endian words of the padded counted
+string. ITEM31, ITEM1508 and ITEM1518 all start at cell 237, counting
+from zero. The guest wraps the second entry to cell zero, removes the
+first file, finds the second after a cold mount and reuses cell 237.
+These checks establish what this guest writes. They cannot authenticate
+the original hash.
+
+[scan-library-pages.py](scan-library-pages.py) looks for a 4096-byte
+end offset, a plausible append boundary and counted F or S names.
+A scan of the cached ARCH4/75 directories, four RX02 images in two
+representations, the 2900 boot tape and the two GT objects found no
+candidate in 242 files. A reassembled MATH page returned TESTO at cell
+zero. Split headers, empty tables, transformed records and non-ASCII
+names can escape this scan.
+
 ## Reconstruction choices
 
 * [The index code][cells] uses the later [TOTAL0115S][total] hash at
@@ -222,7 +274,7 @@ across core, drum and disc.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,104-byte
+* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,464-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
   PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS

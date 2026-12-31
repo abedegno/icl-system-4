@@ -1,4 +1,6 @@
 import {StudentMachine,bootStudent} from './machine.mjs';
+import {q} from '../../docs/runq.js';
+import {flags} from '../../docs/states.js';
 import {Director} from '../../docs/director.js';
 import {Terminal} from '../../docs/terminal.js';
 import {baseGLA} from '../../docs/shared-program.js';
@@ -76,6 +78,11 @@ export class DiscMachine extends StudentMachine {
     if(pack.length!==size) throw Error('Incorrect pack length');
     super(16,'INDEX',pack.subarray(0,16384));
     this.libraryWindows=libraries;
+    // Enable zero-halfword and exponent overflow traps for the late-A library trial.
+    if(libraries) {
+      const v=new DataView(this.cpu.memory.buffer);
+      v.setUint32(q('INITIAL'),v.getUint32(q('INITIAL'))|flags.illegal|flags.exponentOverflow);
+    }
     this.accounts=accounts.slice();
     this.disc=Uint8Array.from(pack);
     checkDisc(this.disc,this.accounts);

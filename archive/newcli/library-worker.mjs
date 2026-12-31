@@ -48,7 +48,7 @@ function trace(i,pc) {
   const extent=view.getUint32(0x31000+offset);
   if(!extent) return;
   const block=extent+(pc&0xf000);
-  users[i].sample={code,gla,block,offset,extent};
+  users[i].sample={code,gla,block,offset,extent,page:pc&0xfff000};
   if(!users.every(u=>u?.busy && u.sample?.code===code && u.sample.block===block &&
     view.getUint32(0x31000+u.sample.offset)===u.sample.extent)) return;
   const frames=users.map(u=>machine.frames.findIndex(f=>
@@ -56,7 +56,7 @@ function trace(i,pc) {
   if(frames.some(n=>n<0) || frames[0]===frames[1]) return;
   const data=frames.map(n=>view.getUint32(frameMap+32*n+8));
   observed=true;
-  postMessage({sharing:{code,data}});
+  postMessage({sharing:{code,data,pages:users.map(u=>u.sample.page)}});
 }
 
 function queue(lines) {

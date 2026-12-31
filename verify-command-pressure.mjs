@@ -19,7 +19,7 @@ async function retention() {
   const readers=()=>s.cpu.memory[s.indexFrames+p+12];
   for(const u of [a,b]){
     command(u,'USERLIB(LOCAL)','USERLIB LOCAL\n');
-    command(u,'APPENDLIB(GUEST1.MATH)');
+    if(u===a)command(u,'APPENDLIB(GUEST1.MATH)');
   }
   // Count only transfers of FLO page zero, independently of the MATH
   // directory and of the compiler pages using the same frame allocator.
@@ -41,26 +41,33 @@ async function retention() {
   function list(u,expectedFetches) {
     const before=s.store.frame(block),reads=s.store.reads,prior=fetches;
     const job=u.director.process;
-    let code;
+    let code,segment;
     job.trace=pc=>{
       if(code || (pc>>>16)<222 || (pc>>>16)>228 || readers()!==1)return;
       const frame=(view.getUint32(timePage(pc>>>12))&4095)<<12;
-      if(frame===s.store.frame(block))code=frame;
+      if(frame===s.store.frame(block)){code=frame;segment=pc>>>16;}
     };
     const names=command(u,'FLIST',/HELLO\n/).trimEnd().split('\n');
     job.trace=undefined;
     assert.deepEqual(names,[...names].sort());
     assert.equal(names.includes('FLO'),u===a);
     assert.ok(code);
+    assert.equal(segment,u===a?223:222);
     assert.equal(readers(),0);
     assert.equal(fetches-prior,expectedFetches);
     assert.equal(before,expectedFetches?undefined:code);
     assert.equal(s.store.frame(block),code);
-    console.log({user:u===a?1:2,code,reads:s.store.reads-reads,floReads:fetches-prior});
+    console.log({user:u===a?1:2,segment,code,reads:s.store.reads-reads,floReads:fetches-prior});
     return names;
   }
 
-  const original=list(a,1);
+  // INSERTFILE must inspect FLO to index its exports. That first read
+  // can populate the common frame before either user runs the command.
+  assert.equal(s.store.frame(block),undefined);
+  command(b,'INSERTFILE(GUEST1.FLO)');
+  assert.equal(fetches,1);
+  assert.equal(readers(),0);
+  const original=list(a,0);
   list(b,0);
   assert.deepEqual(list(a,0),original);
   list(b,0);

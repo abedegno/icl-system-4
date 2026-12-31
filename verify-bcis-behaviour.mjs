@@ -18,6 +18,18 @@ async function options() {
   command(u,'echo(Mix)','[MIX]\n');
   command(u,'list(hello)',hello);
   command(u,'$NOSHIFT');
+  // Graham's student DOTCO and the later recollection of .PROG differ.
+  // Keep an explicit alias distinct from an implicit RUN.
+  command(u,'IMP(HELLO,PROG)','Compiled PROG\n');
+  command(u,'R(PROG)',' 55\n');
+  command(u,'.PROG','.PROG NOT VALID\n');
+  command(u,'.DEF(PROG,R)');
+  command(u,'.PROG(PROG)',' 55\n');
+  command(u,'.CLEAR');
+  command(u,'$FULL');
+  command(u,'.PROG','.PROG NOT VALID\n');
+  command(u,'RUN(PROG)',' 55\n');
+  command(u,'$QUICK');
   command(u,'IMP(MYLIST,MINE)','Compiled MINE\n');
   command(u,'LIST(HELLO)',hello);
   command(u,'OPTION(?)','BRACKETS\nQUICKSEARCH\n');

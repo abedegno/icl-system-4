@@ -57,7 +57,7 @@ export async function distribution(adapt,{options=false}={}) {
     const recovered=original.slice(0,begin)+invocation()+original.slice(end);
     const err='->RESTACK %IF INTERP=0\n';
     assert.ok(recovered.includes(err));
-    const dispatch=recovered.replace(err,err+readFileSync('archive/newcli/divide.imp','ascii'));
+    const dispatch=recovered.replace(err,err+readFileSync('archive/newcli/exceptions.imp','ascii'));
     files.set('BCIS',dispatch.replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
   }
   const modules=options?[1,4,6]:[1,6];

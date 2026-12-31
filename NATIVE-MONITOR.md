@@ -62,7 +62,7 @@ pops the current contingency and gives BCIS ERR the address of the
 104-byte dump in R1. The [surviving BCIS listing](archive/toal78/bcis.imp#L188)
 would print the weight and return to the command loop.
 
-The [added guest code](archive/newcli/divide.imp) recognises weight 104
+The [added guest code](archive/newcli/exceptions.imp) recognises weight 104
 while INVOKE owns the missing-call gate. It re-establishes ERR through
 SIGNAL, saves the dump address and interrupted R11, and restores INVOKE.
 The monitor runs above that stack. PCOUNT points four bytes past the
@@ -75,11 +75,56 @@ falls back to the signal weight.
 This path shares the archived traceback routines with %MONITORSTOP.
 The processor exception does not execute the compiler's P31 and P6
 sequence. The dispatch from ERR and the message service are reconstructed.
-The trial establishes the counter and integer register layout for divide
-faults. It does not establish the floating register contents of the
-login Director dump. The native monitor services supply the initial
+The divide tests check the saved counter and integer registers. The
+exponent test below checks one floating register word. The native monitor services supply the initial
 [INIMPI, INTGLA and REG9 values](archive/impis.txt#L10036) to keep the
 interpreter path inactive across successive loads.
+
+## Other processor exceptions
+
+The [signal table](archive/impis.txt#L2365) in SINTS 8d supplies the
+mapping used by the guest. The [1971 reference manual](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ercc,%20emap,%20emas/4-75%20EMAS%20ref%20manual%20%28checked%29.pdf#page=76)
+gives the processor weights. The messages follow the SINTS comments.
+The native production message catalogue has not been recovered.
+
+| Weight | IMP fault | Instruction exercised | Guest message |
+|---|---|---|---|
+| 84 | 35 | Privileged SSK in P1 | UNEXPLAINED INTERRUPT |
+| 88 | 36 | Zero halfword emitted by `*PUT_0` | ILLEGAL OPCODE |
+| 92 | 34 | Load from an unconnected library window | ADDRESS ERROR |
+| 100 | 2 | Multiply two large hexadecimal floats | REAL OVERFLOW |
+| 104 | 17 | Integer or floating divide | DIVIDE ERROR |
+| 120 | 1 | Signed addition after enabling overflow with SPM | INTEGER OVERFLOW |
+
+Try **Trace an illegal opcode** on the two-terminal page. The
+[interpreter](archive/impis.txt#L2459) uses that halfword deliberately.
+The login mask enables it on the library disc. Unimplemented instructions
+still report emulator errors. The interpreter's SPECIAL INT recovery
+case is specific to interpreted execution. For a hardware fault the
+guest passes the weight as INF. This local convention distinguishes
+weight 84 from the missing-call case where PDIAG suppresses fault 35
+with INF zero.
+
+The [regression](verify-native-monitor.mjs) checks the saved counter,
+opcode, weight, local integer, argument and enclosing block. Inline
+instructions leave the line at the last numbered IMP statement. The
+overflow example stops at the addition before assignment. The old
+value 2147483647 remains in I. The tests then compile and run another
+program in the same session. The trial covers these six processor
+weights. Machine checks, channel interrupts and page turns have their
+own handling. The [4/75 CPU specification §5.4.13](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/JHB/ICL,%20ICT/ICL%204-70%204-75%20CPU.pdf#page=63)
+terminates floating addition, subtraction, multiplication or division
+when the characteristic exceeds 127. The [CPU tests](test.mjs) exercise
+each operation with the interrupt enabled and masked. A masked request
+remains pending. The guest test loads X'7FFFFFFF' as a short float
+and squares it with MER. The test verifies the high word of FPR0 at
+dump offset 72. P2 receives the floating registers in the same area
+it uses for service requests. After Director preserves the dump, ERR
+clears the 12-byte request header before calling SIGNAL. Without this,
+the high byte of the floating operand can become part of a later
+service number. SINTS supplies no corresponding fault numbers
+here for data error, significance, exponent underflow or decimal
+overflow, so this path does not assign any.
 
 ## Which instructions are Edinburgh's?
 

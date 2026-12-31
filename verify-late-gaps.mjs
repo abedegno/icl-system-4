@@ -6,7 +6,7 @@ import {coverageGaps} from './lput-coverage.mjs';
 // halfword. Track the last writer independently of the two guest images.
 const source=readFileSync('docs/imp918s.txt');
 const last=new Uint8Array(7184);
-const gaps=coverageGaps(source,102080,last.length,600000000,
+export const gaps=coverageGaps(source,102080,last.length,600000000,
   (at,len,from)=>last.fill(from===1?1:2,at,at+len));
 assert.equal(gaps.length,77);
 export const switchBytes=Array.from(last.keys()).filter(i=>last[i]===1).map(i=>102096+i);

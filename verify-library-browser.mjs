@@ -28,6 +28,26 @@ try {
     await at('#line'+i).press('Enter');
   }
   await idle();
+  if(await at('#frame-example').count()){
+    await pair('#LISTSFI','#LISTSFI');
+    for(const i of [0,1])assert.match(await paper(i),/LASTBASE/);
+    await pair('IMP(HELLO,ONE)','IMP(HELLO,TWO)');
+    await pair('R(ONE)','R(TWO)');
+    for(const i of [0,1])assert.match(await paper(i),/ 55/);
+    for(const line of (await at('#frame-example').textContent()).split('\n')){
+      await send(0,line);
+      await idle();
+      if(line==='$UP'){
+        await send(1,'R(TWO)');
+        await idle();
+        assert.equal((await paper(1)).match(/ 55/g).length,2);
+      }
+    }
+    assert.match(await paper(0),/INNER[\s\S]*OUTER[\s\S]*RED 88/);
+    console.log('Two-segment selection, parallel HELLO and IMPMON passed.');
+    await page.reload();
+    await idle();
+  }
   await at('#example').click();
   await idle();
   const monitor=await at('#monitor').innerText();

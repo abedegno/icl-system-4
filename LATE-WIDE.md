@@ -1,5 +1,10 @@
 # A second segment for the late EMAS-A subsystem
 
+[Open two terminals on the extended disc](https://abedegno.github.io/icl-system-4/wide.html).
+Enter `#LISTSFI` on both. GUEST1 selects LASTBASE locally and GUEST2
+selects GUEST1.LASTBASE under a named read grant. Compile HELLO on
+both with **Send both**. Each program should print 55.
+
 The working two-terminal disc is the seed for this experiment. The
 [one-segment build](LATE-SYSGEN.md) remains the browser default.
 The extended pack needs the late-A DiscMachine with both `libraries`
@@ -188,7 +193,125 @@ guest-built files to the fixed system area of the LASTBASE tools disc.
 It verifies both mounted compiler segments against SYS918 and runs
 HELLO, a fresh diagnostic program and ECHO. The result is
 `build/late-sysgen/rebuilt.disc`. This is a cold start from a derived
-pack. The host stages sources, joins the separate builds and places the
+pack. In that earlier test the host stages sources, joins the separate builds and places the
 two system files. The seed Supervisor, Director, startup code, manager
 and interpreter image remain. This is not a recovered Edinburgh IPL
 or a complete rebuild from an empty disc.
+
+## Installing from the guest
+
+The [maintenance test](verify-late-maintenance.mjs) starts with wide2-tools
+and loads the source decks into the catalogue once. IP0 through IP6
+contain the 395,243 bytes of IMP918S. The terminal compiles CGEN, BASEFS
+and RGEN, then executes RGO and CGO. These commands run in one process
+under LASTBASE. The three ASSS relocation messages described above are
+expected.
+
+* [RGEN](archive/newcli/installperm.imp) assembles both decks in memory
+  and builds the four runtime areas with the SYSGENS routines. It writes
+  33,296 bytes at offset 147,648 on the maintenance drive.
+* [CGEN](archive/newcli/install918.imp) checks the size and section offsets
+  after PACKOBJ and transfers 113,648 bytes at offset 228,544.
+* The [disc adapter](archive/toal78/disc.mjs) maps six 64 KiB blocks from
+  disc block 1 into segments 232–237 for this offline boot. It persists
+  the whole window at logout. Only the first account can sign in and
+  live checkpoints are disabled. This mapping and the fixed scatter
+  layout are local choices. Neither browser terminal has this drive.
+
+The [relink trial](verify-late-regenerate.mjs) starts on a disposable
+copy provisioned with [RETIRE](archive/newcli/retire.imp). It selects
+NEXTBASE and logs off. After restart it recompiles the ten components
+from the catalogue, checks the selection with service 160, removes the
+inactive LASTBASE with service 163, runs LINK(AGAIN) and selects LASTBASE.
+The complete 67,168-byte file matches the previous build. A further
+cold login compiles and runs HELLO. This exercise requires an existing
+NEXTBASE. The seed Supervisor, Director, manager, interpreter and initial
+loader are still required.
+
+## Reading the low page
+
+[The byte comparison](verify-late-low.mjs) uses the start of the flat
+recovery machine and the low page of a signed-in paged process. In each
+case the switch entry for case i starts at 1 + 2 × (i − lower bound).
+
+| Addresses in decimal | Flat | Paged |
+|---|---|---|
+| 59–60 | 30 47 | 80 00 |
+| 9–14 | 00 05 A8 00 00 06 | 4C D7 05 05 C0 05 |
+| 3–4 | 20 00 | F0 00 |
+
+This predicts all nine changes in the ten bytes that retained the
+initial switch write. In the combined maintenance job a further 17
+bytes differ from the seed. Every one lies in the 77 gaps in LPUT
+coverage. They include the bytes for PRIN. Their values depend on the
+contents of the workspace. Neither low page establishes what an
+Edinburgh process had in those locations.
+
+## Inspecting a live caller
+
+The [two-session test](verify-late-frames.mjs) compiles the unmodified
+[nested example](examples/imp8-frames.imp) and the 8d trap routines on
+GUEST2. Both users attach GUEST2.DEBUG. BREAKIN accepts a line trap
+at the MON prompt. The [local reader](archive/newcli/frame-control.imp)
+follows the same-GLA case of [SET UP MONITOR](archive/impis.txt#L8227-L8316)
+and saves up to eight positions. It calls PDIAG with the selected frame
+minus four, restoring the GLA word afterwards. Resume always uses the
+original break frame. One user resumes with RED 88 while the other
+keeps BLUE 11.
+
+This is a subset of the [command dispatcher](archive/impis.txt#L8527-L8595).
+It omits cross-module traversal, general expressions and qualified traps.
+[DTABLE](docs/imp918s.txt#L3966-L4030) supplies the name, type and
+displacement but omits the declared string capacity. The local reader
+rejects growth from BLUE to GREEN and accepts RED. The complete 8d
+interpreter in the separate trial can perform the longer assignment.
+
+## Further archive checks
+
+[Graham’s explanation](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8245564459)
+describes linking and loading. The [ERCC07 directory](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/)
+also contains [a Director build script](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/xout)
+naming B01CONN, B02DIRECT, C04XOP, C05DIAG and B07SS followed by D.LINK.
+[TAKEOUT](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/takeout)
+copies SUBARC:OPTSUBSYS and creates TESTSUBSYS with NEWGEN.
+[ISUP12FS](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/isup12fs)
+explicitly identifies EMAS/370. The build script alone leaves its target
+unproved.
+
+The PERM scanner found no code matches in nine files totalling 1,447,900
+bytes. All six possible index headers in TESTSUBSYS.DAT were unaligned.
+Four imply a six-byte filename containing three zero bytes. The other
+two point to the same single C amid instructions. None establishes a
+4/75 library. The [Edinburgh catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt)
+dates ECSC03.SUPERVISORS to 1990 and 1991. Requests for the Supervisor
+text, SUPS, SYSSUPS, SERVILIB, SERVILIB2, SERVILIB.DAT, CLIO.DAT and
+IOO.DAT returned HTTP 403. The two available SERVA texts were identical
+and dated February 1986. These checks yielded no verified Edinburgh
+4/75 Supervisor, Director or production PERM.
+
+## Repeating the build
+
+Starting with the two-segment tools disc from `npm run verify:late-wide`,
+run `npm run verify:late-maintenance`. The first job provisions the
+catalogue and generates installed.disc. The next cold boot takes every
+compiler and runtime input from installed.disc. The verifier reads
+the historical sources separately to check coverage. Use
+`node verify-late-maintenance.mjs check` to compare both saved generations.
+
+The first generation changed 42 bytes in the six blocks. In addition
+to the 26 compiler bytes above, eight bytes came from ASSS pool alignment,
+six from space after counted names and two from the last word of the
+BASEFS GLAP. [IMP 9/18](docs/imp918s.txt#L404-L425) rounds the size up
+to eight bytes before writing the tail. An [independent test](verify-late-glap.mjs)
+fills that buffer with two different markers before compilation.
+Only GLAP offsets 132–135 retain the marker. The second generation
+reproduced all 393,216 bytes of the maintenance drive without exclusions.
+
+The relink test uses a separate copy of installed.disc. The browser
+pack also derives from installed.disc. [The setup program](make-wide.mjs)
+releases IP0–IP6 on that copy through the guest to make room for user
+files, grants access to LASTBASE and recompiles GUEST2’s file tools.
+The engineering discs keep their decks. Recreate the page with
+`npm run build:late-wide-page` after the maintenance test. The
+[Chrome test](verify-library-browser.mjs) accepts the page URL as its
+first argument.

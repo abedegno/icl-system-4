@@ -15,6 +15,8 @@
     "verify:toal-disc": "node verify-toal-disc.mjs",
     "build:bcis-sharing": "npm run verify:bcis-sharing && node library-browser.mjs && npm run verify:bcis-behaviour && npm run verify:native-monitor",
     "verify:bcis-behaviour": "node verify-bcis-behaviour.mjs && node verify-library-hash.mjs",
+    "verify:late-maintenance": "node verify-late-maintenance.mjs && node verify-late-low.mjs && node provision-retire.mjs installed && node verify-late-regenerate.mjs installed-kit",
+    "build:late-wide-page": "node make-wide.mjs installed && node verify-late-frames.mjs && node library-browser.mjs --wide",
     "verify:late-rebuild": "npm run verify:late-runtime && npm run verify:late-wide && node verify-late-self.mjs && node verify-late-install.mjs && node verify-late-self.mjs --again && node verify-late-install.mjs --again",
     "verify:late-runtime": "node verify-late-perm.mjs && node verify-late-runtime.mjs",
     "verify:late-wide": "node verify-late-wide.mjs && node verify-late-overlap.mjs && node verify-late-obey.mjs && node verify-late-tools.mjs wide",

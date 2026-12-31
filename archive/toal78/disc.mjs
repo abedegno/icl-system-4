@@ -84,10 +84,14 @@ export async function formatAccounts(image,base,prepare,{accounts=users,ownerOnl
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack,{libraries=false,accounts=users,wide=false}={}) {
+  constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
     super(16,'INDEX',pack.subarray(0,16384),wide);
     if(wide && !libraries) throw Error('Two-segment trial requires late-A library services');
+    // Local maintenance drive. Only an offline, single-user wide boot
+    // can write the six blocks following the index/initial loader block.
+    if(maintenance && !wide) throw Error('Maintenance requires wide mode');
+    this.maintenance=maintenance;
     this.libraryWindows=libraries;
     // Enable zero-halfword and exponent overflow traps for the late-A library trial.
     if(libraries) {
@@ -134,12 +138,14 @@ export class DiscMachine extends StudentMachine {
     const n=this.accounts.indexOf(user);
     if(n<0) throw Error('Unknown account');
     backing(this.disc,n,space,false);
+    if(this.maintenance) space.set(this.disc.subarray(segment,7*segment),232*segment);
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
     installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate,this.fileSegment===128);
   }
   async login(user) {
+    if(this.maintenance && user!==this.accounts[0]) throw Error('Maintenance boot');
     if(!this.accounts.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');
     const terminal=new Terminal(JSON.stringify([['#SYS','V'+this.systemImage]]),false,this,user,'8.5');
     await terminal.line(user);
@@ -152,6 +158,7 @@ export class DiscMachine extends StudentMachine {
     return {director:d,first,enter:line=>d.continueInput(line)};
   }
   checkpoint(d) {
+    if(this.maintenance) throw Error('Log off to save maintenance disc');
     const job=d.process;
     if(this.sessions.size!==1 || job.status!=='input' || !d.awaitingLine ||
        String.fromCharCode(...d.get(2459264,4))!=='CHK1')
@@ -175,6 +182,7 @@ export class DiscMachine extends StudentMachine {
     const bytes=d.process.memory, n=this.accounts.indexOf(user);
     this.indexIO('out');
     backing(this.disc,n,bytes,true);
+    if(this.maintenance) this.disc.set(bytes.subarray(232*segment,238*segment),segment);
     this.disc.set(bytes.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
     this.endTerminal(d.process);
     this.sessions.delete(user);

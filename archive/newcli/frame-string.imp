@@ -1,0 +1,12 @@
+ ! DTABLE has the string type and displacement but no declared capacity.
+ ! Permit only assignments that fit within the existing counted value.
+ %IF W>=2 %START
+  ->BAD %UNLESS K>>24=5
+  P=INTEGER(R+4*(K>>20&15))+(K>>8&4095)
+  ->BAD %UNLESS COMREG(36)<P<R
+  ->BAD %IF P+BYTEINTEGER(P)>=R
+  %IF W=2 %THEN PRINTSTRING(STRING(P)) %AND ->NEXT
+  ->BAD %IF LENGTH(T)>BYTEINTEGER(P)
+  STRING(P)=T
+  ->NEXT
+ %FINISH

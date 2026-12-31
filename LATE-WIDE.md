@@ -262,7 +262,7 @@ original break frame. One user resumes with RED 88 while the other
 keeps BLUE 11.
 
 This is a subset of the [command dispatcher](archive/impis.txt#L8527-L8595).
-The published version omits cross-module traversal, general expressions and qualified traps. The later offline test adds qualified traps and an immediate external caller.
+The page uses a qualified trap in nested routines. The offline test also exercises an immediate external caller. General expressions require the separate 8d trial.
 [DTABLE](docs/imp918s.txt#L3966-L4030) supplies the name, type and
 displacement but omits the declared string capacity. The local reader
 rejects growth from BLUE to GREEN and accepts RED. The complete 8d

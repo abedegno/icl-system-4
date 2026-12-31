@@ -21,7 +21,7 @@ if(wide)template=template.replace('Shared libraries ·','Two-segment BASEFILE ·
 <code id="frame-example" style="display:block;white-space:pre-wrap">USERLIB(LOCAL)
 APPENDLIB(GUEST2.DEBUG)
 BREAKIN
-$TRAP 7
+$TRAP 7, 3
 PRINTSTRING(MON_B)
 $UP
 WRITE(MON_A,3)
@@ -30,11 +30,11 @@ $DOWN
 MON_B='RED'
 $MONITOR
 $RESUME</code>
-<p>INNER starts with BLUE and OUTER with 11. After the edits, the program prints RED 88. This reader only writes strings that fit in the current value.</p>
+<p>The trap selects line 7 of the routine beginning on line 3. INNER starts with BLUE and OUTER with 11. After the edits, the program prints RED 88. This reader only writes strings that fit in the current value.</p>
 </details><details><summary>Commands to try</summary>`)
  .replace('Open a saved library trial disc','Open a disc saved on this page')
  .replace('libraries.disc','wide.disc').replace('LIBRARIES-A.md','LATE-WIDE.md')
- .replace('<footer>','<footer><a href="libraries.html">Single-segment trial</a>');
+ .replace('<footer>','<footer><a href="https://github.com/abedegno/icl-system-4/blob/main/LATE-RDU.md">Guest-built disc and fidelity audit</a><a href="libraries.html">Single-segment trial</a>');
 const html=template
   .replace('PACK_SIZE',String(pack.length))
   .replace('PACK_DATA',()=>gzipSync(pack).toString('base64'))

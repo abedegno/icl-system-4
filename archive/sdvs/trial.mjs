@@ -1,4 +1,4 @@
-// Node relays only lines between the guest terminal and the local SIMH adapter.
+import {install,run} from './channel.mjs';
 import {existsSync,readFileSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
@@ -32,6 +32,7 @@ async function submit(disc,mode){
 }
 async function transfer(disc,mode){
  const site=open(disc);
+ const line=install(site);
  const service=await site.login('ECSC04');
  const client=await site.login('GUEST2');
  assert.notEqual(service.director.process,client.director.process);
@@ -43,42 +44,25 @@ async function transfer(disc,mode){
  const exit=new Promise(res=>child.on('exit',res));
  const responses=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  async function exchange(s){
-   if(s)child.stdin.write(s+'\n');
+   if(s)child.stdin.write(dup?s:s+'\n');
    const r=await responses.next();
    if(r.done)throw Error('PDP-11 halted without a reply');
    return r.value;
  }
  try{
    assert.equal(await exchange(),'READY');
-   let r=service.enter('PPLINK'),blocks=0;
    const log=[];
-   while(r.prompt.trim()==='DATA:'){
-     const block=r.message.trim();
-     assert.match(block,/^[12][0-9A-F]{2}(?:[0-9A-F]{2}){1,32}$/);
-     assert.equal(block.length,3+2*parseInt(block.slice(1,3),16));
-     if(!blocks){
-       // A second user can keep working while the service is blocked.
-       const pending=exchange(block);
-       const listing=client.enter('LIST(DEMULT)');
-       assert.match(listing.message,/A\(5\)<-A0/);
-       assert.equal(listing.prompt.trim(),'COMMAND:');
-       const negative=await pending;
-       assert.equal(negative,'N');
-       r=service.enter(negative);
-       assert.equal(r.message.trim(),block);
-       assert.equal(await exchange('ATTACH'),'ATTACHED');
-       log.push('N '+block);
-     }
-     const reply=await exchange(r.message.trim());
-     assert.equal(reply,'Y');
+   await run(site,service.director,line,async packet=>{
+     const block=Buffer.from(packet).toString('hex').toUpperCase().slice(1);
+     if(log.length===1)assert.equal(log[0],'N '+block);
+     const reply=await exchange(dup?packet:block);
+     assert.equal(reply,log.length?'Y':'N');
+     if(reply==='N')assert.equal(await exchange(dup?Buffer.from([0,1]):'ATTACH'),'ATTACHED');
      log.push(reply+' '+block);
-     r=service.enter(reply);
-     blocks++;
-     assert.ok(blocks<=2048);
-   }
-   assert.equal(blocks,28);
-   assert.equal(r.message,'COMPLETE\n');
-   child.stdin.end('END\n');
+     return reply.charCodeAt(0);
+   },client);
+   const blocks=log.length-1;
+   child.stdin.end(dup?Buffer.from([0,0]):'END\n');
    assert.equal(await exit,0);
    const actual=readFileSync(cwd+'/punched.bin');
    const reference=readFileSync('docs/dcap/demult2.tap');

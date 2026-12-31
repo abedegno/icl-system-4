@@ -72,7 +72,7 @@ The [late EMAS-A terminal](https://abedegno.github.io/icl-system-4/terminal.html
 
 [Run DCAP in the guest terminal](https://abedegno.github.io/icl-system-4/dcap-terminal.html) or [inspect the recorded run](https://abedegno.github.io/icl-system-4/dcap.html). [Rees’s DCAP circuit design program](DCAP.md) runs the two-bit demultiplexer from its manual on the late EMAS-A guest. Two reconstructed IMP commands queue and punch the tape on the guest disc. The WWM-600 simulation reads the resulting hole pattern and checks all 21 signal wires. The same trial assembles the Model 70 microprogram and prints the DCAP manual with LAY.
 
-[Connect the 4/75 to a PDP-11 in SIMH](SDVS.md) for a local two-emulator trial. A separate EMAS-A login sends the queued DCAP job to a reconstructed punch service through Edinburgh’s original DVDUPY interrupt handlers.
+[Connect the 4/75 to a PDP-11 in SIMH](SDVS.md) for a local two-emulator trial. A separate EMAS-A login sends the queued DCAP job through a guest-controlled channel to Edinburgh’s original DVDUPY interrupt handlers. A second trial boots the [recovered DEIMOS supervisor](archive/sdvs/SUPERVISOR.md) from floppy or over a reconstructed synchronous link.
 
 [Run Edinburgh’s PDP-16 design aid](https://abedegno.github.io/icl-system-4/pdp16.html) on a separate EMAS-A disc. Choose a formula and select **Run example** to compile the 1974 guide’s example, draw its flowchart and simulate the circuit. After logout select **CHART** to see the drawing. The [reconstruction notes](PDP16.md) explain the experimental change to SAM.
 

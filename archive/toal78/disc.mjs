@@ -119,7 +119,7 @@ export class DiscMachine extends StudentMachine {
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
-    installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows);
+    installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate);
   }
   async login(user) {
     if(!this.accounts.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');

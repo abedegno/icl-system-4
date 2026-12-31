@@ -6,7 +6,7 @@ import {terminalServices} from './terminal77.mjs';
 import {libraryChannel} from './library-channel.mjs';
 import {area} from './index78.mjs';
 
-export function installDirector(service,space,director,n,reader,slot,libraries=false) {
+export function installDirector(service,space,director,n,reader,slot,libraries=false,channel='') {
   const sym=k=>service.symbols.get(k);
   const rel=k=>sym(k)-sym('REL');
   const addr=0x4a000;
@@ -31,6 +31,7 @@ export function installDirector(service,space,director,n,reader,slot,libraries=f
 * Dispatch the pending weight before inspecting any service parameters.
  CLI ${rel('WEIGHT')+3}(10),0
  BC 7,${rel('SIG218')}(10)
+${channel}
  CLI 1037,220
  BE POLLTTY
  CLI 1037,203

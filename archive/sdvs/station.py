@@ -6,7 +6,7 @@ here = Path(__file__).resolve().parent
 sim = os.environ.get('PDP11', str(here.parents[1]/'build/toal78/layout/simh-master/BIN/pdp11'))
 
 fixed = here.parents[1]/'build/toal78/dcap/pdp11-dup'
-if 'PDP11' not in os.environ and fixed.is_file() and sys.argv[1:2] in (['--dup'],['--probe']):
+if 'PDP11' not in os.environ and fixed.is_file() and sys.argv[1:2] in (['--dup'],['--probe'],['--netboot']):
     sim = str(fixed)
 
 def assemble(name, address):
@@ -102,6 +102,9 @@ def run():
     command()
     for line in ['set cpu 11/45','set tti 8b','set tto 8b']:
         command(line)
+    if len(sys.argv)==3 and sys.argv[1]=='--netboot':
+        from sync_link import netboot
+        return netboot(Path(sys.argv[2]),command,assemble,values)
     if len(sys.argv)==3 and sys.argv[1]=='--archive':
         tape=Path(sys.argv[2]).read_bytes()
         blocks=list(records(tape))

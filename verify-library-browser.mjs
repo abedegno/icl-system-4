@@ -59,6 +59,12 @@ try {
   }
   assert.match(await paper(0),/ILLEGAL CALL ON ROUTINE NOWHERE[\s\S]*ANSWER = 42[\s\S]*TOTAL = 35/);
   assert.doesNotMatch(await paper(1),/MONITOR ENTERED/);
+  for(const line of (await at('#divide-example').textContent()).split('\n')){
+    await send(1,line);
+    await idle();
+  }
+  assert.match(await paper(1),/DIVIDE ERROR[\s\S]*X = 42[\s\S]*D = 0[\s\S]*N = 0/);
+  assert.doesNotMatch(await paper(0),/DIVIDE ERROR/);
   await pair('MYTEST(F)','MYTEST(G)');
   assert.match(await paper(0),/F 10000/);
   assert.match(await paper(1),/G 10000/);

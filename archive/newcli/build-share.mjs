@@ -55,7 +55,10 @@ export async function distribution(adapt,{options=false}={}) {
     const begin=original.indexOf('%ROUTINE INVOKE('),end=original.indexOf('%ROUTINE DOTCO\n',begin);
     assert.ok(begin>0 && end>begin);
     const recovered=original.slice(0,begin)+invocation()+original.slice(end);
-    files.set('BCIS',recovered.replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
+    const err='->RESTACK %IF INTERP=0\n';
+    assert.ok(recovered.includes(err));
+    const dispatch=recovered.replace(err,err+readFileSync('archive/newcli/divide.imp','ascii'));
+    files.set('BCIS',dispatch.replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
   }
   const modules=options?[1,4,6]:[1,6];
   const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',

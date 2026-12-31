@@ -1,4 +1,4 @@
-# An IMP traceback after a missing call
+# Native IMP tracebacks on the 4/75
 
 Open the [two-terminal page](https://abedegno.github.io/icl-system-4/libraries.html)
 on a fresh disc. Expand **Trace a missing IMP routine**. At either
@@ -37,6 +37,49 @@ ARG = 35
 ENTERED FROM LINE 10 OF BLOCK STARTING AT LINE 1
 TOTAL = 35
 ```
+
+## A processor divide error
+
+Expand **Trace a divide error** on the same page. The example passes
+zero to INNER and tries to divide 42 by the argument on line 6.
+There is no monitor statement in this program.
+
+```
+MONITOR ENTERED FROM IMPS
+
+DIVIDE ERROR
+ENTERED FROM LINE 6 OF RT/FN/MAP INNER STARTING AT LINE 3
+X = 42
+D = 0
+
+ENTERED FROM LINE 9 OF BLOCK STARTING AT LINE 1
+N = 0
+```
+
+The [processor](src/states.ts) raises weight 104. The [P3 fault gate](src/shared-program.ts)
+saves the interrupted counter and general registers. [Director](src/signal475.ts)
+pops the current contingency and gives BCIS ERR the address of the
+104-byte dump in R1. The [surviving BCIS listing](archive/toal78/bcis.imp#L188)
+would print the weight and return to the command loop.
+
+The [added guest code](archive/newcli/divide.imp) recognises weight 104
+while INVOKE owns the missing-call gate. It re-establishes ERR through
+SIGNAL, saves the dump address and interrupted R11, and restores INVOKE.
+The monitor runs above that stack. PCOUNT points four bytes past the
+weight, at the saved counter. R13 locates the GLA and its compiler-maintained
+line number. The [8d mapping](archive/impis.txt#L2365) gives IMP fault 17.
+The message says DIVIDE ERROR because the same weight covers an integer
+quotient too large for the result register. Without tables the guest
+falls back to the signal weight.
+
+This path shares the archived traceback routines with %MONITORSTOP.
+The processor exception does not execute the compiler's P31 and P6
+sequence. The dispatch from ERR and the message service are reconstructed.
+The trial establishes the counter and integer register layout for divide
+faults. It does not establish the floating register contents of the
+login Director dump. The native monitor services supply the initial
+[INIMPI, INTGLA and REG9 values](archive/impis.txt#L10036) to keep the
+interpreter path inactive across successive loads.
 
 ## Which instructions are Edinburgh's?
 
@@ -103,6 +146,9 @@ bytes with an independent compilation of the archived source. It checks
 a nested call, an argument, integer, short integer, byte, string, an
 unassigned local and an outer variable. It also checks repeat failures,
 explicit stop and resume, and compilation in the same session afterwards.
+For integer and floating divides and integer quotient overflow, the test
+uses the instruction length in the saved counter to locate the executed
+opcode and checks the dump weight. It also repeats a divide with NODIAG.
 
 Ordinary compilations in this build use option word X'800028' before
 listing options. That retains line numbers, tables and unassigned values.

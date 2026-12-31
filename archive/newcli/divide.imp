@@ -1,0 +1,13 @@
+! Local extension of BCIS ERR for an active INVOKE only.
+! Director popped ERR. Re-arm it before transferring to the saved caller.
+%IF WT=104 %AND INTEGER(2464016)=2458112 %START
+ SIGNAL(0,RECOVINF,0,FLAG)
+ %IF FLAG=0 %START
+  INTEGER(2458120)=USERDUMP
+  INTEGER(2458116)=INTEGER(USERDUMP+52)
+  USERDUMP=2458112
+  *L_2,USERDUMP
+  *LM_4,15,16(2)
+  *BCR_15,15
+ %FINISH
+%FINISH

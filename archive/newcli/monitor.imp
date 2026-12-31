@@ -1,4 +1,9 @@
 ! Services used by the native IMP path in the 8d PDIAGS member.
+! IMPIS 10036-42. Do not leave PDIAGS reading uninitialised space
+! from the loader's anonymous allocation for missing data references.
+%EXTERNALBYTEINTEGER INIMPI = 0
+%EXTERNALINTEGER INTGLA = 0
+%EXTERNALINTEGER REG9 = -1
 %SYSTEMROUTINE FINDEP(%STRING(8) S,%INTEGERNAME P)
  %SYSTEMINTEGERMAPSPEC COMREG(%INTEGER I)
  P=COMREG(3)
@@ -25,6 +30,7 @@
 ! Native branch of IMPIS ERMESS (10583). A requested monitor has no fault.
 %SYSTEMROUTINE ERMESS(%INTEGER FAULT,EXTRA)
  %RETURN %IF FAULT=0
+ PRINTSTRING("DIVIDE ERROR") %AND NEWLINE %AND %RETURN %IF FAULT=17
  PRINTSTRING("FAULT NO=")
  WRITE(FAULT,2)
 %END

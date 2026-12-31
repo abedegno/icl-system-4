@@ -85,6 +85,25 @@ IMP(TRACE,TRACEO)
 R(TRACEO)</code>
 <p>Look for ANSWER = 42 and ARG = 35 in INNER, then TOTAL = 35 in the calling block. The command prompt should return. The connection between the loader and the monitor is reconstructed.</p>
 </details>
+<details>
+<summary>Trace a divide error</summary>
+<p>Enter these lines one at a time on a fresh disc. Passing zero as an argument forces the 4/75 to execute the divide.</p>
+<code id="divide-example" style="display:block;white-space:pre-wrap">NEW(DIVTEST)
+%BEGIN
+%INTEGER N
+%ROUTINE INNER(%INTEGER D)
+%INTEGER X
+X=42
+WRITE(X//D,1)
+%END
+N=0
+INNER(N)
+%ENDOFPROGRAM
+.END
+IMP(DIVTEST,DIVO)
+R(DIVO)</code>
+<p>Look for DIVIDE ERROR, X = 42 and D = 0 in INNER, then N = 0 in the calling block. Repeat <code>R(DIVO)</code> to check that the terminal recovers.</p>
+</details>
 <footer><a href="bcis-resident.html">Resident command search</a><a href="https://github.com/abedegno/icl-system-4/blob/main/LIBRARIES-A.md">Sources and reconstruction notes</a><a href="pdp16.html">PDP-16 design aid</a></footer>
 </main>
 <script type="application/json" id="modules">MODULE_DATA</script>

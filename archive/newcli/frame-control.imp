@@ -1,9 +1,24 @@
 ! Local reader for a subset of the commands in IMPIS 8527-8595.
  %IF S="$MONITOR" %OR S="$WHERE" %START
+  ! INDIAGS updates the caller line word during traceback.
+  ! Preserve the immediate external caller before consulting PDIAG.
+  CALLER=0
+  I=BYTEINTEGER(L+6)
+  %IF BYTEINTEGER(L+7)#0 %AND 0<I<16 %START
+   P=INTEGER(R+4*I)
+   %IF COMREG(36)<P<R %AND P&3=0 %START
+    P=INTEGER(P+52)
+    %IF 132<<16<=P<144<<16 %AND P&7=0 %AND P#G %START
+     CALLER=P
+     OLDLOC=INTEGER(P+20)
+    %FINISH
+   %FINISH
+  %FINISH
   J=INTEGER(G+20)
   INTEGER(G+20)=LOC
   PDIAG(R-4,0,0)
   INTEGER(G+20)=J
+  INTEGER(CALLER+20)=OLDLOC %IF CALLER#0
   ->NEXT
  %FINISH
  %IF S="$UP" %START
@@ -16,7 +31,15 @@
    ->BAD %UNLESS COMREG(36)<P<R %AND P&3=0
    V=INTEGER(P)
   %FINISH
+  J=G
+  %IF P#R %START
+   J=INTEGER(P+52)
+   ->BAD %UNLESS 132<<16<=J<144<<16 %AND J&7=0
+   V=INTEGER(J+20) %IF J#G
+  %FINISH
   LEVEL=LEVEL+1
+  GLOBAL(LEVEL)=G
+  G=J
   HOLD(LEVEL)=R
   INFO(LEVEL)=LOC
   R=P
@@ -25,6 +48,7 @@
  %FINISH
  %IF S="$DOWN" %START
   ->BAD %IF LEVEL=0
+  G=GLOBAL(LEVEL)
   R=HOLD(LEVEL)
   LOC=INFO(LEVEL)
   LEVEL=LEVEL-1
@@ -32,14 +56,6 @@
  %FINISH
  %IF S="$IGNORE" %THEN UNTRAP %AND ->NEXT
  %IF S->("$TRAP ").T %START
-  ->BAD %UNLESS 1<=LENGTH(T)<=4
-  V=0
-  %CYCLE I=1,1,LENGTH(T)
-   J=CHARNO(T,I)-48
-   ->BAD %UNLESS 0<=J<=9
-   V=V*10+J
-  %REPEAT
-  MONREP=0
-  ITRAP(0,V)
+  ->BAD %IF SETLINE(T)=0
   ->NEXT
  %FINISH

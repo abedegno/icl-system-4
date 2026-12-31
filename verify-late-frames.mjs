@@ -13,8 +13,11 @@ const range=(a,b,s=imp)=>{
 const code=range('%TRUSTEDPROGRAM\n%EXTERNALINTEGER MON REP','%EXTRINSICINTEGER MONFRAME')+
   range('%OWNSHORTINTEGER TRAP BLOCK','%EXTERNALROUTINE EXTINIT')+
   read('archive/newcli/coroutine.imp')
-    .replace(' N=0',` %EXTERNALROUTINESPEC WAIT475(%STRING(15) PROMPT)
+    .replace('! INCLUDE INSPECT',()=>read('archive/newcli/line-trap.imp')+'! INCLUDE INSPECT')
+    .replace(/ %INTEGER I,N[\s\S]*? ITRAP\(0,N\)/,` %EXTERNALROUTINESPEC WAIT475(%STRING(15) PROMPT)
  %STRING(63) T
+ %INTEGER I
+ MON LOCK=0
  %IF S="" %START
   WAIT475("MON:")
   I=1536
@@ -26,17 +29,18 @@ const code=range('%TRUSTEDPROGRAM\n%EXTERNALINTEGER MON REP','%EXTRINSICINTEGER 
   %RETURN %UNLESS S->("$TRAP ").T
   S=T
  %FINISH
- N=0`)
+ %RETURN %IF SETLINE(S)=0`)
     .replace('! INCLUDE TRAPS',()=>range('%SYSTEMROUTINE ITRAP(','%SYSTEMROUTINE DECODE('))
     .replace('! INCLUDE INSPECT',()=>range('%ROUTINE INSPECT\n','! Native branch',read('archive/newcli/monitor.imp'))
       .replace('TOP<220<<16','TOP<230<<16').replace('R=INTEGER(2458116)',`%SYSTEMROUTINESPEC PDIAG(%INTEGER A,B,C)
- %INTEGER LEVEL,LOC
- %INTEGERARRAY HOLD,INFO(1:8)
+ %INTEGER LEVEL,LOC,CALLER,OLDLOC
+ %INTEGERARRAY HOLD,INFO,GLOBAL(1:8)
  LEVEL=0
  R=MONFRAME
+ G=MONINFO
  LOC=INTEGER(MONINFO+20)
 FRAME:`)
-      .replace('G=INTEGER(R+52)','G=MONINFO')
+      .replace('G=INTEGER(R+52)','')
       .replace('SHORTINTEGER(G+20)','LOC>>16')
       .replace(' W=1',` %IF T->("'").T.("'") %THEN W=3 %AND ->FIND
  W=1`)
@@ -45,10 +49,14 @@ FRAME:`)
       .replace(' ! Only a direct',()=>read('archive/newcli/frame-string.imp')+' ! Only a direct')
       .replace(' W=0',()=>read('archive/newcli/frame-control.imp')+' W=0'));
 
+const external=process.argv.includes('--external');
 const cold=d=>new DiscMachine(d,{wide:true,libraries:true});
 const s=cold(readFileSync('build/late-sysgen/pair.disc')),u=await s.login('GUEST2');
 source(u,'CORO',['! FRAME TEST']);
-source(u,'APPL',read('examples/imp8-frames.imp').trimEnd().split('\n'));
+if(external){
+ source(u,'APPL',['%EXTERNALROUTINE OUTER','%INTEGER A','%EXTERNALROUTINESPEC INNER','A=11','INNER','WRITE(A,1)','NEWLINE','%END','%ENDOFFILE']);
+ source(u,'SUBR',['! separately compiled','! called from OUTER','%EXTERNALROUTINE INNER','%STRING(12) B',"B='BLUE'","%CONTROL X'FFFFFF3F'",'PRINTSTRING(B)',"%CONTROL X'FFFFFF1F'",'%END','%ENDOFFILE']);
+}else source(u,'APPL',read('examples/imp8-frames.imp').trimEnd().split('\n'));
 function finish(m,t){
  command(t,'QUIT');
  m.close('GUEST2');
@@ -62,6 +70,7 @@ command(owner,'PERMITLIB(DEBUG,GUEST1,RS)');
 command(owner,'PARM(NODIAG)');
 command(owner,'IMP(CORO,COROO)','Compiled COROO\n');
 command(owner,'PARM(MON)');
+if(external)command(owner,'IMP(SUBR,SUBRO)','Compiled SUBRO\n');
 command(owner,'IMP(APPL,APPLO)','Compiled APPLO\n');
 command(owner,'PARM');
 command(owner,'USERLIB(SS#LIB)','USERLIB \n');
@@ -71,8 +80,11 @@ for(const t of [a,b]){
  command(t,'USERLIB(LOCAL)','USERLIB LOCAL\n');
  command(t,'APPENDLIB(GUEST2.DEBUG)');
  assert.equal(t.enter('BREAKIN').prompt,'MON:');
- command(t,'$TRAP 7','BREAK 7\n');
+ command(t,'$TRAP 7, 1','BLUE 11\n');
+ assert.equal(t.enter('BREAKIN').prompt,'MON:');
+ command(t,'$TRAP 7, 3','BREAK 7\n');
  command(t,'PRINTSTRING(MON_B)','BLUE');
+ command(t,'$MONITOR',/INNER[\s\S]*OUTER/);
  command(t,'$UP');
  command(t,'WRITE(MON_A,3)','  11\n');
 }
@@ -84,5 +96,5 @@ command(a,"MON_B='RED'");
 command(a,'$MONITOR',/INNER[\s\S]*B = 'RED'[\s\S]*OUTER[\s\S]*A = 88/);
 command(a,'$RESUME','RED 88\n');
 command(b,'$RESUME','BLUE 11\n');
-writeFileSync('build/late-sysgen/public.disc',result);
+if(!external)writeFileSync('build/late-sysgen/public.disc',result);
 console.log('Independent IMPMON stacks, PDIAG, bounded string update and resume passed');

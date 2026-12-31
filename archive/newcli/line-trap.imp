@@ -1,0 +1,27 @@
+! Local decimal reader. IMPIS 8578 passes the second operand as block.
+%INTEGERFN SETLINE(%STRING(63) S)
+ %INTEGER N,B,I,J,K
+ N=0
+ K=0
+ %RESULT=0 %IF LENGTH(S)=0
+ %CYCLE I=1,1,LENGTH(S)
+  J=CHARNO(S,I)
+  %IF J=',' %START
+   %RESULT=0 %IF N#0 %OR K=0
+   N=K
+   K=0
+  %FINISH %ELSE %START
+   %IF J#32 %OR K#0 %START
+    %RESULT=0 %UNLESS '0'<=J<='9'
+    K=10*K+J-48
+    %RESULT=0 %IF K>32767
+   %FINISH
+  %FINISH
+ %REPEAT
+ %RESULT=0 %IF K=0
+ B=K
+ %IF N=0 %THEN N=K %AND B=0
+ MONREP=0
+ ITRAP(B,N)
+ %RESULT=1
+%END

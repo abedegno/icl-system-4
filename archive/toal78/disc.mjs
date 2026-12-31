@@ -84,13 +84,15 @@ export async function formatAccounts(image,base,prepare,{accounts=users,ownerOnl
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false}={}) {
+  constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false,outputRdu=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
     super(16,'INDEX',pack.subarray(0,16384),wide);
     if(wide && !libraries) throw Error('Two-segment trial requires late-A library services');
     // Local maintenance drive. Only an offline, single-user wide boot
     // can write the six blocks following the index/initial loader block.
     if(maintenance && !wide) throw Error('Maintenance requires wide mode');
+    if(outputRdu && !maintenance) throw Error('Output RDU requires maintenance boot');
+    this.outputRdu=outputRdu;
     this.maintenance=maintenance;
     this.libraryWindows=libraries;
     // Enable zero-halfword and exponent overflow traps for the late-A library trial.
@@ -140,6 +142,7 @@ export class DiscMachine extends StudentMachine {
     backing(this.disc,n,space,false);
     if(this.maintenance) space.set(this.disc.subarray(segment,7*segment),232*segment);
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
+    if(this.outputRdu) space.fill(0,238*segment,245*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
     installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate,this.fileSegment===128);
@@ -182,11 +185,22 @@ export class DiscMachine extends StudentMachine {
     const bytes=d.process.memory, n=this.accounts.indexOf(user);
     this.indexIO('out');
     backing(this.disc,n,bytes,true);
-    if(this.maintenance) this.disc.set(bytes.subarray(232*segment,238*segment),segment);
+    if(this.outputRdu){
+      // The output drive has a 16 KiB startup track and six data blocks.
+      // The account indices on the file store are outside this device.
+      this.generatedRdu=bytes.slice(238*segment,245*segment);
+    }else if(this.maintenance) this.disc.set(bytes.subarray(232*segment,238*segment),segment);
     this.disc.set(bytes.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
     this.endTerminal(d.process);
     this.sessions.delete(user);
     if(!this.sessions.size) this.basefile.unmount();
+  }
+  mountOutput(){
+    const pack=this.image();
+    if(!this.generatedRdu) throw Error('No offline output');
+    pack.set(this.generatedRdu.subarray(0,16384));
+    pack.set(this.generatedRdu.subarray(segment),segment);
+    return pack;
   }
   image() {
     if(this.sessions.size) throw Error('Active users on disc');

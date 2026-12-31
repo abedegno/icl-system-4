@@ -11,6 +11,8 @@ The extended pack needs the late-A DiscMachine with both `libraries`
 and `wide` enabled. It is incompatible with the ordinary one-segment
 window. These experiments do not change EMAS 729 or the 1969 system.
 
+See the [offline RDU experiment and fidelity audit](LATE-RDU.md) for the subsequent guest build, execution in segment 33 and monitor extensions.
+
 ## What Edinburgh specified
 
 The [1971 entry convention](SYSTEM-GENERATION.md#from-login-to-the-first-command)
@@ -260,7 +262,7 @@ original break frame. One user resumes with RED 88 while the other
 keeps BLUE 11.
 
 This is a subset of the [command dispatcher](archive/impis.txt#L8527-L8595).
-It omits cross-module traversal, general expressions and qualified traps.
+The published version omits cross-module traversal, general expressions and qualified traps. The later offline test adds qualified traps and an immediate external caller.
 [DTABLE](docs/imp918s.txt#L3966-L4030) supplies the name, type and
 displacement but omits the declared string capacity. The local reader
 rejects growth from BLUE to GREEN and accepts RED. The complete 8d

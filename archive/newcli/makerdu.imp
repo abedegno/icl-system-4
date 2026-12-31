@@ -1,0 +1,15 @@
+! Offline late-A experiment, local scatter list from SYSGENS.
+WIN=128<<16
+BUILD("DIRS",1100000,0)
+BUILD("SUPERS",1110000,0)
+BUILD("BOOTS",1120000,0)
+! INCLUDE SCATTER
+! Retain the working manager, IMPI, PERM and compiler on the new RDU.
+COPY(239<<16,232<<16,6<<16)
+PRINTSTRING("Output RDU ready")
+NEWLINE
+%STOP
+NORDU:
+PRINTSTRING("Invalid deck header")
+NEWLINE
+%ENDOFPROGRAM

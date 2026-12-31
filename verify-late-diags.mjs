@@ -1,0 +1,24 @@
+// DTABLE directly from the guest, with scalar, array and record locals.
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {DiscMachine} from './archive/toal78/disc.mjs';
+import {command,source,save} from './archive/newcli/test-disc.mjs';
+import {indexPage,descriptor} from './archive/toal78/index78.mjs';
+const m=new DiscMachine(readFileSync('build/late-sysgen/pair.disc'),{libraries:true,wide:true});
+const u=await m.login('GUEST1');
+source(u,'LOCALS',['%BEGIN','%RECORDFORMAT F(%INTEGER ITEM)','%RECORD RECVAL(F)','%INTEGERARRAY ARRVAL(1:2)','%INTEGER SCALAR','ARRVAL(1)=7','RECVAL_ITEM=8','SCALAR=ARRVAL(1)+RECVAL_ITEM','WRITE(SCALAR,1)','NEWLINE','%ENDOFPROGRAM']);
+command(u,'USERLIB(LOCAL)','USERLIB LOCAL\n');
+command(u,'IMP(LOCALS,LOCALSO)','Compiled LOCALSO\n');
+command(u,'R(LOCALSO)',' 15\n');
+const raw=Buffer.from(save(m,u));
+const p=indexPage(raw,0),start=p.readUInt16BE(descriptor(p,'LOCALSO')+22)*4096;
+const tables=raw.subarray(start+8,start+raw.readUInt32BE(start)-8);
+const at=tables.indexOf(Buffer.from('c2c2c2c2','hex'));
+assert.ok(at>=0);
+const end=tables.indexOf(Buffer.from('e2e2e2e2','hex'),at);
+assert.ok(end>at);
+const diag=tables.subarray(at,end);
+console.log('DTABLE length',diag.length);
+assert.ok(diag.includes('SCALAR'));
+for(const name of ['ARRVAL','RECVAL','ITEM'])assert.ok(!diag.includes(name));
+console.log('SCALAR recorded. ARRVAL, RECVAL and ITEM absent.');

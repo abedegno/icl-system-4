@@ -24,7 +24,11 @@ assert.equal(t.director.read('FRAMEO',true),file);
 assert.ok(t.director.library('FRAMEO').links.some(l=>l.name==='S#IMPMON'));
 console.log(await t.line('IMPI(,FRAMEO)'));
 let output='';
-for(const line of readFileSync('examples/imp8-frames.in','ascii').trimEnd().split('\n')){
+let script=readFileSync('examples/imp8-frames.in','ascii');
+if(process.argv.includes('--expression')){
+ script=script.replace('$TRAP 7','$TRAP 7, 3').replace('MON_A=88','MON_A=MON_A*8');
+}
+for(const line of script.trimEnd().split('\n')){
   const reply=await t.line(line);
   console.log(line,reply);
   output+=reply+'\n';

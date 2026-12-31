@@ -7,6 +7,8 @@ catalogue, account indexes and personal files stayed on the existing
 file store. This is a repeatable boot of the reconstruction. It still
 depends on host software and some binaries from the previous system.
 
+The [later two-user installation](LATE-RESIDENT.md) adds guest-assembled Supervisor and Director extensions to this baseline.
+
 ## What Edinburgh did
 
 [Whitfield and Wight, tables 2 and 3 and the accompanying timings](https://www.gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.ocr.txt)
@@ -63,13 +65,12 @@ Run `npm run verify:late-callers` after the maintenance build to repeat the next
 
 [The separate linker trial](verify-late-crossing.mjs) relocates PACK's
 scratch buffer to segment 214 and pads the code before the last module.
-BCIS starts at X'210000'. The linked size is 83,368 bytes, the GLA
-template starts at 76,240 and the linkage table at 81,736. A trace
+BCIS starts at X'210000'. The linked size is 83,504 bytes, the GLA
+template starts at 76,360 and the linkage table at 81,872. A trace
 limited to the second segment below the GLA observed 3,165 instructions
 during #LISTSFI, IMP and R. The original entry still runs at X'200010'.
 The deliberate gap tests addressing and relocation. There is no evidence
-that Edinburgh aligned BCIS this way. The public disc retains its previous
-layout.
+that Edinburgh aligned BCIS this way. The two-user page now runs this layout.
 
 ## Monitor evidence
 
@@ -93,8 +94,7 @@ The two-user reader still lacks the original expression compiler. No
 [IMP 9/18 DTABLE](docs/imp918s.txt#L3995-L4015) excludes arrays and
 selects types 1, 2 and 5. The [object test](verify-late-diags.mjs) adds
 an array element and a record field and prints 15. The emitted table
-names SCALAR and omits ARRVAL, RECVAL and ITEM. An exploratory ordinary
-%MONITOR in that example produced no listing. The table inspection
+names SCALAR and omits ARRVAL, RECVAL and ITEM. The [corrected block search](LATE-RESIDENT.md#why-monitor-was-silent) also lets %MONITOR print SCALAR in that example. The table inspection
 checks the object directly. It does not justify synthesising type or
 bounds information.
 
@@ -118,7 +118,21 @@ B07ARCHIVE has a different name. [A01INTRO](https://gtoal.com/history.dcs.ed.ac.
 explicitly describes the 2900. Neither the shared stems nor the proximity
 of XOUT to TESTSUBSYS establishes a System 4 link recipe.
 
-## Fidelity audit of the tested path
+The reader also pairs all 22 .S, .OPTY and .L copy instructions in
+TAKEOUT. S24 and S25 alone lack a recorded SSOWNF3 inclusion. OPT402L
+is copied separately as LASTSS.FIXLISTING. These instructions give
+useful filenames for a search. The listings themselves remain missing.
+
+[ICOM8S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/assorted/ercc07/icom8s)
+uses a 1900 epoch for its time-of-day clock. Reading the four-byte
+tag 6 values as seconds from that epoch puts each source before its
+object. Seven object values fall on 31 July 1987, earlier than the
+September compiler stamp. S05 gives the latest apparent object date,
+21 April 1990. Until we have the field specification, these are
+tentative readings. They cannot date the link or establish ancestry
+from the 4/75 subsystem.
+
+## Fidelity audit of the baseline path
 
 | Boundary | Evidence and remaining intervention |
 |---|---|

@@ -70,7 +70,7 @@ The [October 1972 library trial](archive/subsystem72/README.md) runs separately.
 
 The [guest rebuild](LATE-SYSGEN.md) compiles its own command interpreter, linker and support modules, selects the new BASEFILE and boots the saved disc. The same page has a short OBEYFILE example for saving command output.
 
-[Try the two-segment BASEFILE](https://abedegno.github.io/icl-system-4/wide.html) on a separate late EMAS-A machine. Both users share LASTBASE and the guest-built IMP 9/18 compiler. Open **Inspect a suspended IMP program** to change a variable in the calling routine while the other terminal keeps running. The [build notes](LATE-WIDE.md) distinguish Edinburgh’s code from the local monitor reader and offline installer.
+[Try the two-segment BASEFILE](https://abedegno.github.io/icl-system-4/wide.html) on a separate late EMAS-A machine. Both users execute BCIS in segment 33 and share the guest-built IMP 9/18 compiler. The [system disc notes](LATE-RESIDENT.md) explain which Supervisor and Director routines the guest assembles. Open **Inspect a suspended IMP program** to change a variable in the calling routine while the other terminal keeps running. The [build notes](LATE-WIDE.md) distinguish Edinburgh’s code from the local monitor reader and offline installer.
 
 Open **Trace a missing IMP routine** to see [Edinburgh’s December 1974 monitor](NATIVE-MONITOR.md) print local variables from a failed dynamic call. The guest compiles the original PDIAGS source. The interface to the loader is reconstructed. **Trace a divide error** takes the same monitor through a 4/75 processor exception and shows both levels of the call. **Trace an illegal opcode** reproduces the zero halfword used by SINTS.
 

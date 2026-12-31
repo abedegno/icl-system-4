@@ -310,10 +310,10 @@ Only GLAP offsets 132–135 retain the marker. The second generation
 reproduced all 393,216 bytes of the maintenance drive without exclusions.
 
 The relink test uses a separate copy of installed.disc. The browser
-pack also derives from installed.disc. [The setup program](make-wide.mjs)
+pack combines the relinked file store with the [guest-built system drive](LATE-RESIDENT.md). [The setup program](make-wide.mjs)
 releases IP0–IP6 on that copy through the guest to make room for user
 files, grants access to LASTBASE and recompiles GUEST2’s file tools.
 The engineering discs keep their decks. Recreate the page with
-`npm run build:late-wide-page` after the maintenance test. The
+`npm run build:late-wide-page` after the maintenance test and `npm run verify:late-rdu`. The
 [Chrome test](verify-library-browser.mjs) accepts the page URL as its
 first argument.

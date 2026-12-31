@@ -84,9 +84,11 @@ export async function formatAccounts(image,base,prepare,{accounts=users,ownerOnl
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false,outputRdu=false}={}) {
+  constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false,outputRdu=false,resident=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
-    super(16,'INDEX',pack.subarray(0,16384),wide);
+    if(resident && (!wide || !libraries)) throw Error('Resident extensions require the wide late-A disc');
+    super(16,'INDEX',pack.subarray(0,16384),wide,resident);
+    this.residentExtensions=resident;
     if(wide && !libraries) throw Error('Two-segment trial requires late-A library services');
     // Local maintenance drive. Only an offline, single-user wide boot
     // can write the six blocks following the index/initial loader block.
@@ -96,7 +98,7 @@ export class DiscMachine extends StudentMachine {
     this.maintenance=maintenance;
     this.libraryWindows=libraries;
     // Enable zero-halfword and exponent overflow traps for the late-A library trial.
-    if(libraries) {
+    if(libraries && !resident) {
       const v=new DataView(this.cpu.memory.buffer);
       v.setUint32(q('INITIAL'),v.getUint32(q('INITIAL'))|flags.illegal|flags.exponentOverflow);
     }
@@ -145,6 +147,19 @@ export class DiscMachine extends StudentMachine {
     if(this.outputRdu) space.fill(0,238*segment,245*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
+    if(this.residentExtensions){
+      if(slot!==32 || this.stationGate) throw Error('Incompatible resident Director configuration');
+      const at=7*segment-4*page+page*(2*n+reader);
+      const ext=this.disc.subarray(at,at+page);
+      const words=new DataView(ext.buffer,ext.byteOffset,page);
+      if(words.getUint32(2608)!==0x4a000 || words.getUint32(2612)!==0x47fa0f86)
+        throw Error('Missing resident Director gates');
+      space.set(ext.subarray(0,2600),0x4a000);
+      director.set(ext.subarray(2600,2612),3976);
+      director.set(ext.subarray(2612,2616),22);
+      director.set(ext.subarray(2616,2620),3010);
+      return;
+    }
     installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate,this.fileSegment===128);
   }
   async login(user) {

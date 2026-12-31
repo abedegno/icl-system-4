@@ -25,7 +25,15 @@ export function installDirector(service,space,director,n,reader,slot,libraries=f
   const abort=sym('DELIBERATE')-sym('SUPERV')-4;
   if(view.getUint32(abort)!==0x47f0a000+rel('OUTERMOST')) throw Error('Signal gate moved');
   view.setUint32(abort,0x47f0a000+rel('CURRENT'));
-  const src=`HERE EQU *
+  const src=directorDeck(service,n,reader,slot,libraries,channel,wide);
+  const body=assemble(src);
+  if(body.bytes.length>4096) throw Error('Director extension overflow');
+  space.set(body.bytes,addr);
+}
+
+export function directorDeck(service,n,reader,slot,libraries,channel,wide){
+  const rel=k=>service.symbols.get(k)-service.symbols.get('REL');
+  return `HERE EQU *
  USING HERE,15
 * An asynchronous trap can leave a previous DSNO in the call record.
 * Dispatch the pending weight before inspecting any service parameters.
@@ -375,7 +383,4 @@ BACKUP DC F'307200'
 STATUS DC F'${0x39000+slot+16+reader}'
 SYNC DC X'05494E444558'
 KEY DS 9C`;
-  const body=assemble(src);
-  if(body.bytes.length>4096) throw Error('Director extension overflow');
-  space.set(body.bytes,addr);
 }

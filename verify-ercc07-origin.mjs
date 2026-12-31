@@ -24,3 +24,28 @@ assert.deepEqual(fields(4),names.map(n=>'SUBARC:'+n+'.OPTY'));
 assert.deepEqual(fields(1),names.map(n=>'EMAS-A::SUBARC:'+n+'.S'));
 assert.deepEqual(fields(9),['Link version 40 (fused)',...names.map(()=>' ERCC IBMImp80 Compiler Release 4 Version 14 Sep 87')]);
 console.log(names.length,'ordered pairs, all IBMImp80. SSOWNF3 inclusions',fields(8).filter(s=>/SSOWNF3/i.test(s)).length);
+// TAKEOUT copies three families into LASTSS. Link metadata only names two.
+for(const ext of ['S','L','OPTY']){
+ const pairs=Array.from(take.matchAll(/^COPY SUBARC:(S\d\d)\.(\w+),LASTSS\.(\w+)/gm))
+  .filter(m=>m[2]===ext).map(m=>[m[1],m[3]]);
+ assert.deepEqual(pairs,names.map(n=>[n,n+ext]));
+}
+assert.match(take,/^COPY SUBARC:OPT402L,LASTSS\.FIXLISTING$/m);
+const starts=records.flatMap((r,i)=>r.tag===4?[i]:[]);
+const missing=[];
+// ICOM8S describes the epoch. Tag 6's unit is inferred independently.
+const stamp=r=>{
+ assert.equal(r.text.length,4);
+ const seconds=Buffer.from(r.text,'latin1').readUInt32BE();
+ return new Date(Date.UTC(1900,0,1)+1000*seconds).toISOString().slice(0,19);
+};
+for(const [i,start] of starts.entries()){
+ const group=records.slice(start,starts[i+1]);
+ const includes=group.filter(r=>r.tag===8);
+ if(!includes.length)missing.push(names[i]);
+ else assert.match(includes[0].text,/^Included +: "SUBARC:SSOWNF3"$/i);
+ assert.deepEqual(group.map(r=>r.tag),[4,6,9,...includes.map(()=>8),1,6,2]);
+ const [object,source]=group.filter(r=>r.tag===6).map(stamp);
+ console.log(names[i],source,object,includes.length?'SSOWNF3':'-');
+}
+assert.deepEqual(missing,['S24','S25']);

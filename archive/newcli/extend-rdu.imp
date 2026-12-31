@@ -1,0 +1,19 @@
+! Local late-A resident configuration. Q corresponds to physical X'3300'.
+! Route console activities to NORMAL and give P2 segments 152 onwards.
+INTEGER(Q+664)=INTEGER(Q+660)
+BYTEINTEGER(Q+729)=153
+BYTEINTEGER(Q+587)=153
+BYTEINTEGER(Q+2423)=153
+BYTEINTEGER(Q+2431)=152
+INTEGER(Q+656)=X'0003E640'
+INTEGER(Q+512)=255<<16
+INTEGER(Q+1852)=X'46F40000'
+! Last four pages of the working system blocks hold Director variants.
+%CYCLE K=0,1,3
+ BUILD("IP".TOSTRING('0'+K),1140000,0)
+ ->NORDU %UNLESS SIZE=2656
+ P=(245<<16)-16384+4096*K
+ COPY(P,1140000,4096)
+%REPEAT
+COPY(Q+1978,1142624,16)
+COPY(Q+2832,1142640,4)

@@ -199,6 +199,7 @@ export class TimeShare {
     drumPages = 0,
     { strobe = quantum, mask = 255, extraBank = false } = {},
     systemDisc?: Uint8Array,
+    residentMask = false,
   ) {
     if (
       !Number.isInteger(quantum) ||
@@ -273,6 +274,10 @@ export class TimeShare {
     if (!systemDisc) for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
     }
     const template = cpu.scratch.slice(32, 36);
+    if (residentMask) {
+      if (!systemDisc) throw Error('Missing resident system disc');
+      template[0] = view.getUint32(q('INITIAL'));
+    }
     template[1] |= userBase;
     if (drumPages) {
       this.storage = new ActiveStore(drumPages);

@@ -358,7 +358,7 @@ METEREND EQU *`)
 const offset = (name) => services.symbols.get(name) - services.symbols.get('SUPERV');
 // SWITCH3 enters at +2 for a hardware weight and +0 on clock return.
 // Both Director entry paths share the same physical service frame.
-const commandFault = assemble(` SR 15,15
+export const commandFaultSource = ` SR 15,15
  BALR 12,0
 HERE EQU *
  USING HERE,12
@@ -428,7 +428,8 @@ RESUME L 15,PCADDR
 WAITTTY L 14,${supervisor.k('CURPTR') - supervisor.k('HERE')}(12)
  L 14,0(14)
  B ${supervisor.k('INTERACTIVE') - supervisor.k('HERE')}(12)
-PCADDR DC F'${supervisor.dirFrame + offset('DUMP') + 4}'`);
+PCADDR DC F'${supervisor.dirFrame + offset('DUMP') + 4}'`;
+const commandFault = assemble(commandFaultSource);
 export class SharedProgram extends TimeShare {
     privateBase;
     store;
@@ -547,8 +548,8 @@ export class SharedProgram extends TimeShare {
     }
     fileSegment;
     serviceImage;
-    constructor(frames = 8, privateBase, systemDisc, wide = false) {
-        super(1024, 23, 0, { extraBank: true }, systemDisc);
+    constructor(frames = 8, privateBase, systemDisc, wide = false, resident = false) {
+        super(1024, 23, 0, { extraBank: true }, systemDisc, resident);
         this.privateBase = privateBase;
         this.indexed = !!systemDisc;
         let baseSegment = privateBase ? 32 : 230, baseBlock = 0;
@@ -557,34 +558,36 @@ export class SharedProgram extends TimeShare {
         const { cpu } = this;
         const { memory, paging } = cpu;
         const view = this.view475 = new DataView(memory.buffer);
-        if (commandFault.bytes.length > 256)
-            throw Error('P3 trap gate overflow');
-        memory.set(commandFault.bytes, faultAt);
-        if (offset('SIGEND') > 4096)
-            throw Error('Director 218 overflow');
-        const login = faultAt + commandFault.symbols.get('LOGIN');
-        memory.set(assemble(` B ${login - 0x2802}(11)`).bytes, supervisor.k('TERMSVC'));
-        // Relocate the P2 activity boundary in this installation only.
-        const first = this.activityStart / segment, bias = first + 1;
-        const router = (name) => {
-            const at = route.symbols.get(name);
-            if (at === undefined)
-                throw Error('Rebuild system-code.js for ' + name);
-            return routeAt + at;
-        };
-        view.setUint32(router('CONSOLE'), view.getUint32(router('NORMAL')));
-        memory[router('ACTBIAS') + 1] = bias;
-        memory[router('NOTTTY') + 1] = bias;
-        memory[q('DROPFRAME') + 1] = bias;
-        memory[q('DROPBOUND') + 1] = first;
-        view.setUint32(router('HIGHPTE'), timePage(first * 16 + 16));
-        view.setUint32(router('LOWSIZE'), 255 * segment);
-        view.setUint32(q('INITIAL'), view.getUint32(q('INITIAL')) | flags.divide | flags.address | flags.fixedOverflow);
         const disc = this.store = new ProgramPages(cpu, frames);
         const base = this.basefile = new ProgramPages(cpu, this.indexed ? 14 : 16, 64);
-        if (q('VALID') + rduFault.bytes.length > q('INSTALL'))
-            throw Error('Shared channel overlap');
-        memory.set(rduFault.bytes, q('VALID'));
+        if (!resident) {
+            if (commandFault.bytes.length > 256)
+                throw Error('P3 trap gate overflow');
+            memory.set(commandFault.bytes, faultAt);
+            if (offset('SIGEND') > 4096)
+                throw Error('Director 218 overflow');
+            const login = faultAt + commandFault.symbols.get('LOGIN');
+            memory.set(assemble(` B ${login - 0x2802}(11)`).bytes, supervisor.k('TERMSVC'));
+            // Relocate the P2 activity boundary in this installation only.
+            const first = this.activityStart / segment, bias = first + 1;
+            const router = (name) => {
+                const at = route.symbols.get(name);
+                if (at === undefined)
+                    throw Error('Rebuild system-code.js for ' + name);
+                return routeAt + at;
+            };
+            view.setUint32(router('CONSOLE'), view.getUint32(router('NORMAL')));
+            memory[router('ACTBIAS') + 1] = bias;
+            memory[router('NOTTTY') + 1] = bias;
+            memory[q('DROPFRAME') + 1] = bias;
+            memory[q('DROPBOUND') + 1] = first;
+            view.setUint32(router('HIGHPTE'), timePage(first * 16 + 16));
+            view.setUint32(router('LOWSIZE'), 255 * segment);
+            view.setUint32(q('INITIAL'), view.getUint32(q('INITIAL')) | flags.divide | flags.address | flags.fixedOverflow);
+            if (q('VALID') + rduFault.bytes.length > q('INSTALL'))
+                throw Error('Shared channel overlap');
+            memory.set(rduFault.bytes, q('VALID'));
+        }
         const map = (at, frame) => view.setUint32(timePage(at >>> 12), supervisor.present(at >>> 12, frame));
         const clear = (at) => view.setUint32(timePage(at >>> 12), 0);
         let connection = 0;

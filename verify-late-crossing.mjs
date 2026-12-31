@@ -8,6 +8,7 @@ import {indexPage,descriptor} from './archive/toal78/index78.mjs';
 const dir='build/late-sysgen/';
 const raw=readFileSync(dir+'installed-kit-base.disc');
 const cold=d=>new DiscMachine(d,{libraries:true,wide:true});
+stage(raw,'BCIS',s=>s.replace(" ->DONE %UNLESS INTEGER(INTEGER(G+28)+INTEGER(G+12))=X'C2C2C2C2'",()=>readFileSync('archive/newcli/find-block.imp','ascii')));
 stage(raw,'PACK',s=>s.replace('CODE=10485760','CODE=14024704')
  .replace(" ->FAIL %IF PC+Q+INTEGER(W+20)>X'210000'",` %IF MODNO=7 %START
   ->FAIL %IF PC>X'210000'
@@ -23,6 +24,7 @@ const s=cold(save(m,a)),b=await s.login('GUEST1');
 command(b,'.CPULIMIT(10,0)');
 command(b,'PARM(NODIAG)');
 command(b,'USERLIB(BUILD)','USERLIB BUILD\n');
+command(b,'IMP(BCIS,BCIO)','Compiled BCIO\n');
 command(b,'IMP(PACK,PACKO)','Compiled PACKO\n');
 command(b,'USERLIB(SS#LIB)','USERLIB \n');
 command(b,'R(RETO)',' 0\n');

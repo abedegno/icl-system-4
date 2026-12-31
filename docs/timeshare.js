@@ -181,7 +181,7 @@ export class TimeShare {
     tick = 0;
     events = [];
     slices = 0;
-    constructor(quantum = 32, capacity = 8, drumPages = 0, { strobe = quantum, mask = 255, extraBank = false } = {}, systemDisc) {
+    constructor(quantum = 32, capacity = 8, drumPages = 0, { strobe = quantum, mask = 255, extraBank = false } = {}, systemDisc, residentMask = false) {
         this.quantum = quantum;
         if (!Number.isInteger(quantum) ||
             quantum < 1 ||
@@ -252,6 +252,11 @@ export class TimeShare {
             for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
             }
         const template = cpu.scratch.slice(32, 36);
+        if (residentMask) {
+            if (!systemDisc)
+                throw Error('Missing resident system disc');
+            template[0] = view.getUint32(q('INITIAL'));
+        }
         template[1] |= userBase;
         if (drumPages) {
             this.storage = new ActiveStore(drumPages);

@@ -9,7 +9,7 @@ const source=readFileSync(new URL('scheduler.imp',import.meta.url),'ascii');
 const object=compile918(source);
 export function compileLive(extension){
   return compile918(source.replace('! LIVE ROUTINES',()=>extension)
-    .replace('! LIVE ENTRY','runall %if op=12'));
+    .replace('! LIVE ENTRY','runall %if op=12\nretire(p) %if op=13'));
 }
 const s=40960,start=65536,stride=2176,size=4096,buffer=221184,scratch=217088;
 const names=['sleep','waiting','interrupted','normal','penalized','suspended'];

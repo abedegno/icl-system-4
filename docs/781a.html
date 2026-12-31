@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>EMAS 781A · Two terminals on the ICL 4/75</title>
+<link rel="stylesheet" href="781a.css">
+<script type="module" src="781a-panel.js"></script>
+<header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="https://github.com/abedegno/icl-system-4/tree/main/archive/781a">Source &amp; notes ↗</a></header>
+<main>
+<div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading machine…</span></div>
+<p>Two IMP programs share a single 1 MiB 4/75. Send a line to either terminal, or enter two lines and send both together.</p>
+<div class="pair"></div>
+<template>
+<section>
+<h2><span></span><small>Loading</small></h2>
+<div class="note"></div>
+<pre role="log" aria-live="polite"></pre>
+<form><input autocomplete="off" maxlength="120" spellcheck="false" disabled><button disabled>Send</button></form>
+<div class="counters"></div>
+<details><summary>IMP source</summary>
+<textarea rows="13" spellcheck="false" maxlength="16000"></textarea>
+<button class="compile" disabled>Compile and run</button>
+<button class="restore">Restore example</button>
+</details>
+</section>
+</template>
+<div class="actions"><button id="both" disabled>Send both lines</button><button id="idle" disabled>Advance 2 minutes</button><button id="reset">Restart machine</button></div>
+<aside>
+<h3>Processor dispatches <small>Most recent at right</small></h3>
+<div id="trace"></div>
+<div id="meter"></div>
+<details><summary>Category movements</summary><pre id="matrix"></pre></details>
+</aside>
+<footer>
+<h3>About this reconstruction</h3>
+<p>IMP 9/18 compiles each example on the emulated processor. The reconstructed P2 scheduler uses the category table in <a href="https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.pdf#page=18">EMAS Report 4</a>. The counters show this session’s activity.</p>
+<p>The controls and line input are modern additions. Each terminal runs the IMP source shown above. There is no login or command interpreter. Advancing the clock tests the two-minute sleep checkpoint. Restarting clears both sessions and recompiles the examples.</p>
+<p>Browser limits per turn are 120 printable ASCII characters, 262,144 processor ticks and 1,000 dispatches. Each program has a 4 KiB listing. Compile again to replace that terminal’s program.</p>
+</footer>
+</main>
+</html>

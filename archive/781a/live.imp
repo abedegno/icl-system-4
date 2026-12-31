@@ -1,4 +1,18 @@
 ! Experimental P2 continuation. The low control words belong to gate.uc.
+! A browser station can supply a line at a time. The first symbol
+! completes the outstanding read. Subsequent reads use the private queue.
+%routine retire(%integer proc)
+ %integer slot
+ fail(16) %unless integer(proc)=0 %and integer(proc+92)=0
+ %cycle slot=proc+128,16,proc+2160
+  release(proc,slot) %if integer(slot+4)#0
+  integer(slot+12)=0
+ %repeat
+ integer(proc+28)=0
+ integer(proc+96)=0
+ integer(proc+104)=0
+ integer(proc+108)=0
+%end
 %routine execute(%integer proc)
  %integer slot,n,m,f,r,grant,used,reason
  m=integer(proc+136)
@@ -53,9 +67,31 @@
  used=grant-integer(2012)
  integer(proc+76)=integer(proc+76)+used
  integer(proc+80)=integer(proc+80)+1
+ ! Optional station limits are local browser safeguards.
+ %if integer(proc+112)#0 %start
+  %if integer(proc+76)>=integer(proc+112) %or %c
+   integer(proc+80)>=integer(proc+116) %start
+   integer(proc+96)=4
+   leave(proc,4)
+   %return
+  %finish
+ %finish
+ ! Stop an application locally on a processor exception.
+ %if reason>80 %start
+  integer(proc+96)=reason
+  leave(proc,4)
+  %return
+ %finish
  %if reason=80 %start
   integer(proc+96)=byteinteger(m+135)
-  fail(13) %unless 1<=integer(proc+96)<=2
+  %if integer(proc+96)=1 %and integer(proc+104)<integer(proc+108) %start
+   integer(m+148)=byteinteger(integer(proc+104))
+   integer(proc+104)=integer(proc+104)+1
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  fail(13) %unless 1<=integer(proc+96)<=3
   leave(proc,4)
   reduce(proc,-1) %if integer(proc+96)=2
   %return

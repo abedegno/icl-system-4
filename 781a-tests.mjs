@@ -95,3 +95,25 @@ write(i+j,1)
   assert.equal(m.state(1).reductions,1);
   assert.deepEqual(m.input(1,2),[' 79']);
 });
+
+import {Stations} from './docs/781a/stations.js';
+import {samples} from './docs/781a-samples.js';
+
+test('the Pages pair shares P2 and survives private replacement and a runaway job',()=>{
+  const pair=new Stations(samples),m=pair.machine;
+  const results=()=>pair.snapshot().stations;
+  assert.ok(results().every(s=>s.waiting&&!s.error));
+  assert.deepEqual(m.dispatches.slice(0,2).map(x=>x.id),[1,2]);
+  pair.send(['123','ABC']);
+  assert.deepEqual(results().map(s=>s.output),[' 6\n',' 65 66 67\n']);
+  const before=m.statistics(1);
+  pair.reload(2,'%begin\n%integer i\ni=0\n%cycle\ni=i+1\n%repeat\n%endofprogram');
+  assert.match(results()[1].error,/execution limit/);
+  assert.deepEqual(m.statistics(1),before);
+  pair.send(['4',null]);
+  assert.equal(results()[0].output,' 10\n');
+  pair.reload(2,samples[1]);
+  pair.send([null,'X']);
+  assert.equal(results()[1].output,' 88\n');
+  assert.equal(m,pair.machine);
+});

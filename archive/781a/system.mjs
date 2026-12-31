@@ -28,6 +28,7 @@ export function compiler(text,options){
 }
 export function application(obj,options){
   const {cpu,v}=start(obj,8388608);
+  if(options?.station)put(cpu.memory,base+1500,' SVC 3');
   put(cpu.memory,base+1850,` LA 2,1
  CR 0,2
  BC 8,1900(12)
@@ -143,12 +144,17 @@ export class System781A extends MPS {
     this.wake(id);
     return this.resume();
   }
-  resume(){
+  cycle(){
     this.event(12);
     this.drums.drain();
+  }
+  resume(){
+    this.cycle();
     return this.workloads.map((job,i)=>{
       if(this.state(i+1).queue!=='sleep')throw Error('Unfinished job '+(i+1));
-      if(this.get(this.proc(i+1)+96)===1)return null;
+      const reason=this.get(this.proc(i+1)+96);
+      if(reason===1)return null;
+      if(reason!==2)throw Error('Guest stop '+reason);
       return job.finish(this.meters[i].instructions);
     });
   }

@@ -1,12 +1,47 @@
 # EMAS 781A scheduling trial
 
+## Two browser terminals
+
+[Open the 781A terminal pair](https://abedegno.github.io/icl-system-4/781a.html).
+Type `123` on the left and `ABC` on the right, then choose **Send both
+lines**. The left program prints 6. The right prints 65 66 67. Send
+`4` on the left to see the accumulated 10. Each station has its own
+IMP source editor. Recompiling replaces only that station's program.
+
+One worker owns one processor and one pool of core and drum pages.
+It starts two private copies of IMP 9/18 together. Once both sleep,
+the host reads the checkpointed objects, asks P2 to release their old
+drum sites and installs each application in its station. Both wake
+before dispatch. A paired submission also wakes both before P2 chooses.
+The trace shows up to 60 dispatches, including page retries. The clock
+advances with simulated work or the explicit two-minute idle control.
+Browser think time is excluded.
+
+The [station adapter](stations.mjs) supplies a line of printable ASCII
+followed by LF. The first character completes a pending read. P2
+returns further characters from that station's buffer on SVC 1. At
+each pause the adapter reads the private output listing from drum or
+backing storage without forcing a checkpoint. Output appears when
+the machine reaches a wait or stop. The browser echoes input with
+`>`. These conventions, SVC 3 for an unsupported runtime call and the
+station limits are local additions. The guest runs IMP programs directly.
+The browser provides the editor, loader and controls.
+
+Run `npm run build:781a` after changing the source. The [packager](../../make-781a.mjs)
+embeds the IMP and Usercode text in static modules. Serve `docs/` over
+HTTP. With Chrome and playwright-core installed, run
+`node verify-781a-browser.mjs http://127.0.0.1:8719/781a.html` against
+a local server on port 8719.
+
+## Three-job Node trial
+
 Run `npm run demo:781a` from the repository root. Two copies of IMP 9/18
 compile different programs while a batch computation counts to 500,000.
 On a fresh machine the resulting objects add the numbers 1 to 10 and
 read one character respectively. The first prints 55. The second waits
 for input, resumes with A in register 1 and prints 65.
 
-This is a separate Node experiment. The existing browser terminal, EMAS
+This Node trial also supplies the scheduler for a separate browser experiment. The existing browser terminal, EMAS
 729 and the 1969 reconstruction keep their own configurations. The name
 781A comes from the monitor heading in [Figure 4 of EMAS Report 4](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.pdf#page=22).
 The Supervisor code here is a reconstruction. The compiler is the project's

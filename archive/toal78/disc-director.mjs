@@ -400,6 +400,11 @@ export function sharedDirectorDeck(service) {
       values.push(Number(match[1]));
       src=src.replace(match[0]+'\n','').replaceAll(new RegExp(','+name+'\\b','g'),','+4*i+'(9)');
     }
+    // Director writes the disc address into the segment's own master slot.
+    values[fields.indexOf('CHANNEL')]=0x20000+512+32*4;
+    values[fields.indexOf('WINDOWS')]=0x20000+512+222*4;
+    src=src.replace(' L 8,16(9)\n ST 7,8(8)',' L 8,16(9)\n ST 7,4(8)')
+      .replace(' L 8,16(9)\n XC 8(4,8),8(8)',' L 8,16(9)\n XC 4(4,8),4(8)');
     templates.push([...values,9-n]);
     src=src.replace(' USING HERE,15',' USING HERE,15\n L 9,MASTER')
       .replace(' LA 9,76',' LA 0,76').replace(' BCT 9,SCAN',' BCT 0,SCAN')

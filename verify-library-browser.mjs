@@ -35,7 +35,7 @@ try {
       const sample=await at('#director-frames').textContent();
       console.log(sample);
       assert.match(sample,/Shared Director X'/);
-      assert.match(sample,/Master pages X'33000' and X'34000'/);
+      assert.match(sample,/Master pages X'34000' and X'35000'/);
       assert.equal(new Set(sample.match(/X'[A-F0-9]+'/g)).size,5);
       for(const i of [0,1])assert.doesNotMatch(await paper(i),/Permission failed/);
       await page.reload();

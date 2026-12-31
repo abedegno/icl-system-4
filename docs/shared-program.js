@@ -591,9 +591,11 @@ export class SharedProgram extends TimeShare {
         const map = (at, frame) => view.setUint32(timePage(at >>> 12), supervisor.present(at >>> 12, frame));
         const clear = (at) => view.setUint32(timePage(at >>> 12), 0);
         let connection = 0;
+        // In the resident kit Director owns one word per logical segment.
+        const masterSlot = (reader, seg) => 0x34000 + reader * 4096 + 512 + seg * 4;
         // Late-A only. P2 supplies a second physical block for a 32-page
         // connection. A file's two catalogue slots need not be adjacent.
-        const continuation = () => wide && connection ? view.getUint32(connection + 8) : 0;
+        const continuation = () => wide && connection ? view.getUint32(connection + (resident ? 4 : 8)) : 0;
         const channel = cpu.startDevice;
         // Only the selected process has live PTEs. Recheck the Director's
         // connection byte on a hit too, including a reconnect in this slice.
@@ -636,7 +638,7 @@ export class SharedProgram extends TimeShare {
                 return () => { };
             const reader = this.reader(job);
             const alternate = this.standardReaders.has(reader);
-            connection = this.indexed && !alternate ? directory + 3840 + reader * 4 : 0;
+            connection = this.indexed && !alternate ? (resident ? masterSlot(reader, 32) : directory + 3840 + reader * 4) : 0;
             baseBlock = connection ? view.getUint32(connection) : alternate ? 2 * segment : 0;
             baseSegment = privateBase && !alternate ? 32 : 230;
             if (privateBase && !alternate) {
@@ -739,7 +741,7 @@ export class SharedProgram extends TimeShare {
                 }
                 // Late-A account pack. P2 alone selects the extent and grants access.
                 if (this.libraryWindows && connection && seg >= 222 && seg < 230) {
-                    const extent = view.getUint32(directory + 3856 + reader * 32 + (seg - 222) * 4);
+                    const extent = view.getUint32(resident ? masterSlot(reader, seg) : directory + 3856 + reader * 32 + (seg - 222) * 4);
                     if (write || !extent)
                         throw new AddressError('No shared read connection at ' + at);
                     bind(seg, extent);

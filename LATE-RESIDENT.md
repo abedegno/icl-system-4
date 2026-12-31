@@ -19,7 +19,7 @@ libraries and grant each other shared read access.
 On one Chrome run the monitor showed the instructions at X'13000'
 and the two working pages at X'1B000' and X'E000'. These physical
 addresses vary with frame allocation. The two master pages occupied
-fixed frames at X'33000' and X'34000'. This is a time-sharing machine. The
+fixed frames at X'34000' and X'35000'. This is a time-sharing machine. The
 [observer](archive/newcli/library-worker.mjs) samples the two processes
 on successive turns, requires both private pages to remain resident,
 and rejects a match if another RDU page read took place between samples.
@@ -38,8 +38,9 @@ fault routine and one Director extension.
 [The installer](archive/newcli/extend-rdu.imp) places the trap routine
 at X'3300', extends the activity bounds, sets the initial interrupt
 mask, routes the console and installs the shared page read and login
-branches. It writes one 4 KiB page at X'6C000' on the system disc
-and clears the three former copies. The test checks all 2,518 bytes
+branches. It writes the shared extension at X'6C000' and the new
+master-page routines at X'6D000' on the system disc. The two remaining
+obsolete copies are cleared. The test checks all 2,518 bytes
 of the assembled body, four short initialisation records, the gate
 words and eleven Supervisor regions after IPL.
 
@@ -53,8 +54,9 @@ PACK deliberately aligns BCIS on a segment boundary for this test.
 ## Loading and mapping the Director
 
 The guest RELOADER starts a nine-command chain after the two initial
-reads. The penultimate command reads just the 1,496-byte common tail
-at X'32A28'. It contains the gates, mapping routines and pager hooks.
+reads. The penultimate command reads 5,592 bytes
+at X'32A28'. The first 1,496 bytes contain the gates, mapping routines
+and pager hooks. The next page holds the master-page routines.
 The last command reads 8 KiB of account indexes into X'4E000'. The shared
 extension instructions stay on the replaceable disc unit (RDU). The emulator presents the
 fields in order. The destination addresses and counts come from
@@ -73,7 +75,7 @@ initial manager has its own name offset and skips this step.
 | X'39' | X'31' | Shared directory |
 | X'48' and X'49' | X'4E' and X'4F' | Account indexes |
 | X'34' | Any ordinary frame from X'09' to X'1F' | Shared read-only Director instructions |
-| X'20' | X'33' or X'34' | Private master page |
+| X'20' | X'34' or X'35' | Private master page |
 | X'21'–X'23' | None | Reserved for expansion of the master page |
 | X'24' | Any other ordinary frame | Private Director working data |
 
@@ -95,14 +97,75 @@ The emulator adds X'10000' before hardware translation, so logical
 segment 2 uses hardware table entry 3. This convention applies equally
 to the shared instructions in logical segment 3.
 
-The surviving descriptions establish the page boundaries. The following
-byte offsets are local to this experiment. On dispatch MAKEMP selects
-one frame per reader, copies the 40-byte login template, stores the RDU
-byte address at 40 and the job number at 44, then snapshots four counters
-at 48 (faults, evictions, writes and prunes). DREAD takes the RDU address
-and initial working values from that frame. SWITCH3 withdraws access
-to both private pages while the command interpreter runs. Pages 5–15
-remain unallocated because this Usercode extension has no IMP stack.
+### Inside the master page
+
+The surviving descriptions establish the purposes of these tables.
+The byte positions, field widths and mode numbers below are choices
+for this reconstruction. All offsets are decimal from X'20000'.
+
+| Bytes | Contents |
+|---|---|
+| 0–39 | Initial values for the private working page |
+| 44–63 | Login number, faults, evictions, writes and prunes |
+| 64–72 | Residency count, current bitmap offset and resume flag |
+| 128–239 | User context |
+| 256–367 | Director context |
+| 512–1535 | Disc byte address for each of 256 segments, zero when disconnected |
+| 1536–1791 | Access class per segment, 1 private writable and 2 read shared |
+| 1792–2047 | First mapped page within each segment |
+| 2048–4095 | Four 512-byte bitmaps, one bit per logical page |
+
+The [guest Supervisor](archive/newcli/master.uc) sets up the master
+block in segment 2 and the RDU instruction page at page 4 of segment 3.
+DREAD uses the segment 3 entry. The [Director](archive/toal78/disc-director.mjs)
+writes the two BASEFILE addresses into slots 32 and 33 and maintains
+eight library windows in slots 222–229. The emulator's shared file
+cache reads those slots. The old physical directory still serves
+other connections. The first-page and access arrays describe the
+supported windows. Access checks still depend on the service and
+the emulator. Unused portions of segment 2 have no backing here.
+
+### Leaving and returning to core
+
+On first admission P2 constructs a clean page, writes it to the file
+store and reads it back. Two scratch blocks at X'A000' and X'B000'
+follow the file indexes. P2 supplies both addresses to the [channel](archive/toal78/disc.mjs).
+Local SDV 297 reads a page and SDV 298 writes one. The transfers are
+synchronous. A login starts afresh even when its reader has been used
+before. The scratch blocks are meaningful only during that login.
+
+At an SVC boundary P3 snapshots the outgoing register set. CPUGIVE
+records the interrupted context on a scheduling stop. Report 1 lists
+the program counter, general registers and floating-point registers.
+Here each copy holds four control words including the PC, sixteen
+general registers and four double-length floating-point registers.
+The Director copy records the suspended or exiting service. Director
+still enters through the local gate.
+
+P2 writes the page when a terminal sleeps for input. On wake it reads
+the page, checks the owner and fixed mappings, and reloads the user
+registers. An activity completion may already have redirected the
+queued PC to the mailbox routine. In that case the newer queued
+context carries the result. Restoring the previous user registers
+there lost the return from IMP 8d.
+
+### Recording four periods
+
+Report 4 ends a residency on sleep or exhaustion of a local allocation.
+This trial can recognise terminal sleep. A clock interrupt alone leaves
+the current bitmap in use. Each new admission clears the oldest slot.
+Page zero uses the high bit of the first byte. P2 samples the ordinary
+23 frames before eviction and at CPUGIVE. A separate emulated reference
+latch leaves the original pruning counters undisturbed. The history
+covers that pool, including the common Director code. Fixed frames and
+the separate shared-file cache are outside the sample.
+
+The [disc restoration test](verify-resident-master.mjs) clears each
+master frame, overwrites the queued general and floating-point register
+copies, then issues #LISTSFI five times per login. It checks the
+restored registers before the first P1 instruction, ring wraparound,
+preservation of the other login and rejection of failed transfers
+and a mismatched owner.
 
 The [account loader](archive/toal78/disc.mjs) moves the compatibility
 export lists to logical segments 216–217 for this edition. It sets
@@ -149,10 +212,13 @@ DEMONS. This trial shares one reconstructed extension. It retains
 the baseline service page and the local R9 convention, owner tag,
 synchronous SDV 288 request and eviction policy.
 
-P2 refreshes two fixed master frames. It does not yet fetch the master
-pages from disc, restore register sets from them or maintain Edinburgh’s
-four-period usage history. The master holds the extension’s RDU mapping.
-Most file mappings and the live counters still reside elsewhere.
+The two master frames remain reserved while their owners sleep.
+The reconstructed scheduler has no Edinburgh category transitions or
+local store quotas. Report 4 describes three working-set calculations
+for different levels of pressure on drum space. The history is recorded
+here, but the trial still uses its existing frame replacement policy.
+Live metering counters, ordinary private file backing and several
+system mappings remain outside the master page.
 
 The host still supplies the baseline service page and reader slot,
 emulates the channel, handles shared BASEFILE and program cache
@@ -200,6 +266,6 @@ the March 8.5 image.
 After the [wide and maintenance builds](LATE-WIDE.md#repeating-the-build)
 run `npm run verify:late-rdu`, then `npm run build:late-wide-page`.
 With cross.disc, public.disc and rdu2.disc already prepared,
-`npm run verify:late-resident` repeats just the extension, login and
+`npm run verify:late-resident` repeats just the extension, login, master-page and
 8d checks. The browser test takes the URL of wide.html as its argument
 and requires Chrome and playwright-core.

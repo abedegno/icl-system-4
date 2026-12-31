@@ -22,6 +22,13 @@ const jump=service.symbols.get('METEREND')-service.symbols.get('SUPERV');
 for(const [label,offset] of Object.entries({REQUEST:690,STATOFF:642,BUFFER:646,
  READFAIL:282,IOFAIL:288,MAPNEXT:326,TOCORE:166,FROMCORE:552}))
  assert.equal(q(label)-q('COREBASE'),offset,label);
+// Cross-check the second page and the absolute P2 branches independently.
+const hooks=assemble("HERE EQU *\n"+['mapdir','page-dir','master'].map(name=>
+ readFileSync('archive/newcli/'+name+'.uc','ascii')).join('\n').replace('@IOFAIL@',q('IOFAIL')),undefined,8192);
+for(const [key,value] of Object.entries({MPPTR:3312,MPLOAD:4096,MPSAVE:4480,MSBASE:4482,MPEVICT:4864}))
+ assert.equal(hooks.symbols.get(key),value,key);
+assert.equal(q('COREBASE'),14978);
+assert.equal(q('IOFAIL'),15266);
 const {code:src,templates}=sharedDirectorDeck(service);
 const expected=assemble(src).bytes;
 assert.ok(expected.length<=2600);
@@ -50,7 +57,8 @@ ${short(src)}
 ${readFileSync('archive/newcli/mapdir.uc','ascii').replace('@IOFAIL@',q('IOFAIL'))}
 ${readFileSync('archive/newcli/page-dir.uc','ascii')}
 ${table}
- ORG HERE+4092
+${readFileSync('archive/newcli/master.uc','ascii')}
+ ORG HERE+8188
  DC F'0'
  END\n`;
  stage(raw,'IP0',()=>deck);
@@ -59,8 +67,9 @@ ${table}
 // MVC copies towards lower addresses, leaving room for nine CCWs.
 stage(raw,'BOOTS',s=>s.replace('ACHAIN(56)','ACHAIN(72)').replace('ACHAIN DS 7D','ACHAIN DS 5D')
  .replace('2000247848010000','2000248848010000')
- .replace("A500900000003000'", "A500900040003000'\n DC X'A5032A28400005D8'\n DC X'A504E00000002000'"));
+ .replace("A500900000003000'", "A500900040003000'\n DC X'A5032A28400015D8'\n DC X'A504E00000002000'"));
 stage(raw,'SUPERS',s=>s.slice(0,s.indexOf('DSTART0 EQU *'))
+ .replace(' L 12,BMEMBASE\n L 8,BSTATOFF\n L 7,44(8,1)'," L 15,BMSAVE\n BCR 15,15\nBMSAVE DC X'00033180'\n DS 2C")
  .replace("ADIRE8 DC F'65536'", "ADIRE8 DC X'00032C00'")
  .replace(' L 2,ADIRE8\n PC 3582(11),6',' L 14,ADIRE8\n B 4(14)')
  .replace(' L 2,ASAVED\n PC 3582(11),6',' L 14,ADIRE8\n B 0(14)')
@@ -90,12 +99,14 @@ function same(name,a,b){
 }
 const page=result.subarray(origin,origin+4096);
 assert.ok(same('Director',expected,page));
+for(const [lo,hi] of [[2688,3840],[4096,hooks.bytes.length]])
+ assert.ok(same('Supervisor extension '+lo,hooks.bytes.subarray(lo,hi),result.subarray(origin+lo,origin+hi)));
 assert.equal(page.readUInt32BE(2608),0x34000);
 assert.equal(page.readUInt32BE(2612),0x47fa0f86);
 assert.equal(page.readUInt32BE(2616),0x47fa0bf0);
 for(const [i,row] of templates.entries())
  assert.deepEqual(row,row.map((_,j)=>page.readInt32BE(3840+i*64+j*4)));
-assert.ok(result.subarray(origin+4096,origin+16384).every(x=>x===0));
+assert.ok(result.subarray(origin+8192,origin+16384).every(x=>x===0));
 const t=cold(result,{resident:true});
 for(const [at,len] of [[13056,252],[15888,4],[15034,16],[14908,4],[13720,4],[13784,2],[13642,2],[15478,2],[15486,2],[13712,4],[13568,4]])
  assert.ok(same('Supervisor '+at,m.cpu.memory.subarray(at,at+len),t.cpu.memory.subarray(at)));

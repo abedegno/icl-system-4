@@ -21,7 +21,7 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
  const s=cold(pack);
  const mem=Buffer.from(s.cpu.memory.buffer);
  assert.equal(s.systemReads.length,11);
- assert.match(s.systemReads[9],/1496 bytes into 032A28/);
+ assert.match(s.systemReads[9],/5592 bytes into 032A28/);
  assert.match(s.systemReads[10],/8192 bytes into 04E000/);
  for(let n=0;n<255;n++)assert.equal(mem.readUInt32BE(0x3b004+4*n),0x3c000+64*n);
  for(let n=0;n<23;n++)assert.equal(mem.readUInt32BE(0x39008+32*n),0x9000+4096*n);
@@ -81,7 +81,7 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
    if(pc>=0x34000 && pc<0x35000){
     if(!extension)assert.throws(()=>s.cpu.paging.guard(pc,true),/Read-only Director/);
     if(!extension){
-     assert.equal(word(0x3c080),0x80000033+users.length-1);
+     assert.equal(word(0x3c080),0x80000034+users.length-1);
      for(let page=1;page<16;page++)if(page!==4){
       assert.equal(word(0x3c080+4*page),0);
       assert.throws(()=>s.cpu.paging.guard(0x20000+4096*page,false),/Unallocated master/);
@@ -129,10 +129,10 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
    const frame=(word(0x3c0d0)&4095)*4096;
    const data=(word(0x3c090)&4095)*4096;
    const offset=0x6cf00+bank*64;
-   const master=0x33000+4096*reader;
+   const master=0x34000+4096*reader;
    assert.equal(word(0x3c080),0x80000000+master/4096);
    assert.ok(mem.subarray(master,master+40).equals(pack.subarray(offset,offset+40)));
-   assert.equal(word(master+40),0x6c000);
+   assert.equal(word(master+524),0x6c000);
    assert.equal(word(master+44),word(job.record+4));
    assert.ok(word(master+48)>0 && word(master+48)<=word(job.record+0x36000));
    assert.equal(word(0x3c128),0);

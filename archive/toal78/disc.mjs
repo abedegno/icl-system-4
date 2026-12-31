@@ -107,6 +107,20 @@ export class DiscMachine extends StudentMachine {
     }
     this.accounts=accounts.slice();
     this.disc=Uint8Array.from(pack);
+    if(resident){
+      // Two scratch blocks in the file-store gap after the indexes.
+      // The guest supplies both the disc byte address and core address.
+      const start=this.cpu.startDevice;
+      this.cpu.startDevice=selector=>{
+        if(selector!==297 && selector!==298)return start(selector);
+        const offset=this.cpu.regs[4],address=this.cpu.regs[5];
+        if(this.cpu.state!==2 || (offset!==0xa000 && offset!==0xb000) ||
+           (address!==0x34000 && address!==0x35000))return 3;
+        const data=this.disc.subarray(offset,offset+page);
+        const direction=selector===297?'in':'out';
+        return this.cpu.store.transfer({selector,address,data,direction}).error?1:0;
+      };
+    }
     checkDisc(this.disc,this.accounts);
     // Install the ordinary manager and shared compiler before attaching
     // the account drive. No private interpreter or selection is supplied.

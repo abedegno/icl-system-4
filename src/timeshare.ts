@@ -246,7 +246,7 @@ export class TimeShare {
       const ends = [24, 200, 216, 712, 776, 4096, 16384];
       const fields = ends.map((end,i) => systemDisc.subarray(i ? ends[i-1] : 0, end));
       // Late-A engineering pack. RELOADER owns the read destinations.
-      if (guestMaps) fields.push(systemDisc.subarray(0x6ca28,0x6d000), systemDisc.subarray(0x8000,0xa000));
+      if (guestMaps) fields.push(systemDisc.subarray(0x6ca28,0x6e000), systemDisc.subarray(0x8000,0xa000));
       for (const event of coldBoot(cpu, fields, 0x120, bootProgram))
         if (event.title.startsWith('Read ')) this.systemReads.push(event.detail);
       if (guestMaps && this.systemReads.length !== fields.length + 2)
@@ -304,6 +304,7 @@ export class TimeShare {
       const slot = frameMap + 32 * index;
       view.setUint32(slot + 24, ++this.tick);
       cpu.memory[slot + 29] = 1;
+      if (guestMaps) cpu.memory[slot + 30] = 1; // independent master-page reference latch
       if (write) cpu.memory[slot + 28] = 1;
     };
     cpu.startDevice = (selector) => {

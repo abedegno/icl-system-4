@@ -65,13 +65,15 @@ function trace(i,pc) {
   if(!(pte>>>31)) return;
   const code=(pte&4095)<<12;
   // Match both the backing page and the frame, which can be recycled.
-  const offset=3856+32*machine.reader(users[i].job)+4*(segment-222);
-  const extent=view.getUint32(0x31000+offset);
+  const reader=machine.reader(users[i].job);
+  const offset=machine.residentExtensions ? 0x34000+4096*reader+512+4*segment :
+    0x31000+3856+32*reader+4*(segment-222);
+  const extent=view.getUint32(offset);
   if(!extent) return;
   const block=extent+(pc&0xf000);
   users[i].sample={code,gla,block,offset,extent,page:pc&0xfff000};
   if(!users.every(u=>u?.busy && u.sample?.code===code && u.sample.block===block &&
-    view.getUint32(0x31000+u.sample.offset)===u.sample.extent)) return;
+    view.getUint32(u.sample.offset)===u.sample.extent)) return;
   const frames=users.map(u=>machine.frames.findIndex(f=>
     f?.job.id===u.job.id && f.page===(u.sample.gla>>>12)));
   if(frames.some(n=>n<0) || frames[0]===frames[1]) return;

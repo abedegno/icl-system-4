@@ -12,13 +12,16 @@ import {users,segment,page,indexPage,area,string,name,initialise,insert,size,che
 // eight-byte file prefixes and export cache occupy a separate compatibility
 // area. Each sixteen-page body starts on a disc segment boundary.
 const meta=n=>(area(n)+81)*segment;
-function backing(disc,n,job,save) {
+// Keep the scratch export lists out of the resident Director's master
+// segment. The compatibility area on disc has the same format in both kits.
+const exportsAt=216*segment;
+function backing(disc,n,job,save,resident=false) {
   const at=meta(n);
   const copy=(file,memory,len)=>{
     if(save) disc.set(job.subarray(memory,memory+len),file);
     else job.set(disc.subarray(file,file+len),memory);
   };
-  copy(at+4096,catalogue,count*slotSize);
+  copy(at+4096,resident?exportsAt:catalogue,count*slotSize);
   for(let i=4;i<count;i++) {
     const p=index+24*i, start=(48+i)*segment;
     copy(at+24*i,p,24);
@@ -141,7 +144,13 @@ export class DiscMachine extends StudentMachine {
   prepareIndex(space,director,user,reader,slot) {
     const n=this.accounts.indexOf(user);
     if(n<0) throw Error('Unknown account');
-    backing(this.disc,n,space,false);
+    backing(this.disc,n,space,false,this.residentExtensions);
+    if(this.residentExtensions) {
+      const at=this.serviceImage.symbols.get('EXPORTS');
+      const v=new DataView(space.buffer,space.byteOffset);
+      if(v.getUint32(at)!==catalogue) throw Error('Unexpected export list address');
+      v.setUint32(at,exportsAt);
+    }
     if(this.maintenance) space.set(this.disc.subarray(segment,7*segment),232*segment);
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     if(this.outputRdu) space.fill(0,238*segment,245*segment);
@@ -178,7 +187,7 @@ export class DiscMachine extends StudentMachine {
     this.flush(job);
     this.indexIO('out');
     const copy=this.disc.slice();
-    backing(copy,n,job.memory,true);
+    backing(copy,n,job.memory,true,this.residentExtensions);
     copy.set(job.memory.subarray(baseGLA,baseGLA+segment),(area(n)+80)*segment);
     checkDisc(copy,this.accounts);
     return copy;
@@ -191,7 +200,7 @@ export class DiscMachine extends StudentMachine {
     this.flush(d.process);
     const bytes=d.process.memory, n=this.accounts.indexOf(user);
     this.indexIO('out');
-    backing(this.disc,n,bytes,true);
+    backing(this.disc,n,bytes,true,this.residentExtensions);
     if(this.outputRdu){
       // The output drive has a 16 KiB startup track and six data blocks.
       // The account indices on the file store are outside this device.

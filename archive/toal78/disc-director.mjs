@@ -405,7 +405,7 @@ export function sharedDirectorDeck(service) {
       .replace(' LA 9,76',' LA 0,76').replace(' BCT 9,SCAN',' BCT 0,SCAN')
       .replace(' LR 9,4',' LR 12,4').replace(' MVC 0(9,9),1057',' MVC 0(9,12),1057')
       .replace(' LA 1,'+(9-n)+'(1)\n STH 1,0(5)',' A 1,36(9)\n STH 1,0(5)')
-      .replace("WRITER DC F'0'","MASTER DC F'303104'").replaceAll(',WRITER',',40(9)')
+      .replace("WRITER DC F'0'","MASTER DC X'00024000'").replaceAll(',WRITER',',40(9)')
       .replaceAll(' MVC KEY+1(8),',' MVC 45(8,9),').replaceAll(',KEY',',44(9)')
       .replace('KEY DS 9C','');
     if(common && common!==src)throw Error('Account-dependent Director instructions');

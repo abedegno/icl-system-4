@@ -35,8 +35,8 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
   if([288,289,290].includes(selector)){
    const slot=word(q('REQUEST'));
    if(selector!==290){
-    if(prior.has(slot) && word(slot+4)!==0x4a000)recycled.add(prior.get(slot));
-    if(word(slot+4)===0x4a000)prior.set(slot,word(slot));
+    if(prior.has(slot) && word(slot+4)!==0x24000)recycled.add(prior.get(slot));
+    if(word(slot+4)===0x24000)prior.set(slot,word(slot));
     else prior.delete(slot);
    }
    if(word(slot+4)===0x34000){
@@ -45,7 +45,7 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
     assert.equal(s.cpu.regs[4],0x6c000);
     generation++;
    }
-   if(word(slot+4)===0x4a000){
+   if(word(slot+4)===0x24000){
     assert.ok(slot>=0x39000 && slot<0x39000+23*32 && !(slot%32));
     const frame=word(slot+8);
     assert.ok(frame>=0x9000 && frame<0x20000);
@@ -70,13 +70,23 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
   t.director.process.trace=pc=>{
    if(pc>=0x210000 && pc<end){
     hits++;
-    assert.equal(word(0x3c128)>>>31,0);
+    assert.equal(word(0x3c080),0);
+    assert.equal(word(0x3c090)>>>31,0);
+    if(hits===1)for(const at of [0x20000,0x24000])
+     assert.throws(()=>s.cpu.paging.guard(at,false),/Protected Director/);
     assert.equal(word(0x3c0d0)>>>31,0);
     for(const at of [0x3c0e4,0x3c120,0x3c124])
      assert.equal(mem.readUInt32BE(at),0,'Director page exposed to BCIS');
    }
    if(pc>=0x34000 && pc<0x35000){
     if(!extension)assert.throws(()=>s.cpu.paging.guard(pc,true),/Read-only Director/);
+    if(!extension){
+     assert.equal(word(0x3c080),0x80000033+users.length-1);
+     for(let page=1;page<16;page++)if(page!==4){
+      assert.equal(word(0x3c080+4*page),0);
+      assert.throws(()=>s.cpu.paging.guard(0x20000+4096*page,false),/Unallocated master/);
+     }
+    }
     extension++;
     assert.equal(mem.readUInt32BE(0x3c0e4),0x80009031);
     assert.equal(mem.readUInt32BE(0x3c120),0x8000804e);
@@ -115,16 +125,23 @@ for(const order of [['GUEST1','GUEST2'],['GUEST2','GUEST1']]){
   const bank=(order[reader]==='GUEST1'?0:2)+reader;
   d.put(volume.symbols.LINE,new TextEncoder().encode('PERMITLIB(LOCAL,'+order[1-reader]+',RS)\n'));
   job.trace=pc=>{
-   if(pc<0x34000 || pc>=0x35000 || !(word(0x3c128)>>>31))return;
+   if(pc<0x34000 || pc>=0x35000 || !(word(0x3c090)>>>31))return;
    const frame=(word(0x3c0d0)&4095)*4096;
-   const data=(word(0x3c128)&4095)*4096;
+   const data=(word(0x3c090)&4095)*4096;
    const offset=0x6cf00+bank*64;
+   const master=0x33000+4096*reader;
+   assert.equal(word(0x3c080),0x80000000+master/4096);
+   assert.ok(mem.subarray(master,master+40).equals(pack.subarray(offset,offset+40)));
+   assert.equal(word(master+40),0x6c000);
+   assert.equal(word(master+44),word(job.record+4));
+   assert.ok(word(master+48)>0 && word(master+48)<=word(job.record+0x36000));
+   assert.equal(word(0x3c128),0);
    assert.ok(mem.subarray(data,data+40).equals(pack.subarray(offset,offset+40)));
    assert.ok(mem.subarray(frame,frame+4096).equals(pack.subarray(0x6c000,0x6d000)));
    const prior=samples.get(1-reader);
    if(prior && prior.frame===frame && prior.generation===generation &&
      word(0x39000+32*(prior.data/4096-9))===prior.record &&
-     word(0x39004+32*(prior.data/4096-9))===0x4a000){
+     word(0x39004+32*(prior.data/4096-9))===0x24000){
     assert.notEqual(prior.data,data);
     assert.notEqual(word(prior.data+40),word(data+40));
     if(!shared)console.log('Shared Director',frame.toString(16),'private',prior.data.toString(16),data.toString(16),'generation',generation);

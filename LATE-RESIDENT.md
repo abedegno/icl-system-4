@@ -17,8 +17,9 @@ libraries and grant each other shared read access.
 | `PERMITLIB(LOCAL,GUEST2,RS)` | `PERMITLIB(LOCAL,GUEST1,RS)` |
 
 On one Chrome run the monitor showed the instructions at X'13000'
-and the two working pages at X'1B000' and X'E000'. Physical addresses
-vary with frame allocation. This is a time-sharing machine. The
+and the two working pages at X'1B000' and X'E000'. These physical
+addresses vary with frame allocation. The two master pages occupied
+fixed frames at X'33000' and X'34000'. This is a time-sharing machine. The
 [observer](archive/newcli/library-worker.mjs) samples the two processes
 on successive turns, requires both private pages to remain resident,
 and rejects a match if another RDU page read took place between samples.
@@ -72,7 +73,41 @@ initial manager has its own name offset and skips this step.
 | X'39' | X'31' | Shared directory |
 | X'48' and X'49' | X'4E' and X'4F' | Account indexes |
 | X'34' | Any ordinary frame from X'09' to X'1F' | Shared read-only Director instructions |
-| X'4A' | Any other ordinary frame | Private working data |
+| X'20' | X'33' or X'34' | Private master page |
+| X'21'–X'23' | None | Reserved for expansion of the master page |
+| X'24' | Any other ordinary frame | Private Director working data |
+
+## What belongs in segment 2
+
+[Report 1, figure 3 and text](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%201.ocr.txt)
+says the Supervisor needs the master page when it brings a process into
+core. The rest can come in on demand. Director maintained the file
+mappings. The master page also held space for saved registers and page
+usage records. [Report 4](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.ocr.txt)
+describes a history spanning four periods in the multiprogramming set.
+
+[Rees, Report 2, figure 1 and text](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.ocr.txt)
+places the IMP static area and stack from page 4 onwards. Pages 4–6
+usually sufficed. Pages 1–3 allowed for expansion that proved unnecessary.
+With sixteen 4 KiB pages per segment, the master page begins at X'20000'
+and the working area at X'24000'. These are process-relative addresses.
+The emulator adds X'10000' before hardware translation, so logical
+segment 2 uses hardware table entry 3. This convention applies equally
+to the shared instructions in logical segment 3.
+
+The surviving descriptions establish the page boundaries. The following
+byte offsets are local to this experiment. On dispatch MAKEMP selects
+one frame per reader, copies the 40-byte login template, stores the RDU
+byte address at 40 and the job number at 44, then snapshots four counters
+at 48 (faults, evictions, writes and prunes). DREAD takes the RDU address
+and initial working values from that frame. SWITCH3 withdraws access
+to both private pages while the command interpreter runs. Pages 5–15
+remain unallocated because this Usercode extension has no IMP stack.
+
+The [account loader](archive/toal78/disc.mjs) moves the compatibility
+export lists to logical segments 216–217 for this edition. It sets
+the low-page EXPORTS operand when attaching a terminal. The saved
+catalogue still occupies the same disc blocks.
 
 ## A fault on the first Director call
 
@@ -88,12 +123,12 @@ the same 23 frames for Director and other private pages.
    and checks the gate words. P2 gives the frame a common owner tag
    X'4100', outside the range of login records. Subsequent Director
    calls from either process can use the same frame.
-3. Register 9 addresses the private page at X'4A000'. On the initial
+3. Register 9 addresses the private page at X'24000'. On the initial
    fault P2 copies the selected template into its first 40 bytes.
    WRITER and KEY follow it. Dirty data goes to the login's backing
    store. The job number at statistics offset 64 distinguishes a
    private reload from initialisation.
-4. SWITCH3 hides both translations on return to BCIS. DEVICT clears
+4. SWITCH3 hides the master, data and code translations on return to BCIS. DEVICT clears
    the shared translation regardless of which login needs the frame.
    The next code fault reads from the RDU again. A dirty common frame
    would stop the machine.
@@ -107,17 +142,17 @@ the frame.
 
 ## Where the reconstruction differs
 
-[Report 2, figure 1 and accompanying text](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.ocr.txt)
-places the common code in segment 3 and the Director's IMP static and
-stack areas from page 4 of master segment 2. It describes roughly
-eleven pages of code associated with DEMONS. The trial shares one
-reconstructed extension. Its addresses above are process-relative,
-before the emulator's relocation bias. The local catalogue occupies
-logical segment 2. A trial using X'14000' for data after allowing
-for relocation collided with the startup copy loop. The working
-version keeps private data in the former extension page. The R9
-convention, owner tag, templates, synchronous SDV 288 request and
-eviction policy are local choices.
+The reports describe an earlier Edinburgh system. I have found no
+late EMAS-A listing confirming that all the details survived unchanged.
+Edinburgh shared about eleven pages of Director code associated with
+DEMONS. This trial shares one reconstructed extension. It retains
+the baseline service page and the local R9 convention, owner tag,
+synchronous SDV 288 request and eviction policy.
+
+P2 refreshes two fixed master frames. It does not yet fetch the master
+pages from disc, restore register sets from them or maintain Edinburgh’s
+four-period usage history. The master holds the extension’s RDU mapping.
+Most file mappings and the live counters still reside elsewhere.
 
 The host still supplies the baseline service page and reader slot,
 emulates the channel, handles shared BASEFILE and program cache

@@ -707,9 +707,11 @@ export class SharedProgram extends TimeShare {
                         bind(start + i, f.block + i * segment);
             }
             paging.guard = (at, write) => {
-                if (resident && job.resident && ((at >>> 12) === 0x34 || (at >>> 12) === 0x4a)) {
+                if (resident && job.resident && ((at >>> 12) === 0x34 || (connection && (at >>> 16) === 2))) {
                     if (!memory[supervisor.k('ACTIVE')])
                         throw new AddressError('Protected Director page');
+                    if ((at >>> 16) === 2 && (at >>> 12) !== 0x20 && (at >>> 12) !== 0x24)
+                        throw new AddressError('Unallocated master page');
                     if (write && (at >>> 12) === 0x34)
                         throw new AddressError('Read-only Director instructions');
                 }

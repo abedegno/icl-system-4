@@ -60,9 +60,24 @@ export function checkDisc(disc,accounts=users) {
       if(!a[p]) continue;
       const block=v.getUint16(p+22)/16;
       if(!Number.isInteger(block)||block<area(n)+4||block>area(n)+80||
-         used.has(block)||v.getUint16(p+18)!==16||a[p+9]>15||a[p+10]>15||
+         used.has(block)||![16,32].includes(v.getUint16(p+18))||a[p+9]>15||a[p+10]>15||
          a[p]>8||descriptor(a,name(a,p))!==p) throw Error('Bad file descriptor at '+p);
       used.add(block);
+      if(v.getUint16(p+18)===32) {
+        const next=v.getUint16(p+16)/16;
+        if(!Number.isInteger(next)||next<area(n)+4||next>=area(n)+80||used.has(next))
+          throw Error('Bad continuation block');
+        // The extension at +16 must agree with the ordinary service
+        // 162 slot chain, including the reserved unnamed second slot.
+        const meta=(area(n)+81)*segment;
+        const head=meta+(block-area(n))*24, tail=meta+(next-area(n))*24;
+        const m=new DataView(disc.buffer,disc.byteOffset,disc.length);
+        if(block===area(n)+80 || name(disc,head)!==name(a,p) ||
+           m.getUint16(head+10)!==8192+tail-meta || m.getUint32(head+16)!==32 ||
+           disc[tail] || disc[tail+9]!==1 || m.getUint16(tail+10))
+          throw Error('Bad continuation slot chain');
+        used.add(next);
+      }
       const list=v.getUint16(p+20);
       if(list) {
         claim(list);

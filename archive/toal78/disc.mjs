@@ -23,7 +23,17 @@ function backing(disc,n,job,save) {
     const p=index+24*i, start=(48+i)*segment;
     copy(at+24*i,p,24);
     if(!job[p]) continue;
-    if(job[p]>8 || new DataView(job.buffer,job.byteOffset+p,24).getUint32(20)!==start)
+    // Service 162 can reserve another working slot. The first eight
+    // bytes of that slot finish the first prefix-free disc segment.
+    const info=new DataView(job.buffer,job.byteOffset+p,24);
+    if(info.getUint32(16)===32) {
+      const j=(info.getUint16(10)-index)/24;
+      if(!Number.isInteger(j) || j<4 || j>=count || j===i) throw Error('Bad continuation slot');
+      const next=(48+j)*segment;
+      copy((area(n)+i+1)*segment-8,next,8);
+      copy((area(n)+j)*segment,next+8,segment-8);
+    }
+    if(job[p]>8 || info.getUint32(20)!==start)
       throw Error('Bad working file slot');
     copy(at+2048+8*i,start,8);
     copy((area(n)+i)*segment,start+8,segment-8);
@@ -74,9 +84,10 @@ export async function formatAccounts(image,base,prepare,{accounts=users,ownerOnl
 export {Console78} from './console78.mjs';
 
 export class DiscMachine extends StudentMachine {
-  constructor(pack,{libraries=false,accounts=users}={}) {
+  constructor(pack,{libraries=false,accounts=users,wide=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
-    super(16,'INDEX',pack.subarray(0,16384));
+    super(16,'INDEX',pack.subarray(0,16384),wide);
+    if(wide && !libraries) throw Error('Two-segment trial requires late-A library services');
     this.libraryWindows=libraries;
     // Enable zero-halfword and exponent overflow traps for the late-A library trial.
     if(libraries) {
@@ -126,7 +137,7 @@ export class DiscMachine extends StudentMachine {
     space.set(this.disc.subarray(96*segment,99*segment),220*segment);
     const data=(area(n)+80)*segment;
     space.set(this.disc.subarray(data,data+segment),baseGLA);
-    installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate);
+    installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate,this.fileSegment===128);
   }
   async login(user) {
     if(!this.accounts.includes(user)||this.sessions.has(user)) throw Error('Account unavailable');

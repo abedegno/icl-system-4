@@ -19,6 +19,14 @@ function deck(path,hash,end){
 }
 const min=deck('docs/minperms.txt','fa81a78b807779c619c1d6295c22930e7ccd920ec4a3b90b05145f6e6d961f9c',1824);
 const mu=deck(join(dir,'muperms.txt'),'2d9f4d67a4f376fe78967e1b9193f96278e20e518420cb11486a146321e3ca03',1584);
+import {relocatable} from './archive/newcli/perm-patterns.mjs';
+const flex=relocatable([['MIN',min],['MU',mu]]);
+for(const {bytes,keep} of flex.patterns){
+  const moved=Buffer.concat([Buffer.alloc(3),bytes.map((x,i)=>x^~keep[i])]);
+  assert.ok(flex.match(moved).some(m=>m.at===3));
+  moved[3]=0;
+  assert.ok(!flex.match(moved).some(m=>m.at===3));
+}
 const pieces=new Map();
 for(const [label,buf] of [['MIN',min],['MU',mu]]){
   // Test every halfword boundary up to each PERMGLA. Exclude
@@ -104,6 +112,11 @@ function inspect(path){
   seen.add(hash);
   bytes+=data.length;
   const result=scan(data);
+  const runs=flex.match(data);
+  if(runs.length){
+    console.log({path,fragments:runs.length,examples:runs.slice(0,4)});
+    if(!result.tables.length && !result.exact)codeHits++;
+  }
   if(result.tables.length || result.indexes.length || result.exact){
     console.log({path,hash,...result});
     if(result.tables.length || result.exact)codeHits++;
@@ -115,4 +128,4 @@ for(const path of process.argv.length>2?process.argv.slice(2):[
   'build/fep78/os_emas_emas2_boottape_boottape.bin',
   'build/fep78/os_emas_emas2_boottape_emas2900boot.tar.gz'
 ])inspect(path);
-console.log({patterns:patterns.length,unique:seen.size,bytes,codeHits,indexCandidates});
+console.log({runs:flex.patterns.length,patterns:patterns.length,unique:seen.size,bytes,codeHits,indexCandidates});

@@ -5,6 +5,10 @@ sources, BCIS, ENTRY, the guest linker and a working subsystem. The
 following experiment runs only on that disc. It makes no changes to
 EMAS 729 or the 1969 reconstruction.
 
+The [extended experiment](LATE-WIDE.md) uses two segments and a
+different working connection. The instructions below apply to the
+one-segment browser installation.
+
 ## Reproduce the build
 
 Run `npm run verify:late-sysgen` with Node.js 22. Allow several minutes.
@@ -119,8 +123,17 @@ allowing the destinations to change. A locally assembled MINPERM control
 gave 517 matches and 32 branches at offset 16. The built-in tests also
 move the image, change branch destinations and isolate a short fragment.
 
+A [third test](archive/newcli/perm-patterns.mjs) follows ten candidate
+instructions from each halfword boundary. It retains register and base
+fields and masks the twelve displacement bits of based operands.
+It requires five different opcodes, three or more based operands and
+at least 30 bytes. The control yielded 338 fragment matches against
+380 distinct patterns. Tests change all masked fields and corrupt the
+first opcode. A data word can resemble an instruction, so a match still
+requires disassembly and identification.
+
 The search covered **262 distinct inputs totalling 22,167,693 bytes**.
-Neither check found a match. The count includes text, containers and
+No check found a match. The count includes text, containers and
 overlapping tape data. Different code generation, fragmentation or
 character conversion could hide a copy. Several requests to the
 [ECSC03 archive](https://gtoal.com/history.dcs.ed.ac.uk/archive/sm/EMAS/ecsc03/emas-a/)

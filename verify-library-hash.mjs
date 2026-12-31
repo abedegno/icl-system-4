@@ -1,6 +1,7 @@
 // Check the reconstructed probe sequence independently of the guest.
 // These are test vectors for the 2900-derived trial, not Edinburgh 4/75 vectors.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {boot,command,save,source} from './archive/newcli/test-disc.mjs';
 import {indexPage,descriptor,name} from './archive/toal78/index78.mjs';
 
@@ -45,3 +46,15 @@ insert('ITEM1518','THIRD');
 command(u,'ITEM1508','SECOND\n');
 check(save(s,u),[[237,'ITEM1518'],[0,'ITEM1508']]);
 console.log('Cell 237 collision, wrap to zero, deletion, cold lookup and reuse passed');
+
+// Independent later-system witness. TOTAL0302LS lines 15198–15204.
+// Compile it separately so it cannot affect the guest's index code.
+const oldhash=readFileSync('archive/newcli/oldhash.imp','ascii').trimEnd().split('\n');
+const vectors=['A','AB','ABC','ABCD','ABCDE','ABCDEF','ABCDEFG','ABCDEFGH',
+ 'ITEM31','ITEM1508','ITEM1518','S#IMPMON','I#PERM','BLIST','BASEFILE'];
+const trial=boot(),t=await trial.login('GUEST1');
+source(t,'OLD',['%BEGIN',...oldhash,...vectors.map(id=>'WRITE(OLDHASH("'+id+'",238),3)'),'NEWLINE','%ENDOFPROGRAM']);
+command(t,'IMP(OLD,HASHO)','Compiled HASHO\n');
+const words=command(t,'R(HASHO)',/^[ 0-9]+\n$/).trim().split(/\s+/).map(Number);
+assert.deepEqual(words,vectors.map(home));
+console.log('Separately compiled TOTAL0302LS OLDHASH agrees on all',words.length,'vectors');

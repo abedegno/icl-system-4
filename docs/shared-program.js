@@ -289,13 +289,16 @@ SIGEND EQU *
 `;
 const services = assemble(serviceSource, undefined, 8192);
 // A single-file trial. Keep the other late subsystem's address map intact.
-function privateServices() {
+function privateServices(window) {
     // SRM Z3.3.2-3. Keep the metering extension in the private trial's
     // unused Director space, with all existing service offsets unchanged.
     // The late login has no #BCI overlay. After connecting SS#BGLA,
     // enter the first word of the code area with its address in R10.
     // Preserve the low-page offsets used by the other terminal services.
     const trial = assemble(serviceSource
+        // In the extended late-A layout only 128 and 129 are available
+        // before SS#LIB. Reject a larger request before allocating slots.
+        .replace('LA 5,112', window === 128 ? 'LA 5,32' : 'LA 5,112')
         .replace(' LA 3,BCINAME', ' B OPENBASE')
         .replace(/ CLI LOADED,1[\s\S]*?LOADED DS 1C/, ` L 0,BGLAPTR
  BCR 15,10
@@ -340,11 +343,11 @@ UNUSEDPG LA 6,24(6)
  L 4,MILLIS
  B REPLY
 METEREND EQU *`)
-        .replaceAll('MVI PARAM+17,32', 'MVI PARAM+17,33')
+        .replaceAll('MVI PARAM+17,32', `MVI PARAM+17,${window}`)
         .replace('MVI PARAM+17,230', 'MVI PARAM+17,32')
-        .replace('LH 4,PARAM+16\n LA 5,32', 'LH 4,PARAM+16\n LA 5,33')
-        .replace('LA 4,32\n ST 4,PARAM+4', 'LA 4,33\n ST 4,PARAM+4')
-        .replace('MVI PARAM+7,32', 'MVI PARAM+7,33'), undefined, 8192);
+        .replace('LH 4,PARAM+16\n LA 5,32', `LH 4,PARAM+16\n LA 5,${window}`)
+        .replace('LA 4,32\n ST 4,PARAM+4', `LA 4,${window}\n ST 4,PARAM+4`)
+        .replace('MVI PARAM+7,32', `MVI PARAM+7,${window}`), undefined, 8192);
     if (trial.symbols.get('METEREND') - trial.symbols.get('SUPERV') > 4096)
         throw Error('Private meter overflow');
     for (const [label, at] of services.symbols)
@@ -544,13 +547,13 @@ export class SharedProgram extends TimeShare {
     }
     fileSegment;
     serviceImage;
-    constructor(frames = 8, privateBase, systemDisc) {
+    constructor(frames = 8, privateBase, systemDisc, wide = false) {
         super(1024, 23, 0, { extraBank: true }, systemDisc);
         this.privateBase = privateBase;
         this.indexed = !!systemDisc;
         let baseSegment = privateBase ? 32 : 230, baseBlock = 0;
-        this.fileSegment = privateBase ? 33 : 32;
-        this.serviceImage = privateBase ? privateServices() : services;
+        this.fileSegment = privateBase ? (wide ? 128 : 33) : 32;
+        this.serviceImage = privateBase ? privateServices(this.fileSegment) : services;
         const { cpu } = this;
         const { memory, paging } = cpu;
         const view = this.view475 = new DataView(memory.buffer);
@@ -585,6 +588,9 @@ export class SharedProgram extends TimeShare {
         const map = (at, frame) => view.setUint32(timePage(at >>> 12), supervisor.present(at >>> 12, frame));
         const clear = (at) => view.setUint32(timePage(at >>> 12), 0);
         let connection = 0;
+        // Late-A only. P2 supplies a second physical block for a 32-page
+        // connection. A file's two catalogue slots need not be adjacent.
+        const continuation = () => wide && connection ? view.getUint32(connection + 8) : 0;
         const channel = cpu.startDevice;
         // Only the selected process has live PTEs. Recheck the Director's
         // connection byte on a hit too, including a reconnect in this slice.
@@ -594,12 +600,15 @@ export class SharedProgram extends TimeShare {
                 return channel(selector);
             const at = view.getUint32(q('FAULT'));
             const editor = (at >>> 16) === (lateAt >>> 16) && (this.editorPages & (1 << ((at >>> 12) & 15)));
-            if (editor || (at >>> 16 === baseSegment && (connection || this.textSize || this.standardSize))) {
+            const second = (at >>> 16) === 33 && continuation();
+            if (editor || second || (at >>> 16 === baseSegment && (connection || this.textSize || this.standardSize))) {
                 if (connection && !editor)
                     baseBlock = view.getUint32(connection);
-                const frame = base.fault((editor ? segment : baseBlock) + at % segment, old => {
+                const frame = base.fault((editor ? segment : second || baseBlock) + at % segment, old => {
                     if (old >= baseBlock && old < baseBlock + segment)
                         clear(baseSegment * segment + old - baseBlock);
+                    else if (continuation() && old >= continuation() && old < continuation() + segment)
+                        clear(33 * segment + old - continuation());
                     else if (old >= segment && old < 2 * segment)
                         clear(lateAt + old - segment);
                     paging.flush();
@@ -675,6 +684,13 @@ export class SharedProgram extends TimeShare {
                 if (frame !== undefined)
                     map(baseSegment * segment + p, frame);
             }
+            const extra = continuation();
+            if (extra)
+                for (let p = 0; p < segment; p += 4096) {
+                    const frame = base.frame(extra + p);
+                    if (frame !== undefined)
+                        map(33 * segment + p, frame);
+                }
             for (let p = 0; p < 16; p++)
                 if (this.editorPages & (1 << p)) {
                     const frame = base.frame(segment + p * 4096);
@@ -698,6 +714,11 @@ export class SharedProgram extends TimeShare {
                 if (seg === lateAt / segment && (this.editorPages & (1 << ((at >>> 12) & 15)))) {
                     if (write)
                         throw new AddressError('Read-only editor code');
+                    return;
+                }
+                if (wide && connection && seg === 33) {
+                    if (write || !continuation())
+                        throw new AddressError('No writable BASEFILE continuation');
                     return;
                 }
                 if (seg === baseSegment) {
@@ -740,6 +761,8 @@ export class SharedProgram extends TimeShare {
                     for (let p = 0; p < 8192; p += 4096)
                         clear(0x48000 + p);
                 unmap(baseSegment);
+                if (wide && connection)
+                    unmap(33);
                 for (let p = 0; p < 16; p++)
                     if (this.editorPages & (1 << p))
                         clear(lateAt + p * 4096);
@@ -970,7 +993,7 @@ export class SharedProgram extends TimeShare {
         this.cpu.memory.set(new TextEncoder().encode(String.fromCharCode(name.length) + name), at);
         this.view475.setUint32(at + 20, 1);
         this.view475.setUint32(at + 24, this.privateBase ? 32 : 230);
-        this.view475.setUint32(at + 28, this.privateBase ? 33 : 231);
+        this.view475.setUint32(at + 28, this.privateBase ? this.fileSegment : 231);
         if (this.privateBase) {
             this.cpu.memory.set(new TextEncoder().encode('\x0fMANAGR.BASEFILE'), at + 32);
             this.view475.setUint32(at + 52, 1);

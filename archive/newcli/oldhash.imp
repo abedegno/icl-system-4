@@ -1,0 +1,7 @@
+%INTEGERFN OLDHASH(%STRING (31) NAME, %INTEGER HASHCONST)
+%INTEGER RES, A, B, C, D, E, F, G, H, I, J, K
+                                        !A-K ALL NEEDED
+   STRING(ADDR(A)) = NAME."<>12ABXY89*"
+   RES = A!!B>>4!!C
+   %RESULT = (RES-RES//HASHCONST*HASHCONST)
+%END;                                   !OF HASH

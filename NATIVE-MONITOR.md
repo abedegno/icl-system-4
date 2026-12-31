@@ -236,6 +236,10 @@ WATCH borrows a small part of its command vocabulary. It has no line
 traps, expression evaluator or interpreter coroutine. It leaves the
 3,504 bytes of compiled PDIAGS unchanged.
 
+The separate [BREAKIN experiment](LATE-WIDE.md#running-the-archived-monitor-transfer)
+executes the archived line trap and coroutine transfer in the guest.
+It still uses a reconstructed command reader.
+
 ### PERM evidence and floating output
 
 Both [MINPERMS](docs/minperms.txt#L158-L174) and the

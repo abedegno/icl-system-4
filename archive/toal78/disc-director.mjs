@@ -6,7 +6,7 @@ import {terminalServices} from './terminal77.mjs';
 import {libraryChannel} from './library-channel.mjs';
 import {area} from './index78.mjs';
 
-export function installDirector(service,space,director,n,reader,slot,libraries=false,channel='') {
+export function installDirector(service,space,director,n,reader,slot,libraries=false,channel='',wide=false) {
   const sym=k=>service.symbols.get(k);
   const rel=k=>sym(k)-sym('REL');
   const addr=0x4a000;
@@ -129,7 +129,15 @@ READ C 4,WRITER
  BNE FAIL
 OPEN LH 7,18(4)
  C 7,SIXTEEN
+${wide?` BE ONEPAGESET
+ LA 8,32
+ CR 7,8
  BNE FAIL
+ LH 7,16(4)
+ SLL 7,12
+ L 8,CHANNEL
+ ST 7,8(8)
+ONEPAGESET EQU *`:' BNE FAIL'}
  LH 7,22(4)
  SLL 7,12
  L 8,CHANNEL
@@ -232,6 +240,7 @@ FLUSH CLC 1048(6),SYNC
  BNE FAIL
 * Disconnect by physical page. Service 161 may have changed the name.
  L 8,CHANNEL
+${wide?' XC 8(4,8),8(8)':''}
  L 1,0(8)
  SRL 1,12
  L 2,FIRST
@@ -283,7 +292,11 @@ SCAN CLI 0(3),0
  BE MORE
  L 1,16(3)
  C 1,SIXTEEN
+${libraries?` BE SLOTOK
+ LA 7,32
+ CR 1,7
  BNE FAIL
+SLOTOK EQU *`:' BNE FAIL'}
  BAL 14,INSERT
 MORE LA 3,24(3)
  LA 8,16(8)
@@ -324,6 +337,18 @@ KEEP MVC 9(11,4),9(12)
  MVC 20(2,4),20(12)
  XC 20(2,12),20(12)
 PRIVATE LA 1,16
+${libraries?` XC 16(2,4),16(4)
+ CLC 0(8,3),BNAME
+ BE REGULAR
+ L 1,16(3)
+ C 1,SIXTEEN
+ BE REGULAR
+ LH 7,10(3)
+ L 7,20(7)
+ SRL 7,12
+ A 7,BIAS
+ STH 7,16(4)
+REGULAR EQU *`:''}
  STH 1,18(4)
  STH 8,22(4)
  A 1,12(2)
@@ -336,6 +361,7 @@ OWNER DC F'${0x48000+n*4096}'
 FIRST DC F'294912'
 SECOND DC F'299008'
 DATA DC F'${(area(n)+80)*16}'
+${libraries?`BIAS DC F'${(area(n)-48)*16}'`:''}
 START DC F'${(area(n)+4)*16}'
 DIR DC F'8288'
 SIXTEEN DC F'16'

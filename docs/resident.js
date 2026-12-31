@@ -5,11 +5,12 @@ import { assemble } from './usercode.js?v=3d4d7360d753';
 // Small, statically linked IMP units. The normal application loader uses
 // addresses beyond physical core. Give each unit a private stack and PERM.
 export const mainCode = 0x2a000, mainPerm = mainCode + 0x3000;
-export function placeIMP(mem, object, code, global = code + 4096, stack = code + 8192, perm = code + 12288) {
+export function placeIMP(mem, object, code, global = code + 4096, stack = code + 8192, perm = code + 12288, codeExtent = 4096) {
     const [body, globals, , shared, data] = object.sections;
     if (code < 0 ||
         perm + 4096 > mem.length ||
-        body.length + shared.length > 4096 ||
+        body.length + shared.length > codeExtent ||
+        (codeExtent > 4096 && code + codeExtent > global) ||
         globals.length + data.length > 4096)
         throw Error('Resident IMP extent');
     const { cpu } = start(object, 2097152);

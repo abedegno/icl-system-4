@@ -15,12 +15,14 @@ export function placeIMP(
   global = code + 4096,
   stack = code + 8192,
   perm = code + 12288,
+  codeExtent = 4096,
 ) {
   const [body, globals, , shared, data] = object.sections;
   if (
     code < 0 ||
     perm + 4096 > mem.length ||
-    body.length + shared.length > 4096 ||
+    body.length + shared.length > codeExtent ||
+    (codeExtent > 4096 && code + codeExtent > global) ||
     globals.length + data.length > 4096
   )
     throw Error('Resident IMP extent');

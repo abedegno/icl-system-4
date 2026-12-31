@@ -215,8 +215,9 @@ synchronous SDV 288 request and eviction policy.
 The two master frames remain reserved while their owners sleep.
 The reconstructed scheduler has no Edinburgh category transitions or
 local store quotas. Report 4 describes three working-set calculations
-for different levels of pressure on drum space. The history is recorded
-here, but the trial still uses its existing frame replacement policy.
+for different levels of pressure on drum space. The [1974 scheduling experiment](archive/mps74/README.md) reads the
+recorded history and runs those calculations in IMP. The terminal keeps
+its existing frame replacement policy.
 Live metering counters, ordinary private file backing and several
 system mappings remain outside the master page.
 

@@ -18,6 +18,7 @@
     "verify:late-rdu": "node verify-late-rdu.mjs --full && node verify-late-output.mjs",
     "verify:late-callers": "node verify-late-crossing.mjs && node make-wide.mjs cross && node verify-late-monitor.mjs && node verify-late-diags.mjs && node verify-late-frames.mjs --external && node verify-late-frames.mjs && node verify-late-impi.mjs --expression",
     "verify:late-maintenance": "node verify-late-maintenance.mjs && node verify-late-low.mjs && node provision-retire.mjs installed && node verify-late-regenerate.mjs installed-kit",
+    "verify:mps74": "node --test mps74-tests.mjs && node verify-mps74.mjs",
     "verify:late-resident": "node verify-resident-rdu.mjs && node verify-resident-pair.mjs && node verify-resident-master.mjs && node verify-resident-8d.mjs",
     "build:late-wide-page": "npm run verify:late-callers && npm run verify:late-resident && node library-browser.mjs --wide",
     "verify:late-rebuild": "npm run verify:late-runtime && npm run verify:late-wide && node verify-late-self.mjs && node verify-late-install.mjs && node verify-late-self.mjs --again && node verify-late-install.mjs --again",

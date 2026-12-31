@@ -1,9 +1,13 @@
-"""Offline SIMH harness. The only live link is a private pseudo-terminal."""
+"""Local SIMH harness. The control PTY is separate from the DUP line."""
 import os, pty, re, select, sys, time
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
 sim = os.environ.get('PDP11', str(here.parents[1]/'build/toal78/layout/simh-master/BIN/pdp11'))
+
+fixed = here.parents[1]/'build/toal78/dcap/pdp11-dup'
+if 'PDP11' not in os.environ and fixed.is_file() and sys.argv[1:2] in (['--dup'],['--probe']):
+    sim = str(fixed)
 
 def assemble(name, address):
     # Let SIMH assemble instructions. Resolve only local labels and sizes.
@@ -104,6 +108,9 @@ def run():
         assert blocks[-1]==(1,b'') and len(blocks)==26
         download(blocks,0o40000)
         return
+    if len(sys.argv)==3 and sys.argv[1] in ('--dup','--probe'):
+        from sync_link import serve
+        return serve(Path(sys.argv[2]),command,assemble,records,sys.argv[1]=='--probe')
     entry=0o2000
     _,code,limit=assemble('receiver.s',entry)
     for line in code:
@@ -145,7 +152,16 @@ if __name__=='__main__':
         for _ in range(100):
             if os.waitpid(pid,os.WNOHANG)[0]:
                 break
-            time.sleep(.01)
+            # Drain the PTY while SIMH closes attached devices. Darwin
+            # can otherwise block process teardown on unread output.
+            if select.select([fd],[],[],.02)[0]:
+                try:
+                    if os.read(fd,8192):
+                        continue
+                except OSError:
+                    pass
+                time.sleep(.01)
         else:
+            os.close(fd)
             os.kill(pid,9)
             os.waitpid(pid,0)

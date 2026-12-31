@@ -1,5 +1,5 @@
 // Node relays only lines between the guest terminal and the local SIMH adapter.
-import {readFileSync,mkdtempSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {resolve,isAbsolute} from 'node:path';
@@ -7,7 +7,14 @@ import assert from 'node:assert/strict';
 import {DiscMachine} from '../toal78/disc.mjs';
 import {decode,ppByte,punchStrip,readStrip} from '../dcap/decode.mjs';
 
+const dup=!process.argv.includes('--console');
 const dir='build/toal78/dcap/';
+const args=['-B',resolve('archive/sdvs/station.py')];
+if(dup){
+ const driver=resolve(dir,'DVDUPY');
+ if(!existsSync(driver))throw Error('Run npm run verify:sdvs-disks -- /path/to/disk-images first');
+ args.push('--dup',driver);
+}
 const open=pack=>new DiscMachine(pack,{libraries:true,accounts:['ECSC04','GUEST2']});
 function enter(user,line,expected=''){
  const r=user.enter(line);
@@ -32,7 +39,7 @@ async function transfer(disc,mode){
  const cwd=mkdtempSync(resolve(dir,'station-'));
  const env={...process.env};
  if(env.PDP11?.includes('/')&&!isAbsolute(env.PDP11))env.PDP11=resolve(env.PDP11);
- const child=spawn('python3',[resolve('archive/sdvs/station.py')],{cwd,env,stdio:['pipe','pipe','inherit']});
+ const child=spawn('python3',args,{cwd,env,stdio:['pipe','pipe','inherit']});
  const exit=new Promise(res=>child.on('exit',res));
  const responses=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  async function exchange(s){

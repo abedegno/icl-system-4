@@ -21,6 +21,8 @@
     "build:dcap-browser": "node dcap-browser.mjs",
     "build:sdvs": "node archive/dcap/compile.mjs --station && node archive/dcap/install.mjs --station",
     "verify:sdvs": "node archive/sdvs/trial.mjs",
+    "build:dup": "python3 archive/sdvs/build-dup.py",
+    "verify:dup": "python3 -B archive/sdvs/station.py --probe build/toal78/dcap/DVDUPY",
     "verify:sdvs-disks": "node archive/sdvs/disks.mjs",
     "verify:dcap-punch": "node archive/dcap/run.mjs demo && node archive/dcap/punch-test.mjs",
     "verify:dcap-browser": "node archive/dcap/wwm-test.mjs && node verify-dcap-browser.mjs",

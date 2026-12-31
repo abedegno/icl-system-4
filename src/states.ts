@@ -16,6 +16,7 @@ export const flags = {
   privileged: 1 << 21,
   illegal: 1 << 22,
   address: 1 << 23,
+  exponentOverflow: 1 << 25,
   divide: 1 << 26,
   fixedOverflow: 1 << 30,
   programTest: 1 << 31,
@@ -200,6 +201,10 @@ export class StateMachine extends Machine {
     this.interruptWeight = 4 * (31 - Math.clz32(bit));
     this.regs[15] = this.interruptWeight;
     return true;
+  }
+  // 4/75 CPU §5.4.13. Terminate before storing the out-of-range result.
+  protected override exponentOverflow() {
+    this.request(flags.exponentOverflow);
   }
   protected override divideError(reason: string) {
     if (this.scratch[control[this.state]] & flags.divide) this.request(flags.divide);

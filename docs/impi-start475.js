@@ -2,8 +2,8 @@
 // and bootstrap into empty activity storage. P1 expands the two sparse
 // MINPERM pages before entering the package's own IMP loader.
 import { assemble } from './usercode.js?v=3d4d7360d753';
-import { impiRuntime } from './impi-runtime.js?v=46f06637608d';
-import { impiEntry, impiFile } from './impi-load.js?v=8283aef6729e';
+import { impiRuntime } from './impi-runtime.js?v=ed77e7d5a6dd';
+import { impiEntry, impiFile } from './impi-load.js?v=83c78f620017';
 import { impiAt } from './terminal-layout.js?v=a6c58adbf3ef';
 import { base } from './imp-object.js?v=32f008e76478';
 export const acpAt = 29 * 65536;

@@ -1,10 +1,10 @@
 // Experimental text service subset for the archived ECMI05 interpreters.
 // All service entries run in paged P1. The register link is IMP 9/18's.
-import { initialiseActivity } from './imp8.js?v=b31ed7274153';
-import { impiDirector } from './impi-runtime.js?v=46f06637608d';
-import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { initialiseActivity } from './imp8.js?v=bd17925f4c69';
+import { impiDirector } from './impi-runtime.js?v=ed77e7d5a6dd';
+import { compileArchive, start } from './imp-self.js?v=9516940c5f54';
 import { gla } from './imp-object.js?v=32f008e76478';
-import { support, runtime, keyboard, output, names } from './edinburgh-support.js?v=d434478f8f6d';
+import { support, runtime, keyboard, output, names } from './edinburgh-support.js?v=857813249888';
 const services = new Map(Object.entries({
     'S#COMREG': 'COMREG', 'S#SIGNAL': 'SIGNAL', 'S#IOCP': 'IOCP', 'S#INT': 'INT',
     'S#READ': 'READNUM', READSTRI: 'READSTR', DEFINE: 'DEFINE', SMADDR: 'SMADDR',

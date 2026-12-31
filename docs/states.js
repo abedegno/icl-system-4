@@ -1,6 +1,6 @@
 import { ParityError } from './store.js?v=eae08d4bb914';
 import { Paging, PageTurn, AddressError } from './paging.js?v=551191824a37';
-import { Machine } from './machine.js?v=91a01d9624e8';
+import { Machine } from './machine.js?v=36d85d63f47f';
 const gpr = [0, 0x60, 0x40, 0x20, 0];
 const control = [0, 0x20, 0x24, 0x28, 0x0c];
 export const flags = {
@@ -12,6 +12,7 @@ export const flags = {
     privileged: 1 << 21,
     illegal: 1 << 22,
     address: 1 << 23,
+    exponentOverflow: 1 << 25,
     divide: 1 << 26,
     fixedOverflow: 1 << 30,
     programTest: 1 << 31,
@@ -206,6 +207,10 @@ export class StateMachine extends Machine {
         this.interruptWeight = 4 * (31 - Math.clz32(bit));
         this.regs[15] = this.interruptWeight;
         return true;
+    }
+    // 4/75 CPU §5.4.13. Terminate before storing the out-of-range result.
+    exponentOverflow() {
+        this.request(flags.exponentOverflow);
     }
     divideError(reason) {
         if (this.scratch[control[this.state]] & flags.divide)

@@ -59,7 +59,7 @@ RIGHT DC F'80'`;
 // One named input file, one named output file and terminal output.
 // Each input line is reconstructed on first symbolic access. READCH
 // goes directly to the byte cursor. Switching output flushes the record.
-import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { compileArchive, start } from './imp-self.js?v=9516940c5f54';
 import { base, gla } from './imp-object.js?v=32f008e76478';
 import { systemCode } from './system-code.js?v=c07930373879';
 import { assemble } from './usercode.js?v=3d4d7360d753';

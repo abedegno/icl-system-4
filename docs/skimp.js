@@ -1,8 +1,8 @@
 import { fileRequests } from './skimp-fdp.js?v=1dd1cd9c756b';
 import { readInteger } from './skimp-read.js?v=956155e7f274';
-import { reconstruct } from './emas-stream.js?v=5cdd18c2f83f';
+import { reconstruct } from './emas-stream.js?v=98b656a204d5';
 // ECSC04 teaching compiler and assembler/interpreter. Neither source is edited.
-import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { compileArchive, start } from './imp-self.js?v=9516940c5f54';
 import { gla, base, linkObject } from './imp-object.js?v=32f008e76478';
 import { systemCode } from './system-code.js?v=c07930373879';
 import { assemble } from './usercode.js?v=3d4d7360d753';

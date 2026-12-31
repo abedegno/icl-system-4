@@ -1,7 +1,7 @@
-import { StateMachine, flags } from './states.js?v=24615989f9c5';
+import { StateMachine, flags } from './states.js?v=454b9ff94a0a';
 import { channelFlag } from './store.js?v=eae08d4bb914';
 import { assemble } from './usercode.js?v=3d4d7360d753';
-import { hex } from './machine.js?v=91a01d9624e8';
+import { hex } from './machine.js?v=36d85d63f47f';
 // Synthetic test fixture. The PC instructions below really perform the
 // switches. The harness supplies initial registers and faulty media.
 export const diagnosticSource = ` SSK 4,5

@@ -98,7 +98,7 @@ export class Machine {
         this.fp[i] = divide ? low : 0n;
         return;
       }
-      if (exponent > 127) throw Error('Floating-point overflow');
+      if (exponent > 127) return this.exponentOverflow();
       const sign = x < 0n !== y < 0n ? 128 : 0;
       this.fp[i] = (BigInt(exponent + sign) << 56n) | (numerator / denominator);
       if (divide && short) this.fp[i] = (this.fp[i] & ~0xffffffffn) | low;
@@ -130,7 +130,7 @@ export class Machine {
         mag <<= 4n;
         e--;
       }
-    if (e > 127) throw Error('Floating-point overflow');
+    if (e > 127) return this.exponentOverflow();
     if (e < 0 || mag === 0n) {
       this.fp[i] = low;
       this.cc = 0;
@@ -192,6 +192,9 @@ export class Machine {
     const product = BigInt(r[a + 1]) * BigInt(operand);
     r[a] = Number(product >> 32n);
     r[a + 1] = Number(BigInt.asIntN(32, product));
+  }
+  protected exponentOverflow(): void {
+    throw Error('Floating-point overflow');
   }
   protected divideError(reason: string): void {
     throw Error(reason);

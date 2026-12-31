@@ -1,12 +1,12 @@
 import { systemCode } from './system-code.js?v=c07930373879';
 import { stageProgram } from './linkage.js?v=237b94b58c10';
-import { StateMachine } from './states.js?v=24615989f9c5';
-import { compile918, start } from './imp-self.js?v=ce96ae6bdd59';
+import { StateMachine } from './states.js?v=454b9ff94a0a';
+import { compile918, start } from './imp-self.js?v=9516940c5f54';
 import { base, origin, gla, frame } from './imp-object.js?v=32f008e76478';
-import { processDisc, supervisorSource } from './process.js?v=d7be35d323d2';
-import { entry, coldBoot, listing } from './reloader.js?v=cbd8b2c8fea5';
+import { processDisc, supervisorSource } from './process.js?v=ef5df1fb64d3';
+import { entry, coldBoot, listing } from './reloader.js?v=9cb534401361';
 import { assemble, mnemonic } from './usercode.js?v=3d4d7360d753';
-import { hex } from './machine.js?v=91a01d9624e8';
+import { hex } from './machine.js?v=36d85d63f47f';
 // Edinburgh archive, ERCS07, emas-2900/qfiles5apr_{prstring,writeint}.txt
 export const archived = {
     prstring: `%BEGIN

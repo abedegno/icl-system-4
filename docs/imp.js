@@ -1,4 +1,4 @@
-import { Machine } from './machine.js?v=91a01d9624e8';
+import { Machine } from './machine.js?v=36d85d63f47f';
 import { integerBlock } from './imp-integers.js?v=b9195aa338e6';
 export const programStart = 3000;
 function check(ok) {

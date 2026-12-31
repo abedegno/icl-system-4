@@ -1,6 +1,6 @@
 // Standalone 4/75 laboratory. The host supplies the external service boundary.
 import { Display42, fromReal, toReal } from './gt42.js?v=db46882a598a';
-import { compileArchive, start } from './imp-self.js?v=ce96ae6bdd59';
+import { compileArchive, start } from './imp-self.js?v=9516940c5f54';
 import { base, gla, origin } from './imp-object.js?v=32f008e76478';
 export const hashes = {
     ai2log72: '0b814df86f459f5b88a85888b15eead75063075584e027fc02976f2709759081',

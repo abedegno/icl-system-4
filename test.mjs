@@ -2679,6 +2679,23 @@ test('4/75 CLC checks both pages even on a first-byte mismatch',()=>{
   assert.equal(cpu.cc,2);
 });
 
+test('4/75 exponent overflow terminates before writing the floating result',()=>{
+  const high=0x7fffffffffffffffn;
+  for(const enabled of [false,true])for(const [op,right] of [['ADR',high],['SDR',high|(1n<<63n)],['MDR',high],['DDR',0x0010000000000000n]]){
+    const cpu=new StateMachine(assemble(' PC 12,6\n ORG 32\n '+op+' 0,2'));
+    cpu.regs[0]=enabled?flags.exponentOverflow:0;
+    cpu.regs[2]=32;
+    cpu.step();
+    cpu.fp[0]=high;
+    cpu.fp[1]=right;
+    cpu.step();
+    assert.equal(cpu.interruptWeight,enabled?100:undefined,op);
+    assert.equal(cpu.scratch[0x23],enabled?0:flags.exponentOverflow);
+    assert.equal(enabled?cpu.regs[2]&0xffffff:cpu.pc,34);
+    assert.equal(cpu.fp[0],high);
+  }
+});
+
 test('4/75 fixed overflow completes before interrupt and uses two independent masks',()=>{
   for(const program of [0,8])for(const enabled of [false,true]){
     const cpu=new StateMachine(assemble(' PC 12,6\n ORG 32\n SPM 4\n AR 2,3'));

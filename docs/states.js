@@ -76,16 +76,20 @@ export class StateMachine extends Machine {
         this.parityCauses = this.paging.key = 0;
         this.grouped = false;
     }
-    // Optional physical countdown register. One tick per completed P1 instruction.
+    // Optional physical countdown register. Defaults to one tick per completed P1 instruction.
     timer;
+    // A timed machine can supply fractional-tick carry between instructions.
+    timerTicks;
     core = new DataView(this.memory.buffer);
     charge() {
         if (this.state !== 1 || this.timer === undefined)
             return;
         const left = this.core.getUint32(this.timer);
-        if (left)
-            this.core.setUint32(this.timer, left - 1);
-        if (left === 1)
+        if (!left)
+            return;
+        const ticks = this.timerTicks?.(this.opcode, this.operandByte) ?? 1;
+        this.core.setUint32(this.timer, Math.max(0, left - ticks));
+        if (ticks >= left)
             this.request(flags.clock);
     }
     // Enter the supervisor at boot or after a loader stop or fatal process error.

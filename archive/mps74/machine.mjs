@@ -7,6 +7,10 @@ import {categories,choice} from './table.mjs';
 
 const source=readFileSync(new URL('scheduler.imp',import.meta.url),'ascii');
 const object=compile918(source);
+export function compileLive(extension){
+  return compile918(source.replace('! LIVE ROUTINES',()=>extension)
+    .replace('! LIVE ENTRY','runall %if op=12'));
+}
 const s=40960,start=65536,stride=2176,size=4096,buffer=221184,scratch=217088;
 const names=['sleep','waiting','interrupted','normal','penalized','suspended'];
 function check(n,low,high){
@@ -16,9 +20,10 @@ function check(n,low,high){
 export class MPS {
   cpu=new StateMachine({bytes:new Uint8Array(),codeEnd:0},1<<20);
   view=new DataView(this.cpu.memory.buffer);
-  unit=placeIMP(this.cpu.memory,object,4096,16384,32768,36864,12288);
+  unit;
   transfers=[];
-  constructor(jobs,{core=201,drums=3,pseudo=512,lowLimit=63,pressure=1,minimumFree=-1}={}){
+  constructor(jobs,{core=201,drums=3,pseudo=512,lowLimit=63,pressure=1,minimumFree=-1,program=object}={}){
+    this.unit=placeIMP(this.cpu.memory,program,4096,16384,32768,36864,12288);
     this.jobs=jobs.map(job=>new Map(job.pages));
     this.real=check(drums,1,4)*512;
     this.total=this.real+check(pseudo,0,512);
@@ -64,22 +69,26 @@ export class MPS {
       if(!files.has(page))files.set(page,new Uint8Array(size));
       return files.get(page);
     };
-    switch(op){
-      case 1: transfer(disc(),addr,'in',304);break;
-      case 2: transfer(bytes(site),addr,'in',device(site));break;
-      case 3: transfer(bytes(site),addr,'out',device(site));break;
-      case 4:
-        transfer(bytes(site),scratch,'in',device(site));
-        transfer(disc(),scratch,'out',304);break;
-      case 5:
-        check(addr,1,this.real);
-        transfer(bytes(site),scratch,'in',device(site));
-        transfer(bytes(addr),scratch,'out',device(addr));break;
-      default: throw Error('Unknown P2 transfer');
-    }
+    const perform=()=>{
+      switch(op){
+        case 1: transfer(disc(),addr,'in',304);break;
+        case 2: transfer(bytes(site),addr,'in',device(site));break;
+        case 3: transfer(bytes(site),addr,'out',device(site));break;
+        case 4:
+          transfer(bytes(site),scratch,'in',device(site));
+          transfer(disc(),scratch,'out',304);break;
+        case 5:
+          check(addr,1,this.real);
+          transfer(bytes(site),scratch,'in',device(site));
+          transfer(bytes(addr),scratch,'out',device(addr));break;
+        default: throw Error('Unknown P2 transfer');
+      }
+    };
+    this.transfer({op,p,slot,site,addr},perform);
     this.transfers.push({op,id,page,site,device:device(site),track:((site-1)%512)>>2,record:2*((site-1)%4)});
     this.set(s+64,0);
   }
+  transfer(request,perform){perform();}
   event(op,id=1,arg=0){
     const {cpu,unit}=this;
     this.set(s,op);this.set(s+4,this.proc(id));this.set(s+8,arg);this.set(s+12,0);
@@ -88,10 +97,12 @@ export class MPS {
     cpu.bank(2).set([unit.code,unit.stack,unit.perm,unit.global],10);
     cpu.step();
     const initial=cpu.steps;
-    while(cpu.pc!==unit.perm+24){
-      if(cpu.state!==2||cpu.paged||cpu.steps-initial>5000000)
+    while(cpu.state!==2 || cpu.pc!==unit.perm+24){
+      if(op===12 ? cpu.state===4 || cpu.steps-initial>100000000 :
+         cpu.state!==2||cpu.paged||cpu.steps-initial>5000000)
         throw Error('P2 stopped at '+cpu.pc.toString(16)+' during event '+op);
-      if(cpu.pc===unit.perm+2300)this.io();
+      if(cpu.state===2 && cpu.pc===unit.perm+2300)this.io();
+      if(op===12 && cpu.state===2)this.device(cpu.pc-unit.perm);
       cpu.step();
     }
     if(this.get(s+12))throw Error('MPS stop '+this.get(s+12));

@@ -1,0 +1,102 @@
+! Experimental P2 continuation. The low control words belong to gate.uc.
+%routine execute(%integer proc)
+ %integer slot,n,m,f,r,grant,used,reason
+ m=integer(proc+136)
+ %if integer(proc+96)=1 %start
+  integer(m+148)=integer(proc+100)
+  integer(proc+96)=0
+ %finish
+ integer(2000)=m
+ integer(s+100)=proc
+ grant=integer(proc+72)
+ grant=integer(proc+32) %if grant>integer(proc+32)
+ grant=integer(proc+36) %if grant>integer(proc+36)
+ integer(2012)=grant
+ %cycle slot=proc+144,16,proc+2160
+  f=integer(slot+8)
+  %if f#0 %start
+   n=integer(slot)
+   fail(12) %unless 64<=n<2112
+   integer(204800+4*n)=X'80000000'!((n&15)<<12)!(f>>12)
+   integer(2020)=f
+   *BAL_15,2500(12)
+  %finish
+ %repeat
+ *BAL_15,2400(12)
+ now=integer(2016)
+ %if now>integer(s+20) %start
+  integer(s+20)=now
+  expire
+ %finish
+ reason=integer(2004)
+ ! Clock has priority if an SVC completed on the final tick.
+ %if reason=72 %and integer(m+140)&X'00100000'#0 %start
+  integer(m+140)=integer(m+140)&X'FFEFFFFF'
+  reason=80
+ %finish
+ integer(proc+140)=7
+ %cycle slot=proc+144,16,proc+2160
+  f=integer(slot+8)
+  %if f#0 %start
+   n=integer(slot)
+   integer(204800+4*n)=0
+   integer(2020)=f
+   *BAL_15,2500(12)
+   r=integer(2024)&12
+   r=7 %if r&8#0
+   %if r#0 %start
+    mark(proc,n)
+    integer(slot+12)=integer(slot+12)!r
+   %finish
+  %finish
+ %repeat
+ used=grant-integer(2012)
+ integer(proc+76)=integer(proc+76)+used
+ integer(proc+80)=integer(proc+80)+1
+ %if reason=80 %start
+  integer(proc+96)=byteinteger(m+135)
+  fail(13) %unless 1<=integer(proc+96)<=2
+  leave(proc,4)
+  reduce(proc,-1) %if integer(proc+96)=2
+  %return
+ %finish
+ charge(proc,used)
+ %if reason=0 %start
+  integer(proc+84)=integer(proc+84)+1
+  %return %if integer(proc)=1
+  integer(s+16)=0
+  page(proc,integer(2008)>>12,0)
+  fail(14) %if integer(s+16)<0
+ %finish %else %start
+  fail(15) %unless reason=72
+  integer(proc+88)=integer(proc+88)+1
+ %finish
+%end
+%routine runall
+ %integer proc,r,waiting
+ %cycle r=0,1,131
+  integer(60000+4*r)=204800+64*r
+ %repeat
+ %cycle
+  %cycle
+   waiting=0
+   %cycle r=start,stride,top
+    waiting=1 %if integer(r)=1 %or integer(r)=5
+   %repeat
+   %exit %if waiting=0
+   integer(s+16)=0
+   admit
+   %exit %if integer(s+16)=0
+  %repeat
+  proc=choose
+  %if proc=0 %start
+   waiting=0
+   %cycle r=start,stride,top
+    waiting=1 %if integer(r+92)#0
+   %repeat
+   %exit %if waiting=0
+   *BAL_15,2310(12)
+  %finish %else execute(proc)
+  migrate %if integer(s+108)#0
+ %repeat
+%end

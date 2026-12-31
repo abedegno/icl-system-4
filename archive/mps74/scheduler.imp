@@ -7,6 +7,8 @@
 ! 32 CPU left, 36 strobe left, 40 admissions, 44 transition
 ! 48 sleep time, 52 timeout action taken, 56 penalty counter
 ! 60 checkpoints, 64 short computation, 68 core grant, 72 slice left
+! 76 metered ticks, 80 dispatches, 84 page faults, 88 clock interrupts
+! 92 outstanding transfers, 96 sleep reason, 100 input symbol
 ! Slot 0 always describes logical page 32 (the master).
 %begin
 %constinteger s=40960,cats=41216,wheel=42240,frames=43008,sites=45056
@@ -51,6 +53,7 @@
 %routine release(%integer proc,slot)
  %integer n
  n=integer(slot+4)
+ integer(s+108)=integer(s+108)-1 %if n>real
  integer(sites+4*n)=0
  integer(slot+4)=0
  integer(proc+24)=integer(proc+24)-1
@@ -129,6 +132,7 @@
  new=0
  %if integer(slot+4)=0 %start
   q=site
+  integer(s+108)=integer(s+108)+1 %if q>real
   integer(sites+4*q)=slot
   integer(slot+4)=q
   integer(slot)=n
@@ -163,7 +167,11 @@
  %repeat
  integer(proc+28)=integer(proc+28)+1
  reduce(proc,-1) %if integer(proc+28)>=integer(c+12)
- integer(proc+4)=integer(c+20+reason*4)
+ n=integer(c+20+reason*4)
+ ! Row major, from category to category. Counters start at X E400.
+ slot=58368+4*(20*(integer(proc+4)-1)+n-1)
+ integer(slot)=integer(slot)+1
+ integer(proc+4)=n
  integer(proc+44)=reason
  integer(proc+68)=0
  integer(proc+48)=now
@@ -191,7 +199,9 @@
  %cycle slot=proc+144,16,proc+2160
   %exit %if integer(proc+20)>=allowance %or integer(s+40)>=limit
   %if integer(slot+4)#0 %and integer(slot+12)&8#0 %start
+   integer(s+104)=1
    fetch(proc,slot,integer(slot))
+   integer(s+104)=0
    integer(slot+12)=integer(slot+12)&2
   %finish
  %repeat
@@ -339,6 +349,45 @@ hit:
   queue(proc,3)
  %finish
 %end
+%routine migrate
+ %integer i,t,u
+ %return %if real=end
+ %cycle i=real+1,1,end
+  t=integer(sites+i*4)
+  %if t#0 %start
+   %return %if integer(s+36)=end
+   u=site
+   %return %if u>real
+   move(5,0,t,u)
+   integer(s+108)=integer(s+108)-1
+   integer(sites+4*u)=t
+   integer(t+4)=u
+   integer(sites+i*4)=0
+  %finish
+ %repeat
+%end
+%integerfn choose
+ %integer r,w
+ w=0
+ %cycle r=start,stride,top
+  %if 2<=integer(r)<=4 %and integer(r+92)=0 %start
+   %if w=0 %or integer(r)<integer(w) %or %c
+    (integer(r)=integer(w) %and integer(r+16)<integer(w+16)) %then w=r
+  %finish
+ %repeat
+ %result=w
+%end
+%routine expire
+ %integer i
+ %cycle i=start,stride,top
+  %if integer(i)=0 %and now-integer(i+48)>=120 %and %c
+    integer(i+24)>0 %and integer(i+52)=0 %start
+   reduce(i,-1)
+   integer(i+52)=1
+  %finish
+ %repeat
+%end
+! LIVE ROUTINES
 op=integer(s)
 p=integer(s+4)
 arg=integer(s+8)
@@ -355,49 +404,19 @@ integer(s+16)=0
  queue(p,1)
 %finish
 admit %if op=2
-%if op=3 %start
- x=0
- %cycle i=start,stride,top
-  %if 2<=integer(i)<=4 %start
-   %if x=0 %or integer(i)<integer(x) %or %c
-    (integer(i)=integer(x) %and integer(i+16)<integer(x+16)) %then x=i
-  %finish
- %repeat
- integer(s+16)=x
-%finish
+integer(s+16)=choose %if op=3
 %if 4<=op<=7 %start
  fail(6) %unless 2<=integer(p)<=4
  page(p,arg,op-4) %if op<=5
  charge(p,arg) %if op=6
  leave(p,4) %if op=7
 %finish
-%if op=8 %start
- %cycle i=start,stride,top
-  %if integer(i)=0 %and now-integer(i+48)>=120 %and %c
-    integer(i+24)>0 %and integer(i+52)=0 %start
-   reduce(i,-1)
-   integer(i+52)=1
-  %finish
- %repeat
-%finish
+expire %if op=8
 %if op=9 %start
  fail(7) %if arg=32
  reduce(p,arg) %if integer(p+24)>0
 %finish
-%if op=10 %start
- %cycle i=real+1,1,end
-  t=integer(sites+i*4)
-  %if t#0 %start
-   %stop %if integer(s+36)=end
-   u=site
-   %stop %if u>real
-   move(5,0,t,u)
-   integer(sites+4*u)=t
-   integer(t+4)=u
-   integer(sites+i*4)=0
-  %finish
- %repeat
-%finish
+migrate %if op=10
 ! Evaluate a stopped terminal's complete history in the channel buffer.
 ! Return all 4096 bits, including pages no longer present on a drum.
 %if op=11 %start
@@ -409,4 +428,5 @@ admit %if op=2
   byteinteger(57344+i)=x
  %repeat
 %finish
+! LIVE ENTRY
 %endofprogram

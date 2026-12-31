@@ -6,6 +6,11 @@ in unpaged processor state 2. The [driver](machine.mjs) supplies events,
 clock readings and channel transfers. The guest chooses admissions, CPU
 dispatches, page frames, drum sites and pages to retain.
 
+The [EMAS 781A trial](../781a/README.md) uses this same IMP scheduler with
+live P1 workloads, interrupt returns and timed drum queues. The supplied
+events and synchronous transfers described here apply to the original
+allocation experiment.
+
 This is a separate 1 MiB configuration. The [two-user terminal](../../LATE-RESIDENT.md)
 has 23 pageable frames. The first category in the printed table already
 calls for 42. Running the experiment separately preserves the published

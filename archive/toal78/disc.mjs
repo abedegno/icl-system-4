@@ -87,7 +87,7 @@ export class DiscMachine extends StudentMachine {
   constructor(pack,{libraries=false,accounts=users,wide=false,maintenance=false,outputRdu=false,resident=false}={}) {
     if(pack.length!==size) throw Error('Incorrect pack length');
     if(resident && (!wide || !libraries)) throw Error('Resident extensions require the wide late-A disc');
-    super(16,'INDEX',pack.subarray(0,16384),wide,resident);
+    super(16,'INDEX',resident?pack:pack.subarray(0,16384),wide,resident);
     this.residentExtensions=resident;
     if(wide && !libraries) throw Error('Two-segment trial requires late-A library services');
     // Local maintenance drive. Only an offline, single-user wide boot
@@ -116,7 +116,7 @@ export class DiscMachine extends StudentMachine {
     this.systemImage=btoa(binary);
     new Director(this,[],undefined,this.systemImage);
     this.mount('#IMP918');
-    this.indexIO('in');
+    if(!resident)this.indexIO('in');
     for(const n of users.keys()) for(let i=4;i<80;i++) {
       const b=area(n)+i;
       this.basefile.segments[b]=this.disc.subarray(b*segment,(b+1)*segment);
@@ -149,15 +149,7 @@ export class DiscMachine extends StudentMachine {
     space.set(this.disc.subarray(data,data+segment),baseGLA);
     if(this.residentExtensions){
       if(slot!==32 || this.stationGate) throw Error('Incompatible resident Director configuration');
-      const at=7*segment-4*page+page*(2*n+reader);
-      const ext=this.disc.subarray(at,at+page);
-      const words=new DataView(ext.buffer,ext.byteOffset,page);
-      if(words.getUint32(2608)!==0x4a000 || words.getUint32(2612)!==0x47fa0f86)
-        throw Error('Missing resident Director gates');
-      space.set(ext.subarray(0,2600),0x4a000);
-      director.set(ext.subarray(2600,2612),3976);
-      director.set(ext.subarray(2612,2616),22);
-      director.set(ext.subarray(2616,2620),3010);
+      // IPL fetched the pages. P2 selects the bank and installs the gates.
       return;
     }
     installDirector(this.serviceImage,space,director,n,reader,slot,this.libraryWindows,this.stationGate,this.fileSegment===128);

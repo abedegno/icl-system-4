@@ -199,7 +199,7 @@ export class TimeShare {
     drumPages = 0,
     { strobe = quantum, mask = 255, extraBank = false } = {},
     systemDisc?: Uint8Array,
-    residentMask = false,
+    guestMaps = false,
   ) {
     if (
       !Number.isInteger(quantum) ||
@@ -240,11 +240,15 @@ export class TimeShare {
     if (systemDisc) {
       // SYSGEN writes ordered data fields. The IPL chain and SDV in
       // RELOADER supply destinations and lengths, including the P2/P3 area.
-      if (systemDisc.length !== 16384) throw Error('Invalid system disc size');
+      if (guestMaps ? systemDisc.length < 7*65536 : systemDisc.length !== 16384) throw Error('Invalid system disc size');
       const ends = [24, 200, 216, 712, 776, 4096, 16384];
       const fields = ends.map((end,i) => systemDisc.subarray(i ? ends[i-1] : 0, end));
+      // Late-A engineering pack. RELOADER owns the read destinations.
+      if (guestMaps) fields.push(systemDisc.subarray(0x6c000,0x70000), systemDisc.subarray(0x8000,0xa000));
       for (const event of coldBoot(cpu, fields, 0x120, bootProgram))
         if (event.title.startsWith('Read ')) this.systemReads.push(event.detail);
+      if (guestMaps && this.systemReads.length !== fields.length + 2)
+        throw Error('This disc lacks the late-A Director and index IPL reads');
       this.systemPages = cpu.memory.slice(0x9000, 0xc000);
       this.services = this.systemPages.subarray(6144, 6144 + 172);
       cpu.memory.fill(0, 0x9000, 0xc000);
@@ -267,14 +271,17 @@ export class TimeShare {
     cpu.scratch[4] = k('PAGEIN');
     view.setUint32(k('TURNPC'), q('PAGETURN2'));
     view.setUint32(q('NFRAME'), capacity);
-    for (let i = 0; i < capacity; i++)
-      view.setUint32(frameMap + 32 * i + 8, (firstFrame + i) * pageSize);
-    for (let segment = 0; segment < 255; segment++)
-      view.setUint32(segmentTable + 4 * (segment + 1), pageTables + 64 * segment);
+    // The extended SELECTDIR populates these on its first dispatch.
+    if (!guestMaps) {
+      for (let i = 0; i < capacity; i++)
+        view.setUint32(frameMap + 32 * i + 8, (firstFrame + i) * pageSize);
+      for (let segment = 0; segment < 255; segment++)
+        view.setUint32(segmentTable + 4 * (segment + 1), pageTables + 64 * segment);
+    }
     if (!systemDisc) for (const _ of coldBoot(cpu, processDisc(boot.bytes), 0x120, bootProgram)) {
     }
     const template = cpu.scratch.slice(32, 36);
-    if (residentMask) {
+    if (guestMaps) {
       if (!systemDisc) throw Error('Missing resident system disc');
       template[0] = view.getUint32(q('INITIAL'));
     }

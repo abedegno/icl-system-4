@@ -15,7 +15,7 @@ imports.entry='data:text/javascript;base64,'+
 let template=readFileSync('archive/newcli/libraries.html','utf8');
 if(wide)template=template.replace('Shared libraries ·','Two-segment BASEFILE ·')
  .replace('Two users, one library</h1>',`Two users, one BASEFILE</h1>
-<p>Both terminals start from GUEST1’s two-segment LASTBASE on this experimental late EMAS-A disc. The command interpreter executes in segment 33. Enter <code>#LISTSFI</code> on each to see the selection. Try <code>IMP(HELLO,ONE)</code> and <code>IMP(HELLO,TWO)</code> with <strong>Send both</strong>, then <code>R(ONE)</code> and <code>R(TWO)</code>. Both should print 55.</p>`)
+<p>Both terminals start from GUEST1’s two-segment LASTBASE on this experimental late EMAS-A disc. The guest loads its Director extensions at IPL. The command interpreter executes in segment 33. Earlier trial discs lack these IPL records. Enter <code>#LISTSFI</code> on each to see the selection. Try <code>IMP(HELLO,ONE)</code> and <code>IMP(HELLO,TWO)</code> with <strong>Send both</strong>, then <code>R(ONE)</code> and <code>R(TWO)</code>. Both should print 55.</p>`)
  .replace('<summary>Commands to try</summary>',`<summary>Inspect a suspended IMP program</summary>
 <p>Start on a fresh terminal. Enter the lines individually. BREAKIN is a local command that runs a compiled OUTER and INNER with Edinburgh’s IMPMON. The command reader supports a subset of IMPI. The other terminal stays available while this one is stopped.</p>
 <code id="frame-example" style="display:block;white-space:pre-wrap">USERLIB(LOCAL)

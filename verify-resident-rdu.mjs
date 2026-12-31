@@ -41,10 +41,22 @@ ${short(src)}
  DC F'0'
  DC F'0'
  DC F'0'
+ DROP 15
+${readFileSync('archive/newcli/mapdir.uc','ascii').replace('@IOFAIL@',q('IOFAIL'))}
  END\n`;
  stage(raw,'IP'+i,()=>deck);
 }
-stage(raw,'SUPERS',s=>s.slice(0,s.indexOf('DSTART0 EQU *'))+short(commandFaultSource)+'\n END\n');
+// The channel reads the four extensions and both file indexes after DIRS.
+// MVC copies towards lower addresses, leaving room for nine CCWs.
+stage(raw,'BOOTS',s=>s.replace('ACHAIN(56)','ACHAIN(72)').replace('ACHAIN DS 7D','ACHAIN DS 5D')
+ .replace('2000247848010000','2000248848010000')
+ .replace("A500900000003000'", "A500900040003000'\n DC X'A503200040004000'\n DC X'A504E00000002000'"));
+stage(raw,'SUPERS',s=>s.slice(0,s.indexOf('DSTART0 EQU *'))
+ .replace("ADIRE8 DC F'65536'", "ADIRE8 DC X'00032C00'")
+ .replace(' L 2,ADIRE8\n PC 3582(11),6',' L 14,ADIRE8\n B 4(14)')
+ .replace(' L 2,ASAVED\n PC 3582(11),6',' L 14,ADIRE8\n B 0(14)')
+ .replace('CEXPOSE ST 5,0(4)\n BCR 15,13','CEXPOSE L 15,CENTER\n BCR 15,15')
+ .replace('CENDDIR EQU *',"CENTER DC X'00032A80'\nCENDDIR EQU *")+short(commandFaultSource)+'\n END\n');
 stage(raw,'RDUJOB',s=>s.replace('copy(q,p+4672,156)','copy(q,p+4672,252)').replace('PRINTSTRING("Output RDU ready")',()=>readFileSync('archive/newcli/extend-rdu.imp','ascii')+'PRINTSTRING("Output RDU ready")'));
 const sys=cold(raw,{maintenance:true,outputRdu:true}),u=await sys.login('GUEST1');
 command(u,'.CPULIMIT(10,0)');

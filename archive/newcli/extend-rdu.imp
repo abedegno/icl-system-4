@@ -11,7 +11,7 @@ INTEGER(Q+1852)=X'46F40000'
 ! Last four pages of the working system blocks hold Director variants.
 %CYCLE K=0,1,3
  BUILD("IP".TOSTRING('0'+K),1140000,0)
- ->NORDU %UNLESS SIZE=2656
+ ->NORDU %UNLESS SIZE=3204
  P=(245<<16)-16384+4096*K
  COPY(P,1140000,4096)
 %REPEAT

@@ -4,7 +4,7 @@
 Enter `#LISTSFI` on both terminals. Both report LASTBASE. Send
 `IMP(HELLO,ONE)` and `IMP(HELLO,TWO)` together, then run `R(ONE)` and
 `R(TWO)`. Each should print 55. Save discs from this edition separately.
-Earlier wide discs lack the new Director pages.
+Earlier wide discs lack the extended IPL chain and cannot start this version.
 
 ## What the guest builds
 
@@ -31,13 +31,42 @@ Each user executes 404 instructions in segment 33 during #LISTSFI.
 The index records two readers and returns to zero after logout.
 PACK deliberately aligns BCIS on a segment boundary for this test.
 
-The host still attaches the underlying service image, chooses one of
-the four pages and copies the extension and its three entry sequences
-at login. It also supplies the IPL interface, page mappings, channel
-completion and terminal transport. The guest handles the catalogue
-requests. The guest-built pages remove the need to assemble those
-extensions at login. This experiment uses a separate late-A boot
-option. EMAS 729 and the 1969 reconstruction retain their own paths.
+## Loading and mapping the Director
+
+The guest RELOADER starts a nine-command chain after the two initial
+reads. The final two commands read 16 KiB of extensions into X'32000'
+and 8 KiB of account indexes into X'4E000'. The emulator presents the
+fields in order. The destination addresses and counts come from
+the assembled BOOTS deck. Older seven-command images are rejected.
+
+[MAPDIR](archive/newcli/mapdir.uc) continues SELECTDIR in processor
+state 2. On first dispatch it fills the 255 segment entries and 23
+private frame addresses. On each terminal dispatch it matches the
+counted login name against the two index headers. The account and
+reader number select a physical page. P2 checks the gate words and
+copies three short entry sequences to the live service page. The
+initial manager has its own name offset and skips this step.
+
+| Virtual page | Physical frame | Purpose |
+|---|---|---|
+| X'39' | X'31' | Shared directory |
+| X'48' and X'49' | X'4E' and X'4F' | Account indexes |
+| X'4A' | X'32' through X'35' | Current Director extension |
+
+The reconstructed SWITCH3 in processor state 3 installs these entries
+on a Director call and clears them on return. P2 restores them if a
+time slice expired inside Director. The two-user test reads the actual
+page table during execution of both BCIS and the extension. A damaged
+gate on a disposable copy must stop the login.
+
+The reports below describe demand paging of system processes. This
+trial preloads four variants and changes their visibility on dispatch.
+The extra reads, physical layout and gate code are reconstructions.
+The host still supplies the baseline service page and reader slot,
+emulates the channel, handles shared BASEFILE and program cache
+mappings, and saves the indexes on logout. It also retains a separate
+access check on Director addresses. The late-A boot option leaves
+EMAS 729 and the 1969 reconstruction on their existing paths.
 
 ## Evidence for the disc layout
 

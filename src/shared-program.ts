@@ -657,9 +657,9 @@ export class SharedProgram extends TimeShare {
           if(frame!==undefined) map(seg*segment+p,frame);
         }
       }
-      if(job.resident) map(alias,directory);
+      if(!resident && job.resident) map(alias,directory);
       // Reserve the last two frames for the common Director file indexes.
-      if(connection) for(let p=0;p<8192;p+=4096) map(0x48000+p,this.indexFrames+p);
+      if(!resident && connection) for(let p=0;p<8192;p+=4096) map(0x48000+p,this.indexFrames+p);
       for(let p=0;p<extent && (!connection || baseBlock);p+=4096) {
         const frame=base.frame(baseBlock+p);
         if(frame!==undefined) map(baseSegment*segment+p,frame);
@@ -722,8 +722,8 @@ export class SharedProgram extends TimeShare {
       };
       return ()=>{
         paging.guard=undefined;
-        if(job.resident) clear(alias);
-        if(connection) for(let p=0;p<8192;p+=4096) clear(0x48000+p);
+        if(!resident && job.resident) clear(alias);
+        if(!resident && connection) for(let p=0;p<8192;p+=4096) clear(0x48000+p);
         unmap(baseSegment);
         if(wide && connection) unmap(33);
         for(let p=0;p<16;p++) if(this.editorPages & (1<<p)) clear(lateAt+p*4096);

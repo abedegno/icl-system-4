@@ -220,7 +220,7 @@ export class TimeShare {
             const fields = ends.map((end, i) => systemDisc.subarray(i ? ends[i - 1] : 0, end));
             // Late-A engineering pack. RELOADER owns the read destinations.
             if (guestMaps)
-                fields.push(systemDisc.subarray(0x6c000, 0x70000), systemDisc.subarray(0x8000, 0xa000));
+                fields.push(systemDisc.subarray(0x6ca28, 0x6d000), systemDisc.subarray(0x8000, 0xa000));
             for (const event of coldBoot(cpu, fields, 0x120, bootProgram))
                 if (event.title.startsWith('Read '))
                     this.systemReads.push(event.detail);
@@ -287,6 +287,16 @@ export class TimeShare {
                 cpu.memory[slot + 28] = 1;
         };
         cpu.startDevice = (selector) => {
+            // Late-A local RDU page command. P2 supplies a byte address and
+            // destination. The channel knows neither the login nor the victim.
+            if (guestMaps && systemDisc && cpu.state === 2 && selector === 288) {
+                const offset = cpu.regs[4], address = cpu.regs[5];
+                if (offset < 0 || offset % pageSize || offset + pageSize > 7 * 65536 ||
+                    address !== staging)
+                    return 3;
+                const data = systemDisc.subarray(offset, offset + pageSize);
+                return cpu.store.transfer({ selector, address, data, direction: 'in' }).error ? 1 : 0;
+            }
             // P2 copies compiler output while both address spaces still exist.
             if (cpu.state === 2 && selector === 295) {
                 const owner = cpu.regs[1], child = this.jobs[view.getUint32(owner + 4) - 1];

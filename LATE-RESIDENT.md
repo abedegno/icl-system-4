@@ -4,7 +4,7 @@
 Enter `#LISTSFI` on both terminals. Both report LASTBASE. Send
 `IMP(HELLO,ONE)` and `IMP(HELLO,TWO)` together, then run `R(ONE)` and
 `R(TWO)`. Each should print 55. Save discs from this edition separately.
-Earlier wide discs lack the extended IPL chain and cannot start this version.
+This build needs the new IPL record lengths. Keep discs saved with earlier editions separate.
 
 ## What the guest builds
 
@@ -34,8 +34,10 @@ PACK deliberately aligns BCIS on a segment boundary for this test.
 ## Loading and mapping the Director
 
 The guest RELOADER starts a nine-command chain after the two initial
-reads. The final two commands read 16 KiB of extensions into X'32000'
-and 8 KiB of account indexes into X'4E000'. The emulator presents the
+reads. The penultimate command reads just the 1,496-byte common tail
+at X'32A28'. It contains the gates, mapping routines and pager hooks.
+The last command reads 8 KiB of account indexes into X'4E000'. The four
+extension bodies stay on the replaceable disc unit (RDU). The emulator presents the
 fields in order. The destination addresses and counts come from
 the assembled BOOTS deck. Older seven-command images are rejected.
 
@@ -43,7 +45,7 @@ the assembled BOOTS deck. Older seven-command images are rejected.
 state 2. On first dispatch it fills the 255 segment entries and 23
 private frame addresses. On each terminal dispatch it matches the
 counted login name against the two index headers. The account and
-reader number select a physical page. P2 checks the gate words and
+reader number select an RDU offset. P2 checks the gate words and
 copies three short entry sequences to the live service page. The
 initial manager has its own name offset and skips this step.
 
@@ -51,17 +53,47 @@ initial manager has its own name offset and skips this step.
 |---|---|---|
 | X'39' | X'31' | Shared directory |
 | X'48' and X'49' | X'4E' and X'4F' | Account indexes |
-| X'4A' | X'32' through X'35' | Current Director extension |
+| X'4A' | Any ordinary frame from X'09' to X'1F' | Current Director extension |
 
-The reconstructed SWITCH3 in processor state 3 installs these entries
-on a Director call and clears them on return. P2 restores them if a
-time slice expired inside Director. The two-user test reads the actual
-page table during execution of both BCIS and the extension. A damaged
-gate on a disposable copy must stop the login.
+## A fault on the first Director call
 
-The reports below describe demand paging of system processes. This
-trial preloads four variants and changes their visibility on dispatch.
-The extra reads, physical layout and gate code are reconstructions.
+[Report 2, introduction](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.pdf#page=8)
+describes Director using the ordinary virtual memory system. The
+[reconstructed Supervisor](docs/supers.txt#L364-L550) therefore uses
+the same 23 frames for Director and other private pages.
+
+1. SWITCH3 enables the directory and indexes. The first instruction
+   fetch at X'4A000' finds an absent page and raises a page turn.
+2. P2 searches the frame records for a free frame. Under pressure it
+   chooses the oldest reference timestamp, invalidates the previous
+   translation and writes back a changed page if necessary.
+3. [DREAD](archive/newcli/page-dir.uc) requests a page from the RDU.
+   The emulator transfers 4 KiB to the staging area. P2 checks the
+   gate words, copies the page into the selected frame, builds the
+   page table entry and retries the interrupted instruction.
+4. The extension contains writable fields including WRITER and KEY.
+   After a dirty write succeeds, DWRITE records the owning job number
+   at offset 64 in its statistics area. Subsequent faults read that
+   job's private backing page. The system disc remains unchanged.
+5. SWITCH3 clears the valid bit when control returns to BCIS. P2
+   clears an evicted entry completely. On resumption DREMAP restores
+   the frame with the valid bit set only for an active Director.
+
+The [two-user check](verify-resident-pair.mjs) observes three RDU reads,
+one private write and 21 private reads per login during the HELLO trial
+in either login order. It checks frame reuse by other virtual pages,
+compares every private reload with the saved bytes and follows the
+mapping during BCIS and Director execution. Corrupting a gate stops
+the affected login. A simulated failed read leaves the frame free
+and the page absent.
+
+Edinburgh describes shared Director code associated with DEMONS.
+Our four variants mix instructions and private state in one page.
+They use private frames. The layout, synchronous SDV 288 request
+using R4 and R5, job tag and replacement policy are local conventions.
+The surviving description establishes the paging mechanism without
+specifying these details.
+
 The host still supplies the baseline service page and reader slot,
 emulates the channel, handles shared BASEFILE and program cache
 mappings, and saves the indexes on logout. It also retains a separate

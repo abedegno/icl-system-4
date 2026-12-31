@@ -18,6 +18,10 @@ const origin=7*65536-16384;
 const short=s=>s.split('\n').filter(l=>l.trim()&&!l.startsWith('*')).join('\n').replaceAll('ONEPAGESET','ONEPAGE');
 const login=assemble(commandFaultSource).symbols.get('LOGIN');
 const jump=service.symbols.get('METEREND')-service.symbols.get('SUPERV');
+// Check the fixed displacements in page-dir.uc against this queue deck.
+for(const [label,offset] of Object.entries({REQUEST:690,STATOFF:642,BUFFER:646,
+ READFAIL:282,IOFAIL:288,MAPNEXT:326,TOCORE:166,FROMCORE:552}))
+ assert.equal(q(label)-q('COREBASE'),offset,label);
 const expected=[];
 for(let i=0;i<4;i++){
  const src=directorDeck(service,i>>1,i&1,32,true,'',true);
@@ -43,18 +47,22 @@ ${short(src)}
  DC F'0'
  DROP 15
 ${readFileSync('archive/newcli/mapdir.uc','ascii').replace('@IOFAIL@',q('IOFAIL'))}
+${readFileSync('archive/newcli/page-dir.uc','ascii')}
  END\n`;
  stage(raw,'IP'+i,()=>deck);
 }
-// The channel reads the four extensions and both file indexes after DIRS.
+// Read the common gate and pager tail only. Page bodies stay on disc.
 // MVC copies towards lower addresses, leaving room for nine CCWs.
 stage(raw,'BOOTS',s=>s.replace('ACHAIN(56)','ACHAIN(72)').replace('ACHAIN DS 7D','ACHAIN DS 5D')
  .replace('2000247848010000','2000248848010000')
- .replace("A500900000003000'", "A500900040003000'\n DC X'A503200040004000'\n DC X'A504E00000002000'"));
+ .replace("A500900000003000'", "A500900040003000'\n DC X'A5032A28400005D8'\n DC X'A504E00000002000'"));
 stage(raw,'SUPERS',s=>s.slice(0,s.indexOf('DSTART0 EQU *'))
  .replace("ADIRE8 DC F'65536'", "ADIRE8 DC X'00032C00'")
  .replace(' L 2,ADIRE8\n PC 3582(11),6',' L 14,ADIRE8\n B 4(14)')
  .replace(' L 2,ASAVED\n PC 3582(11),6',' L 14,ADIRE8\n B 0(14)')
+ .replace(' ST 2,BREQUEST\n SDV 289,0\n BC 7,BREAD60'," L 15,BRADDR\n BCR 15,15\nBRADDR DC X'00032D00'\n DS 2C")
+ .replace(' ST 2,BREQUEST\n SDV 290,0\n BC 7,BIOFAIL'," L 15,BWADDR\n BCR 15,15\nBWADDR DC X'00032DC0'\n DS 2C")
+ .replace(' L 4,12(2)\n L 5,16(2)\n ST 5,0(4)'," L 15,BMADDR\n BCR 15,15\n DS 2C\nBMADDR DC X'00032E40'")
  .replace('CEXPOSE ST 5,0(4)\n BCR 15,13','CEXPOSE L 15,CENTER\n BCR 15,15')
  .replace('CENDDIR EQU *',"CENTER DC X'00032A80'\nCENDDIR EQU *")+short(commandFaultSource)+'\n END\n');
 stage(raw,'RDUJOB',s=>s.replace('copy(q,p+4672,156)','copy(q,p+4672,252)').replace('PRINTSTRING("Output RDU ready")',()=>readFileSync('archive/newcli/extend-rdu.imp','ascii')+'PRINTSTRING("Output RDU ready")'));

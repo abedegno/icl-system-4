@@ -15,6 +15,7 @@
     "verify:toal-disc": "node verify-toal-disc.mjs",
     "build:bcis-sharing": "npm run verify:bcis-sharing && node library-browser.mjs && npm run verify:bcis-behaviour",
     "verify:bcis-behaviour": "node verify-bcis-behaviour.mjs",
+    "verify:command-pressure": "node verify-command-pressure.mjs",
     "verify:subsystem72": "node verify-subsystem72.mjs",
     "verify:bcis-sharing": "node verify-bcis-sharing.mjs",
     "verify:bcis-resident": "node verify-bcis-resident.mjs",

@@ -112,7 +112,7 @@ The trial inspects all 28 keys in [DEFINED](archive/toal78/bcis.imp#L66-L70). It
 
 The [archive catalogue](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas-archive-files.txt) has 44 SS#OPT header occurrences representing 21 dated account/name combinations, all under ARCHIVE, type 9. None has an ARCH4/75 label. In [TOTAL0115S](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/emas2/subsystem/total0115s.imp) lines 4413–4442 connect the options file, check the version against the defaults and read delimiter fields. Lines 6726–6734 set them explicitly. This gives a later example of the effect of the option. The original location and encoding of the 4/75 options are still unknown.
 
-The [two-terminal disc](LIBRARIES-A.md#login-options-and-case) now supplies OPT(22) from a per-account file. This extension is confined to that build.
+The [two-terminal disc](LIBRARIES-A.md#login-options-and-case) supplies OPT(18) and OPT(22) from a per-account file. It starts with QUICKSEARCH and brackets. This extension is confined to that build.
 
 ### Messages
 

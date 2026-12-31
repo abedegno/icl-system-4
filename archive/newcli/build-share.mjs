@@ -15,7 +15,11 @@ export async function distribution(adapt,{options=false}={}) {
   if(options) {
     const stub='%BYTEINTEGERFN OPT(%BYTEINTEGER SH)\n %RESULT=0\n%END';
     assert.ok(files.get('BCIS').includes(stub));
-    files.set('BCIS',files.get('BCIS').replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
+    const original=files.get('BCIS');
+    const begin=original.indexOf('%ROUTINE INVOKE('),end=original.indexOf('%ROUTINE DOTCO\n',begin);
+    assert.ok(begin>0 && end>begin);
+    const recovered=original.slice(0,begin)+readFileSync('archive/newcli/invoke.imp','ascii')+original.slice(end);
+    files.set('BCIS',recovered.replace(stub,readFileSync('archive/newcli/readopt.imp','ascii').trimEnd()));
   }
   const builder=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',
     ['SRC1','SRC6'].map(k=>[k,files.get(k)]));
@@ -40,6 +44,7 @@ export async function distribution(adapt,{options=false}={}) {
     +cell+inherit+readFileSync('archive/newcli/tools.imp','ascii');
   const tools=options?source.replace('%ENDOFFILE',readFileSync('archive/newcli/option.imp','ascii')+'%ENDOFFILE'):source;
   image.files.push(['LIBSRC',tools]);
+  if(options) image.files.push(['FLSRC','S'+readFileSync('archive/newcli/flist.imp','ascii')]);
   return image;
 }
 
@@ -53,7 +58,8 @@ export async function libraryPack(image,options) {
     for(const [command,result] of [
       ['IMP(PROBES,PROBEO)','Compiled PROBEO\n'],
       ['USERLIB(TOOLS)','USERLIB TOOLS\n'],
-      ['IMP(LIBSRC,LIBOBJ)','Compiled LIBOBJ\n']])
+      ['IMP(LIBSRC,LIBOBJ)','Compiled LIBOBJ\n'],
+      ...(files.some(([name])=>name==='FLSRC')?[["IMP(FLSRC,FLOBJ)",'Compiled FLOBJ\n']]:[])])
       assert.equal(s.enter(command).message,result,command);
   },options));
 }

@@ -1,32 +1,6 @@
-// Exercise the actual disc embedded in the two-terminal page.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {gunzipSync} from 'node:zlib';
 import {Terminal} from './docs/terminal.js';
-import {DiscMachine} from './archive/toal78/disc.mjs';
-import {indexPage,descriptor} from './archive/toal78/index78.mjs';
-import {timePage} from './docs/core.js';
-
-const html=readFileSync('docs/libraries.html','utf8');
-const disc=gunzipSync(Buffer.from(html.split("atob('").at(-1).split("'")[0],'base64'));
-const boot=(raw=disc)=>new DiscMachine(raw.slice(),{libraries:true});
-function command(u,line,expected='') {
-  const r=u.enter(line);
-  assert.equal(r.waiting,line!=='QUIT',line);
-  if(expected instanceof RegExp)assert.match(r.message,expected,line);
-  else assert.equal(r.message,expected,line);
-  return r.message;
-}
-function save(s,u) {
-  command(u,'QUIT');
-  s.close('GUEST1');
-  return s.image();
-}
-function source(u,file,lines) {
-  command(u,'NEW('+file+')');
-  for(const line of lines)command(u,line);
-  command(u,'.END',file+' saved\n');
-}
+import {boot,command,save,source} from './archive/newcli/test-disc.mjs';
 
 async function options() {
   let s=boot();
@@ -44,28 +18,45 @@ async function options() {
   command(u,'echo(Mix)','[MIX]\n');
   command(u,'list(hello)',hello);
   command(u,'$NOSHIFT');
-  command(u,'OPTION(?)','BRACKETS\n');
-  command(u,'OPTION(NOBRACKETS)');
+  command(u,'IMP(MYLIST,MINE)','Compiled MINE\n');
+  command(u,'LIST(HELLO)',hello);
+  command(u,'OPTION(?)','BRACKETS\nQUICKSEARCH\n');
+  command(u,'OPTION(NOBRACKETS,FULLSEARCH)');
   command(u,'OPTION(UNKNOWN)','Invalid option\n');
-  command(u,'OPTION(?)','NOBRACKETS\n');
+  command(u,'OPTION(BRACKETS,UNKNOWN)','Invalid option\n');
+  command(u,'OPTION(?)','BRACKETS\nQUICKSEARCH\n');
   command(u,'ECHO(Mix)','[Mix]\n');
   s=boot(save(s,u));
   u=await s.login('GUEST1');
   const b=await s.login('GUEST2');
-  command(b,'OPTION(?)','BRACKETS\n');
+  command(b,'OPTION(?)','BRACKETS\nQUICKSEARCH\n');
   command(b,'ECHO(Mix)','[Mix]\n');
   command(b,'QUIT');
   s.close('GUEST2');
   command(u,'ECHO Mix','[Mix]\n');
-  command(u,'OPTION ?','NOBRACKETS\n');
+  command(u,'OPTION ?','NOBRACKETS\nFULLSEARCH\n');
+  command(u,'LIST HELLO','USER LIST HELLO\n');
   command(u,'OPTION BRACKETS');
+  command(u,'OPTION QUICKSEARCH');
+  command(u,'OPTION ?','NOBRACKETS\nFULLSEARCH\n');
   command(u,'ECHO Mix','[Mix]\n');
   s=boot(save(s,u));
   u=await s.login('GUEST1');
   command(u,'ECHO(Mix)','[Mix]\n');
-  command(u,'OPTION(?)','BRACKETS\n');
+  command(u,'OPTION(?)','BRACKETS\nQUICKSEARCH\n');
+  command(u,'LIST(HELLO)',hello);
+  const listing=command(u,'FLIST',/FLOBJ\n/);
+  const names=listing.trimEnd().split('\n');
+  assert.deepEqual(names,[...names].sort());
+  assert.ok(!names.some(n=>n.startsWith('SS#')));
+  assert.deepEqual(command(u,'FLIST(,V)',/HELLO/).trim().split(/\s+/),names);
+  command(u,'FLIST(FLFILE)');
+  command(u,'FLIST(FLFILE)','File already exists\n');
+  s=boot(save(s,u));
+  u=await s.login('GUEST1');
+  command(u,'LIST(FLFILE)',listing);
   save(s,u);
-  console.log('Case, next-login delimiters, two accounts and two remounts passed');
+  console.log('Case, next-login delimiters, two accounts, FLIST output and three remounts passed');
 }
 
 async function maintenance() {
@@ -85,59 +76,31 @@ async function maintenance() {
   for(const [id,type,i,result] of [
     ['DYN0','DYNAMIC',0,'DONE\n'],
     ['EXT0','EXTERNAL',0,'Unsatisfied reference NOWHERE\nDONE\n'],
-    ['DYN1','DYNAMIC',1,'Illegal call on routine NOWHERE']
+    ['EXT1','EXTERNAL',1,'Unsatisfied reference NOWHERE\nILLEGAL CALL ON ROUTINE NOWHERE\n'],
+    ['DYN1','DYNAMIC',1,'ILLEGAL CALL ON ROUTINE NOWHERE\n']
   ]) {
     source(u,id,['%BEGIN','%'+type+'ROUTINESPEC NOWHERE','%INTEGER I',
       'I='+i,'NOWHERE %IF I=1','PRINTSTRING("DONE")','NEWLINE','%ENDOFPROGRAM']);
     command(u,'IMP('+id+',DYNO)','Compiled DYNO\n');
-    const r=u.enter('R(DYNO)');
-    assert.equal(r.message,result);
-    assert.equal(r.waiting,i===0);
+    command(u,'R(DYNO)',result);
+    if(i===1) {
+      command(u,'RUN(DYNO)',result);
+      command(u,'IMP(HELLO,AFTER)','Compiled AFTER\n');
+      command(u,'R(AFTER)',' 55\n');
+    }
   }
+  // Satisfy the failed dynamic call without rebuilding the caller or logging out.
+  source(u,'PROVIDE',['%EXTERNALROUTINE NOWHERE','PRINTSTRING("HERE")','NEWLINE','%END','%ENDOFFILE']);
+  command(u,'IMP(PROVIDE,SUPPLY)','Compiled SUPPLY\n');
+  command(u,'R(DYNO)','HERE\nDONE\n');
+  command(u,'REMOVEFILE(SUPPLY)');
+  command(u,'R(DYNO)','ILLEGAL CALL ON ROUTINE NOWHERE\n');
+  command(u,'QUIT');
+  s.close('GUEST1');
   console.log('Automatic replacement, failed compile and unresolved calls passed');
 }
 
 await options();
 await maintenance();
 
-async function retention() {
-  const publisher=boot(),owner=await publisher.login('GUEST1');
-  command(owner,'USERLIB(MATH)','USERLIB MATH\n');
-  source(owner,'FLS',readFileSync('archive/newcli/flist.imp','ascii').trim().split('\n'));
-  command(owner,'IMP(FLS,FLO)','Compiled FLO\n');
-  command(owner,'LIBANAL','TESTO MYTEST\nFLO FLIST\n');
-  const raw=save(publisher,owner);
-  const page=indexPage(raw,0),p=descriptor(page,'FLO');
-  assert.ok(p);
-  const block=new DataView(page.buffer,page.byteOffset).getUint16(p+22)*4096;
-  const s=boot(raw),a=await s.login('GUEST1'),b=await s.login('GUEST2');
-  const view=new DataView(s.cpu.memory.buffer);
-  const readers=()=>s.cpu.memory[s.indexFrames+p+12];
-  for(const u of [a,b]){
-    command(u,'USERLIB(LOCAL)','USERLIB LOCAL\n');
-    command(u,'APPENDLIB(GUEST1.MATH)');
-  }
-  let retained;
-  for(const u of [a,b,a,b]){
-    const before=s.store.frame(block),reads=s.store.reads;
-    let code;
-    u.director.process.trace=pc=>{
-      if(code || (pc>>>16)<222 || (pc>>>16)>228 || readers()!==1)return;
-      const frame=(view.getUint32(timePage(pc>>>12))&4095)<<12;
-      if(frame===s.store.frame(block))code=frame;
-    };
-    const names=command(u,'FLIST',/HELLO\n/).trimEnd().split('\n');
-    u.director.process.trace=undefined;
-    assert.deepEqual(names,[...names].sort());
-    assert.equal(names.includes('FLO'),u===a);
-    assert.ok(code);
-    assert.equal(readers(),0);
-    assert.equal(before,retained);
-    assert.equal(s.store.reads-reads,retained===undefined?1:0);
-    retained??=code;
-    assert.equal(code,retained);
-    assert.equal(s.store.frame(block),retained);
-    console.log({user:u===a?1:2,before,code,after:s.store.frame(block),reads:s.store.reads-reads});
-  }
-}
-await retention();
+await import('./verify-command-pressure.mjs');

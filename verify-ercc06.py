@@ -53,6 +53,19 @@ for at in range(directory, end, 32):
     members.append((counted(p+4), offset, word(physical(offset)+12)))
 assert members == [('BASEOBJECT', 32, 1), ('OPTIONFILE', 0x39250, 9), ('BASEDIR', 0x3a250, 2)]
 print('Partition', stamp(header+20), members)
+# OPTIONFILE crosses two non-contiguous tape pages. Use the directory
+# bounds even though the second fragment is indistinguishable from padding.
+first, limit = members[1][1], members[2][1]
+options = bytes(tape[physical(pos)] for pos in range(first, limit))
+assert hashlib.sha256(options).hexdigest() == '1fd997d82eae308dd02822efde3cb07fa38695f09f4148436a9620a5fb3f3fe2'
+fields = struct.unpack('>1024I', options)
+assert fields[:4] == (4096, 32, 4096, 9)
+assert stamp(physical(first+20)) == datetime(1979, 11, 10, 15, 33, 42)
+assert fields[8] == 4
+assert fields[14:19] == (72, ord('('), ord(')'), 0, 0)
+assert options[256:263] == b'\x06SS#DIR'
+print('OPTIONFILE', len(options), stamp(physical(first+20)), 'mark', fields[8])
+
 obj = members[0][1]
 lda = word(physical(obj)+24)
 ofm = word(physical(obj)+28)

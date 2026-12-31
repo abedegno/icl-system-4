@@ -111,21 +111,41 @@ and MODLIB selections seen in 1980 are outside this experiment.
 
 ## Login options and case
 
-On the supplied disc, enter `OPTION(NOBRACKETS)` and check the saved value
-with `OPTION(?)`. Keep using parentheses until logout. Quit both sessions,
-save the disc and reopen it. Try `ECHO Hello`, then `OPTION BRACKETS` to
-restore parentheses at the following login. The other user is unaffected.
-The student interpreter's `$B` and `$NB` change the current session only.
+On a fresh disc try these commands as GUEST1.
+
+```
+IMP(MYLIST,MINE)
+LIST(HELLO)
+OPTION(NOBRACKETS,FULLSEARCH)
+OPTION(?)
+```
+
+LIST prints the HELLO source. OPTION reports BRACKETS and QUICKSEARCH,
+the choices in effect at login. Quit both terminals, save and reopen
+the disc. Enter `LIST HELLO`. Your replacement prints `USER LIST HELLO`.
+Use `OPTION BRACKETS,QUICKSEARCH` to restore both defaults for the
+next login. GUEST2 keeps its own settings. The interpreter's `$B`,
+`$NB`, `$FULL` and `$QUICK` affect only the current session.
+
+[Chapter 10](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=62)
+gives QUICKSEARCH as the default for commands read by the interpreter.
+The resident shortcut covers USERLIB, PARM, LIST, IMP, LINK and RUN in
+this build. Other commands use the loader. To test a personal override,
+use LIST as above. The guide gives no reason to extend the shortcut to
+procedure calls from a running program.
 
 [Graham's comments](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8242757559)
 and [follow-up](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8245564459)
 prompted this trial. [Chapter 21 of the Users' Guide](https://www.ancientgeek.org.uk/EMAS/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=128)
 gives the next-login rule. [BCIS](archive/toal78/bcis.imp#L156-L160)
-samples OPT(22) at startup. The build replaces the stub in its working
+samples OPT(18) and OPT(22) at startup. The build replaces the stub in its working
 copy with [a guest reader](archive/newcli/readopt.imp). [OPTION](archive/newcli/option.imp)
 is an ordinary IMP command in TOOLS. Its 16-byte SS#OPT record, OPT1 tag,
-bit assignment and query display are local choices. OPT(18) still returns
-zero. Older saved discs retain their own commands and BASEFILE.
+bit assignment and query display are local choices. The recovered
+[2900 default OPTIONFILE](SUBSYSTEM-BINARIES.md) comes from a later
+system. The 4/75 record layout is still unknown. Only the four keywords
+above are implemented. The guest validates the complete request before
+writing. Older saved discs retain their own commands and BASEFILE.
 
 * The terminal login wrapper folds the account name and compares the
   demonstration password literally. The browser supplies fixed accounts.
@@ -150,27 +170,46 @@ is confined to the separate 1972 trial.
 |---|---|---|
 | DYNAMIC | No | Prints DONE and returns to BCIS |
 | EXTERNAL | No | Reports an unsatisfied reference, prints DONE and returns |
-| DYNAMIC | Yes | Reports an illegal call and leaves no input prompt |
+| EXTERNAL | Yes | Warns during loading, reports an illegal call and returns |
+| DYNAMIC | Yes | Reports an illegal call on first use and returns |
 
-The last case is a recovery limitation. The harness discards that
-machine. These diagnostics describe the reconstructed loader.
+The [guest invocation routine](archive/newcli/invoke.imp) temporarily
+points the missing-call gate at the command's saved registers. The gate
+records the failing name and restores the command frame. INVOKE restores
+COMREG(36), prints the name while it is still accessible, and unloads
+nested objects. This covers both R through LOADCO and the direct RUN
+route. The normal BCIS command loop then asks for another line.
 
-## How long does FLIST stay in memory?
+The test compiles the missing NOWHERE routine in the same login. The
+unchanged caller now prints HERE and DONE. Removing the provider from
+the library makes the next run fail again. This checks that a binding
+cannot survive the command that owned it.
 
-The test compiles [a small FLIST](archive/newcli/flist.imp) into GUEST1.MATH
-and remounts the disc. Each user calls it twice in alternation. The test
-checks the instruction page against the physical frame for FLO, checks
-the private listings and samples the Director reader count after each
-return. There was one shared page read on the first call and zero on the
-remaining three. All four used the same frame even though the connection
-count fell to zero after every call.
+The [manual and the later 2900 object](SUBSYSTEM-BINARIES.md#what-follows-a-failed-call)
+distinguish load-time warnings from run-time failure. The documented
+EXTERNAL diagnostic is also used here for DYNAMIC as a reconstruction.
+There is no original MONITORSTOP traceback or local variable dump on this
+path. The recovery test covers terminal I/O and ordinary routine calls.
 
-This measures the emulator's [shared frame pool](src/basefile-rdu.ts).
-It does not establish Edinburgh's eviction policy. The test command
-sorts private directory names for terminal output only. The [1972 manual,
-printed page 16](https://gtoal.com/history.dcs.ed.ac.uk/archive/staging-area/Bob_Eager/EMAS_Manuals/User_Manuals/Edinburgh_Multi_Access_System_User_Manual.pdf#page=17)
-also describes destination selection and archive marks. Neither is modelled.
-No original FLIST source is implied or installed on the supplied disc.
+## FLIST and shared memory
+
+The guest compiles [FLIST](archive/newcli/flist.imp) into FLOBJ during
+disc preparation. Try `FLIST`, `FLIST(,V)` or `FLIST(FLFILE)`. The last
+command creates a character file. Repeating it refuses to overwrite that
+file. Read it with `LIST(FLFILE)`.
+
+The command obtains filenames from Director 173 and excludes SS# names.
+It adapts [Edinburgh's later FLSORT](SUBSYSTEM-BINARIES.md#flist-and-its-successor)
+to sort pointers to directory entries. The seven-column layout is local.
+CHERISH flags, ALL statistics and printer routing require further work.
+Unsupported output devices and options are rejected.
+
+The [pressure test](COMMAND-PRESSURE.md) compiles a second copy into a
+shared library. Four alternating calls used one physical page with one
+initial read. Compilation evicted that page. The first subsequent call
+retrieved it and the other user reused it. The test measures the local
+frame allocator. Edinburgh also tracked pages in transit and working sets
+across core, drum and disc.
 
 ## Reconstruction choices
 
@@ -181,7 +220,7 @@ No original FLIST source is implied or installed on the supplied disc.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD6 and BCIS and links a 63,904-byte
+* [The build][build] compiles MOD1, MOD6 and BCIS and links a 64,272-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
   PERMITLIB and LIBANAL reach it through the ordinary loader. The TOOLS

@@ -66,8 +66,8 @@ source(a,'MORE',['OBEYFILE(MIDDLE)','ECHO(TWO)']);
 source(a,'BATCH',['$DEF(LONGWORD,A)','.DEF(SHOW,ECHO)','.SHOW(LONGWORD)',
   'OBEYFILE(MORE)','$CLEAR','.CLEAR','ECHO(ONE)']);
 command(a,'OBEYFILE(BATCH)','[A]\n[FOUR]\nOBEYFILE nesting limit\n[THREE]\n[TWO]\n[ONE]\n');
-command(a,'OBEYFILE(MISSING)','OBEYFILE input error\n');
-command(a,'OBEYFILE(BATCH,.LP14)','OBEYFILE(file)\n');
+command(a,'OBEYFILE(MISSING)','OBEYFILE failed\n');
+command(a,'OBEYFILE(BATCH,.LP14)','OBEYFILE(file[,output])\n');
 command(a,'ECHO(LONGWORD)','[LONGWORD]\n');
 source(a,'DIALOG',['MODIFY(PROBEO,OTHER)','CLOSE']);
 command(a,'OBEYFILE(DIALOG)','Linked OTHER\n');
@@ -77,3 +77,24 @@ for(const [line,prompt] of [['MODIFY(PROBEO,CHANGED)','Operation:'],
 command(a,'CLOSE','Linked CHANGED\n');
 command(a,'ECHO(OK)','[OK]\n');
 console.log('Four command files, aliases, macros, error recovery and loaded MODIFY passed');
+
+source(a,'NEST',['ECHO(NEST)']);
+source(a,'REPORT',['ECHO(START)','OBEYFILE(NEST,.LP14)','NOWHERE','ECHO(END)']);
+command(a,'OBEYFILE(REPORT,RESULT)');
+const result='[START]\n[NEST]\nCannot load\n[END]\n';
+command(a,'LIST(RESULT)',result);
+command(a,'OBEYFILE(REPORT,RESULT)','OBEYFILE failed\n');
+command(a,'LIST(RESULT)',result);
+command(a,'OBEYFILE(MISSING,ABSENT)','OBEYFILE failed\n');
+command(a,'LIST(ABSENT)','File not found - ABSENT\n');
+source(a,'CALLJOB',['%BEGIN','%EXTERNALROUTINESPEC OBEYFILE(%STRING(63) S)',
+  'OBEYFILE("NEST")','PRINTSTRING("RETURN")','NEWLINE','%ENDOFPROGRAM']);
+command(a,'IMP(CALLJOB,JO)','Compiled JO\n');
+command(a,'R(JO)','RETURN\n[NEST]\n');
+console.log('OBEYFILE redirected output, preserved existing files and accepted an IMP request');
+source(a,'BUILD',['ECHO(START)','IMP(HELLO,HIO)','R(HIO)','ECHO(END)']);
+const batch='[START]\nCompiled HIO\n 55\n[END]\n';
+command(a,'OBEYFILE(BUILD)',batch);
+command(a,'OBEYFILE(BUILD,LOG)');
+command(a,'LIST(LOG)',batch);
+console.log('Terminal and saved command output agree across compilation');

@@ -274,7 +274,7 @@ names can escape this scan.
   The local LH75 marker and bytes 8–23 for inherited public and named
   grants are private to this trial. The older browser trial has different
   cells. The formatter rebuilds its indexes from source.
-* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,144-byte
+* [The build][build] compiles MOD1, MOD4, MOD6 and BCIS and links a 65,496-byte
   BASEFILE. USERLIB stays resident. The guest compiles LIBSRC into LIBOBJ
   and indexes it in TOOLS. APPENDLIB, REMOVELIB, INSERTFILE, REMOVEFILE,
   PERMITLIB, MODIFY and LIBANAL reach it through the ordinary loader. The TOOLS
@@ -349,9 +349,21 @@ output redirection at the outer level. ELOGOS30 also declares
 [OBEYFILE with a string parameter](https://gtoal.com/history.dcs.ed.ac.uk/archive/os/emas/users/ecmi05/elogos30.txt).
 Our [guest implementation](archive/newcli/obey.imp) supports local
 text files with lines up to 135 bytes. It ignores nested output arguments
-and rejects outer redirection. It reads a record at each WAIT475, releasing
+and accepts a new local output file or .TT at the outer level. Try
+`OBEYFILE(JOB,REPORT)` followed by `LIST(REPORT)`. The guest reserves
+output stream 15 and saves through FLUSH475 on return. The existing file
+check takes place at close. A failed save leaves the previous file intact,
+but commands in the batch may already have run. A missing input file
+discards the pending output and abandons the stack. A missing command
+reports its error and the next record runs. The local file-service reply
+area starts at 14336, after the directory records. This keeps the compiler's
+SS#LIST save acknowledgement out of pending terminal output.
+
+The guest reads a record at each WAIT475, releasing
 segment 33 before dispatch. It cannot reproduce a synchronous subroutine
-call that must finish the whole file before returning to an IMP caller.
+call that must finish the whole file before returning to an IMP caller. In the
+[regression test](verify-late-session.mjs) the calling program prints
+RETURN before the queued file prints [NEST].
 
 [Graham's account](https://github.com/abedegno/icl-system-4/issues/1#issuecomment-8191433265)
 identifies dot aliases and dollar commands as student extensions.
@@ -363,22 +375,25 @@ photographed BCIS startup or the guide's OPTION list. Login continues
 to read the saved options and prompt for a command. No user file runs
 implicitly.
 
+See [rebuilding the late subsystem](LATE-SYSGEN.md) for the cold boot,
+PERM search and transfer of a program file to the 8d debugger.
+
 ### What stays resident
 
 The [test](verify-late-session.mjs) follows TOALBASE's extent in the
 Director index and reads the linked procedure chain. In this build
-the code starts at byte 16, the GLA pattern at 58,056 and the linkage
-table at 63,544. The end offset is 65,144, leaving 392 bytes in one
-segment. The previous build left 72. These offsets describe our pack.
+the code starts at byte 16, the GLA pattern at 58,408 and the linkage
+table at 63,896. The end offset is 65,496, leaving 40 bytes in one
+segment. The local catalogue prefix consumes eight of those bytes. The previous build left 392. These offsets describe our pack.
 
 | Resident name | Entry offset from code start | Role |
 |---|---:|---|
-| OBEYFILE | 26,712 | Push a private input cursor |
-| WAIT475 | 27,524 | Obtain a file record or wait for the terminal |
-| USERLIB | 35,932 | Select an index |
-| COMB475 | 38,376 | Call JOINO for LINK and MODIFY |
-| LINK475 | 38,988 | Process the link recipe |
-| LOGIN475 | 40,528 | Establish process bindings |
+| OBEYFILE | 26,696 | Push a private input cursor |
+| WAIT475 | 27,812 | Obtain a file record or wait for the terminal |
+| USERLIB | 36,212 | Select an index |
+| COMB475 | 38,704 | Call JOINO for LINK and MODIFY |
+| LINK475 | 39,316 | Process the link recipe |
+| LOGIN475 | 40,856 | Establish process bindings |
 
 The [builder](archive/newcli/build-share.mjs) omits the unused local
 RR wrapper and moves the MODIFY dialogue into LIBOBJ. WAIT475 and COMB475

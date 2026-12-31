@@ -90,6 +90,12 @@ try {
     }
   }
   assert.match(await paper(0),/MON_X=42[\s\S]*X = 42\s+43/);
+  for(const line of (await at('#obey-example').textContent()).split('\n')){
+    await send(1,line);
+    await idle();
+  }
+  assert.match(await paper(1),/OBEYFILE\(JOB,RESULTS\)\s+COMMAND: LIST\(RESULTS\)\s+55/);
+  console.log('Suspension, independent command and OBEYFILE output passed.');
   await page.setViewportSize({width:375,height:820});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=375));
   assert.deepEqual(errors,[]);

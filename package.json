@@ -15,6 +15,8 @@
     "verify:toal-disc": "node verify-toal-disc.mjs",
     "build:bcis-sharing": "npm run verify:bcis-sharing && node library-browser.mjs && npm run verify:bcis-behaviour && npm run verify:native-monitor",
     "verify:bcis-behaviour": "node verify-bcis-behaviour.mjs && node verify-library-hash.mjs",
+    "verify:late-sysgen": "node verify-late-sysgen.mjs && node verify-late-tools.mjs",
+    "verify:late-linkage": "node verify-late-impi.mjs && node verify-late-lifetime.mjs",
     "verify:native-monitor": "node verify-native-monitor.mjs && node verify-late-session.mjs",
     "verify:command-pressure": "node verify-command-pressure.mjs",
     "verify:subsystem72": "node verify-subsystem72.mjs",

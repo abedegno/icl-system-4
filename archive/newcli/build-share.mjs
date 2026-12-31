@@ -47,8 +47,10 @@ export async function distribution(adapt,{options=false}={}) {
     const obey=readFileSync('archive/newcli/obey.imp','ascii');
     files.set('SRC6',(deck.slice(0,start)+deck.slice(endModify))
       .replace(/%ROUTINE RR\([\s\S]*?(?=%EXTERNALROUTINE PARM475)/,'')
+      .replace(/%STRINGFN FAULTMESSAGE\([\s\S]*?%END\n/,'')
       .replace('%ROUTINE WAIT475(',obey+'%EXTERNALROUTINE WAIT475(')
       .replace(' STRING(SD+600)=PROMPT',' %RETURN %IF RECORD475#0\n STRING(SD+600)=PROMPT')
+      .replace('  L=X\n  %IF INTEGER(SD+544)', '  L=X\n  X=REDIR475 %IF EP=9 %AND X=0\n  %IF INTEGER(SD+544)')
       .replace('%ROUTINE COMBINE475','%EXTERNALROUTINE COMB475')
       .replace('COMBINE475(ITEM)','COMB475(ITEM)')
       .replace(' ! Split off only',` I=ENTER(3,"WAIT475",V,GP,VECTOR475("WAIT475",12))
@@ -65,16 +67,20 @@ export async function distribution(adapt,{options=false}={}) {
     // IMP commands retain lines, symbol tables and the unassigned sentinel.
     const flags='  INTEGER((131<<16)+4204)=INTEGER((131<<16)+4204)!INTEGER(15492)';
     assert.ok(files.get('SRC1').includes(flags));
-    files.set('SRC1',files.get('SRC1').replace(flags,
+    // A file service reply (notably "SS#LIST saved") must not reuse
+    // the pending terminal line. Reserve space after the 80 name records.
+    const service=files.get('SRC1').replaceAll('INTEGER(BUFFER)','14336');
+    files.set('SRC1',service.replace(flags,
       "  %IF INTEGER(15492)&64=0 %AND INTEGER(1524)=0 %THEN %C\n   INTEGER((131<<16)+4204)=X'800028'\n"+flags));
     const parm=' %IF S="MAP" %THEN INTEGER(15492)=32768 %AND %RETURN';
     assert.ok(files.get('SRC6').includes(parm));
     files.set('SRC6',files.get('SRC6').replace(parm,
-      ' %IF S="NODIAG" %THEN INTEGER(15492)=64 %AND %RETURN\n'+parm)
-      .replace('PARM(MAP) or PARM(NOLIST)','PARM(MAP), PARM(NOLIST) or PARM(NODIAG)'));
+      ' %IF S="MON" %THEN INTEGER(15492)=16 %AND %RETURN\n %IF S="NODIAG" %THEN INTEGER(15492)=64 %AND %RETURN\n'+parm)
+      .replace('PARM(MAP) or PARM(NOLIST)','PARM(MAP), PARM(NOLIST), PARM(MON) or PARM(NODIAG)'));
     const stub='%BYTEINTEGERFN OPT(%BYTEINTEGER SH)\n %RESULT=0\n%END';
     assert.ok(files.get('BCIS').includes(stub));
-    const original=files.get('BCIS');
+    const original=files.get('BCIS').replace('ID=VERB %IF VERB="USERLIB"',
+      'ID=VERB %IF VERB="USERLIB" %OR VERB="OBEYFILE"');
     const begin=original.indexOf('%ROUTINE INVOKE('),end=original.indexOf('%ROUTINE DOTCO\n',begin);
     assert.ok(begin>0 && end>begin);
     const recovered=original.slice(0,begin)+invocation()+original.slice(end);

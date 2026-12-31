@@ -68,6 +68,8 @@ The [October 1972 library trial](archive/subsystem72/README.md) runs separately.
 
 [Open two EMAS-A terminals](https://abedegno.github.io/icl-system-4/libraries.html) and select **Run example**. See the [reconstruction and verification notes](LIBRARIES-A.md). GUEST1 grants access to a library, then compiles a command into it. The users execute the same physical page at X'DF0000' and X'DE0000' with private data. A March 1980 System 4 listing supplies the file name layout and the append-list boundary.
 
+The [guest rebuild](LATE-SYSGEN.md) compiles its own command interpreter, linker and support modules, selects the new BASEFILE and boots the saved disc. The same page has a short OBEYFILE example for saving command output.
+
 Open **Trace a missing IMP routine** to see [Edinburgh’s December 1974 monitor](NATIVE-MONITOR.md) print local variables from a failed dynamic call. The guest compiles the original PDIAGS source. The interface to the loader is reconstructed. **Trace a divide error** takes the same monitor through a 4/75 processor exception and shows both levels of the call. **Trace an illegal opcode** reproduces the zero halfword used by SINTS.
 
 Try `FLIST(,V)` on either terminal. The [paging trial](COMMAND-PRESSURE.md) follows the command through eviction and reuse. The [subsystem archive notes](SUBSYSTEM-BINARIES.md) describe the recovered 2900 OPTIONFILE and the limits of the 4/75 reconstruction.

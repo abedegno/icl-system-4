@@ -43,7 +43,7 @@ in the driver forces an eviction.
 | GUEST1 FLIST | 131072 | 2 | 1 |
 | GUEST2 FLIST | 131072 | 0 | 0 |
 
-These are observations with the 65,144-byte BASEFILE. The compiler
+These are observations with the 65,496-byte BASEFILE. The compiler
 caused 20 shared page evictions. The next FLIST needed two shared reads.
 Counting transfers by backing buffer showed that only one fetched FLO.
 The second user then executed the same physical page without another

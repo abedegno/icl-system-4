@@ -1,9 +1,9 @@
 // Generate the late reconstruction on a disposable engineering pack.
-// Preserve every old kit. The four IP slots hold Usercode in this trial.
+// Preserve every old kit. IP0 holds the common Director deck.
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {DiscMachine} from './archive/toal78/disc.mjs';
-import {directorDeck} from './archive/toal78/disc-director.mjs';
+import {sharedDirectorDeck} from './archive/toal78/disc-director.mjs';
 import {stage} from './archive/newcli/stage.mjs';
 import {command,save} from './archive/newcli/test-disc.mjs';
 import {commandFaultSource} from './docs/shared-program.js';
@@ -22,10 +22,11 @@ const jump=service.symbols.get('METEREND')-service.symbols.get('SUPERV');
 for(const [label,offset] of Object.entries({REQUEST:690,STATOFF:642,BUFFER:646,
  READFAIL:282,IOFAIL:288,MAPNEXT:326,TOCORE:166,FROMCORE:552}))
  assert.equal(q(label)-q('COREBASE'),offset,label);
-const expected=[];
-for(let i=0;i<4;i++){
- const src=directorDeck(service,i>>1,i&1,32,true,'',true);
- expected.push(assemble(src).bytes);
+const {code:src,templates}=sharedDirectorDeck(service);
+const expected=assemble(src).bytes;
+assert.ok(expected.length<=2600);
+const table=templates.map((row,i)=>' ORG HERE+'+(3840+64*i)+'\n'+row.map(n=>" DC F'"+n+"'").join('\n')).join('\n');
+{
  const deck=` PRINT OFF
 PORT START
 ${short(src)}
@@ -33,7 +34,7 @@ ${short(src)}
  L 15,${jump+6}(10)
  BCR 15,15
  DS 2C
- DC F'303104'
+ DC F'212992'
  BC 15,3974(10)
  BC 15,3056(10)
  ORG HERE+2624
@@ -48,10 +49,13 @@ ${short(src)}
  DROP 15
 ${readFileSync('archive/newcli/mapdir.uc','ascii').replace('@IOFAIL@',q('IOFAIL'))}
 ${readFileSync('archive/newcli/page-dir.uc','ascii')}
+${table}
+ ORG HERE+4092
+ DC F'0'
  END\n`;
- stage(raw,'IP'+i,()=>deck);
+ stage(raw,'IP0',()=>deck);
 }
-// Read the common gate and pager tail only. Page bodies stay on disc.
+// Read only the gate, pager and initial values. Instructions stay on disc.
 // MVC copies towards lower addresses, leaving room for nine CCWs.
 stage(raw,'BOOTS',s=>s.replace('ACHAIN(56)','ACHAIN(72)').replace('ACHAIN DS 7D','ACHAIN DS 5D')
  .replace('2000247848010000','2000248848010000')
@@ -60,6 +64,7 @@ stage(raw,'SUPERS',s=>s.slice(0,s.indexOf('DSTART0 EQU *'))
  .replace("ADIRE8 DC F'65536'", "ADIRE8 DC X'00032C00'")
  .replace(' L 2,ADIRE8\n PC 3582(11),6',' L 14,ADIRE8\n B 4(14)')
  .replace(' L 2,ASAVED\n PC 3582(11),6',' L 14,ADIRE8\n B 0(14)')
+ .replace(' C 1,0(2)\n BC 7,BOTHE56\n L 4,12(2)\n SR 5,5\n ST 5,0(4)'," L 15,BEVADR\n BALR 13,15\n B BOTHE56\nBEVADR DC X'00032EA0'\n DS 4C")
  .replace(' ST 2,BREQUEST\n SDV 289,0\n BC 7,BREAD60'," L 15,BRADDR\n BCR 15,15\nBRADDR DC X'00032D00'\n DS 2C")
  .replace(' ST 2,BREQUEST\n SDV 290,0\n BC 7,BIOFAIL'," L 15,BWADDR\n BCR 15,15\nBWADDR DC X'00032DC0'\n DS 2C")
  .replace(' L 4,12(2)\n L 5,16(2)\n ST 5,0(4)'," L 15,BMADDR\n BCR 15,15\n DS 2C\nBMADDR DC X'00032E40'")
@@ -83,13 +88,14 @@ function same(name,a,b){
  console.log(name,diff.length,diff.slice(0,6));
  return diff.length===0;
 }
-for(let i=0;i<4;i++){
- const page=result.subarray(origin+i*4096,origin+(i+1)*4096);
- assert.ok(same('Director '+i,expected[i],page));
- assert.equal(page.readUInt32BE(2608),0x4a000);
- assert.equal(page.readUInt32BE(2612),0x47fa0f86);
- assert.equal(page.readUInt32BE(2616),0x47fa0bf0);
-}
+const page=result.subarray(origin,origin+4096);
+assert.ok(same('Director',expected,page));
+assert.equal(page.readUInt32BE(2608),0x34000);
+assert.equal(page.readUInt32BE(2612),0x47fa0f86);
+assert.equal(page.readUInt32BE(2616),0x47fa0bf0);
+for(const [i,row] of templates.entries())
+ assert.deepEqual(row,row.map((_,j)=>page.readInt32BE(3840+i*64+j*4)));
+assert.ok(result.subarray(origin+4096,origin+16384).every(x=>x===0));
 const t=cold(result,{resident:true});
 for(const [at,len] of [[13056,252],[15888,4],[15034,16],[14908,4],[13720,4],[13784,2],[13642,2],[15478,2],[15486,2],[13712,4],[13568,4]])
  assert.ok(same('Supervisor '+at,m.cpu.memory.subarray(at,at+len),t.cpu.memory.subarray(at)));

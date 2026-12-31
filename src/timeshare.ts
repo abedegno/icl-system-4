@@ -167,7 +167,8 @@ export class TimeShare {
     return Array.from({ length: this.capacity }, (_, i): Frame | undefined => {
       const slot = frameMap + 32 * i,
         owner = v.getUint32(slot);
-      if (!owner) return undefined;
+      // The shared Director frame has no private Process to report.
+      if (!owner || owner === 0x4100) return undefined;
       return {
         job: this.pageOwner(owner, v.getUint32(slot + 4)),
         page: v.getUint32(slot + 4) >>> 12,
@@ -186,6 +187,7 @@ export class TimeShare {
   readonly storage?: ActiveStore;
   readonly systemPages?: Uint8Array;
   readonly systemReads: string[] = [];
+  systemPageReads = 0;
   get activityDirector() {
     return this.systemPages?.subarray(8192);
   }
@@ -312,7 +314,9 @@ export class TimeShare {
         if (offset < 0 || offset % pageSize || offset + pageSize > 7 * 65536 ||
             address !== staging) return 3;
         const data = systemDisc.subarray(offset, offset + pageSize);
-        return cpu.store.transfer({selector, address, data, direction:'in'}).error ? 1 : 0;
+        if (cpu.store.transfer({selector, address, data, direction:'in'}).error) return 1;
+        this.systemPageReads++;
+        return 0;
       }
       // P2 copies compiler output while both address spaces still exist.
       if (cpu.state === 2 && selector === 295) {

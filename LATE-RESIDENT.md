@@ -3,26 +3,44 @@
 [Open the two-user trial](https://abedegno.github.io/icl-system-4/wide.html).
 Enter `#LISTSFI` on both terminals. Both report LASTBASE. Send
 `IMP(HELLO,ONE)` and `IMP(HELLO,TWO)` together, then run `R(ONE)` and
-`R(TWO)`. Each should print 55. Save discs from this edition separately.
-This build needs the new IPL record lengths. Keep discs saved with earlier editions separate.
+`R(TWO)`. Each should print 55. Keep discs from earlier editions separate.
+
+## Watching two users share Director
+
+Open **Trace shared Director instructions** on a fresh disc. Use
+**Send both** once for each row. The two users create their own LOCAL
+libraries and grant each other shared read access.
+
+| GUEST1 | GUEST2 |
+|---|---|
+| `USERLIB(LOCAL)` | `USERLIB(LOCAL)` |
+| `PERMITLIB(LOCAL,GUEST2,RS)` | `PERMITLIB(LOCAL,GUEST1,RS)` |
+
+On one Chrome run the monitor showed the instructions at X'13000'
+and the two working pages at X'1B000' and X'E000'. Physical addresses
+vary with frame allocation. This is a time-sharing machine. The
+[observer](archive/newcli/library-worker.mjs) samples the two processes
+on successive turns, requires both private pages to remain resident,
+and rejects a match if another RDU page read took place between samples.
+Reusing a frame after eviction cannot by itself produce a match.
 
 ## What the guest builds
 
 The [engineering job](verify-resident-rdu.mjs) starts from the
-[second-generation RDU](LATE-RDU.md). It borrows four IP source slots
-on a disposable copy. The host prepares Usercode from the same local
-templates used in the earlier trial. Guest IMP 9/18 compiles RDUJOB.
-The guest assembler ASSS builds the Supervisor fault routine and four
-Director variants covering two accounts and two reader positions.
+[second-generation RDU](LATE-RDU.md). It borrows the IP0 source slot
+on a disposable copy. The [deck builder](archive/toal78/disc-director.mjs)
+extracts account and reader values from the previous four variants
+and verifies that the remaining instruction sources agree. Guest IMP
+9/18 compiles RDUJOB. The guest assembler ASSS builds the Supervisor
+fault routine and one Director extension.
 
-[The installation fragment](archive/newcli/extend-rdu.imp) places the
-trap routine at X'3300', extends the activity bounds, sets the initial
-interrupt mask, routes the console and installs the shared page read
-and login branches. It stores the Director variants in the last four
-4 KiB pages of the six system blocks. Each includes the index, library
-and permission services. These positions and the duplication of code
-are local choices. Tests compare each 2,563-byte body with the earlier
-assembler output and check eleven Supervisor regions after IPL.
+[The installer](archive/newcli/extend-rdu.imp) places the trap routine
+at X'3300', extends the activity bounds, sets the initial interrupt
+mask, routes the console and installs the shared page read and login
+branches. It writes one 4 KiB page at X'6C000' on the system disc
+and clears the three former copies. The test checks all 2,518 bytes
+of the assembled body, four short initialisation records, the gate
+words and eleven Supervisor regions after IPL.
 
 [The two-user test](verify-resident-pair.mjs) combines that system drive
 with the existing file store. It preserves the account indexes in the
@@ -36,16 +54,16 @@ PACK deliberately aligns BCIS on a segment boundary for this test.
 The guest RELOADER starts a nine-command chain after the two initial
 reads. The penultimate command reads just the 1,496-byte common tail
 at X'32A28'. It contains the gates, mapping routines and pager hooks.
-The last command reads 8 KiB of account indexes into X'4E000'. The four
-extension bodies stay on the replaceable disc unit (RDU). The emulator presents the
+The last command reads 8 KiB of account indexes into X'4E000'. The shared
+extension instructions stay on the replaceable disc unit (RDU). The emulator presents the
 fields in order. The destination addresses and counts come from
 the assembled BOOTS deck. Older seven-command images are rejected.
 
 [MAPDIR](archive/newcli/mapdir.uc) continues SELECTDIR in processor
 state 2. On first dispatch it fills the 255 segment entries and 23
-private frame addresses. On each terminal dispatch it matches the
+pageable frame addresses. On each terminal dispatch it matches the
 counted login name against the two index headers. The account and
-reader number select an RDU offset. P2 checks the gate words and
+reader number select a 40-byte template. P2 checks the gate words and
 copies three short entry sequences to the live service page. The
 initial manager has its own name offset and skips this step.
 
@@ -53,7 +71,8 @@ initial manager has its own name offset and skips this step.
 |---|---|---|
 | X'39' | X'31' | Shared directory |
 | X'48' and X'49' | X'4E' and X'4F' | Account indexes |
-| X'4A' | Any ordinary frame from X'09' to X'1F' | Current Director extension |
+| X'34' | Any ordinary frame from X'09' to X'1F' | Shared read-only Director instructions |
+| X'4A' | Any other ordinary frame | Private working data |
 
 ## A fault on the first Director call
 
@@ -62,37 +81,43 @@ describes Director using the ordinary virtual memory system. The
 [reconstructed Supervisor](docs/supers.txt#L364-L550) therefore uses
 the same 23 frames for Director and other private pages.
 
-1. SWITCH3 enables the directory and indexes. The first instruction
-   fetch at X'4A000' finds an absent page and raises a page turn.
-2. P2 searches the frame records for a free frame. Under pressure it
-   chooses the oldest reference timestamp, invalidates the previous
-   translation and writes back a changed page if necessary.
-3. [DREAD](archive/newcli/page-dir.uc) requests a page from the RDU.
-   The emulator transfers 4 KiB to the staging area. P2 checks the
-   gate words, copies the page into the selected frame, builds the
-   page table entry and retries the interrupted instruction.
-4. The extension contains writable fields including WRITER and KEY.
-   After a dirty write succeeds, DWRITE records the owning job number
-   at offset 64 in its statistics area. Subsequent faults read that
-   job's private backing page. The system disc remains unchanged.
-5. SWITCH3 clears the valid bit when control returns to BCIS. P2
-   clears an evicted entry completely. On resumption DREMAP restores
-   the frame with the valid bit set only for an active Director.
+1. SWITCH3 enables the directory and indexes. The first fetch at
+   X'34000' raises a page turn if the shared instructions are absent.
+2. P2 uses the ordinary free-frame search and replacement policy.
+   [DREAD](archive/newcli/page-dir.uc) requests the page from the RDU
+   and checks the gate words. P2 gives the frame a common owner tag
+   X'4100', outside the range of login records. Subsequent Director
+   calls from either process can use the same frame.
+3. Register 9 addresses the private page at X'4A000'. On the initial
+   fault P2 copies the selected template into its first 40 bytes.
+   WRITER and KEY follow it. Dirty data goes to the login's backing
+   store. The job number at statistics offset 64 distinguishes a
+   private reload from initialisation.
+4. SWITCH3 hides both translations on return to BCIS. DEVICT clears
+   the shared translation regardless of which login needs the frame.
+   The next code fault reads from the RDU again. A dirty common frame
+   would stop the machine.
 
-The [two-user check](verify-resident-pair.mjs) observes three RDU reads,
-one private write and 21 private reads per login during the HELLO trial
-in either login order. It checks frame reuse by other virtual pages,
-compares every private reload with the saved bytes and follows the
-mapping during BCIS and Director execution. Corrupting a gate stops
-the affected login. A simulated failed read leaves the frame free
-and the page absent.
+The [two-user test](verify-resident-pair.mjs) runs both login orders,
+checks the permission cells and compares the entire shared frame with
+the disc image. It verifies that writes to the instruction page are
+refused and that private pages survive eviction. A damaged gate stops
+login. An injected channel failure leaves the page absent and releases
+the frame.
 
-Edinburgh describes shared Director code associated with DEMONS.
-Our four variants mix instructions and private state in one page.
-They use private frames. The layout, synchronous SDV 288 request
-using R4 and R5, job tag and replacement policy are local conventions.
-The surviving description establishes the paging mechanism without
-specifying these details.
+## Where the reconstruction differs
+
+[Report 2, figure 1 and accompanying text](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%202.ocr.txt)
+places the common code in segment 3 and the Director's IMP static and
+stack areas from page 4 of master segment 2. It describes roughly
+eleven pages of code associated with DEMONS. The trial shares one
+reconstructed extension. Its addresses above are process-relative,
+before the emulator's relocation bias. The local catalogue occupies
+logical segment 2. A trial using X'14000' for data after allowing
+for relocation collided with the startup copy loop. The working
+version keeps private data in the former extension page. The R9
+convention, owner tag, templates, synchronous SDV 288 request and
+eviction policy are local choices.
 
 The host still supplies the baseline service page and reader slot,
 emulates the channel, handles shared BASEFILE and program cache

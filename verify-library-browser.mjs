@@ -29,6 +29,17 @@ try {
   }
   await idle();
   if(await at('#frame-example').count()){
+    if(await at('#director-frames').count()){
+      await pair('USERLIB(LOCAL)','USERLIB(LOCAL)');
+      await pair('PERMITLIB(LOCAL,GUEST2,RS)','PERMITLIB(LOCAL,GUEST1,RS)');
+      const sample=await at('#director-frames').textContent();
+      console.log(sample);
+      assert.match(sample,/Shared Director X'/);
+      assert.equal(new Set(sample.match(/X'[A-F0-9]+'/g)).size,3);
+      for(const i of [0,1])assert.doesNotMatch(await paper(i),/Permission failed/);
+      await page.reload();
+      await idle();
+    }
     await pair('#LISTSFI','#LISTSFI');
     for(const i of [0,1])assert.match(await paper(i),/LASTBASE/);
     await pair('IMP(HELLO,ONE)','IMP(HELLO,TWO)');

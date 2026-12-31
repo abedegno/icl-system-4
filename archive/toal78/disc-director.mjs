@@ -384,3 +384,32 @@ STATUS DC F'${0x39000+slot+16+reader}'
 SYNC DC X'05494E444558'
 KEY DS 9C`;
 }
+
+// Late-A only. The service entry supplies R10 and R15. Reserve R9 for
+// the master page, moving the scan counter and saved rename slot.
+export function sharedDirectorDeck(service) {
+  const fields=['OWNER','DATA','BIAS','START','CHANNEL','STATUS','WINDOWS','OTHGLA','OTHER'];
+  const templates=[];
+  let common;
+  for(let n=0;n<2;n++)for(let reader=0;reader<2;reader++){
+    let src=directorDeck(service,n,reader,32,true,'',true);
+    const values=[];
+    for(const [i,name] of fields.entries()){
+      const match=src.match(new RegExp('^'+name+" DC F'(-?\\d+)'",'m'));
+      if(!match)throw Error('Missing Director field '+name);
+      values.push(Number(match[1]));
+      src=src.replace(match[0]+'\n','').replaceAll(new RegExp(','+name+'\\b','g'),','+4*i+'(9)');
+    }
+    templates.push([...values,9-n]);
+    src=src.replace(' USING HERE,15',' USING HERE,15\n L 9,MASTER')
+      .replace(' LA 9,76',' LA 0,76').replace(' BCT 9,SCAN',' BCT 0,SCAN')
+      .replace(' LR 9,4',' LR 12,4').replace(' MVC 0(9,9),1057',' MVC 0(9,12),1057')
+      .replace(' LA 1,'+(9-n)+'(1)\n STH 1,0(5)',' A 1,36(9)\n STH 1,0(5)')
+      .replace("WRITER DC F'0'","MASTER DC F'303104'").replaceAll(',WRITER',',40(9)')
+      .replaceAll(' MVC KEY+1(8),',' MVC 45(8,9),').replaceAll(',KEY',',44(9)')
+      .replace('KEY DS 9C','');
+    if(common && common!==src)throw Error('Account-dependent Director instructions');
+    common=src;
+  }
+  return {code:common,templates};
+}

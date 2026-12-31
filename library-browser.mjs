@@ -15,8 +15,21 @@ imports.entry='data:text/javascript;base64,'+
 let template=readFileSync('archive/newcli/libraries.html','utf8');
 if(wide)template=template.replace('Shared libraries ·','Two-segment BASEFILE ·')
  .replace('Two users, one library</h1>',`Two users, one BASEFILE</h1>
-<p>Both terminals start from GUEST1’s two-segment LASTBASE on this experimental late EMAS-A disc. The guest pages in its Director extensions on demand. The command interpreter executes in segment 33. Use discs saved with this edition. Enter <code>#LISTSFI</code> on each to see the selection. Try <code>IMP(HELLO,ONE)</code> and <code>IMP(HELLO,TWO)</code> with <strong>Send both</strong>, then <code>R(ONE)</code> and <code>R(TWO)</code>. Both should print 55.</p>`)
- .replace('<summary>Commands to try</summary>',`<summary>Inspect a suspended IMP program</summary>
+<p>Both terminals start from GUEST1’s two-segment LASTBASE on this experimental late EMAS-A disc. The guest pages in one shared Director extension on demand. The command interpreter executes in segment 33. Use discs saved with this edition. Enter <code>#LISTSFI</code> on each to see the selection. Try <code>IMP(HELLO,ONE)</code> and <code>IMP(HELLO,TWO)</code> with <strong>Send both</strong>, then <code>R(ONE)</code> and <code>R(TWO)</code>. Both should print 55.</p>`)
+ .replace('  if(r.sharing){',`  if(r.director){
+    const hex=n=>"X'"+n.toString(16).toUpperCase()+"'";
+    id('director-frames').textContent='Shared Director '+hex(r.director.code)+' · Private data '+r.director.data.map(hex).join(' and ');
+  }
+  if(r.sharing){`)
+ .replace('  monitor.textContent=initial;\n','  monitor.textContent=initial;\n  id("director-frames").textContent="Waiting for a shared frame.";\n')
+ .replace('<summary>Commands to try</summary>',`<summary>Trace shared Director instructions</summary>
+<p>On a fresh disc use <strong>Send both</strong> for each row. Each user creates a private library and grants the other user shared read access.</p>
+<pre style="height:auto;white-space:pre">GUEST1                       GUEST2
+USERLIB(LOCAL)               USERLIB(LOCAL)
+PERMITLIB(LOCAL,GUEST2,RS)   PERMITLIB(LOCAL,GUEST1,RS)</pre>
+<p>The last matching sample shows the physical addresses of one instruction page and two private pages. A reload between observations invalidates the comparison.</p>
+<output id="director-frames">Waiting for a shared frame.</output>
+</details><details><summary>Inspect a suspended IMP program</summary>
 <p>Start on a fresh terminal. Enter the lines individually. BREAKIN is a local command that runs a compiled OUTER and INNER with Edinburgh’s IMPMON. The command reader supports a subset of IMPI. The other terminal stays available while this one is stopped.</p>
 <code id="frame-example" style="display:block;white-space:pre-wrap">USERLIB(LOCAL)
 APPENDLIB(GUEST2.DEBUG)

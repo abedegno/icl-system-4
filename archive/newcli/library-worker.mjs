@@ -35,7 +35,27 @@ async function boot(pack) {
 
 // Observe only. Sample the active PTE and both private frame records.
 // We never translate a guest address by faulting in a page for the monitor.
+let reportedDirector=false;
+function traceDirector(i) {
+  if(reportedDirector || !users.every(u=>u?.busy))return;
+  const read=at=>view.getUint32(at);
+  const cp=read(timePage(0x34)),dp=read(timePage(0x4a));
+  if(!(cp>>>31) || !(dp>>>31))return;
+  const code=cp&4095, data=dp&4095;
+  const generation=machine.systemPageReads;
+  const record=f=>frameMap+32*(f-9);
+  if(read(record(code))!==0x4100 || read(record(code)+4)!==0x34000)return;
+  users[i].directorSample={code,data,generation};
+  if(!users.every(u=>{
+    const sample=u.directorSample;
+    return sample?.generation===generation && sample.code===code &&
+      read(record(sample.data))===u.job.record && read(record(sample.data)+4)===0x4a000;
+  }))return;
+  reportedDirector=true;
+  postMessage({director:{code:code<<12,data:users.map(u=>u.directorSample.data<<12)}});
+}
 function trace(i,pc) {
+  if(machine.residentExtensions && pc>=0x34000 && pc<0x35000)traceDirector(i);
   const segment=pc>>>16;
   if(observed || segment<222 || segment>228) return;
   const gla=machine.cpu.regs[13]>>>0;
@@ -77,6 +97,8 @@ function queue(lines) {
   }
   if(users.every(u=>u?.busy)) {
     observed=false;
+    reportedDirector=false;
+    for(const u of users)u.directorSample=null;
     for(const u of users) u.sample=null;
   }
   if(!pumping) pump();

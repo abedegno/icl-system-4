@@ -678,6 +678,10 @@ export class SharedProgram extends TimeShare {
         if(start) for(let i=0;i<f.size/segment;i++) bind(start+i,f.block+i*segment);
       }
       paging.guard=(at,write)=>{
+        if(resident && job.resident && ((at>>>12)===0x34 || (at>>>12)===0x4a)) {
+          if(!memory[supervisor.k('ACTIVE')]) throw new AddressError('Protected Director page');
+          if(write && (at>>>12)===0x34) throw new AddressError('Read-only Director instructions');
+        }
         if(job.resident && ((at>>>12)===(alias>>>12) || (at>>>12)===16 || (connection && at>=0x48000 && at<0x4c000))) {
           if(!memory[supervisor.k('ACTIVE')]) throw Error('Protected Director page');
         }

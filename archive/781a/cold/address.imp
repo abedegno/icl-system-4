@@ -1,0 +1,32 @@
+! Address ranges in the local channel interface.
+! The first two users have separate quadrants. No addresses are shared
+! for update across owners. The system image is read only.
+%integerfn backing(%integer proc,n)
+ %integer id,q
+ integer(s+116)=0
+ id=integer(proc+124)
+ q=(id-1)*40960
+ %result=1000000+n %if 48<=n<=51
+ %if id=3 %start
+  %result=(n-64)*40960+2 %if 64<=n<=65
+  %result=((n-66)>>1)*40960+((n-66)&1) %if 66<=n<=69
+ %finish %else %start
+  %result=q+2 %if n=64
+  %if 512<=n<=515 %then %c
+   %result=integer(integer(proc+136)+720)+n-512
+  %if n=528 %then integer(s+116)=integer(integer(proc+136)+724)
+  %if 1000<=n<=1026 %then %result=82128+n
+  %if n>=512 %and n#528 %then integer(s+116)=82128+n
+  %result=q+n-66 %if 66<=n<=67
+  %if n=2400 %start
+   fail(35) %unless 720<=integer(proc+104)<40960
+   %result=q+integer(proc+104)
+  %finish
+ %finish
+ integer(s+116)=1000031+id %if n=32
+ %if n=36 %start
+  integer(s+116)=1000035
+  integer(s+116)=1000036 %if id=3
+ %finish
+ %result=2000000+id*4096+n
+%end

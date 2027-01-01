@@ -1,0 +1,176 @@
+// Coupled RDU and file-store experiment. No IMP compiler, installer or
+// assembler is invoked here. All guest executable bytes come from media.
+import {StateMachine} from '../states.js';
+import {initialLoad,startChain,readChain} from '../ipl.js';
+import {instructionNs} from '../meter.js';
+import {Drums} from './drums.js';
+
+const B=4096,perm=36864,s=40960;
+const desc=i=>65536+i*2176;
+export function format(image){
+  if(image.length<52*B||(image.length-52*B)%(B+4))throw Error('Truncated system media');
+  const rdu=new Uint8Array(image.subarray(0,52*B)),files=new Map();
+  for(let at=52*B;at<image.length;at+=B+4){
+    const n=new DataView(image.buffer,image.byteOffset+at).getUint32(0);
+    if(n>=163840||files.has(n))throw Error('Invalid system extent');
+    files.set(n,new Uint8Array(image.subarray(at+4,at+4+B)));
+  }
+  return {rdu,files};
+}
+export class Cold {
+  cpu=new StateMachine({bytes:new Uint8Array(),codeEnd:0},1<<20);
+  core=new DataView(this.cpu.memory.buffer);
+  drums=new Drums();
+  drum=new Uint8Array(2048*B);
+  privatePages=new Map();
+  busyFrames=new Set();
+  output=['',''];
+  ticks=[0,0,0];
+  trace=[];
+  reads=new Set();
+  loads=[];
+  constructor(media){
+    this.media=media;
+    const {cpu}=this,{rdu}=media;
+    if(rdu.length!==52*B)throw Error('Short RDU');
+    const records=[rdu.subarray(0,24),rdu.subarray(1024,B),
+      ...Array.from({length:15},(_,i)=>rdu.subarray((i+1)*B,(i+2)*B))];
+    this.loads=[...initialLoad(cpu,records,0x110)];
+    cpu.startDevice=selector=>{
+      const command=startChain(cpu);
+      if(!command||selector!==0x110)return 1;
+      this.loads.push(...readChain(cpu,records,selector,command.at,command.key));
+      return 0;
+    };
+    this.run();
+  }
+  get(at){return this.core.getUint32(at);}
+  set(at,x){this.core.setUint32(at,x);}
+  page(address,write){
+    const {rdu,files}=this.media;
+    if(!write)this.reads.add(address);
+    if(address>=2000000){
+      const id=Math.floor((address-2000000)/4096);
+      if(id<1||id>3)throw Error('Invalid workspace page');
+      if(!this.privatePages.has(address)){
+        const source=this.get(s+116);
+        if(source>=2000000)throw Error('Recursive template');
+        const first=source?this.page(source,false):null;
+        this.privatePages.set(address,first?new Uint8Array(first):new Uint8Array(B));
+      }
+      return this.privatePages.get(address);
+    }
+    if(address>=1000000){
+      const n=address-1000000;
+      if(write||n<32||n>51)throw Error('Invalid system read');
+      return rdu.subarray(n*B,(n+1)*B);
+    }
+    if(address>=163840||(address>=81920&&write))throw Error('Invalid file-store address');
+    if(!files.has(address))files.set(address,new Uint8Array(B));
+    return files.get(address);
+  }
+  io(){
+    const op=this.get(s+64),slot=this.get(s+72),site=this.get(slot+4);
+    const frame=this.get(s+76),address=this.get(s+112);
+    const transfer=(data,at,direction,selector)=>{
+      if(data.length!==B)throw Error('Short page');
+      const r=this.cpu.store.transfer({data,address:at,direction,selector,key:2});
+      if(r.error||r.count!==B)throw Error('Channel check '+r.error+' at '+at);
+    };
+    const proc=this.get(s+68),barrier=this.get(s+120)!==0;
+    if(barrier||this.busyFrames.has(frame))this.drums.drain();
+    const drum=(index,at,direction)=>{
+      if(index<1||index>2048)throw Error('Invalid drum site');
+      const data=this.drum.subarray((index-1)*B,index*B);
+      const complete=()=>transfer(data,at,direction,288+((index-1)>>9));
+      if(index>1536)return complete();
+      const kind=direction==='out'?'write':this.get(s+104)?'prepage':'demand';
+      if(barrier){
+        this.drums.request(index,kind,complete);
+        this.drums.drain();
+      }else{
+        this.set(proc+92,this.get(proc+92)+1);
+        this.busyFrames.add(at);
+        this.drums.request(index,kind,()=>{
+          complete();
+          this.busyFrames.delete(at);
+          this.set(proc+92,this.get(proc+92)-1);
+        });
+      }
+    };
+    if(op===1)transfer(this.page(address,false),frame,'in',address>=1000000&&address<2000000?272:304);
+    else if(op===2)drum(site,frame,'in');
+    else if(op===3)drum(site,frame,'out');
+    else if(op===4){
+      drum(site,217088,'in');
+      transfer(this.page(address,true),217088,'out',304);
+    }else if(op===5){
+      drum(site,217088,'in');
+      drum(frame,217088,'out');
+    }else throw Error('Unknown transfer '+op);
+    this.set(s+64,0);
+  }
+  run(){
+    const {cpu}=this;
+    let elapsed=0;
+    cpu.timer=2012;
+    cpu.timerTicks=(op,x)=>{
+      const ns=instructionNs(op,x);
+      elapsed+=ns;
+      const i=(this.get(s+100)-65536)/2176;
+      this.ticks[i]+=ns*131072;
+      const value=Math.floor(this.ticks[i]/1e9);
+      this.ticks[i]-=value*1e9;
+      return value;
+    };
+    const start=cpu.steps;
+    this.trace=[];
+    this.drums.history.length=0;
+    do{
+      if((cpu.state===3&&cpu.opcode===0x80)||cpu.done||cpu.steps-start>70000000||cpu.state===4)throw Error('CPU stopped at '+cpu.pc+" "+JSON.stringify(this.trace.slice(-2))+" "+this.get(2008));
+      if(cpu.state===2){
+        const p=this.get(s+100);
+        switch(cpu.pc-perm){
+          case 24:throw Error('Supervisor stop '+this.get(s+12)+" page "+this.get(2008)+" "+JSON.stringify(this.trace.slice(-2)));
+          case 2300:this.io();break;
+          case 2310:this.drums.wait();break;
+          case 2320:{
+            const m=this.get(2000),v=this.get(m+512),b=53248+v-65536;
+            if(![53248,53760].includes(b)||this.get(b+8)>128)throw Error('Console address');
+            for(let j=0;j<this.get(b+8);j++)
+              this.output[(b-53248)/512]+=String.fromCharCode(cpu.memory[b+144+((this.get(b+12)+j)&127)]);
+            break;
+          }
+          case 2340:{
+            const id=this.get(p+124);
+            for(const key of this.privatePages.keys())
+              if(Math.floor((key-2000000)/4096)===id)this.privatePages.delete(key);
+            break;
+          }
+          case 2400:
+            this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
+              refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
+            break;
+          case 2430:this.drums.advance(elapsed);elapsed=0;this.set(2016,Math.floor(this.drums.now/1e9));break;
+        }
+      }
+      try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
+    }while(cpu.state!==2||cpu.pc!==perm+2330);
+    if(this.get(desc(2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(2)+96)+' '+this.output.join(' '));
+    for(let i=0;i<2;i++)if(this.get(53248+i*512+272)&&this.get(desc(i)+96)!==1)
+      throw Error('Guest stop '+this.get(desc(i)+96));
+    return this.output;
+  }
+  lines(...lines){
+    this.output=['',''];
+    lines.forEach((line,i)=>{
+      if(line==null)return;
+      if(i>1||!/^[ -~]{0,120}$/.test(line))throw Error('Invalid line');
+      const b=53248+512*i;
+      const bytes=new TextEncoder().encode(line+'\n');
+      this.set(b,bytes.length);
+      bytes.forEach((x,k)=>this.cpu.memory[b+16+((this.get(b+4)+k)&127)]=x);
+    });
+    return this.run();
+  }
+}

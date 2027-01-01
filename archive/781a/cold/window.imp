@@ -1,0 +1,45 @@
+%constinteger window=7733248
+%integerfn load(%integer type)
+ %integer p,n,k
+ string(box+16)=a
+ service(11)
+ %result=0 %if integer(box+4)#0
+ p=window
+ n=integer(p)
+ %if integer(p+12)=1 %start
+  n=0 %unless type=1
+  p=p+16
+  n=n-16
+ %finish %else %start
+  n=0 %unless type=2
+ %finish
+ %if 1<=n<=4064 %start
+  %cycle k=0,4,(n-1)&(-4)
+   integer(data+k)=integer(p+k)
+  %repeat
+ %finish %else n=0
+ service(15)
+ %result=n
+%end
+%routine save(%string(15) name,%integer size,type)
+ %integer p,k
+ string(box+16)=name
+ service(12)
+ %if integer(box+4)#0 %start
+  say("NO WRITE ACCESS")
+  %return
+ %finish
+ p=window
+ %if type=1 %start
+  integer(p)=size+16
+  integer(p+4)=16
+  integer(p+8)=4096
+  integer(p+12)=1
+  p=p+16
+ %finish
+ %cycle k=0,4,(size-1)&(-4)
+  integer(p+k)=integer(data+k)
+ %repeat
+ service(15)
+ say("SAVED")
+%end

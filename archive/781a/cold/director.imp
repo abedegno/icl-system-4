@@ -1,0 +1,84 @@
+! Local service numbers. A connection exposes one file page at user
+! offset 7733248 until the subsystem disconnects it.
+%begin
+%constinteger box=9097152,master=131072,idx=262144,map=270336
+%integer op,b,i,n,j,p,q,spare,h,f,bit,mask,attached
+attached=0
+b=integer(master+512)
+%unless string(idx+32)="MANAGR.BASEFILE" %and %c
+ string(idx+48)="SS#GLA" %then ->fault
+integer(master+720)=integer(idx+64)
+integer(master+724)=integer(idx+68)
+! Set up the suspended user register set in the master page.
+%cycle i=256,4,364
+ integer(master+i)=0
+%repeat
+integer(master+256)=integer(master+128)
+integer(master+260)=X'02200600'
+integer(master+264)=16
+integer(master+272)=65536
+integer(master+312)=16
+integer(master+316)=69632
+integer(master+320)=12288
+integer(master+324)=65536
+integer(master+368)=0
+%cycle
+ *SVC_6
+ op=integer(box)
+ integer(box+4)=0
+! CONSOLE
+ %if op=15 %start
+  ->bad %if attached=0
+  *SVC_13
+  byteinteger(attached+11)=0
+  byteinteger(attached+12)=0
+  integer(master+700)=0
+  integer(master+704)=0
+  attached=0
+  ->done
+ %finish
+ ->bad %if attached#0
+! SEARCH
+ %if op=11 %or op=12 %start
+  %if p=0 %start
+   ->bad %unless op=12 %and spare#0
+   j=integer(map+5140)
+   %cycle i=1,1,40240
+    j=720 %if j>=40960
+    bit=map+(j>>3)
+    mask=128>>(j&7)
+    %exit %if byteinteger(bit)&mask=0
+    j=j+1
+   %repeat
+   ->bad %unless byteinteger(bit)&mask=0
+   byteinteger(bit)=byteinteger(bit)!mask
+   integer(map+5140)=j+1
+   p=spare
+   string(p)=string(box+16)
+   byteinteger(p+9)=3
+   integer(p+16)=1
+   integer(p+20)=j
+   integer(idx+16)=integer(idx+16)+1
+  %finish
+  f=1
+  f=3 %if op=12
+  ->bad %unless byteinteger(p+9)&f=f
+  ->bad %unless byteinteger(p+12)=0
+  byteinteger(p+11)=f
+  byteinteger(p+12)=1
+  integer(master+700)=integer(p+20)&65535
+  integer(master+704)=f
+  attached=p
+  ->done
+ %finish
+ %if op=16 %and p#0 %start
+  byteinteger(p+9)=integer(box+8)
+  ->done
+ %finish
+bad:
+ integer(box+4)=1
+done:
+%repeat
+fault:
+*SVC_3
+%endofprogram

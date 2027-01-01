@@ -1,5 +1,7 @@
 # EMAS 781A scheduling trial
 
+The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. Two users can sign on, compile different IMP programs and run their saved objects after power off.
+
 ## Command sessions
 
 The [separate command trial](COMMANDS.md) runs a reconstructed paged

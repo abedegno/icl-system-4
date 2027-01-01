@@ -10,7 +10,7 @@ const director=compile918(source('director.imp'));
 const bci=compile918(source('bci.imp').replace('! LOADER',()=>source('loader.imp')));
 const read=assemble(source('read.uc')).bytes;
 const code=7208960,block=4096;
-function install(id,files){
+export function install(id,files){
   const job=compiler('%begin\n%endofprogram');
   const memory=job.memory;
   const d=new Uint8Array(262144);

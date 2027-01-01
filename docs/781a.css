@@ -40,3 +40,5 @@ aside details{padding:10px 0 0;margin-top:12px}
 #matrix{font-size:12px;overflow:auto}
 footer{margin-top:24px;font-size:14px;max-width:85ch}
 @media(max-width:790px){.pair{grid-template-columns:1fr}header span{display:none}#reset{margin:0}#trace span{font-size:0}#trace{gap:1px}.actions button{font-size:13px;padding:10px}h3{flex-wrap:wrap}}
+
+#load {white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}

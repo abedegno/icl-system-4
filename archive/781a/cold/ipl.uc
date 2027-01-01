@@ -1,0 +1,21 @@
+* P3 after the two-record IPL. Reread from index and chain 15 pages.
+ ORG 1536
+ROOT EQU 0
+ USING ROOT,0
+ LA 1,2560
+ ST 1,72
+ SDV 272,0
+ BC 7,FAULT
+ CLC 88(8),1764
+ BC 7,FAULT
+ LSP 0(6),1700
+ LSP 36(4),1724
+ LSP 74(4),1740
+ LA 2,32
+ L 3,1756
+ L 4,1760
+KEY SSK 2,3
+ LA 3,512(3)
+ BCT 4,KEY
+ PC 1200,4
+FAULT IDL 0,0

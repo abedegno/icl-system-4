@@ -72,6 +72,8 @@ The [guest rebuild](LATE-SYSGEN.md) compiles its own command interpreter, linker
 
 [Try the two-segment BASEFILE](https://abedegno.github.io/icl-system-4/wide.html) on a separate late EMAS-A machine. Both users execute BCIS in segment 33 and share the guest-built IMP 9/18 compiler. Open **Trace shared Director instructions** to see the physical code frame and each user’s private data frame. The [system disc notes](LATE-RESIDENT.md) explain which Supervisor and Director routines the guest assembles. Open **Inspect a suspended IMP program** to change a variable in the calling routine while the other terminal keeps running. The [build notes](LATE-WIDE.md) distinguish Edinburgh’s code from the local monitor reader and offline installer.
 
+The [781A cold boot trial](archive/781a/COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. Two users can sign on, compile different IMP programs and run their saved objects after power off.
+
 The [781A command sessions](archive/781a/COMMANDS.md) support EDIT, IMP, RUN, LIST and FLIST with a private file index for each console and read-shared compiler instructions.
 
 [Open two EMAS 781A terminals](https://abedegno.github.io/icl-system-4/781a.html) to compile and run separate IMP programs under one reconstructed P2 scheduler.

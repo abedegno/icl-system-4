@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>EMAS 781A · Cold boot</title>
+<link rel="stylesheet" href="781a.css">
+<script type="module" src="781a-console.js?v=ipl1"></script>
+<header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
+<main>
+<div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
+<p>Sign on as <b>GUEST1</b> on the left and <b>GUEST2</b> on the right. Both demonstration accounts use <b>DEMO</b>. Never enter a real password. Files stay in this browser.</p>
+<details><summary id="ipl">Initial program load</summary><pre id="load"></pre></details>
+<div class="pair"></div>
+<template>
+<section>
+<h2><span></span><small>Starting</small></h2>
+<pre role="log" aria-live="polite"></pre>
+<form><input autocomplete="off" maxlength="120" spellcheck="false" disabled><button disabled>Send</button></form>
+<div class="counters"></div>
+</section>
+</template>
+<div class="actions"><button id="both" disabled>Send both lines</button><button id="step" disabled>Enter next example</button><button id="shutdown" disabled>Power off</button><button id="reset">Cold boot</button></div>
+<aside>
+<h3>Processor dispatches <small>D = DEMONS · Latest at right</small></h3>
+<div id="trace"></div>
+<div id="meter"></div>
+<div id="proof">Sign on together to observe shared BASEFILE instructions.</div>
+</aside>
+<footer>
+<h3>Try two compilations</h3>
+<p>Choose <b>Enter next example</b> to fill both input boxes, then <b>Send both lines</b>. Repeat for each step. The example writes files S and O in each account. Use different names to keep existing copies.</p>
+<pre>GUEST1             GUEST2
+DEMO               DEMO
+EDIT(S)            EDIT(S)
+%BEGIN             %BEGIN
+WRITE(42,1)        WRITE(55,1)
+%ENDOFPROGRAM      %ENDOFPROGRAM
+.                  .
+IMP(S,O)           IMP(S,O)
+RUN(O)             RUN(O)</pre>
+<p>Try <b>FLIST</b>, <b>LIST(S)</b> and <b>LOGOUT</b>. Log out on both terminals to enable <b>Power off</b>. Choose <b>Cold boot</b>, sign on again and run the saved object with <b>RUN(O)</b>. Files remain local to this browser and site. Use one tab at a time.</p>
+<p>The IPL records, Supervisor, DEMONS, Director, interpreter and loader are reconstructions. The first visit installs a system pack. Subsequent starts reload it from IndexedDB. Cold boot discards any unfinished command. Use PERMIT(S,R) or PERMIT(S,RW) to test owner access. EDIT replaces a file using a simple line editor. A dot alone saves it. Names may have up to eight characters. Each file fits one page. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/781a">Read the reconstruction notes</a>.</p>
+</footer>
+</main>
+</html>

@@ -1,0 +1,30 @@
+  ! DEMONS creates the selected virtual processor after validation.
+  %if r=11 %start
+   fail(31) %unless proc=top
+   f=integer(m+512)-65536
+   fail(32) %unless f=0 %or f=512
+   n=start+stride*(f>>9)
+   integer(53248+f+272)=1
+   integer(n+120)=1
+   integer(n+12)=now
+   queue(n,1)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  %if r=12 %start
+   fail(33) %if proc=top
+   leave(proc,4)
+   reduce(proc,-1)
+   retire(proc)
+   integer(53248+512*(integer(proc+124)-1)+272)=0
+   *BAL_15,2340(12)
+   %return
+  %finish
+  %if r=13 %start
+   fail(34) %unless integer(proc+120)=1
+   reduce(proc,2400)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

@@ -1,7 +1,8 @@
 import url from './781a/console-url.js';
 const el=s=>document.querySelector(s),status=el('#status'),both=el('#both'),step=el('#step');
-const examples=['GUEST1','EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','IMP(S,O)','RUN(O)'];
-const worker=new Worker(new URL(url,import.meta.url),{type:'module'});
+const cold=!!el('#ipl');
+const examples=['GUEST1',...(cold?['DEMO']:[]),'EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','IMP(S,O)','RUN(O)'];
+const worker=new Worker(new URL(cold?'./781a/cold-worker.js':url,import.meta.url),{type:'module'});
 let next=0,focus=-1;
 const panels=[1,2].map(id=>{
   const root=el('template').content.firstElementChild.cloneNode(true);
@@ -22,10 +23,11 @@ function send(i){
   }
   focus=i;
   both.disabled=step.disabled=true;
+  if(cold)el('#shutdown').disabled=true;
   panels.forEach(({input,paper,find},n)=>{
     input.disabled=find('button').disabled=true;
     if(lines[n]===null)return;
-    paper.textContent+=lines[n]+'\n';
+    paper.textContent+=(input.type==='password'?'':lines[n])+'\n';
     paper.scrollTop=paper.scrollHeight;
     input.value=input.placeholder='';
     find('small').textContent='Running';
@@ -39,6 +41,10 @@ worker.onmessage=({data})=>{
   data.pair.forEach((s,i)=>{
     const {input,paper,find}=panels[i];
     paper.textContent+=s.text;
+    if(cold){
+      input.type=s.password?'password':'text';
+      input.placeholder=s.password?'DEMO':s.attached?'':'GUEST'+(i+1);
+    }
     paper.scrollTop=paper.scrollHeight;
     find('small').textContent=s.reason===1?'Awaiting input':'Stop '+s.reason;
     find('.counters').textContent='Cat '+s.category+' · '+s.faults+' faults · '+s.dispatches+' dispatches';
@@ -49,10 +55,21 @@ worker.onmessage=({data})=>{
   el('#trace').replaceChildren(...data.trace.map(id=>{
     const block=document.createElement('span');
     block.textContent=id;
+    if(id==='D')block.style.backgroundColor='#374757';
     if(id===2)block.className='second';
     return block;
   }));
   el('#meter').textContent='P2 · '+data.pair.reduce((a,s)=>a+s.ticks,0)+' user ticks · Disc revision '+data.revision;
+  if(data.boot){
+    el('#ipl').textContent=(data.boot.existing?'Mounted saved media':'Installed system media')+
+      ' · '+data.boot.steps.toLocaleString('en-GB')+' instructions to the first wait';
+    el('#load').textContent=data.boot.loads.map(x=>x.title+'  '+x.detail).join('\n');
+  }
+  if(data.frames){
+    const [frame,g1,g2]=data.frames;
+    el('#proof').textContent='Shared BASEFILE frame '+frame+' · private GLA frames '+g1+' and '+g2;
+  }
+  if(cold)el('#shutdown').disabled=data.pair.some(x=>x.attached||x.password);
   if(data.proof){
     const [a,b]=data.proof;
     el('#proof').textContent='Last shared IMP entry frame '+a.frame+' · key '+a.key+' · private GLA frames '+a.gla+' and '+b.gla;
@@ -68,4 +85,10 @@ step.onclick=()=>{
 };
 both.onclick=()=>send(-1);
 el('#reset').onclick=()=>location.reload();
+if(cold)el('#shutdown').onclick=()=>{
+  worker.terminate();
+  step.disabled=both.disabled=el('#shutdown').disabled=true;
+  for(const {find,input} of panels)input.disabled=find('button').disabled=true;
+  status.textContent='Power off · disc saved';
+};
 worker.postMessage(null);

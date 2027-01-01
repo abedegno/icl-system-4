@@ -1,0 +1,90 @@
+! System process. Validate both quadrants before accepting console traffic.
+%begin
+%constinteger master=131072
+%integer i,j,b,k,n,a,idx,map,p,bit,mask,ready
+%string(127) line
+%routine tell(%string(120) text)
+ %integer k
+ integer(master+512)=b
+ integer(b+8)=length(text)
+ %cycle k=1,1,length(text)
+  byteinteger(b+144+((integer(b+12)+k-1)&127))=charno(text,k)
+ %repeat
+ *SVC_10
+ integer(b+12)=(integer(b+12)+length(text))&127
+%end
+%cycle i=0,1,1
+ idx=262144+i*4096
+ map=270336+i*8192
+ b=65536+i*512
+ ->fault %unless byteinteger(idx)=6 %and string(idx)=string(map+5120)
+ ->fault %unless 82640<=integer(idx+64)<=122876
+ ->fault %unless 82640<=integer(idx+68)<122880
+ %cycle j=0,4,5116
+  integer(map+j)=0
+  integer(map+j)=-1 %if j<88
+ %repeat
+ integer(map+88)=X'FFFF0000'
+ integer(map+5140)=720
+ n=0
+ %cycle p=idx+128,24,idx+3176
+  %if byteinteger(p)#0 %start
+   ->fault %unless byteinteger(p)<=8
+   ->fault %unless integer(p+16)&65535=1
+   a=integer(p+20)&65535
+   ->fault %unless 720<=a<40960
+   bit=map+(a>>3)
+   mask=128>>(a&7)
+   ->fault %if byteinteger(bit)&mask#0
+   byteinteger(bit)=byteinteger(bit)!mask
+   byteinteger(p+11)=0
+   byteinteger(p+12)=0
+   n=n+1
+  %finish
+ %repeat
+ ->fault %unless n=integer(idx+16)
+%repeat
+%cycle b=65536,512,66048
+ tell("SYSTEM NAME:")
+%repeat
+%cycle
+ ready=0
+ %cycle i=0,1,1
+  b=65536+512*i
+  ->next %if integer(b+272)#0
+  n=integer(b)
+  ->next %if n=0
+  ready=1
+  line=""
+  %cycle k=1,1,n
+   j=integer(b+4)
+   a=byteinteger(b+16+j)
+   integer(b+4)=(j+1)&127
+   line=line.tostring(a) %unless a=10
+  %repeat
+  integer(b)=0
+  map=270336+i*8192
+  %if integer(b+276)=0 %start
+   ->reject %unless line=string(map+5120)
+   integer(b+276)=1
+   tell("PASSWORD:")
+   ->next
+  %finish
+  ->reject %unless line=string(map+5128)
+  integer(b+276)=0
+  integer(master+512)=b
+  *SVC_11
+  ->next
+reject:
+  integer(b+276)=0
+  tell("SYSTEM NAME:")
+next:
+ %repeat
+ %if ready=0 %start
+  *SVC_1
+ %finish
+%repeat
+fault:
+tell("FILE INDEX FAULT")
+*SVC_3
+%endofprogram

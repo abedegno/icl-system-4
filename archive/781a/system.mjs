@@ -49,7 +49,7 @@ export function application(obj,options){
 
 export class System781A extends MPS {
   constructor(workloads,options={}){
-    super(workloads,{...options,program});
+    super(workloads,{program,...options});
     this.workloads=workloads;
     this.drums=new Drums(options.phases);
     this.dispatches=[];

@@ -25,7 +25,7 @@ export class Cold {
   privatePages=new Map();
   busyFrames=new Set();
   output=['',''];
-  ticks=[0,0,0,0,0];
+  ticks=[0,0,0,0,0,0];
   trace=[];
   reads=new Set();
   loads=[];
@@ -53,7 +53,7 @@ export class Cold {
     if(!write)this.reads.add(address);
     if(address>=2000000){
       const id=Math.floor((address-2000000)/4096);
-      if(id<1||id>5)throw Error('Invalid workspace page');
+      if(id<1||id>6)throw Error('Invalid workspace page');
       if(!this.privatePages.has(address)){
         const source=this.get(s+116);
         if(source>=2000000)throw Error('Recursive template');
@@ -153,7 +153,9 @@ export class Cold {
             break;
           }
           case 2360:{
-            const drive=this.backupDrives?.[this.get(s+112)];
+            const unit=this.get(s+112);
+            const drive=unit===2?this.volumeDrive:this.backupDrives?.[unit];
+            if(!drive&&unit===2){this.set(110964,1);break;}
             if(!drive)throw Error("Backup drive unavailable");
             drive.service();
             break;
@@ -168,7 +170,10 @@ export class Cold {
             else if((address>=93000&&address<93062)||(address>=90000&&address<=90016)||(address>=82640&&address<=82656))
               data=this.page(address,false);
             else throw Error('Generation channel address');
-            const result=cpu.store.transfer({data,address:77824,direction:write?'out':'in',selector:address>=1100000?273:304,key:2});
+            // The longer executive source deck marks the six-process pack.
+            // Its last descriptor overlaps the old generation buffer at frame 19.
+            const dma=this.media.files.has(91258)?114688:77824;
+            const result=cpu.store.transfer({data,address:dma,direction:write?'out':'in',selector:address>=1100000?273:304,key:2});
             if(result.error||result.count!==B)throw Error('Generation channel check');
             if(write)this.writes.push(address);
             break;
@@ -198,7 +203,7 @@ export class Cold {
     return this.output;
   }
   operator(line){
-    if(line==='WEEKLY'||line==='DAILY')return 'MOUNT BACKUP TAPES';
+    if(line==='WEEKLY'||line==='DAILY'||line==='MIGRATE'||line==='RECOVER')return 'MOUNT BACKUP TAPES';
     if(!/^[A-Z]{1,63}$/.test(line)||this.get(55204))throw Error('Operator unavailable');
     this.cpu.memory.set([line.length,...new TextEncoder().encode(line)],55000);
     this.output=['',''];

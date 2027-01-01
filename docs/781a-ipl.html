@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=online1">
-<script type="module" src="781a-console.js?v=online1"></script>
+<link rel="stylesheet" href="781a.css?v=vol2">
+<script type="module" src="781a-console.js?v=vol2"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
@@ -41,13 +41,30 @@
 <label><input type="checkbox" id="withUsers"> Send both terminal lines with this backup</label></div>
 <p id="backupReport"></p>
 <div id="reels"></div>
-<small>Keep each quadrant’s tapes together. A new weekly run replaces the download links. Use DUMP for a complete installation.</small>
+<small>Keep each quadrant’s tapes together. A new weekly run replaces the backup links. Use DUMP for a complete installation.</small>
+</div>
+<p id="oldVolumes" hidden><a href="?volumes">Start a separate installation with VOLUMES</a> and keep this pack intact.</p>
+<div id="volumes" hidden>
+<h3>Archive storage · VOLUMES</h3>
+<p>Enter <b>ARCHIVE(S)</b> at a terminal to nominate S. MIGRATE advances one period for both users and writes two copies of each quadrant’s archive. After four complete periods without access it archives protected files and <strong>deletes unused unprotected files</strong>. Download your backups first.</p>
+<div class="actions"><button data-op="MIGRATE">MIGRATE one period</button>
+<button data-op="COPY">Use archive copy B</button>
+<a href="?recover&amp;files" target="_blank" rel="noopener">Recover weekly and daily tapes on a fresh installation ↗</a></div>
+<p>Use <b>FINDFILE(S)</b> to list archive numbers and <b>RESTORE(S)</b> to retrieve the latest copy. Save the archive tapes separately from DUMP.</p>
+<h3>Mount archive tapes after a full system recovery</h3>
+<p>The recovered system dump must contain the corresponding archive index. Select saved archive reels with their original filenames.</p>
+<form id="shelf"><input type="file" accept=".tap" multiple required aria-label="Archive tapes"><button>Mount archive tapes</button></form>
 </div>
 <pre id="typewriter" role="log" aria-live="polite"></pre>
 <p>These commands are reconstructed. LINKMAP prints resolved addresses during generation. Save boot reel packages MAGIPLS and the recovery program from the active RDU. DUMP saves the active disc and file store, including both users’ files, to a local .tap file. Use it between builds. For the full build choose <b>REBUILD</b> and enter <b>SYSGEN</b> seven times as GUEST1. Allow several minutes. The Message button sends a notice to GUEST1 during compilation or program execution.</p>
 <p>For a shorter build using the installed compiler, choose <b>BUILD</b>, then enter <b>SYSGEN</b> five times as GUEST1. Wait for each verification. Once the pack is ready, log out both users. Choose <b>CHANGE</b> to close the system and exchange discs, then <b>Cold boot</b>.</p>
 </details>
 <p id="older" hidden>This saved pack predates system generation. <a href="?fresh">Start a separate installation</a> to keep these files intact.</p>
+<div id="fileRecovery" hidden>
+<h3>Recover user files from backups</h3>
+<p>Select one weekly dump and all following daily tapes for either or both quadrants. Keep the downloaded filenames. Both stacks must end at the same dump number. The guest will rebuild the indexes on a separate installation.</p>
+<form><input id="fileReels" type="file" accept=".tap" multiple required><button>Mount backup tapes</button></form>
+</div>
 <div id="mount" hidden>
 <h3>Blank discs · magnetic tape IPL</h3>
 <p>Mount a DUMP tape made by this trial. Drive 210 loads Edinburgh’s MAGIPLS and a reconstructed recovery program. Leave 210 empty to use the supplied boot reel. Drive 211 supplies your dump. The restored installation stays at this separate address. Keep the address to return to it.</p>
@@ -58,7 +75,7 @@
 </form>
 </div>
 <aside>
-<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · Latest at right</small></h3>
+<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · V = VOLUMES · Latest at right</small></h3>
 <div id="trace"></div>
 <div id="meter"></div>
 <div id="proof">Sign on together to observe shared BASEFILE instructions.</div>

@@ -1,0 +1,138 @@
+! The reader starts on a fresh owner index for disaster recovery.
+! For a user request the catalogue supplies a single chapter address.
+%routine readfiles
+ %integer target,kind,count,k,t,h,ptr,first,at,access,grant
+ %string(8) name
+ %byteintegerarray seen(0:127)
+ target=0
+ %if job=4 %start
+  ->bad %unless 1<=integer(cat)<=127
+  %cycle t=1,1,integer(cat)
+   ptr=cat+32*t
+   ->bad %unless 1<=byteinteger(ptr)<=8
+   %if string(ptr)=string(ctl+40) %start
+    serial=integer(ptr+12)
+    target=integer(ptr+16)
+   %finish
+  %repeat
+  ->bad %unless 1<=target<=128
+  integer(ctl+16)=serial
+  transfer(-6)
+ %finish %else %start
+  ->bad %unless integer(idx+16)=0
+ %finish
+again:
+ transfer(-80)
+ ->bad %if failed#0 %or byteinteger(buf+12)#q
+ ->bad %unless byteinteger(buf)=9
+ ->bad %unless integer(buf+16)=serial %and serial>0
+ kind=byteinteger(buf+13)
+ %if target=0 %start
+  ->bad %unless string(buf)="EMAS-DUMP" %and kind<=1
+ %finish %else %start
+  ->bad %unless string(buf)="EMAS-ARCH" %and kind=3
+ %finish
+ chapter=0
+ %cycle k=0,1,127
+  seen(k)=0
+ %repeat
+ %cycle
+  transfer(-2)
+  transfer(-5)
+  ->bad %if failed#0
+  %exit %if integer(ctl+28)#0
+  chapter=chapter+1
+  ->bad %if chapter>128
+  transfer(-80)
+  ->bad %unless integer(buf)=chapter
+  count=integer(buf+4)-1
+  transfer(-4120)
+  ->bad %unless integer(buf)=chapter %and integer(buf+4)=0
+  ->bad %unless byteinteger(buf+24)=6 %and string(buf+24)=string(idx)
+  ->bad %unless 1<=byteinteger(buf+40)<=8
+  name=string(buf+40)
+  ->bad %unless 1<=count<=32 %and byteinteger(buf+56)=count
+  access=byteinteger(buf+57)
+  grant=byteinteger(buf+58)
+  ->bad %unless (access=1 %or access=3) %and grant<=2
+  transfer(-2)
+  ->bad %if failed#0
+  p=0
+  %if target=0 %or target=chapter %start
+   ->bad %if target#0 %and name#string(ctl+40)
+   h=0
+   %cycle k=1,1,length(name)
+    h=(33*h+charno(name,k))&127
+   %repeat
+   first=0
+   %cycle k=0,1,127
+    at=idx+128+24*((h+k)&127)
+    first=at %if first=0 %and byteinteger(at)=0
+    p=at %if string(at)=name
+   %repeat
+   at=p
+   at=first %if at=0
+   ->bad %if at=0
+   k=(at-idx-128)//24
+   ->bad %if seen(k)#0
+   seen(k)=1
+   %if p#0 %start
+    ->bad %if target#0
+    p=0
+   %finish %else %start
+    p=first
+    ->bad %if p=0
+    ->bad %if resize(p,count)=0
+    integer(m+700)=q*40960+(integer(p+20)&65535)
+    integer(m+704)=3
+    integer(m+708)=count
+    cell=integer(p+20)>>16
+    integer(m+712)=q*40960+integer(idx+cell) %if cell#0
+   %finish
+  %finish
+  %cycle j=1,1,count
+   transfer(-4120)
+   ->undo %if failed#0 %or integer(buf)#chapter %or integer(buf+4)#j
+   %if p#0 %start
+    at=window+(j-1)*4096
+    %cycle k=0,4,4092
+     integer(at+k)=integer(buf+24+k)
+    %repeat
+   %finish
+  %repeat
+  %if p#0 %start
+   *SVC_13
+   integer(m+704)=0
+   string(p)=name
+   byteinteger(p+9)=access
+   byteinteger(p+10)=grant
+   byteinteger(p+13)=1
+   integer(idx+16)=integer(idx+16)+1
+   %if target#0 %start
+    byteinteger(p+9)=3
+    byteinteger(p+10)=0
+    byteinteger(p+13)=6
+    %return
+   %finish
+  %finish
+ %repeat
+ ->bad %if target#0
+ transfer(-2)
+ transfer(-4)
+ ->bad %if failed#0
+ %if kind=0 %start
+  serial=serial-1
+  transfer(-3)
+  ->again
+ %finish
+ %return
+undo:
+ %if p#0 %start
+  *SVC_13
+  integer(m+704)=0
+  k=resize(p,0)
+  integer(p+20)=0
+ %finish
+bad:
+ failed=1
+%end

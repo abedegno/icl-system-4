@@ -1,0 +1,112 @@
+// The operator mounts complete reels. Selection of files, addressing chapters,
+// allocation, permission handling and the catalogue are all guest IMP.
+import {Cold} from './cold.js?v=vol2';
+import {BackupDrive} from './online.js';
+import {tapeRecords,tapeBytes} from '../tape.js';
+
+class Reader extends BackupDrive {
+  service(){
+    // Local mount operations extend the read/mark commands in online.js.
+    // -6 requests an archive serial, -3 the next dump, -4 checks the
+    // physical end, and -5 senses a second mark without moving the tape.
+    const s=this.cpu.store,b=this.buffer+4464,op=s.controlWord(b)|0;
+    s.putWord(b+4,1);
+    if(op===-6||op===-3){
+      const tape=op===-6?this.mount?.(s.controlWord(b+8),s.controlWord(b+16)):this.queue?.shift();
+      if(!tape)return;
+      this.records=tape;
+      this.position=0;
+    }else if(op===-4){
+      if(this.position!==this.records.length)return;
+    }else if(op===-5){
+      s.putWord(b+28,Number(this.records[this.position]===null));
+    }else if([-80,-4120,-2].includes(op))return super.service();
+    else return;
+    s.putWord(b+4,0);
+  }
+}
+
+export function mountVolumes(machine,archives=[],copy=0){
+  const drive=new Reader(machine.cpu,2);
+  drive.selector=0x210;
+  drive.mount=(q,serial)=>{
+    const reel=archives.find(a=>a.q===q&&a.serial===serial&&a.copy===copy);
+    return reel&&tapeRecords(reel.bytes);
+  };
+  machine.volumeDrive=drive;
+}
+
+function dispatch(machine,op,serial,drives){
+  if(!machine.media.files.has(91258)||machine.get(55200)||machine.get(55204)||machine.backupDrives)
+    throw Error('Executive unavailable');
+  // P2 can omit MANAGR (4) or ENGINR (5) on a single-quadrant recovery.
+  const omitted=drives.indexOf(null);
+  machine.set(55252,omitted<0?0:4+omitted);
+  machine.backupDrives=drives;
+  machine.set(55232,serial);
+  machine.cpu.memory.set([op.length,...new TextEncoder().encode(op)],55000);
+  try{
+    machine.run();
+    for(const [q,drive] of drives.entries())
+      if(drive&&(machine.get(65536+2176*(3+q)+96)!==1||machine.get(drive.buffer+4488)))
+        throw Error(op+' failed on quadrant '+q);
+  }finally{machine.backupDrives=null;}
+}
+
+// One stack of mounted tapes per quadrant, newest first, ending at weekly.
+// Use a private replacement pack. A rejected sequence is never installed.
+export function recoverFiles(blank,stacks,serial){
+  if(!Number.isInteger(serial)||serial<1||serial>0x7fffffff)throw Error('Invalid dump number');
+  if(!stacks[0]&&!stacks[1])throw Error('Missing tapes');
+  const machine=new Cold(structuredClone(blank));
+  const drives=[0,1].map(q=>{
+    if(!stacks[q])return null;
+    const drive=new Reader(machine.cpu,q);
+    drive.queue=stacks[q].slice();
+    drive.records=drive.queue.shift()??[];
+    return drive;
+  });
+  dispatch(machine,'RECOVER',serial,drives);
+  if(drives.some(d=>d?.queue.length))throw Error('Reels beyond weekly checkpoint');
+  machine.media.backupSerial=serial;
+  machine.media.weeklyRequired=true;
+  return machine;
+}
+
+class Twin extends BackupDrive {
+  constructor(cpu,q){
+    super(cpu,q);
+    this.other=new BackupDrive(cpu,q);
+    this.other.selector=0x210+q;
+  }
+  service(){
+    if(this.cpu.store.controlWord(this.buffer+4496))this.other.service();
+    else super.service();
+  }
+}
+
+// One period per operator request. Commit the four reels with the disc.
+export function migrate(machine){
+  const drives=[0,1].map(q=>new Twin(machine.cpu,q));
+  dispatch(machine,'MIGRATE',0,drives);
+  return drives.flatMap((drive,q)=>[drive,drive.other].map((d,copy)=>({
+    q,copy,serial:machine.get(d.buffer+4480),mode:'ARCHIVE',name:['MANAGR','ENGINR'][q]+(copy?'-B':'-A'),
+    chapters:machine.get(d.buffer+4484),bytes:tapeBytes(d.records)
+  })));
+}
+
+// An external label identifies the reel on the shelf. Only VOLUMES checks
+// the on-tape identity and chapter against the guest's own catalogue.
+export function mountArchiveReels(archives,files){
+  const next=archives.slice();
+  for(const {name,bytes} of files){
+    const match=/^(MANAGR|ENGINR)-([AB])-(\d+)-ARCHIVE\.tap$/.exec(name);
+    if(!match)throw Error('Select downloaded archive tapes');
+    const q=Number(match[1]==='ENGINR'),copy=Number(match[2]==='B'),serial=+match[3];
+    if(!Number.isInteger(serial)||serial<1||serial>0x7fffffff)throw Error('Invalid tape number');
+    if(next.some(t=>t.q===q&&t.copy===copy&&t.serial===serial))throw Error('Tape already mounted');
+    tapeRecords(bytes);
+    next.push({q,copy,serial,name:match[1]+'-'+match[2],mode:'ARCHIVE',bytes});
+  }
+  return next;
+}

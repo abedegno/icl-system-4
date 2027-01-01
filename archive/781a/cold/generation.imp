@@ -1,4 +1,4 @@
-  ! Temporary system generation port. Control and DMA pages at 81920,77824.
+  ! Temporary system generation port. Control and DMA pages at 81920,114688.
   %if r=14 %start
    fail(37) %unless proc=start %and integer(proc+120)=0
    n=integer(81920)

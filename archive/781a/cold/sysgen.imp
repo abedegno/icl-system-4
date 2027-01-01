@@ -113,7 +113,9 @@ compiler:
  c=entry*4096
  %if rescue=2 %start
   entry=43
-  base=44
+  limit=4
+  base=47
+  target=192512
   r=200704
   c=entry*4096
  %finish

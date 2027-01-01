@@ -16,7 +16,7 @@ let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slo
  .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('executive-svc.imp')+source('locks.imp')+source('services.imp'))
  .replace(' *BAL_15,2400(12)',` %if proc=start %and integer(proc+120)=0 %start
   integer(214800)=X'80004014'
-  integer(214804)=X'80005013'
+  integer(214804)=X'8000501C'
  %finish
  %if integer(proc+124)>=4 %start
   f=22+2*(integer(proc+124)-4)
@@ -29,6 +29,10 @@ let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slo
  integer(214804)=0`)
  .replace(' %if integer(proc+120)=1 %start',source('message.imp')+' %if integer(proc+120)=1 %start')
  .replace(' integer(2000)=m',` %if proc<start+2*stride %start
+  %if integer(proc+96)=21 %start
+   integer(m+756)=integer(55240+4*integer(proc+124))
+   integer(proc+96)=0
+  %finish
   f=55632+4*integer(proc+124)
   %if integer(f)#0 %start
    integer(m+512)=integer(f)
@@ -76,7 +80,7 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
  integer(s+64)=action`)
  .replace('   wanted=0 %if n=drop',`   wanted=0 %if n=drop
    wanted=0 %if drop=2500 %and n>=516
-   wanted=0 %if drop=64 %and n=65
+   wanted=0 %if drop=64 %and 65<=n<=69
    wanted=0 %if drop=2400 %and 2400<=n<=2431`)
  .replace('  reduce(proc,-1)\n  %if integer(proc+24)',`  reduce(proc,-1)
   %if proc=start %and integer(55200)#0 %and %c
@@ -91,7 +95,7 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
    source('boot.imp'));
 scheduler=scheduler.slice(0,scheduler.indexOf('op=integer(s)'))+
 `now=0
-top=start+4*stride
+top=start+5*stride
 integer(s+24)=top
 limit=201
 real=1536
@@ -136,16 +140,17 @@ bci=replace(bci,'login:', '%cycle\n output("COMMAND:', '')
  %if cmd="EDIT"`)
  .replace('! LOADER',source('../loader.imp').replaceAll('copy(0,','copy(7503872,').replaceAll('integer(3400)','integer(7507272)').replaceAll('integer(3404)','integer(7507276)'));
 bci=bci.replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',source('assembler.imp')+source('link.imp'))+'say("EMAS 781A')
- .replace(' %if cmd="FLIST"',` %if line="DETACH" %start
+ .replace(' %if cmd="FLIST"',source('archive-commands.imp')+` %if line="DETACH" %start
   output("SYSTEM NAME:")
   *SVC_17
   ->next
  %finish
- %if cmd="CHERISH" %or cmd="HAZARD" %start
+ %if cmd="CHERISH" %or cmd="HAZARD" %or cmd="ARCHIVE" %start
   ->bad %unless 1<=length(a)<=8
   string(box+16)=a
   integer(box+8)=0
   integer(box+8)=1 %if cmd="CHERISH"
+  integer(box+8)=2 %if cmd="ARCHIVE"
   service(18)
   ->missing %if integer(box+4)#0
   ->next
@@ -215,11 +220,13 @@ const rescueSource=source('restore.imp');
 placeIMP(rescue,compile918(rescueSource),12368,16384,24576,20480,4016);
 rdu.set(rescue.subarray(12368,16384),39*B);
 rdu.set(rescue.subarray(16384,20480),40*B);
-const execSource=source('executive.imp');
+const execSource=source('executive.imp')
+ .replace('! ALLOCATION',source('directory.imp'))
+ .replace('! READERS',source('volumes.imp'));
 const execMem=new Uint8Array(52*B);
-placeIMP(execMem,compile918(execSource),43*B,36*B,37*B,49*B);
-rdu.set(execMem.subarray(43*B,44*B),43*B);
-rdu.set(execMem.subarray(36*B,37*B),44*B);
+placeIMP(execMem,compile918(execSource),43*B,47*B,37*B,49*B,4*B);
+rdu.set(execMem.subarray(43*B,47*B),43*B);
+rdu.set(execMem.subarray(47*B,48*B),47*B);
 const template=install(1);
 const initial=template.pages.get(32);
 for(let i=0;i<5;i++){
@@ -228,7 +235,7 @@ for(let i=0;i<5;i++){
   w.setUint32(136,i>=3?43*B:i===2?50*B:48*B);
   w.setUint32(512,65536+(i%2)*512);
   page[522]=49+i;
-  [w.getUint32(136),151552,(i===2?51:49)*B,147456].forEach((x,k)=>w.setUint32(184+k*4,x));
+  [w.getUint32(136),151552,(i===2?51:49)*B,i>=3?47*B:147456].forEach((x,k)=>w.setUint32(184+k*4,x));
   rdu.set(page,(i>=3?38+i:32+i)*B);
 }
 const user=template.memory;

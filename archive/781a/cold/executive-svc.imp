@@ -1,5 +1,38 @@
+  ! Queue a Director request. VOLUMES handles one mount at a time.
+  %if r=21 %or (r=1 %and proc=top) %start
+   %if r=21 %start
+    fail(51) %unless proc<start+2*stride %and integer(proc+120)=1
+    string(55240+16*integer(proc+124))=string(m+760)
+    leave(proc,4)
+    %if integer(55236)#0 %start
+     integer(55240)=proc
+     %return
+    %finish
+    n=proc
+   %finish %else %start
+    n=integer(55236)
+    integer(55240+4*integer(n+124))=integer(110984)
+    integer(n+96)=21
+    integer(n+12)=now
+    queue(n,1)
+    leave(proc,4)
+    reduce(proc,-1)
+    n=integer(55240)
+    integer(55240)=0
+   %finish
+   integer(55236)=n
+   %if n#0 %start
+    integer(110968)=integer(n+124)-1
+    string(111000)=string(55240+16*integer(n+124))
+    integer(110972)=4
+    integer(110984)=1
+    integer(top+12)=now
+    queue(top,1)
+   %finish
+   %return
+  %finish
   %if r=19 %start
-   fail(48) %unless 4<=integer(proc+124)<=5
+   fail(48) %unless 4<=integer(proc+124)<=6
    integer(s+112)=integer(proc+124)-4
    *BAL_15,2360(12)
    integer(proc+96)=0

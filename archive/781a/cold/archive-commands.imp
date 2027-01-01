@@ -1,0 +1,24 @@
+ %if cmd="RESTORE" %start
+  ->bad %unless 1<=length(a)<=8
+  string(box+16)=a
+  service(21)
+  ->missing %if integer(box+4)#0
+  say("RESTORED")
+  ->next
+ %finish
+ %if cmd="FINDFILE" %start
+  service(19)
+  ->bad %unless 0<=integer(data)<=127
+  n=0
+  i=data+32
+  %while i<=data+32*integer(data) %cycle
+   ->bad %unless 1<=byteinteger(i)<=8 %and 1<=byteinteger(i+20)<=10
+   %if a="" %or a=string(i) %start
+    say(string(i)." ".string(i+20))
+    n=n+1
+   %finish
+   i=i+32
+  %repeat
+  ->missing %if n=0
+  ->next
+ %finish

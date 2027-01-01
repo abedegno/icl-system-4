@@ -8,10 +8,15 @@
  q=(id-1)*40960
  %result=1000000+n %if 48<=n<=51
  %if id>=4 %start
-  %result=1000043 %if n=43
-  %result=(id-4)*40960+2 %if n=64
+  %result=1000000+n %if 43<=n<=46
+  q=(id-4)*40960
+  q=integer(110968)*40960 %if id=6
+  %result=q+n-66 %if 66<=n<=67
+  %result=q+n-65 %if 68<=n<=69
+  %result=q+2 %if n=64
   integer(s+116)=1000037+id %if n=32
-  integer(s+116)=1000044 %if n=36
+  integer(s+116)=1000041 %if id=6 %and n=32
+  integer(s+116)=1000047 %if n=47
   ->private %unless 2400<=n<=2431
  %finish
  %if id=3 %start
@@ -26,6 +31,7 @@
    %result=integer(k)+n-32 %if integer(k+4)&mask#0
   %finish
   %result=q+2 %if n=64
+  %result=q+3 %if n=68
   %result=40960-q+2 %if n=65
   %if 512<=n<=515 %then %c
    %result=integer(integer(proc+136)+720)+n-512

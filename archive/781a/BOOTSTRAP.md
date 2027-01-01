@@ -112,7 +112,7 @@ to a weekly dump and reconstructs descriptors and continuation cells
 in a copy. A file withdrawn since the last dump can reappear. DEMONS
 rebuilds allocation bits on restart. This covers the two user quadrants,
 one owner apiece. The [online trial](ONLINE-BACKUP.md) runs both backup executives
-in the guest and uses this offline recovery procedure.
+in the guest. They can also [recover the tapes in guest IMP](VOLUMES.md).
 
 ## Evidence and repeatability
 

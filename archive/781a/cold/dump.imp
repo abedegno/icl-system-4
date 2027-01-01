@@ -1,6 +1,6 @@
 ! Local physical checkpoint. Only at a P2 wait, no open writers.
 %routine checkpoint
- %constinteger cc=82400,h=77800
+ %constinteger cc=82400,h=114664
  %integer n,seq,i,total
  %routine emit
   integer(h)=X'781A0001'

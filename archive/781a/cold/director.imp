@@ -69,7 +69,21 @@ integer(master+368)=0
  integer(master+736)=owner
  *SVC_15
  held=1
+ %if op=19 %start
+  %cycle i=0,4,4092
+   integer(box+256+i)=integer(278528+i)
+  %repeat
+  ->done
+ %finish
 ! SEARCH
+ %if op=21 %and p=0 %start
+  string(master+760)=string(box+16)
+  *SVC_16
+  held=0
+  *SVC_21
+  ->bad %if integer(master+756)#0
+  ->done
+ %finish
  %if op=11 %or op=12 %start
   f=1
   f=3 %if op=12
@@ -114,6 +128,7 @@ integer(master+368)=0
   ->done
  %finish
  %if op=18 %and p#0 %start
+  byteinteger(p+13)=byteinteger(p+13)!64 %if integer(box+8)=2
   byteinteger(p+13)=byteinteger(p+13)!3 %if integer(box+8)=1
   byteinteger(p+13)=byteinteger(p+13)&254 %if integer(box+8)=0
   ->done

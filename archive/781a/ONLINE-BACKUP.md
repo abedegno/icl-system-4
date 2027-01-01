@@ -56,12 +56,12 @@ user file dump. The IMP source here is newly written.
 
 ## Implementation and limits
 
-* [P2](cold/boot.imp) schedules two ordinary users, DEMONS and two
-  executives. The operator can submit a request between dispatches while
+* [P2](cold/boot.imp) schedules two ordinary users, DEMONS, VOLUMES and
+  two backup executives. The operator can submit a request between dispatches while
   applications run. Each executive has its own registers, stack, index
   mapping and work buffer. The [guest generation job](cold/sysgen.imp)
   compiles the program during the DEMONS stage. RDU pages 41 and 42
-  hold master templates, 43 holds code and 44 holds the data prototype.
+  hold master templates, 43–46 hold code and 47 holds the data prototype.
   The first two quadrants have one owner each. Attaching MANAGR to the
   first and ENGINR to the second, category 1 on admission and the device
   selectors 212 and 213 hexadecimal are local choices.
@@ -86,13 +86,10 @@ user file dump. The IMP source here is newly written.
   offsets, tape-mark placement, sequence numbers, readback check and
   SIMH container follow the [existing experiment](BOOTSTRAP.md#independent-file-recovery).
   Compatibility with actual Edinburgh reels remains unverified.
-* For recovery pass decoded tapes to [restore](backup.mjs) newest first,
-  through the weekly tape for that quadrant. The saved name table must
-  survive. The recovery test rebuilds the file index and lets DEMONS
-  recreate allocation information on restart. This step runs offline.
-  A destroyed or HAZARDed file can reappear from an earlier tape.
-  This facility is distinct from VOLUMES, archive eviction, FINDFILE
-  and the user RESTORE command.
+* [Guest recovery](VOLUMES.md#recover-weekly-and-daily-tapes) reads
+  newest first through the weekly checkpoint. DEMONS validates the new
+  directories at IPL. Withdrawn files can reappear. FINDFILE and RESTORE
+  apply only to the separate archive tapes.
 
 Run `npm run verify:781a` for scheduling, contention, tape corruption,
 multi-extent files and recovery tests. Run `node verify-781a-bootstrap.mjs`

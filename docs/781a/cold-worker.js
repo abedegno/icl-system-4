@@ -1,12 +1,15 @@
-import {Cold,format} from './cold.js?v=online1';
+import {Cold,format} from './cold.js?v=vol2';
 
 // Separate from every previous trial, including the two-index 781A console.
 import {startBackup,finishBackup} from './online.js';
-import {tapeBytes} from '../tape.js';
-let machine,db,revision=0,tapes=[],running=false,pending;
+import {migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=vol2';
+import {tapeBytes,tapeRecords} from '../tape.js';
+let machine,db,revision=0,archives=[],copy=0,tapes=[],running=false,pending;
 
+const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
 const namespace=recovery?'icl-781a-restored-'+recovery:
+  location.search.includes('volumes')?'icl-781a-volumes-1':
   location.search.includes('executives')?'icl-781a-executives-1':
   location.search.includes('fresh')?'icl-781a-generation-1':'icl-781a-ipl-1';
 function open(){
@@ -24,7 +27,7 @@ function mount(write=false){
     read.onsuccess=()=>{
       if(!write)return;
       if((read.result?.revision??0)!==revision)return tx.abort();
-      store.put({revision:revision+1,media:machine.media,tapes},1);
+      store.put({revision:revision+1,media:machine.media,tapes,archives,copy},1);
     };
     tx.onabort=()=>reject(tx.error??Error('Newer disc in another tab. Reload to remount.'));
     tx.oncomplete=()=>resolve(read.result);
@@ -56,12 +59,15 @@ self.onmessage=async({data})=>{
       const saved=await mount();
       let media=saved?.media;
       tapes=saved?.tapes??[];
-      if(!media&&recovery){
+      archives=saved?.archives??[];
+      copy=saved?.copy??0;
+      if(!media&&recovery&&fileRecovery&&!data?.files)return self.postMessage({filesBlank:true});
+      if(!media&&recovery&&!fileRecovery){
         if(!data?.tape)return self.postMessage({blank:true});
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=online1');
+          const response=await fetch('./recovery.tap?v=vol2');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -70,15 +76,46 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=online1');
+        const response=await fetch('./system.bin?v=vol2');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
       revision=saved?.revision??0;
+      if(data?.files){
+        const sets=[[],[]];
+        let serial=0;
+        for(const file of data.files){
+          const match=/^(MANAGR|ENGINR)-(\d+)-(WEEKLY|DAILY)\.tap$/.exec(file.name);
+          if(!match)throw Error('Expected downloaded backup filenames');
+          serial=Math.max(serial,+match[2]);
+          sets[Number(match[1]==='ENGINR')].push({serial:+match[2],records:tapeRecords(file.bytes)});
+        }
+        const stacks=sets.map(set=>set.length?set.sort((a,b)=>b.serial-a.serial).map(f=>f.records):null);
+        media=recoverFiles(media,stacks,serial).media;
+        reply='BACKUP RECOVERY COMPLETE';
+      }
       machine=new Cold(media);
+      mountVolumes(machine,archives,copy);
       boot={existing:!!saved,loads:machine.loads,steps:machine.cpu.steps};
+    }else if(data.archiveFiles){
+      machine.output=['',''];
+      try{
+        archives=mountArchiveReels(archives,data.archiveFiles);
+        mountVolumes(machine,archives,copy);
+        reply='ARCHIVE TAPES MOUNTED';
+      }catch(e){reply=e.message;}
     }else if(data.operator){
-      if(data.operator==='RESCUE'){
+      machine.output=["",""];
+      if(data.operator==='MIGRATE'){
+        const fresh=migrate(machine);
+        archives.push(...fresh);
+        reply=[fresh[0],fresh[2]].map(t=>t.name.slice(0,-2)+' '+t.serial+
+          ' VERIFIED · '+t.chapters+' FILES').join(' / ');
+      }else if(data.operator==='COPY'){
+        copy=1-copy;
+        mountVolumes(machine,archives,copy);
+        reply='VOLUMES · COPY '+(copy?'B':'A');
+      }else if(data.operator==='RESCUE'){
         const {rescueReel}=await import('./recovery.js');
         reel=rescueReel(machine.media);
         reply='BOOT REEL READY';
@@ -138,11 +175,12 @@ self.onmessage=async({data})=>{
     const held=m.trace.filter(x=>x.refs===2&&x.base&&x.gla&&x.domain===0);
     const a=held.find(x=>x.id===1);
     const b=a&&held.find(x=>x.id===2&&x.base===a.base&&x.gla!==a.gla);
-    self.postMessage({pair,reel,report,tapes:boot||mode?tapes:undefined,
+    self.postMessage({pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
+      volumes:m.media.files.has(91258),copy,
       executives:m.media.files.has(91257),canIncrement:tapes.length>0&&!m.media.weeklyRequired,
       rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,
       detached:m.get(65536+96)===17||m.get(67712+96)===17,
       total:m.get(65536+76)+m.get(67712+76),frames:b?[a.base,a.gla,b.gla]:null,
-      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E'][x.id])});
+      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E','V'][x.id])});
   }catch(e){running=false;self.postMessage({stop:e.message});}
 };

@@ -8,13 +8,13 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=online1'+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=vol2'+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
 function lock(){
   both.disabled=step.disabled=true;
-  if(cold)el('#shutdown').disabled=true;
+  if(cold)el('#shutdown').disabled=el('#shelf button').disabled=true;
   for(const button of operators)button.disabled=true;
   for(const {input,find} of panels)input.disabled=find('button').disabled=true;
   status.textContent='P2 running';
@@ -36,6 +36,18 @@ function operate(op){
   worker.postMessage({operator:op});
 }
 for(const button of operators)button.onclick=()=>operate(button.dataset.op);
+if(cold)el('#shelf').onsubmit=async event=>{
+  event.preventDefault();
+  const files=[...el('#shelf input').files];
+  if(files.reduce((n,f)=>n+f.size,0)>64*1024*1024){
+    el('#typewriter').textContent+='Select up to 64 MiB per mount\n';
+    return;
+  }
+  lock();
+  worker.postMessage({archiveFiles:await Promise.all(files.map(async f=>({
+    name:f.name,bytes:new Uint8Array(await f.arrayBuffer())
+  })))});
+};
 let modern=false;
 const notice=el('#notice');
 if(notice)notice.onsubmit=e=>{
@@ -57,7 +69,7 @@ function showReels(tapes){
     a.href=URL.createObjectURL(new Blob([tape.bytes],{type:'application/octet-stream'}));
     reelURLs.push(a.href);
     a.download=tape.name+'-'+tape.serial+'-'+tape.mode+'.tap';
-    a.textContent=tape.name+' · '+tape.serial+' '+tape.mode+' · '+tape.chapters+' files';
+    a.textContent=tape.name+' · '+tape.serial+' '+tape.mode+(tape.chapters===undefined?'':' · '+tape.chapters+' files');
     list.append(a);
   }
 }
@@ -93,6 +105,25 @@ function send(i,backup){
 }
 worker.onerror=e=>{status.textContent=e.message||'Cannot start worker';};
 worker.onmessage=({data})=>{
+  if(data.filesBlank){
+    lock();
+    el('#fileRecovery').hidden=false;
+    status.textContent='Mount backup tapes';
+    el('#fileRecovery form').onsubmit=async event=>{
+      event.preventDefault();
+      const files=[...el('#fileReels').files];
+      if(files.reduce((n,f)=>n+f.size,0)>64*1024*1024){
+        status.textContent='Select up to 64 MiB';
+        return;
+      }
+      el('#fileRecovery button').disabled=true;
+      status.textContent='Reading backup tapes…';
+      worker.postMessage({files:await Promise.all(files.map(async f=>({
+        name:f.name,bytes:new Uint8Array(await f.arrayBuffer())
+      })))});
+    };
+    return;
+  }
   if(data.blank){
     lock();
     el('#mount').hidden=false;
@@ -132,9 +163,14 @@ worker.onmessage=({data})=>{
     el('#typewriter').textContent+=data.notice+'\n';
     return;
   }
-  if(data.stop){status.textContent=data.stop;if(cold)el('#mount button').disabled=false;return;}
+  if(data.stop){status.textContent=data.stop;if(cold)el('#fileRecovery button').disabled=el('#mount button').disabled=false;return;}
   if(cold){
     modern=data.modern;
+    el('#fileRecovery').hidden=true;
+    el('#shelf button').disabled=false;
+    el('#volumes').hidden=!data.volumes;
+    el('#oldVolumes').hidden=!!data.volumes;
+    el('[data-op=COPY]').textContent='Use archive copy '+(data.copy?'A':'B');
     el("#withUsers").disabled=false;
     el('#executives').hidden=!data.executives;
     el('#oldExecutive').hidden=!!data.executives;
@@ -153,7 +189,7 @@ worker.onmessage=({data})=>{
       powerOff(data.closed===2?' · discs exchanged':' · disc saved');
       return;
     }
-    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(['DUMP','WEEKLY','DAILY'].includes(button.dataset.op)&&data.phase!==0)||(button.dataset.op==='DAILY'&&!data.canIncrement);
+    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(['DUMP','WEEKLY','DAILY','MIGRATE'].includes(button.dataset.op)&&data.phase!==0)||(button.dataset.op==='DAILY'&&!data.canIncrement);
   }
   data.pair.forEach((s,i)=>{
     const {input,paper,find}=panels[i];

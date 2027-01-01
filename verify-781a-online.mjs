@@ -1,9 +1,6 @@
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {tapeRecords} from './docs/tape.js';
-import {restore} from './archive/781a/backup.mjs';
-import {Cold,format} from './docs/781a/cold.js';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
@@ -11,7 +8,7 @@ try{
   page.setDefaultTimeout(90000);
   const at=s=>page.locator(s);
   const idle=async()=>{
-    await page.waitForFunction(()=>!['Loading RDU…','P2 running'].includes(document.querySelector('#status').textContent));
+    await page.waitForFunction(()=>!['Loading RDU…','P2 running','Reading backup tapes…'].includes(document.querySelector('#status').textContent));
     assert.equal(await at('#status').textContent(),'P2 idle');
   };
   async function send(a,b=a.replace('42','55'),backup){
@@ -53,12 +50,54 @@ try{
     await a.click();
     const file=await next;
     console.log(file.suggestedFilename());
-    reels.push(tapeRecords(new Uint8Array(readFileSync(await file.path()))));
+    reels.push({name:file.suggestedFilename(),mimeType:"application/octet-stream",buffer:readFileSync(await file.path())});
   }
-  const d=format(readFileSync('docs/781a/system.bin'));
-  const m=new Cold(restore(restore(d,0,[reels[2],reels[0]]),1,[reels[3],reels[1]]));
-  m.lines('GUEST1','GUEST2');m.lines('DEMO','DEMO');
-  m.lines('IMP(S,O)','IMP(S,O)');
-  assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 77\nCOMMAND:',' 55\nCOMMAND:']);
-  console.log('Recovered 77 and 55 from four browser tapes');
+  await send("GUEST1","GUEST2");
+  await send("DEMO");
+  await send('ARCHIVE(S)');
+  await at('[data-op=MIGRATE]').click();
+  await idle();
+  assert.equal(await at('#reels a').count(),8);
+  await page.reload();
+  await idle();
+  if(!await at('#reels').isVisible())await at('#control summary').click();
+  const shelf=[];
+  for(const a of await at('#reels a').all()){
+    if(!(await a.getAttribute('download')).includes('-B-1-ARCHIVE'))continue;
+    const download=page.waitForEvent('download');
+    await a.click();
+    const f=await download;
+    shelf.push({name:f.suggestedFilename(),mimeType:'application/octet-stream',buffer:readFileSync(await f.path())});
+  }
+  assert.equal(shelf.length,2);
+  const nextDump=page.waitForEvent('download');
+  await at('[data-op=DUMP]').click();
+  const system=readFileSync(await (await nextDump).path());
+  await page.goto(new URL('?recover',page.url()).href);
+  await at('#dumpReel').setInputFiles({name:'system.tap',mimeType:'application/octet-stream',buffer:system});
+  await at('#mount button').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent==='P2 idle');
+  await at('#control summary').click();
+  await at('#shelf input').setInputFiles(shelf);
+  await at('#shelf button').click();
+  await idle();
+  assert.match(await at('#typewriter').textContent(),/ARCHIVE TAPES MOUNTED/);
+  await at('[data-op=COPY]').click();
+  await idle();
+  await send('GUEST1','GUEST2');
+  await send('DEMO');
+  await send('FINDFILE(S)');
+  for(const t of await at('section pre').all())assert.match(await t.textContent(),/S 1\nCOMMAND:$/);
+  await send('RESTORE(S)');
+  for(const t of await at('section pre').all())assert.match(await t.textContent(),/RESTORED\nCOMMAND:$/);
+  console.log('Both terminals retrieved S from the second archive copies after IPL');
+  await page.goto(new URL('?recover&files',page.url()).href);
+  await at('#fileReels').setInputFiles(reels);
+  await at('#fileRecovery button').click();
+  await idle();
+  await send('GUEST1','GUEST2');
+  for(const s of ['DEMO','IMP(S,O)','RUN(O)'])await send(s);
+  assert.match(await at('section pre').first().textContent(),/ 77\nCOMMAND:$/);
+  assert.match(await at('section pre').last().textContent(),/ 55\nCOMMAND:$/);
+  console.log('Guest recovered 77 and 55 from four browser tapes');
 }finally{await browser.close();}

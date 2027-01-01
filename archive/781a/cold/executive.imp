@@ -1,10 +1,13 @@
 ! Report 5 sections 3 and 5. Private workspace for each executive.
+! Job 0 daily, 1 weekly, 2 recovery, 3 archive, 4 VOLUMES.
 ! One accredited owner per quadrant in this installation.
 %begin
 %constinteger buf=65536,ctl=70000,m=131072,idx=262144
 %constinteger window=9830400
-%integer q,weekly,serial,p,j,n,cell,chapter,failed,mode,check,recorded
-%integer skip
+%integer q,job,serial,p,j,n,cell,chapter,failed,mode,check,recorded
+%constinteger map=270336,cat=278528,printer=282624
+%integer skip,drive,pos,entry,age,act
+! ALLOCATION
 %integerarray sizes(1:128)
 %routine clear(%integer size)
  %integer k
@@ -15,10 +18,16 @@
 %routine transfer(%integer length)
  %integer k
  %return %if failed#0
+ integer(ctl+32)=drive
  integer(ctl)=length
  *SVC_19
  %if integer(ctl+4)#0 %then failed=1 %and %return
- %return %if length=0 %or length=-1 %or length=-2
+ %if job=3 %and length>=0 %start
+  integer(ctl+32)=1
+  *SVC_19
+  %if integer(ctl+4)#0 %then failed=1 %and %return
+ %finish
+ %return %if -6<=length<=0
  length=-length %if length<0
  %cycle k=0,4,length-4
   check=(check<<1)!(check>>31)
@@ -65,46 +74,14 @@
  %repeat
  *SVC_13
  integer(m+704)=0
- byteinteger(p+13)=byteinteger(p+13)&253 %if failed=0
+ byteinteger(p+13)=byteinteger(p+13)&253 %if failed=0 %and job#3
  %return
 bad:
  failed=1
 %end
-%cycle
- q=integer(ctl+8)
- weekly=integer(ctl+12)
- serial=integer(ctl+16)
- skip=0
- chapter=0
- failed=0
- check=0
- clear(80)
- string(buf)="EMAS-DUMP"
- byteinteger(buf+12)=q
- byteinteger(buf+13)=weekly
- integer(buf+16)=serial
- transfer(80)
- integer(m+736)=q+1
- p=idx+128
- %while p<idx+3200 %and failed=0 %cycle
-  *SVC_15
-  %if integer(m+748)#0 %then skip=idx+integer(m+748)
-  %while p<idx+3200 %cycle
-   mode=byteinteger(p+13)
-   %if p#skip %and byteinteger(p)#0 %and mode&1#0 %and %c
-    (weekly#0 %or mode&2#0) %and byteinteger(p+11)&2=0 %start
-    savefile
-    p=p+24
-    %exit
-   %finish
-   p=p+24
-  %repeat
-  *SVC_16
- %repeat
- transfer(0)
- transfer(0)
+! READERS
+%routine verify
  ! Rewind and read every record and tape mark in order.
- recorded=check
  check=0
  transfer(-1)
  transfer(-80)
@@ -122,6 +99,135 @@ bad:
  transfer(-2)
  transfer(-2)
  failed=1 %if check#recorded
+%end
+%routine migrate
+ ! Retain the semaphore through both readbacks and the printed list.
+ %integer k,t
+ ->bad %unless 0<=integer(cat)<=127
+ %cycle p=idx+128,24,idx+3176
+  mode=byteinteger(p+13)
+  %if byteinteger(p)#0 %and p#skip %and byteinteger(p+11)&2=0 %start
+   %if mode&64#0 %or (mode&60=0 %and mode&1#0) %start
+    ->bad %if integer(cat)+chapter>=127
+    savefile
+    ->bad %if failed#0
+   %finish
+  %finish
+ %repeat
+ transfer(0)
+ transfer(0)
+ recorded=check
+ verify
+ drive=1
+ verify
+ %return %if failed#0
+ integer(cat+4)=serial
+ integer(printer)=0
+ pos=0
+ %cycle p=idx+128,24,idx+3176
+  mode=byteinteger(p+13)
+  %if byteinteger(p)#0 %and p#skip %and byteinteger(p+11)&2=0 %start
+   %if mode&64#0 %or mode&60=0 %start
+    act=0
+    %if mode&65#0 %start
+     pos=pos+1
+     act=pos
+     integer(cat)=integer(cat)+1
+     entry=cat+32*integer(cat)
+     string(entry)=string(p)
+     integer(entry+12)=serial
+     integer(entry+16)=pos
+     t=serial
+     k=entry+30
+     %cycle
+      byteinteger(k)=48+t-10*(t//10)
+      k=k-1
+      t=t//10
+      %exit %if t=0
+     %repeat
+     byteinteger(entry+20)=entry+30-k
+     %while k<entry+30 %cycle
+      k=k+1
+      byteinteger(k+byteinteger(entry+20)-10)=byteinteger(k)
+     %repeat
+    %finish
+    t=printer+16+24*integer(printer)
+    integer(printer)=integer(printer)+1
+    string(t)=string(p)
+    integer(t+12)=serial
+    integer(t+16)=act
+    ->bad %if resize(p,0)=0
+    %cycle k=p,4,p+20
+     integer(k)=0
+    %repeat
+    integer(idx+16)=integer(idx+16)-1
+   %finish %else %start
+    ! Shift only U1..U3 into U2..U4. W is independent of U1.
+    age=(mode<<1)&56
+    byteinteger(p+13)=(mode&3)!age
+   %finish
+  %finish
+ %repeat
+ %return
+bad:
+ failed=1
+%end
+%cycle
+ q=integer(ctl+8)
+ job=integer(ctl+12)
+ serial=integer(ctl+16)
+ drive=0
+ skip=0
+ chapter=0
+ failed=0
+ check=0
+ integer(m+736)=q+1
+ %if job=2 %or job=4 %start
+  *SVC_15
+  readfiles
+  *SVC_16
+  ->done
+ %finish
+ %if job=3 %start
+  *SVC_15
+  skip=idx+integer(m+748)
+  serial=integer(cat+4)+1
+  integer(ctl+16)=serial
+  failed=1 %if serial<=0
+ %finish
+ clear(80)
+ string(buf)="EMAS-DUMP"
+ string(buf)="EMAS-ARCH" %if job=3
+ byteinteger(buf+12)=q
+ byteinteger(buf+13)=job
+ integer(buf+16)=serial
+ transfer(80)
+ %if job=3 %start
+  migrate
+  *SVC_16
+  ->done
+ %finish
+ p=idx+128
+ %while p<idx+3200 %and failed=0 %cycle
+  *SVC_15
+  %if integer(m+748)#0 %then skip=idx+integer(m+748)
+  %while p<idx+3200 %cycle
+   mode=byteinteger(p+13)
+   %if p#skip %and byteinteger(p)#0 %and mode&1#0 %and %c
+    (job#0 %or mode&2#0) %and byteinteger(p+11)&2=0 %start
+    savefile
+    p=p+24
+    %exit
+   %finish
+   p=p+24
+  %repeat
+  *SVC_16
+ %repeat
+ transfer(0)
+ transfer(0)
+ recorded=check
+ verify
+done:
  integer(ctl+20)=chapter
  integer(ctl+24)=failed
  *SVC_1

@@ -1,6 +1,6 @@
  ! IOCP asked for a fresh line while the application was running.
  ! Interpret SYSIN in the BCI, never issue a console read.
- %if byteinteger(box+200)=0 %start
+ %if integer(job+4)#-1 %start
   %while integer(job+60)#0 %cycle
    integer(job+60)=0
    ->exhausted %unless integer(box)=3

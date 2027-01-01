@@ -28,7 +28,7 @@ integer(master+264)=16
 integer(master+272)=65536
 integer(master+312)=16
 integer(master+316)=69632
-integer(master+320)=16384
+integer(master+320)=20480
 integer(master+324)=65536
 integer(master+368)=0
 %cycle

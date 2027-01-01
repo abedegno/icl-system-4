@@ -1,0 +1,19 @@
+ %if integer(job+4)=1 %start
+  ->endjob %if integer(job+16)#0 %or integer(job+28)#0
+  i=integer(job+64)
+  ->endjob %if i>=integer(job+8)
+  line=""
+  %while i<integer(job+8) %cycle
+   n=byteinteger(job+8192+i)
+   i=i+1
+   %exit %if n=10
+   ->bad %if length(line)>=120
+   line=line.tostring(n)
+  %repeat
+  integer(job+64)=i
+  output("COMMAND:")
+  say(line)
+ %finish %else %start
+  output("COMMAND:")
+  input
+ %finish

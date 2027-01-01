@@ -28,6 +28,7 @@
  integer(box+8)=(size+4111)//4096 %if type=1
  service(12)
  %if integer(box+4)#0 %start
+  integer(job+16)=12 %if integer(job+4)=1
   say("NO WRITE ACCESS")
   %return
  %finish

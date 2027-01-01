@@ -1,0 +1,24 @@
+ ! Time a detached job across commands. Never retire in the middle
+ ! of a Director critical section.
+ %if proc<start+2*stride %and integer(proc+8)=1 %and %c
+  integer(proc+120)#1 %start
+  n=122880+20480*(integer(proc+124)-1)
+  %if reason=80 %and integer(proc+120)=3 %and %c
+   byteinteger(m+135)=5 %start
+   copyregs(m+800,m+128)
+   integer(m+912)=3
+   copyregs(m+128,m+384)
+   integer(proc+120)=0
+   integer(n+60)=1
+   charge(proc,used)
+   %return
+  %finish
+  %if reason=80 %and integer(proc+120)>=2 %and %c
+   byteinteger(m+135)#2 %then %c
+   reason=88
+  %if reason>80 %or integer(proc+76)>=integer(n+20)*7864320 %start
+   integer(n+16)=12
+   integer(proc+120)=0
+   ->terminate
+  %finish
+ %finish

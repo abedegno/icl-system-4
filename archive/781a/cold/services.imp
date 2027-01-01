@@ -1,13 +1,41 @@
+  %if r=25 %start
+   fail(58) %unless proc=start+2*stride
+   integer(164540)=1
+   integer(164544)='E'
+   *SDV_305,0
+   leave(proc,4)
+   %return
+  %finish
+  %if r=23 %start
+   fail(56) %unless proc<start+2*stride %and integer(proc+120)=0
+   n=122880+20480*(integer(proc+124)-1)
+   leave(proc,4)
+   integer(n)=integer(n+68)
+   %return
+  %finish
   ! The master slot is held until termination, including a detached wait.
   %if r=11 %start
    fail(31) %unless proc=start+2*stride
    f=integer(m+512)-65536
-   fail(32) %unless f=0 %or f=512
+   fail(32) %unless f=0 %or f=512 %or f=-65536
    slot=integer(m+740)
    fail(45) %unless 1<=slot<=2
    n=start+stride*(slot-1)
-   integer(53248+f+272)=slot
    integer(m+744)=0
+   kport=122880+20480*(slot-1)
+   %if f=-65536 %start
+    fail(57) %unless integer(kport+4)=1 %and integer(55400+16*slot)=0
+    integer(n+8)=1
+    integer(n+76)=0
+    integer(n+4)=1
+    ->allocate
+   %finish
+   %if integer(kport+4)=1 %start
+    integer(m+744)=2
+    ->already
+   %finish
+   integer(kport+4)=-1
+   integer(53248+f+272)=slot
    %if integer(55400+16*slot)#0 %and integer(n+96)#17 %start
     integer(m+744)=1
     ->already
@@ -16,6 +44,7 @@
    %if integer(n+96)=17 %start
     integer(n+96)=0
    %finish %else %start
+allocate:
     slot=1
     slot=slot+1 %while slot<=63 %and integer(55800+4*slot)#0
     fail(42) %if slot>63
@@ -33,6 +62,9 @@ already:
   %finish
   %if r=12 %or r=17 %start
    fail(33) %unless integer(proc+120)=0
+terminate:
+   r=12 %if integer(proc+8)=1
+   ->finishjob %if integer(proc+8)=1
    f=integer(m+512)-65536
    integer(53248+f+272)=0
    slot=53248+512-f
@@ -45,10 +77,16 @@ already:
     %finish
     integer(slot+272)=0
    %finish
+finishjob:
    leave(proc,4)
    reduce(proc,-1)
    %return %if r=17
    byteinteger(55300)=0 %if proc=start
+   n=122880+20480*(integer(proc+124)-1)
+   integer(n)=7
+   integer(n)=5 %if integer(proc+8)=1
+   integer(n+4)=0
+   integer(proc+8)=0
    retire(proc)
    %cycle slot=1,1,63
     integer(55800+4*slot)=0 %if integer(55800+4*slot)=proc

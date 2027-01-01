@@ -40,7 +40,7 @@ each page back and compares all 1,024 words before advancing.
 | Stage | Input | Destination |
 | --- | --- | --- |
 | Runtime | Boot records, device gates, category table, master templates and runtime pages | Initialise all 52 spare pages and the alternate BASEFILE runtime |
-| Supervisor | Composed scheduler and privileged IMP source | RDU pages 1–5 and GLA page 6 |
+| Supervisor | Composed scheduler and privileged IMP source | RDU pages 1–6 and GLA page 7 |
 | Director | File, connection and console service source | RDU code page 48 and GLA page 35 |
 | DEMONS | Sign-on, index recovery, [batch spooling](BATCH.md) and tape recovery sources | RDU code pages 28–30 and GLA page 36, recovery code and GLA on pages 39–40, [backup executive](ONLINE-BACKUP.md) and VOLUMES code on pages 43–46 and GLA on 47 |
 | BASEFILE | Interpreter, loader and generation job source | Alternate public code and private GLA template on the file store |
@@ -59,7 +59,7 @@ transfers the page. It never invokes a compiler or linker during the job.
 The [worker](../../docs/781a/cold-worker.js) exchanges device attachments
 after P2 accepts CHANGE. The replacement selects its matching BASEFILE
 through the master templates. The addresses and this pairing are local
-conventions. The archive commands occupy part of a fourth BASEFILE code page. PERM now follows on page 4, starting at byte 16,384. Edinburgh could [replace a subsystem independently](../../SYSTEM-GENERATION.md).
+conventions. The archive and [overnight commands](OVERNIGHT.md) bring BASEFILE code to five pages. PERM follows on page 5, starting at byte 20,480. Edinburgh could [replace a subsystem independently](../../SYSTEM-GENERATION.md).
 
 ## Testing the result
 

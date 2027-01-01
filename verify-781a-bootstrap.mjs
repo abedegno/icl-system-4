@@ -80,6 +80,18 @@ for(const target of [93000,93032]){
   daytime.run();
   assert.match(panel(daytime,'print').listing,/\n 73\n[\s\S]*RETURN CODE 0/);
   console.log('Rebuilt DEMONS compiled and ran alongside both foreground compilers');
+  for(const line of ['EDIT(J)','IMP(S,NIGHTO)','RUN(NIGHTO)','.','DETACH(J)','LOGOUT'])
+    daytime.lines(line,line);
+  assert.equal(panel(daytime).jobs.filter(j=>j.state===6).length,2);
+  const night=new Cold(structuredClone(daytime.media));
+  request(night,{action:'night'});
+  night.run();
+  const ids=new Set(night.trace.filter(t=>t.domain===2).map(t=>t.id));
+  assert.deepEqual(ids,new Set([1,2]));
+  night.lines('GUEST1','GUEST2');
+  night.lines('DEMO','DEMO');
+  assert.deepEqual(night.lines('RUN(NIGHTO)','RUN(NIGHTO)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
+  console.log('Owner jobs survived IPL and built both permanent objects on the night shift');
   m.lines('CHERISH(S)','CHERISH(S)');
   startBackup(m,true,target,['RUN(O)','RUN(O)']);
   assert.deepEqual(m.run(),[' 42\nCOMMAND:',' 55\nCOMMAND:']);

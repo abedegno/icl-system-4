@@ -1,0 +1,22 @@
+  ! Each owner has a single outstanding request. Only P2 posts it
+  ! once the calling process is asleep. DEMONS replies through word 0.
+  %if integer(164540)=2 %start
+   integer(164540)=0
+   r=start+2*stride
+   fail(59) %unless integer(r+96)=25 %and integer(r)=0
+   integer(r+96)=0
+   queue(r,1)
+  %finish
+  %cycle r=start,stride,start+stride
+   waiting=122880+20480*(integer(r+124)-1)
+   %if integer(waiting)>0 %and integer(start+2*stride)=0 %and %c
+    integer(164540)=0 %then %c
+    queue(start+2*stride,1)
+   %if integer(waiting)=-1 %start
+    integer(waiting)=0
+    fail(55) %unless integer(r+96)=23 %and integer(r)=0
+    integer(r+96)=0
+    integer(r+12)=now
+    queue(r,1)
+   %finish
+  %repeat

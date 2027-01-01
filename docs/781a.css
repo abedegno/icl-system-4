@@ -69,3 +69,6 @@ footer{margin-top:24px;font-size:14px;max-width:85ch}
 #cards{display:block;box-sizing:border-box;width:100%;padding:10px;font:14px/1.45 var(--mono);margin-top:8px;white-space:pre;overflow:auto;resize:vertical}
 #queue,#listing{height:auto;max-height:26rem;white-space:pre;overflow:auto}
 #queue{min-height:7rem}
+#owners pre{margin:0;padding:12px;background:var(--paper);border-left:3px solid var(--tone,var(--ink))}
+#owners label{font-weight:600;font-size:14px}
+#queue{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -1,0 +1,77 @@
+ ! DETACH with arguments submits a command file. Bare DETACH remains
+ ! the local station disconnect. Job names are allocated by DEMONS.
+ %if cmd="DETACH" %and a#"" %start
+  ->bad %if integer(job+4)=1 %or length(a)>8
+  ->bad %unless b="" %or b="NOW" %or b="LOW"
+  string(job+144)=""
+  fourth=".LP" %if fourth=""
+  %if charno(fourth,1)#'.' %start
+   ->bad %if length(fourth)>8
+   string(job+144)=fourth
+   fourth=".LP"
+  %finish
+  ->bad %unless fourth="" %or fourth=".LP" %or %c
+   fourth=".CP" %or fourth=".PP"
+  integer(job+112)=6
+  integer(job+112)=5 %if b="NOW"
+  integer(job+112)=7 %if b="LOW"
+  string(job+116)=fourth
+  integer(job+108)=2
+  %if third#"" %start
+   ->bad %if length(third)>3
+   n=0
+   %cycle j=1,1,length(third)
+    k=charno(third,j)-'0'
+    ->bad %unless 0<=k<=9
+    n=n*10+k
+   %repeat
+   ->bad %unless 1<=n<=120
+   integer(job+108)=n
+  %finish
+  integer(job+68)=1
+  ->submit
+ %finish
+ %if cmd="DELIVER" %start
+  ->bad %unless 1<=length(a)<=19 %and b=""
+  integer(job+68)=6
+  ->post
+ %finish
+ %if cmd="FINDJOB" %or cmd="DELETEJOB" %start
+  ->bad %if length(a)>8 %or b#""
+  ->bad %if cmd="DELETEJOB" %and a=""
+  integer(job+68)=2
+  integer(job+68)=3 %if cmd="DELETEJOB"
+  ->post
+ %finish
+ ->send %if cmd="LIST" %and b#""
+ %if cmd="SEND" %start
+send:
+  ->bad %unless third="" %or third="1"
+  ->bad %unless 1<=length(a)<=8
+  b=".LP" %if b=""
+  ->bad %unless b=".LP" %or b=".PP" %or b=".CP"
+  string(job+116)=b
+  integer(job+68)=4
+submit:
+  n=load(1)
+  ->missing %if n=0
+  ->bad %if n>4096
+  integer(job+104)=n
+  copy(job+4096,data,n)
+post:
+  string(job+80)=a
+  *SVC_23
+  %if cmd="SEND" %and integer(job+120)=1 %start
+   string(box+16)=a
+   service(17)
+   say("SOURCE RETAINED") %if integer(box+4)#0
+  %finish
+  %cycle i=0,1,integer(job+72)-1
+   say(string(job+512+128*i))
+  %repeat
+  ->next
+ %finish
+ %if integer(job+4)=1 %start
+  ->bad %unless cmd="IMP" %or cmd="RUN" %or cmd="LIST" %or %c
+   cmd="FLIST" %or cmd="DESTROY" %or cmd="RENAME"
+ %finish

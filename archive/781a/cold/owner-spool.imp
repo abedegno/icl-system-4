@@ -1,0 +1,165 @@
+ ! Four additional extents for owner command files and output.
+ ! A request is visible only while the submitting process sleeps.
+ %routine owners
+  %integer u,v,d,p,j,k,best,seq,minutes,pending,op
+  %string(63) label,ans
+  %string(8) uid
+  %string(4) num
+  %routine respond(%string(110) text)
+   string(v+512+128*integer(v+72))=text
+   integer(v+72)=integer(v+72)+1
+  %end
+  %cycle u=1,1,2
+   v=573440+(u-1)*20480
+   op=integer(v)
+   ->skip %if op<=0
+   uid=string(275456+(u-1)*8192)
+   integer(v+72)=0
+   integer(v+120)=0
+   %if op=5 %start
+    p=integer(v+76)
+    ->fault %unless 397312<=p<=446464 %and (p-first)&16383=0
+    ->fault %unless integer(p)=2 %and integer(p+104)=u
+    ->fault %unless 0<=integer(v+12)<=8192
+    integer(p+12)=integer(v+12)
+    integer(p+16)=integer(v+16)
+    integer(p+16)=12 %if integer(v+28)#0
+    move(p+8192,v+12288,integer(p+12))
+    integer(p)=3
+    integer(v)=0
+    ->skip
+   %finish
+   %if op=7 %start
+    integer(v)=0
+    ->skip
+   %finish
+   %if op=6 %start
+    string(book+128+32*u)=string(v+80)
+    respond("DELIVERY SET")
+    ->reply
+   %finish
+   %if op=2 %or op=3 %start
+    %cycle d=397312,16384,446464
+     ->another %unless integer(d)>=5 %and integer(d+104)=u
+     ->another %unless string(v+80)="" %or string(v+80)=string(d+32)
+     %if op=3 %start
+      respond(string(d+32)." DELETED")
+      integer(d)=0
+     %finish %else %start
+      label="NOW"
+      label="STANDARD" %if integer(d)=6
+      label="LOW" %if integer(d)=7
+      minutes=integer(d+108)
+      num=""
+      %cycle
+       num=tostring('0'+minutes-10*(minutes//10)).num
+       minutes=minutes//10
+       %exit %if minutes=0
+      %repeat
+      respond(string(d+32)." ".string(d+112)." ".label." ".num." MIN")
+     %finish
+another:
+    %repeat
+    respond("NO SUCH JOB") %if integer(v+72)=0
+    ->reply
+   %finish
+   p=0
+   %cycle d=397312,16384,446464
+    %if integer(d)=0 %then p=d
+   %repeat
+   %if p=0 %start
+    respond("QUEUE FULL")
+    ->reply
+   %finish
+   ->fault %unless 1<=integer(v+104)<=4096
+   ! Allocate an unused two-digit discriminator, including after wrap.
+   %cycle
+    integer(book)=integer(book)+1
+    k=integer(book)-100*(integer(book)//100)
+    ans=uid.tostring('0'+k//10).tostring('0'+k-10*(k//10))
+    j=0
+    %cycle d=397312,16384,446464
+     j=1 %if integer(d)#0 %and string(d+32)=ans
+    %repeat
+    %exit %if j=0
+   %repeat
+   integer(v+120)=1
+   integer(p+4)=integer(book)
+   integer(p+8)=integer(v+104)
+   integer(p+12)=0
+   integer(p+16)=0
+   string(p+32)=ans
+   string(p+48)=string(book+128+32*u)
+   string(p+48)=uid %if byteinteger(p+48)=0
+   string(p+80)=string(port+400)
+   integer(p+104)=u
+   integer(p+108)=integer(v+108)
+   string(p+112)=string(v+80)
+   string(p+124)=string(v+116)
+   string(p+128)=""
+   string(p+128)=string(v+144) %if op=1
+   move(p+4096,v+4096,integer(p+8))
+   %if op=1 %start
+    integer(p)=integer(v+112)
+    respond(ans." DETACHED")
+   %finish %else %start
+    integer(p)=3
+    integer(p+12)=integer(p+8)
+    move(p+8192,p+4096,integer(p+8))
+    respond(ans." QUEUED")
+   %finish
+reply:
+   integer(v)=-1
+skip:
+  %repeat
+  %return %if integer(book+4)#0
+  ! LOW waits until ordinary work has drained, including active jobs.
+  pending=0
+  %cycle d=397312,16384,446464
+   pending=1 %if integer(d)=5 %or integer(d)=6
+   pending=1 %if integer(d)=2 %and integer(d+20)#7
+  %repeat
+  %cycle u=1,1,2
+   v=573440+(u-1)*20480
+   ->next %unless integer(v+4)=0 %and integer(v)=0
+   best=121
+   seq=2147483647
+   p=0
+   %cycle d=397312,16384,446464
+    ->omit %unless integer(d+104)=u %and integer(d)>=5
+    ->omit %if integer(book+8)=0 %and integer(d)#5
+    ->omit %if integer(d)=7 %and pending#0
+    minutes=integer(d+108)
+    ->omit %if minutes>best
+    ->omit %if minutes=best %and integer(d+4)>=seq
+    p=d
+    best=minutes
+    seq=integer(d+4)
+omit:
+   %repeat
+   ->next %if p=0
+   integer(p+20)=integer(p)
+   integer(p)=2
+   integer(v+76)=p
+   string(v+144)=string(p+128)
+   integer(v+8)=integer(p+8)
+   integer(v+20)=best
+   %cycle j=12,4,16
+    integer(v+j)=0
+   %repeat
+   integer(v+24)=0
+   integer(v+28)=0
+   integer(v+52)=0
+   integer(v+60)=0
+   integer(v+64)=0
+   move(v+8192,p+4096,integer(p+8))
+   integer(v+4)=1
+   integer(master+740)=u
+   integer(master+512)=0
+   *SVC_11
+next:
+  %repeat
+  %return
+fault:
+  *SVC_3
+ %end

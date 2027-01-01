@@ -1,5 +1,7 @@
 # EMAS 781A scheduling trial
 
+The [781A overnight trial](OVERNIGHT.md) lets two users submit IMP command files with DETACH, log out and run their saved objects at the next login.
+
 The [781A batch trial](BATCH.md) runs a card or paper-tape job while two users compile their own programs. All three share the IMP 9/18 instructions. The reconstructed DEMONS executive keeps the job queue and printer output on disc.
 
 The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. The guest can [build a replacement RDU](GENERATION.md), boot from it and run both users’ saved programs. The [longer build](BOOTSTRAP.md) compiles IMP 9/18 with itself, then uses the new compiler to build the assembler and system programs. Save a boot reel and a dump tape to [restore both accounts on blank discs](RECOVERY.md). The reconstructed [MANAGR and ENGINR backup routines](ONLINE-BACKUP.md) write weekly and incremental tapes while both users work. The guest can [recover those backups and retrieve archived files through VOLUMES](VOLUMES.md). [Try the operator console](https://abedegno.github.io/icl-system-4/781a-ipl.html?operator) to mount an archive tape while the other terminal compiles IMP.

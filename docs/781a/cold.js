@@ -1,3 +1,4 @@
+import {Punch} from './punch.js';
 // Coupled RDU and file-store experiment. No IMP compiler, installer or
 // assembler is invoked here. All guest executable bytes come from media.
 import {StateMachine} from '../states.js';
@@ -22,6 +23,7 @@ export class Cold {
   cpu=new StateMachine({bytes:new Uint8Array(),codeEnd:0},1<<20);
   core=new DataView(this.cpu.memory.buffer);
   drums=new Drums();
+  punch=new Punch(this);
   channel=new TapeChannel(this);
   drum=new Uint8Array(2048*B);
   privatePages=new Map();
@@ -42,6 +44,7 @@ export class Cold {
       ...Array.from({length:15},(_,i)=>rdu.subarray((i+1)*B,(i+2)*B))];
     this.loads=[...initialLoad(cpu,records,0x110)];
     cpu.startDevice=selector=>{
+      if(selector===305)return this.punch.start();
       const command=startChain(cpu);
       if(!command||selector!==0x110)return 1;
       this.loads.push(...readChain(cpu,records,selector,command.at,command.key));
@@ -197,7 +200,7 @@ export class Cold {
           case 2400:{
             const compiler=this.get(204800+4000)&4095;
             this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
-              compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
+              ownerJob:this.get(p+124)<=2&&this.get(p+8)===1,compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
               archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
             break;
           }
@@ -215,6 +218,7 @@ export class Cold {
       }
       try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
     }while(cpu.state!==2||cpu.pc!==perm+2330);
+    if(this.punch.pending&&this.get(desc(2)+96)===25)return this.output;
     if(this.get(desc(2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(2)+96)+' '+this.output.join(' '));
     for(let i=0;i<2;i++)if(this.get(55416+16*i)&&![1,17].includes(this.get(desc(i)+96)))
       throw Error('Guest stop '+this.get(desc(i)+96));
@@ -233,6 +237,8 @@ export class Cold {
     return this.run();
   }
   input(lines){
+    const stamp=new Date().toISOString().slice(0,19).replace('T',' ');
+    this.cpu.memory.set([stamp.length,...new TextEncoder().encode(stamp)],40*4096+400);
     if(this.get(55204))throw Error('System closed');
     this.output=['',''];
     lines.forEach((line,i)=>{

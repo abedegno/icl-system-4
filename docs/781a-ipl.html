@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=jobs1">
-<script type="module" src="781a-console.js?v=jobs1"></script>
+<link rel="stylesheet" href="781a.css?v=night1">
+<script type="module" src="781a-console.js?v=night1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
@@ -27,9 +27,26 @@
 </section>
 </template>
 <div class="actions"><button id="both" disabled>Send both lines</button><button id="step" disabled>Enter next example</button><button id="shutdown" disabled>Power off</button><button id="reset">Cold boot</button></div>
+<p id="oldOwner" hidden><a href="?overnight">Start a separate installation with overnight processing</a>. Your current pack stays intact.</p>
 <p id="oldBatch" hidden><a href="?batch">Open a separate installation with daytime batch processing</a> and keep this pack intact.</p>
 <details id="batch" hidden>
 <summary>DEMONS · Background IMP jobs</summary>
+<div id="owners" hidden>
+<h3>Run a command file after logout</h3>
+<p>First save an IMP source file called S. Enter the following lines at the terminal. This example creates J and replaces OBJ when the job runs.</p>
+<pre>EDIT(J)
+IMP(S,OBJ,.LP)
+RUN(OBJ)
+.
+DETACH(J)
+FINDJOB
+LOGOUT</pre>
+<p>Choose <b>Night</b> below. Sign on again and enter <b>RUN(OBJ)</b>. To cancel before dispatch, use <b>DELETEJOB</b> with the name returned by DETACH, for example <b>DELETEJOB(GUEST101)</b>. For daytime execution after logout use <b>DETACH(J,NOW,3)</b>.</p>
+<label><input type="checkbox" id="autoShift"> Follow the Edinburgh clock while this page is open</label>
+<p>The night shift runs from 21:00 to 09:00. A suspended tab can delay a shift change. The operator buttons let you change shifts immediately.</p>
+<p>Use <b>LIST(S,.LP)</b>, <b>LIST(S,.CP)</b> or <b>LIST(S,.PP)</b> for a printout, cards or paper tape. <strong>SEND removes the guest file once queued.</strong> Four slots hold command jobs and device output. Release completed jobs to free space.</p>
+<h3>Self-contained batch stream</h3>
+</div>
 <p>Submit one self-contained job on cards or ISO paper tape. To see all three compilations share IMP, prepare S on both terminals, type <b>IMP(S,O)</b> in each input and tick the box before reading the deck.</p>
 <div class="unit-pair">
 <div>
@@ -50,7 +67,7 @@ WRITE(73,1)
 <pre id="queue"></pre>
 <div class="actions"><button data-unit="hold">Hold</button><button data-unit="start">Start</button>
 <button data-unit="night">Night</button><button data-unit="day">Day</button>
-<button data-unit="cancel">Cancel next waiting job</button></div>
+<button data-unit="cancel">Cancel next waiting deck</button></div>
 <div id="receipt" role="status"></div>
 </div></div>
 <h3>Output queue · oldest completed job</h3>
@@ -58,7 +75,7 @@ WRITE(73,1)
 <button data-unit="offline">Take printer offline</button><button data-unit="online">Put printer online</button>
 <button data-unit="release">Release output</button></div>
 <pre id="listing" hidden></pre>
-<p>Four jobs fit in this reconstructed queue. Each deck can contain up to 4,096 characters. In card data, a double quote deletes the previous character. Use <b>//SYSIN DD *,QUOTES</b> to keep quotes in an IMP string. Print or punch again until you release the output. The punch saves SYSIN only. The reader expects a complete job including control cards. Use <b>(PRTY=LOW),</b> before the quoted title to defer a job until the night shift.</p>
+<p>Four slots are reserved for reader decks. Each deck can contain up to 4,096 characters. In card data, a double quote deletes the previous character. Use <b>//SYSIN DD *,QUOTES</b> to keep quotes in an IMP string. Print or punch again until you release the output. For reader decks the punch saves SYSIN only. The reader expects a complete job including control cards. Use <b>(PRTY=LOW),</b> before the quoted title to defer a job until the night shift.</p>
 </details>
 <details id="control" hidden>
 <summary>Operator typewriter · <span id="unit"></span></summary>

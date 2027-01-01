@@ -1,15 +1,12 @@
+import {parity} from './punch.js';
 // Device side only. The IMP executive interprets JCL, owns the queue,
 // selects the next job and supplies the print and punch buffers.
 const port=40*4096,encoder=new TextEncoder();
 const actions=['','read','hold','start','night','day','cancel','print','punch','release','status','offline','online'];
 // Older installations have no special-process master on page 31.
 const master=31*4096+516;
+export const owners=m=>new DataView(m.media.rdu.buffer,m.media.rdu.byteOffset).getUint32(31*4096+192)===20480;
 export const installed=m=>String.fromCharCode(...m.media.rdu.subarray(master,master+6))==='\x05BATCH';
-function parity(x){
-  let p=x;
-  for(let n=1;n<8;n*=2)p^=p>>n;
-  return x^(p&1)<<7;
-}
 export function punch(text){
   if(/[^\x00-\x7f]/.test(text))throw Error('Expected ISO characters');
   const lines=text.replace(/\r\n|\n\r|\n/g,'\r\n');
@@ -46,8 +43,7 @@ export function request(m,{action,text,bytes,lines=[]}){
     m.set(port+36,data.length);
     m.set(port+56,bytes?0:1);
   }
-  const stamp=new Date().toISOString().slice(0,19).replace('T',' ');
-  m.cpu.memory.set([stamp.length,...encoder.encode(stamp)],port+400);
+  if(action==='punch')m.punch.bytes=[];
   m.set(port,code);
 }
 export function panel(m,action){
@@ -55,15 +51,24 @@ export function panel(m,action){
   const text=(p,n)=>String.fromCharCode(...m.cpu.memory.subarray(port+p,port+p+n));
   const field=p=>text(p+1,m.cpu.memory[port+p]);
   const jobs=[];
-  for(let i=128;i<384;i+=64){
+  const extended=owners(m),start=extended?1024:128;
+  for(let i=start;i<start+(extended?512:256);i+=64){
     const state=m.get(port+i);
-    if(state)jobs.push({state,serial:m.get(port+i+4),rc:m.get(port+i+8),name:field(i+16),title:field(i+32)});
+    if(state)jobs.push({state,device:extended?field(i+12):"",serial:m.get(port+i+4),rc:m.get(port+i+8),name:field(i+16),title:field(i+32)});
   }
   const reply=field(64),size=m.get(port+32);
-  const view={jobs:jobs.sort((a,b)=>a.serial-b.serial),held:!!m.get(port+40),
+  const view={extended,jobs:jobs.sort((a,b)=>a.serial-b.serial),held:!!m.get(port+40),
     night:!!m.get(port+44),offline:!!m.get(port+48),reply:action?reply:''};
-  if(action==='print'&&reply!=='QUEUE EMPTY'&&reply!=='PRINTER OFF LINE')
+  if(action==='print'&&reply!=='QUEUE EMPTY'&&reply!=='PRINTER OFF LINE'&&reply!=='USE PUNCH')
     view.listing=field(448)+' UTC\n'+text(12288,size)+'\nRETURN CODE '+m.get(port+16);
-  if(action==='punch'&&size)view.tape=punch(text(12288,size));
+  if(action==='punch'&&size){
+    if(extended&&field(600)==='.CP'){
+      const records=[];
+      for(const line of text(12288,size).replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n')){
+        for(let i=0;i<Math.max(1,line.length);i+=80)records.push(line.slice(i,i+80).padEnd(80));
+      }
+      view.cards=encoder.encode(records.join(''));
+    }else view.tape=extended?Uint8Array.from(m.punch.bytes):punch(text(12288,size));
+  }
   return view;
 }

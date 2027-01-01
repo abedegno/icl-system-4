@@ -1,16 +1,17 @@
-import {request as unitRequest,panel} from './unit-record.js?v=jobs1';
+import {request as unitRequest,panel} from './unit-record.js?v=night1';
 import {printerOutput} from './printer.js';
-import {Cold,format} from './cold.js?v=jobs1';
+import {Cold,format} from './cold.js?v=night1';
 
 // Separate from every previous trial, including the two-index 781A console.
-import {startBackup,finishBackup} from './online.js?v=jobs1';
-import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=jobs1';
+import {startBackup,finishBackup} from './online.js?v=night1';
+import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=night1';
 import {tapeBytes,tapeRecords} from '../tape.js';
 let machine,db,revision=0,archives=[],copy=0,tapes=[],running=false,pending;
 
 const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
 const namespace=recovery?'icl-781a-restored-'+recovery:
+  location.search.includes('overnight')?'icl-781a-overnight-1':
   location.search.includes('batch')?'icl-781a-batch-1':
   location.search.includes('operator')?'icl-781a-operator-1':
   location.search.includes('volumes')?'icl-781a-volumes-1':
@@ -78,7 +79,7 @@ self.onmessage=async({data})=>{
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=jobs1');
+          const response=await fetch('./recovery.tap?v=night1');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -87,7 +88,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=jobs1');
+        const response=await fetch('./system.bin?v=night1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -195,6 +196,9 @@ self.onmessage=async({data})=>{
     const a=held.find(x=>x.id===1);
     const b=a&&held.find(x=>x.id===2&&x.base===a.base&&x.gla!==a.gla);
     const batch=panel(m,data?.batch?.action);
+    if(batch?.extended&&m.trace.some(x=>x.ownerJob)){
+      batch.ownerRuns=[...new Set(m.trace.filter(x=>x.ownerJob&&x.domain===2).map(x=>x.id))];
+    }
     if(batch&&data?.batch){
       const shared=m.trace.find(x=>x.domain===2&&x.compiler&&x.compilerRefs===3);
       if(shared){

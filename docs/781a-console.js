@@ -8,14 +8,27 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=jobs1'+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=night1'+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
 const devices=[...document.querySelectorAll('[data-unit]')];
+let night=false;
+if(cold){
+  const clock=el('#autoShift');
+  const hour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'});
+  const check=()=>{
+    if(!clock.checked||status.textContent!=='P2 idle'||el('[data-unit=night]').disabled)return;
+    const h=Number(hour.format(new Date())),now=h>=21||h<9;
+    if(now!==night)send(-2,null,{action:now?'night':'day'});
+  };
+  clock.onchange=check;
+  setInterval(check,15000);
+}
 for(const button of devices)button.onclick=async()=>{
   const action=button.dataset.unit;
   const batch={action};
+  if(action==="night"||action==="day")el("#autoShift").checked=false;
   if(action==='read')batch.text=el('#cards').value;
   if(action==='tape'){
     const file=el('#pt').files[0];
@@ -33,21 +46,26 @@ for(const button of devices)button.onclick=async()=>{
 };
 function displayBatch(b,disabled){
   el('#oldBatch').hidden=!!b;
-  if(b&&el('#batch').hidden&&query.has('batch'))el('#batch').open=true;
+  el('#oldOwner').hidden=!!b?.extended;
+  el('#owners').hidden=!b?.extended;
+  if(b&&el('#batch').hidden&&(query.has('batch')||query.has('overnight')))el('#batch').open=true;
   el('#batch').hidden=!b;
   if(!b)return;
+  night=b.night;
+  const ready=b.jobs.find(j=>j.state===3);
+  el('[data-unit=punch]').textContent=ready?.device==='.CP'?'Punch cards':ready?.device==='.PP'?'Punch paper tape':'Punch SYSIN';
   el('#shift').textContent=(b.night?'Night':'Day')+' shift · '+(b.held?'held':'running')+' · printer '+(b.offline?'offline':'online');
-  el('#queue').textContent=b.jobs.map(j=>j.serial+'  '+j.name+'  '+['','Waiting','Running','Output RC '+j.rc,'Low'][j.state]+'  '+j.title).join('\n')||'Queue empty';
-  if(b.error||b.reply||b.dispatches!==undefined)
-    el('#receipt').textContent=[b.error||b.reply,b.dispatches?b.dispatches+' batch compiler dispatches':'',b.frame?'Three processes sharing IMP frame '+b.frame:'',b.glas?'Private GLA frames '+b.glas.join(', '):''].filter(Boolean).join(' · ');
+  el('#queue').textContent=b.jobs.map(j=>j.serial+'  '+j.name+'  '+['','Waiting','Running','Output RC '+j.rc,'Low','NOW','Standard','Low'][j.state]+'  '+(j.device||'Deck')+'  '+j.title).join('\n')||'Queue empty';
+  if(b.error||b.reply||b.dispatches!==undefined||b.ownerRuns?.length)
+    el('#receipt').textContent=[b.error||b.reply,b.ownerRuns?.length?'Background IMP in '+b.ownerRuns.map(n=>'GUEST'+n).join(' and '):'',b.dispatches?b.dispatches+' batch compiler dispatches':'',b.frame?'Three processes sharing IMP frame '+b.frame:'',b.glas?'Private GLA frames '+b.glas.join(', '):''].filter(Boolean).join(' · ');
   if(b.listing){
     el('#listing').hidden=false;
     el('#listing').textContent=b.listing.replaceAll('\f','\n────────  New page  ────────\n');
   }
-  if(b.tape){
+  if(b.tape||b.cards){
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([b.tape],{type:'application/octet-stream'}));
-    a.download='SYSIN.pt';
+    a.href=URL.createObjectURL(new Blob([b.cards||b.tape],{type:'application/octet-stream'}));
+    a.download=b.cards?'OUTPUT.cards':ready?.device==='.PP'?'OUTPUT.pt':'SYSIN.pt';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
@@ -55,6 +73,8 @@ function displayBatch(b,disabled){
     const action=button.dataset.unit;
     button.hidden=(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
     button.disabled=disabled||(['print','punch','release'].includes(action)&&!b.jobs.some(j=>j.state===3))
+      ||(action==='print'&&['.CP','.PP'].includes(ready?.device))
+      ||(action==='punch'&&ready?.device==='.LP')
       ||(action==='cancel'&&!b.jobs.some(j=>[1,4].includes(j.state)));
   }
 }

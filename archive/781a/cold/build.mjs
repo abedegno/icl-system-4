@@ -12,8 +12,8 @@ const replace=(text,from,to,value)=>{
   return text.slice(0,a)+value+text.slice(b);
 };
 let scheduler=source('../../mps74/scheduler.imp');
-let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slot))')
- .replace(' ! Optional station',source('batch-svc.imp')+' ! Optional station')
+let live=source('../live.imp').replace('grant,used,reason','grant,used,reason,kport').replace('common(proc,n)','common(proc,integer(slot))')
+ .replace(' ! Optional station',source('owner-svc.imp')+source('batch-svc.imp')+' ! Optional station')
  .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('executive-svc.imp')+source('locks.imp')+source('services.imp'))
  .replace(' *BAL_15,2400(12)',` %if proc=start %and integer(proc+120)=0 %start
   integer(214800)=X'80004014'
@@ -24,19 +24,34 @@ let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slo
   integer(204864)=X'80000000'!f
   integer(204868)=X'80001000'!(f+1)
  %finish
- ! Local unit record buffers. Only DEMONS and the batch BCI see them.
+ ! Map the two owner buffers only for DEMONS and their respective BCIs.
  r=0
- r=204880 %if proc=start+2*stride
+ n=40
+ %if proc=start+2*stride %start
+  r=204880
+  %cycle f=0,1,9
+   integer(205360+4*f)=X'8000001E'+f+(((12+f)&15)<<12)
+  %repeat
+ %finish
+ %if proc<start+2*stride %and integer(proc+120)=0 %start
+  r=214720
+  n=25+5*integer(proc+124)
+ %finish
  r=214720 %if proc=top %and integer(proc+120)=0
  %if r#0 %start
   %cycle f=0,1,4
-   integer(r+4*f)=X'80000028'+f+((((r>>2)+f)&15)<<12)
+   integer(r+4*f)=X'80000000'+n+f+((((r>>2)+f)&15)<<12)
   %repeat
  %finish
  *BAL_15,2400(12)
  %if r#0 %start
   %cycle f=0,1,4
    integer(r+4*f)=0
+  %repeat
+ %finish
+ %if r=204880 %start
+  %cycle f=0,1,9
+   integer(205360+4*f)=0
   %repeat
  %finish
  integer(204868)=0
@@ -95,7 +110,7 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
   integer(s+112)=backing(proc,integer(slot),action)
  integer(s+64)=action`)
  .replace('   wanted=0 %if n=drop',`   wanted=0 %if n=drop
-   wanted=0 %if drop=2500 %and n>=517
+   wanted=0 %if drop=2500 %and n>=518
    wanted=0 %if drop=64 %and 65<=n<=72
    wanted=0 %if drop=2470 %and n=2471
    wanted=0 %if drop=2400 %and 2400<=n<=2431`)
@@ -105,13 +120,14 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
   %if integer(proc+24)`)
  .replace(' %result=n-997',` %result=34+integer(proc+124) %if n=2470 %and proc<start+2*stride
  %result=35+integer(110968) %if n=68 %and proc=top-stride
+ %result=n-479 %if 517<=n<=517
  %result=n-482 %if 512<=n<=516
  %result=0 %if proc=start %and integer(55208)#0
  %result=n-997`)
  .replace('! LIVE ROUTINES',source('../domains.imp')+
    live.replace('%routine runall',source('dump.imp')+source('operator.imp')+'%routine runall')
     .replace('  proc=choose','  operator %if byteinteger(55000)#0\n  proc=choose')
-    .replace('  %cycle\n   waiting=0',source('channel.imp')+'  %cycle\n   waiting=0')
+    .replace('  %cycle\n   waiting=0',source('overnight-p2.imp')+source('channel.imp')+'  %cycle\n   waiting=0')
     .replace('   %exit %if waiting=0\n   *BAL_15,2310(12)',`   %if waiting=0 %start
     %exit %if integer(55460)#1 %and integer(55464)#1 %and %c
      integer(55468)#1
@@ -168,18 +184,35 @@ bci=replace(bci,'login:', '%cycle\n output("COMMAND:', '')
  %if cmd="EDIT"`)
  .replace('! LOADER',source('../loader.imp').replaceAll('copy(0,','copy(7503872,').replaceAll('integer(3400)','integer(7507272)').replaceAll('integer(3404)','integer(7507276)'));
 bci=bci.replace('%routine service',source('printer.imp')+'%routine service')
- .replace(' integer(box)=op',' %if op=5 %and byteinteger(box+200)=0 %then printchunk %and %return\n integer(box)=op')
+ .replace(' integer(box)=op',' %if op=5 %and integer(job+4)#-1 %then printchunk %and %return\n integer(box)=op')
+ .replace('  say("COMPILATION FAILED")','  integer(job+16)=8 %if integer(job+4)=1\n  say("COMPILATION FAILED")')
  .replace(' save(b,d+y,2)',` %if byteinteger(box+200)=0 %start
   display(listing,integer(7507272))
   integer(job+16)=0
   %return
+ %finish
+ %if third=".LP" %start
+  %if integer(job+4)=1 %start
+   display(listing,integer(7507272))
+  %finish %else %start
+   k=integer(7507272)-listing
+   %if 0<k<=4096 %start
+    copy(job+4096,listing,k)
+    integer(job+104)=k
+    string(job+116)=".LP"
+    string(job+80)=a
+    integer(job+68)=4
+    *SVC_23
+    say(string(job+512))
+   %finish %else say("LISTING TOO LARGE")
+  %finish
  %finish
  save(b,d+y,2)`)
  .replace(' %integer code,gl',' %string(127) record\n %integer batchpos,ch\n %integer code,gl')
  .replace(' *SVC_8\n',' *SVC_8\n'+source('batch-read.imp'))
  .replace('unresolved:', 'exhausted:\n say("SYSIN EXHAUSTED")\n %return\nunresolved:')
  .replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',source('assembler.imp')+source('link.imp'))+source('batch.imp')+'say("EMAS 781A')
- .replace(' %if cmd="FLIST"',source('archive-commands.imp')+` %if line="DETACH" %start
+ .replace(' %if cmd="FLIST"',source('owner-commands.imp')+source('archive-commands.imp')+` %if line="DETACH" %start
   output("SYSTEM NAME:")
   *SVC_17
   ->next
@@ -212,6 +245,20 @@ bci=bci.replace('%integer i,n,j','%integer i,n,j,k,ptr\n%constinteger catalogue=
 bci=bci.replace('n+length(line)>4063','n+length(line)>131055')
  .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',` ->bad %unless 1<=length(a)<=15 %and length(b)<=8
  ->bad %if length(a)>8 %and cmd#"LIST"`);
+bci=bci.replace('%string(127) line,cmd,a,b','%string(127) line,cmd,a,b,third,fourth')
+ .replace('say("EMAS 781A   RECONSTRUCTION")','say("EMAS 781A   RECONSTRUCTION") %unless integer(job+4)=1')
+ .replace(' output("COMMAND:")\n input\n',source('owner-input.imp'))
+ .replace(' cmd=""',' third=""\n fourth=""\n cmd=""')
+ .replace("j=2 %and ->skip","j=j+1 %and ->skip")
+ .replace('  b=b.tostring(n) %if j=2',`  b=b.tostring(n) %if j=2
+  third=third.tostring(n) %if j=3
+  fourth=fourth.tostring(n) %if j=4
+  ->bad %if j>4`)
+ .replace(' %if line="LOGOUT"', ' ->endjob %if line="LOGOUT" %and integer(job+4)=1\n %if line="LOGOUT"')
+ .replace('bad:\n say("INVALID COMMAND")','bad:\n integer(job+16)=12 %if integer(job+4)=1\n say("INVALID COMMAND")')
+ .replace('missing:\n say','missing:\n integer(job+16)=12 %if integer(job+4)=1\n say')
+ .replace('next:\n%repeat\n%endofprogram','next:\n%repeat\nendjob:\n %if byteinteger(job+144)#0 %and integer(job+12)>0 %start\n  copy(data,job+12288,integer(job+12))\n  save(string(job+144),integer(job+12),1)\n %finish\n*SVC_12\n%endofprogram')
+ .replace(' %if cmd="IMP" %and b#"" %start',' %if cmd="IMP" %and b#"" %start\n  ->bad %unless third="" %or third=".LP"')
 // The SVC resumes at the BCI continuation, also used on ordinary return.
 bci=bci.replace(/\*SVC_[78]\n/g,call=>call+` %if string(7000200)="GUEST1" %start
   %while byteinteger(8142976)#0 %cycle
@@ -221,7 +268,7 @@ bci=bci.replace(/\*SVC_[78]\n/g,call=>call+` %if string(7000200)="GUEST1" %start
   %repeat
  %finish
 `);
-const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:24576});
+const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:28672});
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
@@ -240,7 +287,7 @@ for(let i=0;i<17;i++){
 }
 v.setUint32(1764,0x10000000+2560+17*8);
 v.setUint32(1768,0x48010000);
-[0x9f000000+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,24576,4096,416]
+[0x9f000000+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,28672,4096,416]
  .forEach((n,i)=>v.setUint32(1700+i*4,n));
 v.setUint32(0,1536);
 v.setUint32(8,0xa5000400);
@@ -255,7 +302,7 @@ const d=new Uint8Array(64*B);
 placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
 rdu.set(d.subarray(36*B,37*B),35*B);
 d.fill(0,36*B,37*B);
-const demons=source('demons.imp').replace('! SPOOL',source('spool.imp'));
+const demons=source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
 const unitRecord=compile918(demons);
 console.log('DEMONS',unitRecord.sizes);
 placeIMP(d,unitRecord,39*B,47*B,151552,51*B,3*B);
@@ -290,15 +337,15 @@ bw.setUint32(136,16);
 bw.setUint32(512,0);
 batch.fill(0,516,524);
 batch.set([5,...new TextEncoder().encode('BATCH')],516);
-[16,69632,16384,65536].forEach((x,k)=>bw.setUint32(184+k*4,x));
+[16,69632,20480,65536].forEach((x,k)=>bw.setUint32(184+k*4,x));
 rdu.set(batch,31*B);
 const user=template.memory;
-user.fill(0,0,5*B);
+user.fill(0,0,6*B);
 const interp=compileArchive(new TextEncoder().encode(upper(bci)));
 console.log('BCI',interp.sizes);
-if(interp.sizes[0]+interp.sizes[3]>16368)throw Error('BASEFILE overflow');
-placeIMP(user,interp,16,65536,69632,16384,16368);
-new DataView(user.buffer).setUint32(0,20480);
+if(interp.sizes[0]+interp.sizes[3]>20464)throw Error('BASEFILE overflow');
+placeIMP(user,interp,16,65536,69632,20480,20464);
+new DataView(user.buffer).setUint32(0,24576);
 new DataView(user.buffer).setUint32(4,16);
 const sparse=[];
 // The original stream starts at user address 3000024, partway into a page.
@@ -342,7 +389,7 @@ execDeck.set(execText,4);
 for(let i=0;i*B<execText.length+4;i++)sparse.push([91257+i,execDeck.subarray(i*B,(i+1)*B)]);
 const kit=new Uint8Array(200*B);
 for(const i of [0,9,10,31,32,33,34,37,38,41,42,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
-kit.set(user.subarray(16384,20480),55*B);
+kit.set(user.subarray(20480,24576),55*B);
 const sources=[scheduler,coldDir,demons,bci];
 for(const [i,text] of sources.entries()){
   const off=(64+i*32)*B;

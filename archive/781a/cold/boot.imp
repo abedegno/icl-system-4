@@ -9,6 +9,10 @@
  %cycle i=start+2*stride,stride,top-stride
   integer(i+120)=1
  %repeat
+ %cycle r=122880,20480,143360
+  integer(r)=0
+  integer(r+4)=0
+ %repeat
  integer(top+8)=1
  integer(163840)=10
  queue(start+2*stride,1)

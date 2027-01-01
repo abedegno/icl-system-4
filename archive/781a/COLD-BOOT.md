@@ -93,7 +93,7 @@ March 1974 build of IMP 9/18.
 | --- | --- |
 | RDU | 52 pages of 4,096 bytes. Pages 0–15 hold the load records and resident system, 28–30 DEMONS code, 31–36 master and data templates, 37–40 PERM exports and rescue components, 41–47 executive masters, code and data, 48–49 Director and its runtime, 51 the DEMONS runtime. |
 | File store | Sparse records after the RDU, each a big-endian four-byte logical page number and one page. Four quadrants of 40,960 pages. |
-| First two quadrants | One owner each. The first 5,120 bytes hold allocation bits, followed by name data. The index occupies page 2. Pages 300–316 of the first quadrant hold the [DEMONS spool](BATCH.md). Allocation starts at page 720 and searches cyclically. |
+| First two quadrants | One owner each. The first 5,120 bytes hold allocation bits, followed by name data. The index occupies page 2. Pages 300–332 of the first quadrant hold the [DEMONS spool](BATCH.md). Allocation starts at page 720 and searches cyclically. |
 | Index | 128-byte header, 128 descriptors of 24 bytes and 224 four-byte cells. The descriptor names the first section. A list cell holds the second section address for files of 17–32 pages. |
 | Third quadrant | Subsystem areas starting at 82,640 and 90,000, compiler and generation kit. The fourth quadrant has no user files. |
 

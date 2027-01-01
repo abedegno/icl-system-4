@@ -1,0 +1,40 @@
+ ! ISO tape. The station puts even parity on each seven-bit character.
+ %routine transfer(%integer base,size)
+  %integer i,c,n,prev,failed
+  %routine flush
+   %return %if n=0 %or failed#0
+   byteinteger(port+708)=1
+   byteinteger(port+709)=n
+   *SVC_25
+   %if integer(port+704)='N' %start
+    *SVC_25
+   %finish
+   failed=1 %unless integer(port+704)='Y'
+   n=0
+  %end
+  %routine put(%integer v)
+   n=n+1
+   byteinteger(port+709+n)=v
+   flush %if n=32
+  %end
+  n=0
+  prev=0
+  failed=0
+  %if size>0 %start
+   %cycle i=base,1,base+size-1
+    c=byteinteger(i)&127
+    c=26 %if c=127
+    %if c=13 %and prev=10 %then ->skipcr
+    put(13) %if c=10 %and prev#13
+    put(c)
+skipcr:
+    prev=c
+    %exit %if failed#0
+   %repeat
+  %finish
+  flush
+  %if failed#0 %start
+   string(port+64)="PUNCH ERROR"
+   integer(port+32)=0
+  %finish
+ %end

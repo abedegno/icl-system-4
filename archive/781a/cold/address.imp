@@ -11,7 +11,7 @@
   integer(s+116)=1000031 %if n=32
   k=82640
   k=90000 %if integer(1800)=1
-  %result=k+n-512 %if 512<=n<=516
+  %result=k+n-512 %if 512<=n<=517
   integer(s+116)=k+16 %if n=528
   ->templates %if n>=512
   ->private
@@ -30,7 +30,7 @@
  %finish
  %if id=3 %start
   %result=1000028+n-39 %if 39<=n<=41
-  %result=300+n-80 %if 80<=n<=96
+  %result=300+n-80 %if 80<=n<=112
   integer(s+116)=1000036 %if n=47
   %result=(n-64)*40960+2 %if 64<=n<=65
   %result=((n-66)>>1)*40960+((n-66)&1) %if 66<=n<=69
@@ -46,7 +46,7 @@
   %result=q+3 %if n=2470
   %result=q+8 %if n=2471
   %result=40960-q+2 %if n=65
-  %if 512<=n<=516 %then %c
+  %if 512<=n<=517 %then %c
    %result=integer(integer(proc+136)+720)+n-512
   %if n=528 %then integer(s+116)=integer(integer(proc+136)+724)
   %if id=1 %and integer(55216)=1 %and 1244<=n<=1340 %then %c

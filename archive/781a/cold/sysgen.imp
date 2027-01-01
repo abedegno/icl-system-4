@@ -47,7 +47,7 @@ omit:
   ->runtime %if integer(port+20)#0
   transfer(1,91055)
   copy(work,page,4096)
-  store(work,90004)
+  store(work,90005)
 runtime:
   say("RUNTIME")
   ->done
@@ -102,9 +102,9 @@ compiler:
  target=147456
  %if phase=2 %start
   entry=1
-  base=6
-  limit=5
-  target=24576
+  base=7
+  limit=6
+  target=28672
   sp=32768
   r=36864
  %finish
@@ -137,10 +137,10 @@ compiler:
  %if phase=5 %start
   entry=90000
   base=90016
-  limit=4
+  limit=5
   target=65536
   sp=69632
-  r=16384
+  r=20480
   c=16
   l=16
  %finish
@@ -173,7 +173,7 @@ compiler:
  %cycle i=area,4,area+4092
   integer(i)=0
  %repeat
- %if phase=5 %then integer(work)=20480 %and integer(work+4)=16
+ %if phase=5 %then integer(work)=24576 %and integer(work+4)=16
  copy(work+l,integer(perm+3020),body)
  copy(work+l+body,integer(perm+3032),integer(perm+3084))
  copy(area,integer(perm+3024),width)
@@ -240,7 +240,7 @@ compiler:
   %repeat
   store(p,49)
   store(p,51)
-  store(p,90004)
+  store(p,90005)
   t=p+4096
   integer(area+40)=X'0A02C230'
   integer(area+476)=X'47F00C1C'

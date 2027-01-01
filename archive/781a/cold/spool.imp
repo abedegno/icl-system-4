@@ -1,8 +1,8 @@
-! Experimental DEMONS file store, pages 300..316. Four fixed extents.
+! Experimental DEMONS file store, pages 300..332. Eight fixed extents.
 ! Directory holds a serial, suspension and shift. One 16K extent per
 ! job contains descriptor, temporary SYSIN and temporary stream 99.
 %routine spool
- %constinteger port=81920,book=327680,first=331776,last=380928
+ %constinteger port=81920,book=327680,first=331776,last=446464
  %integer action,p,q,h,x,y,pos,lim,kind,bytes,c,low,only
  %string(127) card,name,title,t
  %routine move(%integer to,from,count)
@@ -25,10 +25,12 @@
   pos=lim+1
  %end
  %integerfn oldest(%integer state)
-  %integer d,pick,n
+  %integer d,pick,n,stop
   pick=0
   n=2147483647
-  %cycle d=first,16384,last
+  stop=380928
+  stop=last %if state=3
+  %cycle d=first,16384,stop
    %if integer(d)=state %and integer(d+4)<n %start
     pick=d
     n=integer(d+4)
@@ -36,6 +38,7 @@
   %repeat
   %result=pick
  %end
+! OWNERS
  action=integer(port)
  integer(port)=0
  string(port+64)=""
@@ -43,12 +46,20 @@
  %if action=10 %start
   ! Never silently repeat a partially executed step on restart.
   %cycle p=first,16384,last
-   ->broken %unless 0<=integer(p)<=4
+   ->broken %unless 0<=integer(p)<=7
    %if integer(p)#0 %start
     ->broken %unless 1<=integer(p+8)<=4096
     ->broken %unless 0<=integer(p+12)<=8192
     ->broken %unless 6<=byteinteger(p+32)<=8 %and byteinteger(p+48)<=19
     ->broken %unless byteinteger(p+80)<=20
+   %finish
+   %if p>=397312 %and integer(p)#0 %start
+    ->broken %unless 1<=integer(p+104)<=2
+    ->broken %unless byteinteger(p+112)<=8 %and byteinteger(p+124)<=3
+    ->broken %if byteinteger(p+128)>8
+    %if integer(p)>=5 %start
+     ->broken %unless 1<=integer(p+108)<=120
+    %finish
    %finish
    %if integer(p)=2 %start
     integer(p)=3
@@ -176,6 +187,15 @@
   string(port+64)="QUEUE EMPTY"
   ->report %if p=0
   string(port+64)=string(p+32)." ".string(p+48)
+  string(port+600)=string(p+124)
+  %if action=7 %and p>=397312 %and string(p+124)#".LP" %start
+   string(port+64)="USE PUNCH"
+   ->report
+  %finish
+  %if action=8 %and string(p+124)=".LP" %start
+   string(port+64)="USE PRINTER"
+   ->report
+  %finish
   %if action=7 %start
    string(port+64)="PRINTER OFF LINE"
    ->report %if integer(book+16)#0
@@ -188,7 +208,12 @@
   %finish
   %if action=8 %start
    integer(port+32)=integer(p+8)
-   move(port+12288,p+4096,integer(p+8))
+   %if p>=397312 %start
+    integer(port+32)=integer(p+12)
+    move(port+12288,p+8192,integer(p+12))
+   %finish %else move(port+12288,p+4096,integer(p+8))
+   %unless string(p+124)=".CP" %then %c
+    transfer(port+12288,integer(port+32))
   %finish
   integer(p)=0 %if action=6 %or action=9
  %finish
@@ -213,15 +238,17 @@ broken:
  string(port+64)="SPOOL FAULT"
  *SVC_3
 report:
+ owners
  integer(port+48)=integer(book+16)
  integer(port+40)=integer(book+4)
  integer(port+44)=integer(book+8)
- q=port+128
+ q=port+1024
  %cycle p=first,16384,last
   integer(q)=integer(p)
   %if integer(p)#0 %start
    integer(q+4)=integer(p+4)
    integer(q+8)=integer(p+16)
+   string(q+12)=string(p+124)
    string(q+16)=string(p+32)
    string(q+32)=string(p+48)
   %finish

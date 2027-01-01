@@ -87,7 +87,8 @@ broken:
  tell("SYSTEM NAME:")
 %repeat
 %cycle
- spool %if integer(81920)#0 %or integer(81924)=3
+ spool %if integer(81920)#0 %or integer(81924)=3 %or %c
+  integer(573440)>0 %or integer(593920)>0
  ready=0
  %cycle i=0,1,1
   b=65536+512*i
@@ -116,7 +117,8 @@ broken:
   integer(b+276)=0
   integer(master+512)=b
   *SVC_11
-  tell("CONSOLE ATTACHED") %if integer(master+744)#0
+  tell("CONSOLE ATTACHED") %if integer(master+744)=1
+  tell("PROCESS RUNNING") %if integer(master+744)=2
   ->next
 reject:
   integer(b+276)=0

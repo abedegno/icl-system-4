@@ -33,10 +33,13 @@ export class Cold {
   trace=[];
   reads=new Set();
   loads=[];
-  constructor(media){
+  constructor(media,now=Date.now){
+    this.now=now;
     this.media=media;
     this.six=new DataView(media.rdu.buffer,media.rdu.byteOffset).getUint32(31*B+524)===6;
     if(this.six)this.clock();
+    this.day=this.six&&new DataView(media.rdu.buffer,media.rdu.byteOffset).getUint32(31*B+528)===11;
+    if(this.day)this.ticks=Array(11).fill(0);
     this.asyncTape=media.rdu[9*4096+2370]!==0;
     media.spare??=new Uint8Array(52*B);
     this.writes=[];
@@ -61,7 +64,7 @@ export class Cold {
     if(!write)this.reads.add(address);
     if(address>=2000000){
       const id=Math.floor((address-2000000)/4096);
-      if(id<1||id>7)throw Error('Invalid workspace page');
+      if(id<1||id>this.ticks.length)throw Error('Invalid workspace page');
       if(!this.privatePages.has(address)){
         const source=this.get(s+116);
         if(source>=2000000)throw Error('Recursive template');
@@ -72,7 +75,7 @@ export class Cold {
     }
     if(address>=1000000){
       const n=address-1000000;
-      if(write||n<28||n>51)throw Error('Invalid system read');
+      if(write||n<(this.day?25:28)||n>51)throw Error('Invalid system read');
       return rdu.subarray(n*B,(n+1)*B);
     }
     if(address>=163840||(address>=81920&&write&&!(address%40960>=16&&address%40960<272)))throw Error('Invalid file-store address');
@@ -201,7 +204,8 @@ export class Cold {
           }
           case 2400:{
             const compiler=this.get(204800+4000)&4095;
-            this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
+            this.trace.push({resident:this.get(s+40),step:cpu.steps,category:this.get(p+4),reason:this.get(p+44),
+              held:this.get(p+20),grant:this.get(p+68),admissions:this.get(p+40),id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
               ownerJob:this.get(p+124)<=(this.six?6:2)&&this.get(p+8)===1,compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
               archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
             break;
@@ -239,7 +243,7 @@ export class Cold {
     return this.run();
   }
   clock(){
-    const now=Date.now();
+    const now=this.now();
     this.set(164640,Math.floor(now/1000));
     this.set(164644,this.media.tariff===1972?1972:1976);
     this.set(164648,Math.floor(now/86400000));
@@ -247,7 +251,7 @@ export class Cold {
   }
   input(lines){
     if(this.six)this.clock();
-    const stamp=new Date().toISOString().slice(0,19).replace('T',' ');
+    const stamp=new Date(this.now()).toISOString().slice(0,19).replace('T',' ');
     this.cpu.memory.set([stamp.length,...new TextEncoder().encode(stamp)],40*4096+400);
     if(this.get(55204))throw Error('System closed');
     this.output=['',''];

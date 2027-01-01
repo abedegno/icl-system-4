@@ -1,0 +1,21 @@
+ ! MODE 11 is a temporary reader job. Its work never aliases an owner.
+ %if id=11 %start
+  integer(s+116)=1000031 %if n=32
+  k=82640
+  k=90000 %if integer(1800)=1
+  %result=k+n-512 %if 512<=n<=517
+  integer(s+116)=k+16 %if n=528
+  ->templates %if n>=512
+  ->private
+ %finish
+ %if 8<=id<=10 %start
+  %result=1000000+n %if 43<=n<=46
+  q=baseof(integer(94584+8192*(id-8))+1)
+  %result=q+n-66 %if 66<=n<=67
+  %result=q+n-65 %if 68<=n<=72
+  %result=q+2 %if n=64
+  integer(s+116)=1000041 %if n=32
+  integer(s+116)=1000047 %if n=47
+  ->private %unless 2400<=n<=2431
+  ->window
+ %finish

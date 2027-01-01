@@ -8,12 +8,15 @@ import {startBackup,finishBackup} from './docs/781a/online.js';
 import {migrate,mountVolumes} from './docs/781a/volumes.js';
 import {recoveryBoot} from './archive/781a/recovery.mjs';
 
-let media=format(readFileSync(new URL('docs/781a/system.bin',import.meta.url)));
+const day=process.argv.includes('--day');
+const working=day&&process.argv.includes('--shift');
+const second=day?4:2;
+let media=format(readFileSync(new URL(day?'build/781a/day.bin':'docs/781a/system.bin',import.meta.url)));
 const original=media.rdu.slice();
 const seed=Array.from({length:28},(_,i)=>media.files.get(i===27?84448:83128+i));
-let m=new Cold(media);
+let m=new Cold(media,working?()=>Date.UTC(1974,2,5,8):undefined);
 function users(){
-  m.lines('GUEST1','GUEST2');
+  m.lines('GUEST1','GUEST'+second);
   assert.ok(m.lines('DEMO','DEMO').every(s=>s.endsWith('COMMAND:')));
 }
 function compare(a,b,name){
@@ -26,7 +29,7 @@ function run(){
   assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
 }
 users();
-run();
+if(!working)run();
 for(const target of [93000,93032]){
   assert.equal(m.operator('LINKMAP'),'LINKMAP');
   assert.match(m.operator('REBUILD'),/ENABLED/);
@@ -64,18 +67,35 @@ for(const target of [93000,93032]){
     const old=target===93000?(i<27?83128+i:[84448,84451,84449][i-27]):93000+i;
     media.files.delete(old);
   }
+  if(working){
+    const forbidden=[82640,82641,82642,82643,82644,82645,82656];
+    for(const n of forbidden)media.files.delete(n);
+    const rebuilt=new Cold(media,()=>Date.UTC(1974,2,5,9));
+    const tape=checkpoint(rebuilt);
+    const reel=rescueReel(media);
+    const {media:blank,count}=recover(reel,tape);
+    compare(media.rdu,blank.rdu,'shift RDU');
+    assert.equal(blank.files.size,media.files.size);
+    for(const [n,page] of media.files)compare(page,blank.files.get(n),'shift page '+n);
+    console.log('Shift recovery',count,'pages');
+    const {shift}=await import('./verify-781a-shift.mjs');
+    const next=shift(blank);
+    assert.ok(next.reads.has(93000)&&next.reads.has(90000));
+    console.log('Second shift on recovered RDU B',next.operator('STATUS'));
+    break;
+  }
   m=new Cold(media);
   users();
   assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
   run();
   console.log('Fresh IPL and both users compiled and ran again');
   const daytime=new Cold(structuredClone(media));
-  daytime.lines('GUEST1','GUEST2');
+  daytime.lines('GUEST1','GUEST'+second);
   daytime.lines('DEMO','DEMO');
   request(daytime,{action:'read',lines:['IMP(S,O)','IMP(S,O)'],
     text:"//GUEST1 JOB 'BOOT'\n// EXEC IMP\n//SYSIN DD *\n%BEGIN\nWRITE(73,1)\n%ENDOFPROGRAM\n//\n"});
   assert.deepEqual(daytime.run(),['SAVED\nCOMMAND:','SAVED\nCOMMAND:']);
-  assert.ok(daytime.trace.some(x=>x.id===7&&x.domain===2));
+  assert.ok(daytime.trace.some(x=>x.id===(day?11:7)&&x.domain===2));
   request(daytime,{action:'print'});
   daytime.run();
   assert.match(panel(daytime,'print').listing,/\n 73\n[\s\S]*RETURN CODE 0/);
@@ -87,8 +107,8 @@ for(const target of [93000,93032]){
   request(night,{action:'night'});
   night.run();
   const ids=new Set(night.trace.filter(t=>t.domain===2).map(t=>t.id));
-  assert.deepEqual(ids,new Set([1,2]));
-  night.lines('GUEST1','GUEST2');
+  assert.deepEqual(ids,new Set([1,second]));
+  night.lines('GUEST1','GUEST'+second);
   night.lines('DEMO','DEMO');
   assert.deepEqual(night.lines('RUN(NIGHTO)','RUN(NIGHTO)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
   console.log('Owner jobs survived IPL and built both permanent objects on the night shift');
@@ -99,12 +119,12 @@ for(const target of [93000,93032]){
   console.log('Guest-built MANAGR and ENGINR backed up both sources');
   // Exercise the new VOLUMES image on a copy, leaving the checkpoint intact.
   const trial=new Cold(structuredClone(media));
-  trial.lines('GUEST1','GUEST2');
+  trial.lines('GUEST1','GUEST'+second);
   trial.lines('DEMO','DEMO');
   trial.lines('ARCHIVE(S)','ARCHIVE(S)');
   mountVolumes(trial,migrate(trial));
   assert.deepEqual(trial.lines('RESTORE(S)','RESTORE(S)'),Array(2).fill('COMMAND:\nS RESTORED\n'));
-  assert.ok(trial.trace.some(t=>t.id===6));
+  assert.ok(trial.trace.some(t=>t.id===(day?10:6)));
   console.log('Guest-built VOLUMES restored both sources');
   const reel=checkpoint(m);
   const boot=rescueReel(media,target===93032);

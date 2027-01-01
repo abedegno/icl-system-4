@@ -61,6 +61,7 @@ def serve(path, command, assemble, records, probe):
         if probe:
             return exercise(command, exchange)
         print('READY',flush=True)
+        truncate=False
         with open('frames.txt','w') as trace:
             while True:
                 header=sys.stdin.buffer.read(2)
@@ -71,6 +72,9 @@ def serve(path, command, assemble, records, probe):
                 if header==bytes([0,1]):
                     command('attach -n ptp punched.bin')
                     print('ATTACHED',flush=True)
+                elif header==bytes([0,2]):
+                    # Lab fault switch. Break the next frame mid-payload.
+                    truncate=True
                 elif header==bytes([0,0]):
                     command('detach ptp')
                     break
@@ -79,6 +83,9 @@ def serve(path, command, assemble, records, probe):
                     if len(data)!=header[1]:
                         raise EOFError('Short device block')
                     packet=frame(header+data)
+                    if truncate:
+                        packet=packet[:2+len(data)//2]
+                        truncate=False
                     reply=exchange(packet)
                     print(packet.hex(),reply.hex(),file=trace)
                     print(chr(reply[1]),flush=True)

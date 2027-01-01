@@ -1,0 +1,627 @@
+! System process. Validate both quadrants before accepting console traffic.
+%begin
+%constinteger master=131072
+%integer i,j,b,k,n,a,idx,map,p,bit,mask,ready
+%string(127) line
+%integer count,first,part,cell,cells,z
+! Experimental DEMONS file store, pages 300..332. Eight fixed extents.
+! Directory holds a serial, suspension and shift. One 16K extent per
+! job contains descriptor, temporary SYSIN and temporary stream 99.
+%routine spool
+ %constinteger port=81920,book=327680,first=331776,last=512000
+ %integer origin,owner,pass,fields,flag,numval,mins,cards,sheets,record
+ %string(127) key,user,object
+ %integer action,p,q,h,x,y,pos,lim,kind,bytes,c,low,only
+ %string(127) card,name,title,t
+ %routine move(%integer to,from,count)
+  %integer z
+  %return %if count=0
+  %cycle z=0,4,(count-1)&(-4)
+   integer(to+z)=integer(from+z)
+  %repeat
+ %end
+ %routine skip
+  %while h<=length(card) %cycle
+   %exit %unless charno(card,h)=32
+   h=h+1
+  %repeat
+ %end
+ %integerfn binding(%string(32) prefix,suffix)
+  %integer f,g
+  prefix=prefix.user."."
+  %result=0 %if length(card)<=length(prefix)
+  %cycle f=1,1,length(prefix)
+   %result=0 %unless charno(card,f)=charno(prefix,f)
+  %repeat
+  t=""
+  key=""
+  %cycle f=length(prefix)+1,1,length(card)
+   g=charno(card,f)
+   %if g=',' %or key#"" %then key=key.tostring(g) %else %start
+    %result=0 %unless 'A'<=g<='Z' %or ('0'<=g<='9' %and t#"")
+    t=t.tostring(g)
+   %finish
+  %repeat
+  %result=0 %unless 1<=length(t)<=8
+  %result=0 %unless key=",DISP=".suffix
+  %result=1
+ %end
+ %routine read
+  %integer z
+  record=record+1
+  card=""
+  %while pos<lim %cycle
+   z=byteinteger(pos)
+   pos=pos+1
+   %return %if z=10
+   %if length(card)=127 %then pos=lim+1 %and %return
+   card=card.tostring(z)
+  %repeat
+  pos=lim+1
+ %end
+ %integerfn oldest(%integer state)
+  %integer d,pick,n,stop
+  pick=0
+  n=2147483647
+  stop=380928
+  stop=last %if state=3
+  %cycle d=first,16384,stop
+   %if integer(d)=state %and integer(d+4)<n %start
+    pick=d
+    n=integer(d+4)
+   %finish
+  %repeat
+  %result=pick
+ %end
+! INCLUDE cold/punch.imp
+ ! Four additional extents for owner command files and output.
+ ! A request is visible only while the submitting process sleeps.
+ %routine owners
+  %integer u,v,d,p,j,k,best,seq,minutes,pending,op
+  %string(63) label,ans
+  %integer units,col,rate
+  %string(8) uid
+  %string(4) num
+  %routine respond(%string(110) text)
+   string(v+512+128*integer(v+72))=text
+   integer(v+72)=integer(v+72)+1
+  %end
+! INCLUDE six/account.imp
+! INCLUDE six/clock.imp
+  ! Fileless work issues one account on completion, including spool.
+  %if integer(port+864)#0 %start
+   p=integer(port+864)
+   units=integer(p+224)
+   %if integer(p+12)>0 %start
+    %cycle j=p+8192,1,p+8191+integer(p+12)
+     k=byteinteger(j)
+     units=units+1 %if k=10 %or k=12
+    %repeat
+    units=units+1 %unless k=10 %or k=12
+   %finish
+   u=integer(p+228)
+   col=rate
+   rate=6 %if rate#0 %and integer(p+232)=1
+   recorduse(4,integer(port+848),integer(p+240),0,units,0,%c
+    integer(p+4),"")
+   rate=col
+   integer(port+864)=0
+  %finish
+  %if action=7 %or action=8 %start
+   %if integer(port+32)>0 %start
+    p=oldest(3)
+! INCLUDE six/output.imp
+   %finish
+  %finish
+  %cycle u=1,1,6
+   v=573440+(u-1)*20480
+   op=integer(v)
+   ->skip %if op<=0
+   uid=string(701440+(u-1)*8192)
+   integer(v+72)=0
+   integer(v+120)=0
+   %if op=11 %start
+    ->skip %if u#origin
+    respond(string(port+64))
+    ->reply
+   %finish
+   %if op=8 %or op=9 %start
+    %if op=9 %and rate#0 %start
+     respond("PROJECT UNAVAILABLE")
+     ->reply
+    %finish
+    account
+    ->reply
+   %finish
+   %if op=5 %start
+    p=integer(v+76)
+    ->fault %unless 397312<=p<=512000 %and (p-first)&16383=0
+    ->fault %unless integer(p)=2 %and integer(p+104)=u
+    ->fault %unless 0<=integer(v+12)<=8192
+    account
+    integer(p+12)=integer(v+12)
+    integer(p+16)=integer(v+16)
+    integer(p+16)=12 %if integer(v+28)#0
+    move(p+8192,v+12288,integer(p+12))
+    integer(p)=3
+    integer(v)=0
+    ->skip
+   %finish
+   %if op=7 %start
+    account
+    integer(v)=0
+    ->skip
+   %finish
+   %if op=6 %start
+    string(book+128+32*u)=string(v+80)
+    respond("DELIVERY SET")
+    ->reply
+   %finish
+   %if op=2 %or op=3 %start
+    %cycle d=397312,16384,512000
+     ->another %unless integer(d)>=5 %and integer(d+104)=u
+     ->another %unless string(v+80)="" %or string(v+80)=string(d+32)
+     %if op=3 %start
+      respond(string(d+32)." DELETED")
+      integer(d)=0
+     %finish %else %start
+      label="NOW"
+      label="STANDARD" %if integer(d)=6
+      label="LOW" %if integer(d)=7
+      minutes=integer(d+108)
+      num=""
+      %cycle
+       num=tostring('0'+minutes-10*(minutes//10)).num
+       minutes=minutes//10
+       %exit %if minutes=0
+      %repeat
+      respond(string(d+32)." ".string(d+256)." ".label." ".num." MIN")
+     %finish
+another:
+    %repeat
+    respond("NO SUCH JOB") %if integer(v+72)=0
+    ->reply
+   %finish
+   %if op=1 %and rate#0 %and integer(v+112)=7 %start
+    respond("LOW UNAVAILABLE")
+    ->reply
+   %finish
+   p=0
+   %cycle d=397312,16384,512000
+    %if integer(d)=0 %then p=d
+   %repeat
+   %if p=0 %start
+    respond("QUEUE FULL")
+    ->reply
+   %finish
+   ->fault %unless 1<=integer(v+104)<=4096
+   ! Allocate an unused two-digit discriminator, including after wrap.
+   %cycle
+    integer(book)=integer(book)+1
+    k=integer(book)-100*(integer(book)//100)
+    ans=uid.tostring('0'+k//10).tostring('0'+k-10*(k//10))
+    j=0
+    %cycle d=397312,16384,512000
+     j=1 %if integer(d)#0 %and string(d+32)=ans
+    %repeat
+    %exit %if j=0
+   %repeat
+   integer(v+120)=1
+   integer(p+236)=0
+   integer(p+20)=0
+   integer(p+192)=0
+   string(p+196)=string(v+192)
+   integer(p+4)=integer(book)
+   integer(p+8)=integer(v+104)
+   integer(p+12)=0
+   integer(p+16)=0
+   string(p+32)=ans
+   string(p+48)=string(book+128+32*u)
+   string(p+48)=uid %if byteinteger(p+48)=0
+   string(p+80)=string(port+400)
+   integer(p+104)=u
+   integer(p+108)=integer(v+108)
+   string(p+112)=string(v+80)
+   string(p+256)=string(v+256)
+   string(p+124)=string(v+116)
+   string(p+128)=""
+   string(p+128)=string(v+144) %if op=1
+   move(p+4096,v+4096,integer(p+8))
+   %if op=1 %start
+    integer(p)=integer(v+112)
+    respond(ans." DETACHED")
+   %finish %else %start
+    integer(p)=3
+    integer(p+12)=integer(p+8)
+    move(p+8192,p+4096,integer(p+8))
+    respond(ans." QUEUED")
+   %finish
+reply:
+   integer(v)=-1
+skip:
+  %repeat
+  %return %if integer(book+4)#0
+  ! LOW waits until ordinary work has drained, including active jobs.
+  pending=0
+  %cycle d=397312,16384,512000
+   pending=1 %if integer(d)=5 %or integer(d)=6
+   pending=1 %if integer(d)=2 %and integer(d+20)#7
+  %repeat
+! INCLUDE six/admit.imp
+   integer(p+20)=integer(p)
+   integer(p)=2
+   integer(v+76)=p
+   string(v+144)=string(p+128)
+   integer(v+8)=integer(p+8)
+   integer(v+232)=integer(p+236)
+   integer(v+20)=best
+   %cycle j=12,4,16
+    integer(v+j)=0
+   %repeat
+   integer(v+24)=0
+   integer(v+28)=0
+   integer(v+52)=0
+   integer(v+60)=0
+   integer(v+64)=0
+   move(v+8192,p+4096,integer(p+8))
+   integer(v+4)=1
+   integer(master+740)=u
+   integer(master+512)=0
+   *SVC_11
+   %if integer(master+744)#0 %start
+    integer(p)=integer(p+20)
+    integer(v+4)=0
+    %return
+   %finish
+  %repeat
+  %return
+fault:
+  *SVC_3
+ %end
+
+ origin=0
+ record=0
+ action=integer(port)
+ %if action=0 %start
+  %cycle j=1,1,6
+   q=573440+(j-1)*20480
+   %if integer(q)=11 %start
+    origin=j
+    action=1
+    integer(port+36)=integer(q+104)
+    integer(port+56)=0
+    move(port+4096,q+4096,integer(q+104))
+    %exit
+   %finish
+  %repeat
+ %finish
+ integer(port)=0
+ string(port+64)=""
+ integer(port+840)=0
+ integer(port+32)=0
+ %if action=10 %start
+  ! Never silently repeat a partially executed step on restart.
+  %cycle p=first,16384,last
+   ->broken %unless 0<=integer(p)<=7
+   %if integer(p)#0 %start
+    ->broken %unless 1<=integer(p+8)<=4096
+    ->broken %unless 0<=integer(p+12)<=8192
+    ->broken %unless 6<=byteinteger(p+32)<=8 %and byteinteger(p+48)<=19
+    ->broken %unless byteinteger(p+80)<=20
+   %finish
+   %if p>=397312 %and integer(p)#0 %start
+    ->broken %unless 1<=integer(p+104)<=6
+    ->broken %unless byteinteger(p+112)<=8 %and byteinteger(p+124)<=3
+    ->broken %if byteinteger(p+128)>8
+    %if integer(p)>=5 %start
+     ->broken %unless 1<=integer(p+108)<=120
+    %finish
+   %finish
+   %if integer(p)=2 %start
+    integer(p)=3
+    integer(p+12)=0
+    integer(p+16)=12
+   %finish
+  %repeat
+  integer(book+12)=0
+  ->report
+ %finish
+ %if integer(port+4)=3 %start
+  p=integer(book+12)
+  ->broken %unless first<=p<=last %and (p-first)&16383=0
+  ->broken %unless integer(p)=2
+  bytes=integer(port+12)
+  ->broken %unless 0<=bytes<=8192
+  move(p+8192,port+12288,bytes)
+  integer(p+12)=bytes
+  integer(p+16)=integer(port+16)
+  integer(p+16)=12 %if integer(port+28)#0
+  integer(p)=3
+  integer(book+12)=0
+  integer(port+4)=0
+  integer(p+240)=integer(port+852)
+  integer(port+864)=p
+  string(port+64)="OUTPUT QUEUED"
+ %finish
+ %if action=1 %start
+  p=oldest(0)
+  string(port+64)="QUEUE FULL"
+  ->report %if p=0
+  pos=port+4096
+  lim=pos+integer(port+36)
+  ->invalid %unless pos<lim<=pos+4096
+  read
+! INCLUDE day/job.imp
+  read
+! INCLUDE day/bind.imp
+  only=0
+  only=1 %if card="// EXEC IMP,PARM='NORUN'"
+  ->invalid %unless card="// EXEC IMP" %or only=1
+  read
+  %if card="//STREAM99 DD SYSOUT=A" %then read
+  ->invalid %unless card="//SYSIN DD *" %or card="//SYSIN DD *,QUOTES"
+  kind=integer(port+56)
+  kind=0 %if card="//SYSIN DD *,QUOTES"
+  x=pos
+  %cycle
+   y=pos
+   read
+   %exit %if card="//"
+   ->invalid %if pos>lim
+   %if length(card)>=2 %start
+    ->invalid %if charno(card,1)='/' %and charno(card,2)='/'
+   %finish
+  %repeat
+  ->invalid %unless y>x %and pos=lim
+  ! In ordinary card data a quote rubs out the preceding column.
+  bytes=0
+  %cycle h=x,1,y-1
+   c=byteinteger(h)
+   %if c=34 %and kind=1 %start
+    %if bytes>0 %start
+     bytes=bytes-1 %unless byteinteger(p+4095+bytes)=10
+    %finish
+   %finish %else %start
+    byteinteger(p+4096+bytes)=c
+    bytes=bytes+1
+   %finish
+  %repeat
+commit:
+  integer(p+236)=1
+  integer(p+228)=owner
+  integer(p+232)=low
+  integer(p+212)=cards
+  integer(p+216)=sheets
+  integer(p+220)=mins
+  integer(p+224)=record*integer(port+56)
+  integer(book)=integer(book)+1
+  integer(p+4)=integer(book)
+  integer(p+8)=bytes
+  integer(p+12)=0
+  integer(p+16)=0
+  integer(p+20)=only
+  string(p+32)=name
+  string(p+48)=title
+  string(p+80)=string(port+400)
+  integer(p)=1+low*3
+  integer(p)=6 %if p>=397312
+  string(port+64)="JOB QUEUED"
+ %finish
+ %if action=2 %then integer(book+4)=1
+ %if action=3 %then integer(book+4)=0
+ %if action=4 %then integer(book+8)=1
+ %if action=5 %then integer(book+8)=0
+ %if action=11 %then integer(book+16)=1
+ %if action=12 %then integer(book+16)=0
+ %if 6<=action<=9 %start
+  p=oldest(3)
+  %if action=6 %start
+   p=oldest(1)
+   p=oldest(4) %if p=0
+  %finish
+  string(port+64)="QUEUE EMPTY"
+  ->report %if p=0
+  string(port+64)=string(p+32)." ".string(p+48)
+  string(port+600)=string(p+124)
+  %if action=7 %and p>=397312 %and string(p+124)#".LP" %start
+   string(port+64)="USE PUNCH"
+   ->report
+  %finish
+  %if action=8 %and string(p+124)=".LP" %start
+   string(port+64)="USE PRINTER"
+   ->report
+  %finish
+  %if action=7 %start
+   string(port+64)="PRINTER OFF LINE"
+   ->report %if integer(book+16)#0
+   string(port+64)=string(p+32)." ".string(p+48)
+   string(port+448)="EMAS  ".string(port+64)."  RECEIVED ".%c
+    string(p+80)."  PRINTED ".string(port+400)
+   integer(port+32)=integer(p+12)
+   move(port+12288,p+8192,integer(p+12))
+   integer(port+16)=integer(p+16)
+  %finish
+  %if action=8 %start
+   integer(port+32)=integer(p+8)
+   %if p>=397312 %start
+    integer(port+32)=integer(p+12)
+    move(port+12288,p+8192,integer(p+12))
+   %finish %else move(port+12288,p+4096,integer(p+8))
+   %unless string(p+124)=".CP" %then %c
+    transfer(port+12288,integer(port+32))
+  %finish
+  integer(p)=0 %if action=6 %or action=9
+ %finish
+ %if integer(book+4)=0 %and integer(port+4)=0 %start
+  p=oldest(1)
+  p=oldest(4) %if p=0 %and integer(book+8)=1
+  ->report %if p=0
+  integer(book+12)=p
+  integer(p)=2
+  integer(port+8)=integer(p+8)
+  integer(port+20)=integer(p+20)
+  integer(port+852)=0
+  integer(port+24)=0
+  integer(port+28)=0
+  move(port+8192,p+4096,integer(p+8))
+  integer(port+4)=1
+ %finish
+ ->report
+invalid:
+ integer(port+840)=record
+ string(port+64)="INVALID JOB"
+ ->report
+broken:
+ string(port+64)="SPOOL FAULT"
+ *SVC_3
+report:
+ owners
+ integer(port+48)=integer(book+16)
+ integer(port+40)=integer(book+4)
+ integer(port+44)=integer(book+8)
+ q=port+1024
+ %cycle p=first,16384,last
+  integer(q)=integer(p)
+  %if integer(p)#0 %start
+   integer(q+4)=integer(p+4)
+   integer(q+8)=integer(p+16)
+   string(q+12)=string(p+124)
+   string(q+16)=string(p+32)
+   string(q+32)=string(p+48)
+  %finish
+  q=q+64
+ %repeat
+%end
+
+%routine reserve(%integer base,total)
+ %integer r
+ ->broken %unless 720<=base<=12288-total
+ %cycle r=base,1,base+total-1
+  bit=map+(r>>3)
+  mask=128>>(r&7)
+  ->broken %if byteinteger(bit)&mask#0
+  byteinteger(bit)=byteinteger(bit)!mask
+ %repeat
+ %return
+broken:
+ cells=-1
+%end
+%routine tell(%string(120) text)
+ %integer k
+ integer(master+512)=b
+ integer(b+8)=length(text)
+ %cycle k=1,1,length(text)
+  byteinteger(b+144+((integer(b+12)+k-1)&127))=charno(text,k)
+ %repeat
+ *SVC_10
+ integer(b+12)=(integer(b+12)+length(text))&127
+%end
+%cycle i=0,1,5
+ idx=262144+i*4096
+ map=696320+i*8192
+ b=65536+i*512
+ ->fault %unless byteinteger(idx)=6 %and string(idx)=string(map+5120)
+ ->fault %unless 82640<=integer(idx+64)<=122876
+ ->fault %unless 82640<=integer(idx+68)<122880
+ %cycle j=0,4,5116
+  integer(map+j)=0
+  integer(map+j)=-1 %if j<88
+ %repeat
+ integer(map+88)=X'FFFF0000'
+ %cycle z=5140,4,5200
+  integer(map+z)=720
+ %repeat
+ %cycle z=3200,4,4092
+  integer(idx+z)=integer(idx+z)&65535
+ %repeat
+ cells=0
+ n=0
+ %cycle p=idx+128,24,idx+3176
+  %if byteinteger(p)#0 %start
+   ->fault %unless byteinteger(p)<=8
+   count=integer(p+16)&65535
+   ->fault %unless 1<=count<=32
+   first=integer(p+20)&65535
+   cell=integer(p+20)>>16
+   part=count
+   part=16 %if count>16
+   reserve(first,part)
+   ->fault %if cells<0
+   %if count>16 %start
+    ->fault %unless 3200<=cell<=4092 %and cell&3=0
+    ->fault %if integer(idx+cell)>>16#0
+    reserve(integer(idx+cell),count-16)
+    ->fault %if cells<0
+    integer(idx+cell)=integer(idx+cell)!65536
+    cells=cells+1
+   %finish
+   ->fault %if count<=16 %and cell#0
+   byteinteger(p+11)=0
+   byteinteger(p+12)=0
+   n=n+1
+  %finish
+ %repeat
+ ->fault %unless n=integer(idx+16)
+ integer(idx+12)=0
+ integer(idx+8)=224-cells
+ %cycle z=4092,-4,3200
+  %if integer(idx+z)>>16=0 %start
+   integer(idx+z)=integer(idx+12)
+   integer(idx+12)=z
+  %finish %else integer(idx+z)=integer(idx+z)&65535
+ %repeat
+%repeat
+%cycle b=65536,512,66048
+ tell("SYSTEM NAME:")
+%repeat
+%cycle
+ spool %if integer(81920)#0 %or integer(81924)=3 %or %c
+  integer(573440)>0 %or integer(593920)>0 %or %c
+  integer(614400)>0 %or integer(634880)>0 %or %c
+  integer(655360)>0 %or integer(675840)>0
+ ready=0
+ %cycle i=0,1,1
+  b=65536+512*i
+  ->next %if integer(b+272)#0
+  n=integer(b)
+  ->next %if n=0
+  ready=1
+  line=""
+  %cycle k=1,1,n
+   j=integer(b+4)
+   a=byteinteger(b+16+j)
+   integer(b+4)=(j+1)&127
+   line=line.tostring(a) %unless a=10
+  %repeat
+  integer(b)=0
+  %if integer(b+276)=0 %start
+   %cycle j=1,1,6
+    integer(b+276)=j %if line=string(701440+(j-1)*8192)
+   %repeat
+   ->reject %if integer(b+276)=0
+   tell("PASSWORD:")
+   ->next
+  %finish
+  map=696320+(integer(b+276)-1)*8192
+  ->reject %unless line=string(map+5128)
+  integer(master+740)=integer(b+276)
+  integer(b+276)=0
+  integer(master+512)=b
+  *SVC_11
+  tell("CONSOLE ATTACHED") %if integer(master+744)=1
+  tell("NO MASTER SLOT") %if integer(master+744)=3
+  tell("PROCESS RUNNING") %if integer(master+744)=2
+  ->next
+reject:
+  integer(b+276)=0
+  tell("SYSTEM NAME:")
+next:
+ %repeat
+ %if ready=0 %start
+  *SVC_1
+ %finish
+%repeat
+fault:
+tell("FILE INDEX FAULT")
+*SVC_3
+%endofprogram

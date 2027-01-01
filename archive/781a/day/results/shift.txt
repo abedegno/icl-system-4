@@ -1,0 +1,58 @@
+Interrupted IPL [ [ 3, 12 ], [ 3, 12 ], [ 3, 12 ], [ 3, 12 ], [ 3, 12 ], [ 3, 12 ] ] charges 11
+CPU and turn charges on replay and control 19031 19087
+GUEST101 EMAS  GUEST101 GUEST1  RECEIVED 1974-03-05 10:00:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=383 CH=47P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 1
+
+RETURN CODE 0
+GUEST402 EMAS  GUEST402 GUEST4  RECEIVED 1974-03-05 10:00:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=271 CH=45P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 4
+
+RETURN CODE 0
+GUEST204 EMAS  GUEST204 GUEST2  RECEIVED 1974-03-05 10:10:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=383 CH=47P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 2
+
+RETURN CODE 0
+GUEST505 EMAS  GUEST505 GUEST5  RECEIVED 1974-03-05 10:10:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=271 CH=45P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 5
+
+RETURN CODE 0
+GUEST306 EMAS  GUEST306 GUEST3  RECEIVED 1974-03-05 10:20:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=383 CH=47P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 3
+
+RETURN CODE 0
+GUEST607 EMAS  GUEST607 GUEST6  RECEIVED 1974-03-05 10:20:00  PRINTED 1974-03-05 21:00:00 UTC
+COMMAND:PROJECT(A9)
+CPU=0.05 SECS CT=10 MINS PT=271 CH=45P
+COMMAND:IMP(S,O)
+SAVED
+COMMAND:RUN(O)
+ 6
+
+RETURN CODE 0
+{"identity":"9cc68d7f68d89927dcb3033340bc03f1725dd13e55ab079f53457f413ece4e67","peak":118,"steps":35490156,"tariff":1976,"units":"millipence","totals":{"4/1/":2477,"1/1/":49913,"1/4/":47870,"1/2/":49816,"1/5/":47870,"1/3/":49816,"1/6/":47870,"1/1/A9":3080,"1/2/A9":2928,"1/4/A9":2873,"1/5/A9":2804,"1/3/A9":2804,"1/6/A9":2749,"2/1/A9":69,"2/4/A9":69,"2/2/A9":69,"2/5/A9":69,"2/3/A9":69,"2/6/A9":69,"3/1/":2070,"3/2/":2070,"3/3/":2070,"3/4/":2070,"3/5/":2070,"3/6/":2070},"rows":[{"seq":1,"kind":4,"owner":1,"serial":3,"ticks":20059,"turns":122,"seconds":0,"units":23,"priority":0,"cost":2477,"project":"","rate":0,"time":131709600},{"seq":2,"kind":1,"owner":1,"serial":0,"ticks":6880,"turns":403,"seconds":600,"units":0,"priority":0,"cost":47143,"project":"","rate":0,"time":131710200},{"seq":3,"kind":1,"owner":4,"serial":0,"ticks":6899,"turns":284,"seconds":600,"units":0,"priority":0,"cost":45501,"project":"","rate":0,"time":131710200},{"seq":4,"kind":1,"owner":2,"serial":0,"ticks":6880,"turns":403,"seconds":600,"units":0,"priority":0,"cost":47143,"project":"","rate":0,"time":131710800},{"seq":5,"kind":1,"owner":5,"serial":0,"ticks":6899,"turns":284,"seconds":600,"units":0,"priority":0,"cost":45501,"project":"","rate":0,"time":131710800},{"seq":6,"kind":1,"owner":3,"serial":0,"ticks":6880,"turns":403,"seconds":600,"units":0,"priority":0,"cost":47143,"project":"","rate":0,"time":131711400},{"seq":7,"kind":1,"owner":6,"serial":0,"ticks":6899,"turns":284,"seconds":600,"units":0,"priority":0,"cost":45501,"project":"","rate":0,"time":131711400},{"seq":8,"kind":1,"owner":1,"serial":1,"ticks":627,"turns":27,"seconds":0,"units":0,"priority":6,"cost":389,"project":"","rate":0,"time":131749200},{"seq":9,"kind":1,"owner":2,"serial":4,"ticks":627,"turns":20,"seconds":0,"units":0,"priority":6,"cost":292,"project":"","rate":0,"time":131749200},{"seq":10,"kind":1,"owner":4,"serial":2,"ticks":627,"turns":20,"seconds":0,"units":0,"priority":6,"cost":292,"project":"","rate":0,"time":131749200},{"seq":11,"kind":1,"owner":5,"serial":5,"ticks":627,"turns":20,"seconds":0,"units":0,"priority":6,"cost":292,"project":"","rate":0,"time":131749200},{"seq":12,"kind":1,"owner":3,"serial":6,"ticks":627,"turns":20,"seconds":0,"units":0,"priority":6,"cost":292,"project":"","rate":0,"time":131749200},{"seq":13,"kind":1,"owner":6,"serial":7,"ticks":627,"turns":20,"seconds":0,"units":0,"priority":6,"cost":292,"project":"","rate":0,"time":131749200},{"seq":14,"kind":1,"owner":1,"serial":1,"ticks":21099,"turns":183,"seconds":0,"units":0,"priority":6,"cost":3080,"project":"A9","rate":0,"time":131749200},{"seq":15,"kind":1,"owner":2,"serial":4,"ticks":21097,"turns":172,"seconds":0,"units":0,"priority":6,"cost":2928,"project":"A9","rate":0,"time":131749200},{"seq":16,"kind":1,"owner":4,"serial":2,"ticks":21099,"turns":168,"seconds":0,"units":0,"priority":6,"cost":2873,"project":"A9","rate":0,"time":131749200},{"seq":17,"kind":1,"owner":5,"serial":5,"ticks":21099,"turns":163,"seconds":0,"units":0,"priority":6,"cost":2804,"project":"A9","rate":0,"time":131749200},{"seq":18,"kind":1,"owner":3,"serial":6,"ticks":21097,"turns":163,"seconds":0,"units":0,"priority":6,"cost":2804,"project":"A9","rate":0,"time":131749200},{"seq":19,"kind":1,"owner":6,"serial":7,"ticks":21099,"turns":159,"seconds":0,"units":0,"priority":6,"cost":2749,"project":"A9","rate":0,"time":131749200},{"seq":20,"kind":2,"owner":1,"serial":1,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":21,"kind":2,"owner":4,"serial":2,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":22,"kind":2,"owner":2,"serial":4,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":23,"kind":2,"owner":5,"serial":5,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":24,"kind":2,"owner":3,"serial":6,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":25,"kind":2,"owner":6,"serial":7,"ticks":0,"turns":0,"seconds":0,"units":6,"priority":6,"cost":69,"project":"A9","rate":0,"time":131749200},{"seq":26,"kind":1,"owner":1,"serial":0,"ticks":5523,"turns":162,"seconds":0,"units":0,"priority":0,"cost":2381,"project":"","rate":0,"time":131749200},{"seq":27,"kind":1,"owner":4,"serial":0,"ticks":5525,"turns":140,"seconds":0,"units":0,"priority":0,"cost":2077,"project":"","rate":0,"time":131749200},{"seq":28,"kind":1,"owner":2,"serial":0,"ticks":5522,"turns":162,"seconds":0,"units":0,"priority":0,"cost":2381,"project":"","rate":0,"time":131749200},{"seq":29,"kind":1,"owner":5,"serial":0,"ticks":5525,"turns":140,"seconds":0,"units":0,"priority":0,"cost":2077,"project":"","rate":0,"time":131749200},{"seq":30,"kind":1,"owner":3,"serial":0,"ticks":5522,"turns":162,"seconds":0,"units":0,"priority":0,"cost":2381,"project":"","rate":0,"time":131749200},{"seq":31,"kind":1,"owner":6,"serial":0,"ticks":5525,"turns":140,"seconds":0,"units":0,"priority":0,"cost":2077,"project":"","rate":0,"time":131749200},{"seq":32,"kind":3,"owner":1,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400},{"seq":33,"kind":3,"owner":2,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400},{"seq":34,"kind":3,"owner":3,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400},{"seq":35,"kind":3,"owner":4,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400},{"seq":36,"kind":3,"owner":5,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400},{"seq":37,"kind":3,"owner":6,"serial":0,"ticks":0,"turns":2,"seconds":0,"units":1,"priority":0,"cost":2070,"project":"","rate":0,"time":131792400}]}
+Restored file hashes and access [{"O":[3,0,1,1,"3cd547fbf8d328a6549212b6920891cd7ac0e413336ad6da02ec9a718b9654a7"],"S":[1,0,1,1,"6222297f4906f8a2952621a392575ac99eb55a3faddab59bbcebc47c29240b61"]},{"O":[3,0,1,1,"65c725172baed338f17687086cbc962ec9d3b76be7ee8f34d2b6b0ff85ab24de"],"S":[1,0,1,1,"cbdc01d41d3dbd707feb11da445b65706ead8c1f2d3b921e957798e1e5db132d"]},{"O":[3,0,1,1,"38e085c885c9f76cb67653f92cf407503202eafe09eeaa468cf74d867f98f875"],"S":[1,0,1,1,"9e1714639a86cc34a429027e41d4c6e2a698680f61e346b0dbd4a13b66fdbf5d"]},{"O":[3,0,1,1,"7d4dc49c91a2f956e2e6194898c2344f3c6a10edb20330141776bbcbecd3b479"],"S":[1,0,1,1,"228b8ed5336a4b3431cfcf257f219f188b10a5c94c3776399cb3f10712cb7006"]},{"O":[3,0,1,1,"ce787d4d13561078af1baba4173a8f6824ab3790e8a60645bb782b3ac750af81"],"S":[1,0,1,1,"e8e49ba24d15e48f8b074e8558c9c917aa4811feb487d052999e50c04bb18bcb"]},{"O":[3,0,1,1,"76cf17e625ad8c1c4a5ec53c728dfd732afd4044eadb046d85cccd1a936f5896"],"S":[1,0,1,1,"76da47ca648e102d10dee69e2b90744483d7474579a438ad2130dc2ae505f4b1"]}]

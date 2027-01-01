@@ -1,0 +1,174 @@
+EMAP unit	Assessment	Host involvement or limitation
+B RELOADER	Partial	—
+C1 SWITCH4	Partial	—
+C2 PADFAIL	Partial	—
+C3 CORFAIL4	Partial	—
+C4 POWRFAIL	Partial	—
+C5 CONTROL ERROR	Partial	—
+C6 MESSAGE	Partial	—
+C7 DUMP	Partial	—
+D1 SWITCH3	Partial	resident access guard
+D2 PAGEFLT	Partial	—
+D3 PROTECT	Partial	—
+D4 NEWSTART	Indirect	—
+D5 PARAM3	Partial	—
+D6 P1ENTRY	Partial	—
+D7 SETUP	Partial	entry handoff
+E1.1 INITIAL	Partial	initial media
+E2.1 PRIORITY	Partial	—
+E2.2 PARAM2	Partial	—
+E2.3 CONFIRM	Partial	—
+E2.4 PARAMOFF	Partial	—
+E2.5 ALARMCLOCK	Partial	clock input
+E2.6 OVERLOAD	Partial	—
+E2.7 INHIBIT	Partial	—
+E2.8 UNINHIBIT	Partial	—
+E3.1 LOADUP	Absent	—
+E3.2 DRUM	Analogue	drum timing
+E3.3 DISC	Analogue	—
+E3.4 RDU	Analogue	—
+E3.5 MAGTAPE	Absent	—
+E4.1 DRUMDISC	Analogue	transfer model
+E4.2 DRUMRDU	Absent	—
+E4.3 DISCTAPE	Absent	—
+E4.4 RDUTAPE	Absent	—
+E4.5 TAPETAPE	Absent	—
+E4.6 CLEARSTORE	Absent	—
+E5.1 CONSOLE	Analogue	—
+E5.2 SLOWDEVICE2	Absent	—
+E5.3 OPCOMM	Absent	—
+E6.1 CREATOR2	Partial	—
+E6.2 DESTROYER2	Partial	—
+E6.3 WAKE	Partial	—
+E7.1 CPUGIVE	Partial	—
+E8.1 COREGIVE	Partial	—
+E8.2 TOCORE	Partial	—
+E8.3 PAGETURN2	Partial	—
+E8.4 CORETAKE	Partial	—
+E8.5 FROMCORE	Partial	—
+E8.6 COREMEM	Partial	—
+E8.7 COREALLOT	Unresolved	—
+E9.1 ACTIVEGIVE	Partial	page demand
+E9.2 TOACTIVE	Partial	—
+E9.3 ACTIVETAKE	Partial	event driver
+E9.4 FROMACTIVE	Partial	—
+E9.5 ACTIVEMEM	Partial	—
+E10.1 TIMEDATE2	Absent	—
+E10.2 CLOCK2	Unresolved	—
+E10.3 LOCKCORE	Absent	—
+E10.4 UNLOCKCORE	Absent	—
+E10.5 LOCKACTIVE	Unresolved	—
+E10.6 UNLOCKACTIVE	Unresolved	—
+E11.1 ACORN	Absent	—
+E11.2 DISCSTART	Partial	—
+E11.3 INITIALISE	Absent	—
+E11.4 DEVICEFAIL	Absent	—
+E11.5 ACTIVEFAIL	Absent	—
+E11.6 IMMEDIATEFAIL	Absent	—
+E11.7 ARCHIVEFAIL	Absent	—
+E11.8 CONSOLEFAIL	Absent	—
+E11.9 SLOWDEVICEFAIL	Absent	—
+E11.10 RESTART2	Absent	—
+E11.11 DIRECTOR FAIL	Absent	—
+E11.12 EXECUTIVE CONTROL	Absent	—
+E12.1 METER	Absent	—
+F1.1 SWITCH1	Partial	—
+F1.2 PARAM1	Partial	—
+F1.3 SETCON	Unresolved	—
+F1.4 LOGIN	Analogue	demo login
+F1.5 LOGOUT	Analogue	logout request
+F2.1 INDEXACCESS	Partial	—
+F2.2 INDEXCREATE	Partial	—
+F2.3 INDEXDESTROY	Partial	—
+F2.4 INDEXENLARGE	Unresolved	—
+F2.5 INDEXDECREASE	Absent	—
+F2.6 INDEXTIDY	Absent	—
+F3.1 MASTERSEG	Absent	—
+F3.2 CONNECT	Partial	—
+F3.3 DISCONNECT	Indirect	—
+F3.4 CLAIM	Partial	—
+F3.5 RELEASE	Partial	—
+F3.6 ACTIVATE	Partial	—
+F3.7 DEACTIVATE	Partial	—
+F3.8 ACCESSCHANGE	Absent	—
+F4.1 TOLOCAL	Absent	—
+F4.2 FROMLOCAL	Absent	—
+F4.3 TOIMMEDIATE	Unresolved	—
+F4.4 FROMIMMEDIATE	Unresolved	—
+F5.1 VOLUMEACCESS	Absent	—
+F5.2 SECTIONACCESS	Absent	—
+F5.3 CLAIMEDSIZE	Absent	—
+F5.4 PHYSICALSIZE	Absent	—
+F5.5 PAGETURN1	Absent	—
+F5.6 WORKSTORAGE	Absent	—
+F5.7 RELEASETIDY	Absent	—
+F5.8 LOGOUTTIDY	Partial	cleanup trigger
+F6.1 EDITPROBLEM	Absent	—
+F6.2 EDITSECTION	Analogue	—
+F6.3 EDITPROTECTION	Absent	—
+F7.1 TIMEDATE1	Unresolved	—
+F7.2 RUNTIME	Unresolved	—
+F7.3 SETTIME	Unresolved	—
+F7.4 CLOCK1	Unresolved	—
+F7.5 SETSPACE	Unresolved	—
+F7.6 SETISO	Unresolved	—
+F7.7 SETEBCDIC	Unresolved	—
+F7.8 SLEEP	Unresolved	—
+F7.9 PROBNUMBER	Unresolved	see index limitation
+F8.1 PERCY	Unresolved	—
+F9.1 JOBSTEP	Absent	—
+F9.2 DEDICATED CLAIM	Unresolved	—
+F9.3 DEDICATED RELEASE	Unresolved	—
+F9.4 WAIT	Unresolved	—
+F9.5 EXCP	Unresolved	—
+F9.6 EXDP	Unresolved	—
+F9.7 DEMON CLAIM	Unresolved	—
+F9.8 DEMON RELEASE	Unresolved	—
+F10.1 DATADUMP	Absent	snapshot only
+F10.2 DATALOST1	Unresolved	—
+F11.1 CONERROR	Unresolved	—
+F11.2 LIMITS	Unresolved	emulator safeguards
+F11.3 RESTART1	Indirect	—
+G1.1 CONCHECK	Partial	console input
+G1.2 BATCHECK	Partial	—
+G1.3 PROGTERM	Partial	—
+G1.4 OVERLOAD	Partial	reduced capacity
+G1.5 NAMECHK	Partial	—
+G1.6 PROBCHK	Partial	—
+G1.7 CREATOR1	Partial	request delivery
+G1.8 DESTROYER1	Partial	—
+G1.9 STARTPROCESS	Partial	—
+G2.1 VOLUMECALL	Absent	—
+G2.2 DEVICECALL	Absent	—
+G2.3 VOLUMEHERE	Absent	—
+G2.4 LIBRARYCOMM	Absent	—
+G2.5 VOLUMEGONE	Unresolved	—
+G2.6 NEWSCHEDULE	Absent	—
+G3.1 SECTIONCALL	Absent	—
+G3.2 ACCEPTVOLUME	Absent	—
+G3.3 REMOVEVOLUME	Absent	—
+G3.4 IMMEDIATEGIVE	Absent	—
+G3.5 IMMEDIATETAKE	Absent	—
+G3.6 FREESTORAGE	Absent	—
+G3.7 IMMEDIATEFAIL	Absent	—
+G4 IMMEDIATERECOVERY	Absent	—
+G5.1 GIVESLOW	Unresolved	—
+G5.2 TAKESLOW	Unresolved	—
+G6 INDEXRECOVER	Unresolved	—
+G7 MAINTAIN	Unresolved	—
+H1 SCHEDULE	Absent	—
+H2 USERS	Absent	fixed user set
+H3 ACCOUNTS	Absent	—
+H4 VOLUMELIBRARY	Absent	—
+H5 EXPERT	Absent	—
+H6 HOUSEKEEP	Absent	—
+H7 ARCHIVETIDY	Unresolved	—
+H8 LABELLER	Unresolved	—
+J1 PAPERIN	Unresolved	—
+J2 CARDIN	Unresolved	—
+J3 PAPEROUT	Unresolved	—
+J4 CARDOUT	Unresolved	—
+J5 PRINT	Unresolved	—
+J6 TOARCHIVE	Unresolved	—
+J7 FROMARCHIVE	Unresolved	—
+J8 MESSAGE	Unresolved	—

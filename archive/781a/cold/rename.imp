@@ -1,0 +1,8 @@
+ %if cmd="RENAME" %start
+  ->bad %unless 1<=length(a)<=8 %and 1<=length(b)<=8
+  string(box+16)=a
+  string(box+32)=b
+  service(23)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish

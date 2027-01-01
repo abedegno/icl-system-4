@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {compileArchive,compile918} from '../../../docs/imp-self.js';
 import {assemble} from '../../../docs/usercode.js';
 import {placeIMP,put} from '../../../docs/resident.js';
@@ -6,9 +6,12 @@ import {System781A} from '../system.mjs';
 import {install} from '../installation.mjs';
 const upper=text=>text.replace(/'[^']*'|"[^"]*"|[a-z]+/g,s=>/^[a-z]/.test(s)?s.toUpperCase():s);
 import {firstPage,nightSupervisor,nightDemons} from '../six/profile.mjs';
-const six=process.argv.includes('--six');
+import {decks} from '../day/profile.mjs';
+const day=process.argv.includes('--day');
+const six=day||process.argv.includes('--six');
 const read=name=>readFileSync(new URL(name,import.meta.url),'ascii');
 function source(name){
+  if(day)return read(name);
   if(six){
     if(['channel.imp','generation.imp','executive-svc.imp','dump.imp','batch-svc.imp','archive-commands.imp','sysgen.imp','batch.imp'].includes(name))return '';
     if(['operator.imp','locks.imp','address.imp'].includes(name))return read('../six/'+name);
@@ -20,7 +23,12 @@ const replace=(text,from,to,value)=>{
   if(a<0||b<0)throw Error('Missing source boundary '+from);
   return text.slice(0,a)+value+text.slice(b);
 };
-let scheduler=source('../../mps74/scheduler.imp');
+const combined=day?decks(read):null;
+let scheduler,coldDir,bci;
+if(day){
+  ({p2:scheduler,files:coldDir,base:bci}=combined);
+}else{
+scheduler=source('../../mps74/scheduler.imp');
 let live=source('../live.imp').replace('grant,used,reason','grant,used,reason,kport').replace('common(proc,n)','common(proc,integer(slot))')
  .replace(' ! Optional station',source('owner-svc.imp')+source('batch-svc.imp')+' ! Optional station')
  .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('executive-svc.imp')+source('locks.imp')+source('services.imp'))
@@ -158,10 +166,9 @@ cold
 %endofprogram
 `;
 if(six)scheduler=nightSupervisor(scheduler,read,replace);
-const bytes=new TextEncoder().encode(scheduler.toUpperCase());
-const supervisor=compileArchive(bytes);
+
 let dir=source('../director.imp');
-let coldDir=source('director.imp')
+coldDir=source('director.imp')
  .replace('! DIRECTORY',source('directory.imp'))
  .replace('! CONSOLE',dir.slice(dir.indexOf('%if op=3'),dir.indexOf('%if op=14')))
  .replace(' %if integer(b)=0 %start\n  *SVC_1\n %finish',`again:
@@ -178,7 +185,7 @@ if(six)coldDir=coldDir.replace('n=(owner-1)*40960','n=(owner-1)*12288\n  n=n+409
  .replace(' %if op=19 %start',read('../six/space.imp')+' %if op=19 %start')
  .replace('idx=266240 %if owner#who','->bad %if owner#who')
  .replaceAll('40960','12288').replace('40240','11568');
-let bci=replace(source('../bci.imp'),'%integerfn load','! LOADER',source('window.imp'));
+bci=replace(source('../bci.imp'),'%integerfn load','! LOADER',source('window.imp'));
 bci=replace(bci,'login:', '%cycle\n output("COMMAND:', '')
  .replace(' ->login %if line="LOGOUT"',` %if line="LOGOUT" %start
   output("SYSTEM NAME:")
@@ -226,7 +233,7 @@ bci=bci.replace('%routine service',source('printer.imp')+'%routine service')
  .replace(' *SVC_8\n',' *SVC_8\n'+source('batch-read.imp'))
  .replace('unresolved:', 'exhausted:\n say("SYSIN EXHAUSTED")\n %return\nunresolved:')
  .replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',source('assembler.imp')+source('link.imp'))+source('batch.imp')+'say("EMAS 781A')
- .replace(' %if cmd="FLIST"',source('owner-commands.imp')+source('archive-commands.imp')+` %if line="DETACH" %start
+ .replace(' %if cmd="FLIST"',source('owner-commands.imp')+source('rename.imp')+source('archive-commands.imp')+` %if line="DETACH" %start
   output("SYSTEM NAME:")
   *SVC_17
   ->next
@@ -292,6 +299,8 @@ if(six)bci=bci.replace('  generate','  ->bad')
   %cycle k=0,1,integer(job+72)-1
    say(string(job+512+128*k))
   %repeat`);
+}
+const supervisor=compileArchive(new TextEncoder().encode(scheduler.toUpperCase()));
 const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:28672});
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
@@ -326,12 +335,12 @@ const d=new Uint8Array(64*B);
 placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
 rdu.set(d.subarray(36*B,37*B),35*B);
 d.fill(0,36*B,37*B);
-let demons=source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
-if(six)demons=nightDemons(demons,read,replace);
+let demons=day?combined.unit:source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
+if(six&&!day)demons=nightDemons(demons,read,replace);
 const unitRecord=six?compileArchive(new TextEncoder().encode(upper(demons))):compile918(demons);
 console.log('DEMONS',unitRecord.sizes);
-placeIMP(d,unitRecord,39*B,47*B,151552,51*B,3*B);
-rdu.set(d.subarray(39*B,42*B),28*B);
+placeIMP(d,unitRecord,39*B,47*B,151552,51*B,(day?6:3)*B);
+rdu.set(d.subarray(39*B,(day?45:42)*B),(day?25:28)*B);
 rdu.set(d.subarray(47*B,48*B),36*B);
 rdu.set(d.subarray(48*B,52*B),48*B);
 const rescue=new Uint8Array(28672);
@@ -339,7 +348,7 @@ const rescueSource=source('restore.imp');
 placeIMP(rescue,compile918(rescueSource),12368,16384,24576,20480,4016);
 rdu.set(rescue.subarray(12368,16384),39*B);
 rdu.set(rescue.subarray(16384,20480),40*B);
-const execSource=source('executive.imp')
+const execSource=day?combined.tapes:source('executive.imp')
  .replace('! ALLOCATION',source('directory.imp'))
  .replace('! READERS',source('volumes.imp'));
 const execMem=new Uint8Array(52*B);
@@ -364,6 +373,7 @@ batch.fill(0,516,524);
 batch.set([5,...new TextEncoder().encode('BATCH')],516);
 [16,69632,20480,65536].forEach((x,k)=>bw.setUint32(184+k*4,x));
 if(six)bw.setUint32(524,6);
+if(day)bw.setUint32(528,11);
 rdu.set(batch,31*B);
 const user=template.memory;
 user.fill(0,0,6*B);
@@ -456,7 +466,9 @@ for(const [i,[n,p]] of sparse.entries()){
   new DataView(out.buffer).setUint32(at,n);
   out.set(p,at+4);
 }
-const path=new URL(six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
+if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
+const path=new URL(day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);
@@ -466,4 +478,4 @@ const bootTape=recoveryBoot();
 const tapePath=new URL('../../../docs/781a/recovery.tap',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(tapePath).equals(bootTape))throw Error('Stale recovery tape');
-}else writeFileSync(tapePath,bootTape);
+}else if(!day)writeFileSync(tapePath,bootTape);

@@ -1,0 +1,308 @@
+! Local service numbers. The owner index stays locked until disconnect.
+%begin
+%constinteger box=9097152,master=131072,map=270336
+%integer op,b,i,n,j,p,q,spare,h,f,attached,idx,who,owner,held,pages,cell
+%string(15) user
+! One or two sections, each of up to sixteen consecutive pages.
+%routine bits(%integer first,count,value)
+ %integer z,at,mask
+ %return %if count=0
+ %cycle z=first,1,first+count-1
+  at=map+(z>>3)
+  mask=128>>(z&7)
+  byteinteger(at)=byteinteger(at)&(255-mask)
+  byteinteger(at)=byteinteger(at)!mask %if value#0
+ %repeat
+%end
+%integerfn free(%integer at,count)
+ %integer z
+ %result=0 %if at+count>12288
+ %cycle z=at,1,at+count-1
+  %result=0 %if byteinteger(map+(z>>3))&(128>>(z&7))#0
+ %repeat
+ %result=1
+%end
+%integerfn claim(%integer count)
+ %integer step,at,ptr,z
+ step=1
+ step=step*2 %while step*2<count
+ ptr=map+5136+4*count
+ at=integer(ptr)
+ at=720 %unless 720<=at<12288
+ %cycle z=1,1,11568//step
+  at=720 %if at+count>12288
+  %if free(at,count)#0 %start
+   bits(at,count,1)
+   integer(ptr)=at+step
+   %result=at
+  %finish
+  at=at+step
+ %repeat
+ %result=0
+%end
+%integerfn resize(%integer file,want)
+ %integer old,one,two,x,y,cell,left,right
+ old=integer(file+16)&65535
+ one=old
+ one=16 %if one>16
+ two=old-one
+ left=want
+ left=16 %if left>16
+ right=want-left
+ x=integer(file+20)&65535
+ cell=integer(file+20)>>16
+ y=0
+ %if cell#0 %then y=integer(idx+cell)&65535
+ %result=0 %if right#0 %and cell=0 %and integer(idx+8)=0
+ ! The editor supplies the whole replacement. Release its old claim
+ ! under the semaphore and restore both old sections on failure.
+ bits(x,one,0)
+ bits(y,two,0)
+ %if left>0 %start
+  %if one>0 %and free(x,left)#0 %then bits(x,left,1) %else x=claim(left)
+  ->undo %if x=0
+ %finish
+ %if right>0 %start
+  %if two>0 %and free(y,right)#0 %then %c
+   bits(y,right,1) %else y=claim(right)
+  %if y=0 %then bits(x,left,0) %and ->undo
+  %if cell=0 %start
+   cell=integer(idx+12)
+   integer(idx+12)=integer(idx+cell)
+   integer(idx+8)=integer(idx+8)-1
+  %finish
+  integer(idx+cell)=y
+ %finish %else %start
+  %if cell#0 %start
+   integer(idx+cell)=integer(idx+12)
+   integer(idx+12)=cell
+   integer(idx+8)=integer(idx+8)+1
+   cell=0
+  %finish
+ %finish
+ integer(file+20)=(cell<<16)!x
+ integer(file+16)=want
+ %result=1
+undo:
+ bits(integer(file+20)&65535,one,1)
+ bits(integer(idx+cell)&65535,two,1)
+ %result=0
+%end
+
+attached=0
+held=0
+b=integer(master+512)
+idx=262144
+who=byteinteger(master+522)-48
+integer(master+736)=who
+*SVC_15
+%unless string(idx+32)="MANAGR.BASEFILE" %and %c
+ string(idx+48)="SS#GLA" %then ->fault
+integer(master+720)=integer(idx+64)
+integer(master+724)=integer(idx+68)
+integer(master+720)=90000 %if integer(master+732)=1
+integer(master+724)=90016 %if integer(master+732)=1
+string(box+200)=string(idx)
+*SVC_16
+%cycle i=256,4,364
+ integer(master+i)=0
+%repeat
+integer(master+256)=integer(master+128)
+integer(master+260)=X'02200600'
+integer(master+264)=16
+integer(master+272)=65536
+integer(master+312)=16
+integer(master+316)=69632
+integer(master+320)=20480
+integer(master+324)=65536
+integer(master+368)=0
+%cycle
+ *SVC_6
+ op=integer(box)
+ integer(box+4)=0
+%if op=3 %start
+again:
+ %cycle b=65536,512,66048
+  %if integer(b+272)=who %and integer(b)#0 %then ->found
+ %repeat
+ *SVC_1
+ ->again
+found:
+ integer(master+512)=b
+ n=integer(b)
+ ->bad %unless 1<=n<=128
+ %cycle i=0,1,n-1
+  j=integer(b+4)
+  byteinteger(box+65+i)=byteinteger(b+16+j)
+  integer(b+4)=(j+1)&127
+ %repeat
+ byteinteger(box+64)=n
+ integer(b)=0
+ ->done
+%finish
+%if op=5 %start
+ b=integer(master+512)
+ n=byteinteger(box+64)
+ ->bad %unless 1<=n<=128
+ integer(b+8)=n
+ %cycle i=0,1,n-1
+  byteinteger(b+144+((integer(b+12)+i)&127))=byteinteger(box+65+i)
+ %repeat
+ *SVC_10
+ integer(b+12)=(integer(b+12)+n)&127
+ ->done
+%finish
+
+ %if op=15 %start
+  ->bad %if attached=0
+  *SVC_13
+  byteinteger(attached+11)=0
+  byteinteger(attached+12)=0
+  integer(master+700)=0
+  integer(master+704)=0
+  integer(master+708)=0
+  attached=0
+  ->done
+ %finish
+ ->bad %if attached#0
+ owner=who
+ %if op=11 %and length(string(box+16))>7 %start
+  %if byteinteger(box+23)='.' %start
+   owner=byteinteger(box+22)-48
+   ->bad %unless 1<=owner<=6
+   user=string(box+16)
+   length(user)=6
+   ->bad %unless user="GUEST".tostring(owner+48)
+   user=""
+   %cycle i=8,1,byteinteger(box+16)
+    user=user.tostring(byteinteger(box+16+i))
+   %repeat
+   string(box+16)=user
+  %finish
+ %finish
+ idx=262144
+ idx=266240 %if owner#who
+ integer(master+736)=owner
+ *SVC_15
+ held=1
+! INCLUDE six/space.imp
+ %if op=19 %start
+  *SVC_22
+  ->done
+ %finish
+spare=0
+p=0
+j=0
+! One owner index. Local hash and collision order.
+h=0
+%if op#13 %start
+ ->bad %unless 1<=byteinteger(box+16)<=8
+ %cycle i=1,1,byteinteger(box+16)
+  h=(33*h+byteinteger(box+16+i))&127
+ %repeat
+%finish
+%cycle i=0,1,127
+ q=idx+128+24*((h+i)&127)
+ %if byteinteger(q)=0 %start
+  spare=q %if spare=0
+ %finish %else %start
+  p=q %if string(q)=string(box+16)
+  %if op=13 %start
+   string(box+256+16*j)=string(q)
+   j=j+1
+  %finish
+ %finish
+%repeat
+%if op=13 %start
+ integer(box+8)=j
+ ->done
+%finish
+
+ %if op=23 %and p#0 %start
+  ->bad %unless 1<=byteinteger(box+32)<=8 %and byteinteger(p+12)=0
+  %cycle i=idx+128,24,idx+3176
+   ->bad %if string(i)=string(box+32)
+  %repeat
+  string(p)=string(box+32)
+  ->done
+ %finish
+ %if op=21 %and p=0 %start
+  integer(master+772)=integer(box+32)
+  integer(master+776)=integer(box+36)
+  string(master+760)=string(box+16)
+  *SVC_16
+  held=0
+  *SVC_21
+  ->bad %if integer(master+756)#0
+  ->done
+ %finish
+ %if op=11 %or op=12 %start
+  f=1
+  f=3 %if op=12
+  %if p=0 %start
+   ->bad %unless op=12 %and spare#0
+   p=spare
+   byteinteger(p+9)=3
+  %finish
+  ->bad %unless byteinteger(p+9)&f=f
+  ->bad %unless owner=who %or byteinteger(p+10)=who
+  ->bad %unless byteinteger(p+12)=0
+  %if op=12 %start
+   pages=integer(box+8)
+   ->bad %unless 1<=pages<=32
+   ->bad %if resize(p,pages)=0
+   %if byteinteger(p)=0 %start
+    string(p)=string(box+16)
+    integer(idx+16)=integer(idx+16)+1
+   %finish
+  %finish
+  byteinteger(p+13)=byteinteger(p+13)!4
+  byteinteger(p+13)=byteinteger(p+13)!2 %if f=3
+  byteinteger(p+11)=f
+  byteinteger(p+12)=1
+  %if f=3 %start
+   integer(master+748)=p-idx
+   *SVC_20
+  %finish
+  n=(owner-1)*12288
+  n=n+4096 %if owner>3
+  integer(master+700)=n+(integer(p+20)&65535)
+  integer(master+704)=f
+  integer(master+708)=integer(p+16)&65535
+  cell=integer(p+20)>>16
+  integer(master+712)=n+(integer(idx+cell)&65535) %if cell#0
+  integer(box+8)=integer(master+708)*4096
+  attached=p
+  ->done
+ %finish
+ %if op=16 %and p#0 %start
+  byteinteger(p+9)=integer(box+8)&3
+  byteinteger(p+10)=integer(box+8)>>8
+  ->done
+ %finish
+ %if op=18 %and p#0 %start
+  byteinteger(p+13)=byteinteger(p+13)!64 %if integer(box+8)=2
+  byteinteger(p+13)=byteinteger(p+13)!3 %if integer(box+8)=1
+  byteinteger(p+13)=byteinteger(p+13)&254 %if integer(box+8)=0
+  ->done
+ %finish
+ %if op=17 %and p#0 %start
+  ->bad %unless byteinteger(p+9)=3
+  ->bad %if resize(p,0)=0
+  %cycle i=p,4,p+20
+   integer(i)=0
+  %repeat
+  integer(idx+16)=integer(idx+16)-1
+  ->done
+ %finish
+bad:
+ integer(box+4)=1
+done:
+ %if held#0 %and attached=0 %start
+  *SVC_16
+  held=0
+ %finish
+%repeat
+fault:
+*SVC_3
+%endofprogram

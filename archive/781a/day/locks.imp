@@ -1,0 +1,50 @@
+ ! Each of six private indexes has a holder and a FIFO of up to
+ ! ten other descriptors. Queue cells contain descriptor addresses.
+ %if r=20 %start
+  n=integer(m+736)
+  fail(49) %unless 1<=n<=6 %and integer(proc+120)=1
+  fail(50) %unless integer(56200+64*n)=proc
+  integer(55700+4*n)=integer(m+748)
+  integer(proc+96)=0
+  charge(proc,used)
+  %return
+ %finish
+ %if r=15 %or r=16 %start
+  fail(38) %unless integer(proc+120)=1
+  n=integer(m+736)
+  fail(39) %unless 1<=n<=6
+  f=56200+64*n
+  %if r=15 %start
+   %if integer(f)#0 %start
+    slot=f
+    %while integer(slot)#0 %cycle
+     fail(40) %if integer(slot)=proc %or slot>=f+40
+     slot=slot+4
+    %repeat
+    integer(slot)=proc
+    leave(proc,4)
+    %return
+   %finish
+   integer(f)=proc
+   integer(m+748)=integer(55700+4*n) %if proc>daemon
+  %finish %else %start
+   fail(41) %unless integer(f)=proc
+   integer(55700+4*n)=0
+   reduce(proc,64)
+   ! A terminated waiter no longer sleeps on SVC 15.
+againlock:
+   %cycle slot=f,4,f+40
+    integer(slot)=integer(slot+4)
+   %repeat
+   n=integer(f)
+   %if n#0 %start
+    ->againlock %unless integer(n)=0 %and integer(n+96)=15
+    integer(n+96)=0
+    integer(n+12)=now
+    queue(n,1)
+   %finish
+  %finish
+  integer(proc+96)=0
+  charge(proc,used)
+  %return
+ %finish

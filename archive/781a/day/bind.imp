@@ -1,0 +1,78 @@
+  ! Only the explicit NEW,KEEP object and existing source forms below.
+  ! Translate to an owner command after checking the authenticated account.
+  %if card="// EXEC IMP,PARM=NORUN" %or %c
+   card="// EXEC SIMRUN" %or card="// EXEC FILE" %start
+   ->invalid %if owner=0 %or (origin=0 %and pass=0) %or title#""
+   ->invalid %if low#0
+   object=""
+   kind=0
+   kind=1 %if card="// EXEC SIMRUN"
+   %if card="// EXEC FILE" %start
+    ! Burns p.37 two single-record inputs. Data cannot become commands.
+    read
+    ->invalid %unless card="//PROG1 DD *,NOIDENT,QUOTES,TRAIL"
+    read
+    ->invalid %unless 1<=length(card)<=80
+    length(card)=72 %if length(card)>72 %and integer(port+56)=1
+    %if integer(port+56)=1 %start
+     card=card." " %while length(card)<72
+    %finish
+    t="NEW(PROG1)".tostring(10).card.tostring(10)
+    read
+    ->invalid %unless card="//PROG2 DD *"
+    read
+    ->invalid %unless 1<=length(card)<=32
+    %cycle j=1,1,length(card)
+     ->invalid %if charno(card,j)=34
+    %repeat
+    t=t."NEW(PROG2)".tostring(10).card
+    ->enddeck
+   %finish
+   read
+   %if kind=0 %start
+    ->invalid %unless binding("//OBJECT DD DSN=","(NEW,KEEP)")=1
+    object=t
+    read
+    ->invalid %unless binding("//SYSIN DD DSN=","SHR")=1
+    ->invalid %if object=t
+    t="IMP(".t.",".object.")"
+   %finish %else %start
+    ->invalid %unless binding("//LINKIN DD DSN=","(OLD,KEEP)")=1
+    t="RUN(".t.")"
+   %finish
+enddeck:
+   read
+   %if card="// EXEC SIMRUN,COND=(0,NE)" %and kind=0 %start
+    ->invalid %unless length(object)>0
+    read
+    ->invalid %unless card="//LINKIN DD DSN=".user.".".object.%c
+     ",DISP=(OLD,KEEP)"
+    t=t.tostring(10)."RUN(".object.")"
+    read
+   %finish
+   ->invalid %unless card="//" %and pos=lim
+   p=0
+   %cycle j=397312,16384,512000
+    ->invalid %if integer(j)#0 %and string(j+32)=name
+    p=j %if integer(j)=0
+   %repeat
+   ->invalid %if p=0
+   t=t.tostring(10)
+   bytes=length(t)
+   %cycle j=1,1,bytes
+    byteinteger(p+4095+j)=charno(t,j)
+   %repeat
+   integer(p+104)=owner
+   integer(p+108)=mins
+   string(p+112)="JCL"
+   string(p+256)="JCL"
+   string(p+124)=".LP"
+   string(p+128)=""
+   string(p+196)=""
+   integer(p+192)=0
+   title=string(book+128+32*owner)
+   title=user %if title=""
+   only=0
+   ->commit
+  %finish
+  ->invalid %if title="" %or pass#0

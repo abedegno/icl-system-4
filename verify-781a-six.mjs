@@ -18,8 +18,9 @@ try{
     await at(read?'[data-unit=read]':'#both').click();
     await idle();
   }
-  const url=process.argv[2]||'http://127.0.0.1:8719/781a-ipl.html';
-  await page.goto(url+'?six=1976');
+  const url=process.argv.slice(2).find(a=>!a.startsWith('--'))||'http://127.0.0.1:8719/781a-ipl.html';
+  const prefix=process.argv.includes('--day')?'?day&six=':'?six=';
+  await page.goto(url+prefix+'1976');
   await idle();
   for(let i=1;i<=6;i+=2){
     await send('GUEST'+i,'GUEST'+(i+1));
@@ -40,7 +41,7 @@ try{
   await send('DEMO');
   await send('RUN(O)');
   for(const [i,n] of [42,55].entries())assert.match(await at('section pre').nth(i).textContent(),new RegExp(' '+n+'\\nCOMMAND:'));
-  await page.goto(url+'?six=1972');
+  await page.goto(url+prefix+'1972');
   await idle();
   assert.equal(await at('#queue').textContent(),'Queue empty');
   await at('[data-hour="2"]').click();

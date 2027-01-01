@@ -1,0 +1,97 @@
+  ! Burns pp.31-33. Stage parameters before committing the descriptor.
+  ->invalid %unless 10<=length(card)<=71
+  ->invalid %unless charno(card,1)='/' %and charno(card,2)='/'
+  h=3
+  name=""
+  %while h<=length(card) %cycle
+   c=charno(card,h)
+   %exit %if c=32
+   ->invalid %unless 'A'<=c<='Z' %or '0'<=c<='9'
+   name=name.tostring(c)
+   h=h+1
+  %repeat
+  ->invalid %unless 6<=length(name)<=8
+  user=name
+  length(user)=6
+  owner=0
+  %cycle c=1,1,6
+   owner=c %if user=string(701440+(c-1)*8192)
+  %repeat
+  ->invalid %if origin#0 %and origin#owner
+  skip
+  ->invalid %if h+3>length(card)
+  ->invalid %unless charno(card,h)='J' %and charno(card,h+1)='O' %and %c
+   charno(card,h+2)='B' %and charno(card,h+3)=32
+  h=h+3
+  skip
+  low=0
+  mins=2
+  sheets=1
+  cards=100
+  fields=0
+  pass=0
+  ->invalid %if h>length(card)
+  %if charno(card,h)='(' %start
+   %cycle
+    h=h+1
+    key=""
+    %cycle
+     ->invalid %if h>length(card)
+     c=charno(card,h)
+     h=h+1
+     %exit %if c='='
+     key=key.tostring(c)
+    %repeat
+    t=""
+    %cycle
+     ->invalid %if h>length(card)
+     c=charno(card,h)
+     %exit %if c=',' %or c=')'
+     t=t.tostring(c)
+     h=h+1
+    %repeat
+    flag=0
+    %if key="P" %or key="PRTY" %start
+     ->invalid %unless t="LOW"
+     low=1
+     flag=1
+    %finish %else %start
+    %if key="PA" %or key="PASS" %start
+     ! Local demonstration background password only.
+     ->invalid %unless t="BATCH" %and origin=0
+     pass=1
+     flag=2
+    %finish %else %start
+     ->invalid %unless 1<=length(t)<=4
+     numval=0
+     %cycle j=1,1,length(t)
+      ->invalid %unless '0'<=charno(t,j)<='9'
+      numval=numval*10+charno(t,j)-'0'
+     %repeat
+     ->invalid %if numval=0
+     %if key="L" %or key="LINES" %then sheets=numval %and flag=4
+     %if key="C" %or key="CARDS" %then cards=numval %and flag=8
+     %if key="T" %or key="TIME" %then mins=numval %and flag=16
+     ->invalid %if flag=0 %or sheets>10 %or mins>120
+    %finish
+    %finish
+    ->invalid %if fields&flag#0
+    fields=fields!flag
+    %exit %if c=')'
+   %repeat
+   h=h+1
+   %if h<=length(card) %start
+    ->invalid %unless charno(card,h)=','
+    h=h+1
+    ->invalid %if h>length(card)
+   %finish
+  %finish
+  title=""
+  %if h<=length(card) %start
+   ->invalid %unless charno(card,h)=39 %and charno(card,length(card))=39
+   ->invalid %unless 2<=length(card)-h<=20
+   %cycle c=h+1,1,length(card)-1
+    ->invalid %if charno(card,c)=39
+    title=title.tostring(charno(card,c))
+   %repeat
+  %finish

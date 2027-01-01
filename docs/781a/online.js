@@ -37,16 +37,24 @@ export class BackupDrive extends Tape4 {
   }
 }
 
-export function startBackup(machine,weekly,serial,lines=[]){
+// The combined trial mounts two reels per pass, one owner from each quadrant.
+export function selectPair(machine,pair=0){
+  if(!Number.isInteger(pair)||pair<0||pair>(machine.day?2:0))throw Error('Invalid owner pair');
+  if(machine.day)machine.set(56716,pair);
+}
+export function startBackup(machine,weekly,serial,lines=[],pair=0){
   if(!Number.isInteger(serial)||serial<1||serial>0x7fffffff)throw Error('Invalid sequence');
   if(!machine.media.files.has(91257))throw Error('Executive programs missing');
   if(machine.get(55200)||machine.backupDrives)throw Error('Backup busy');
-  if(!weekly&&machine.media.weeklyRequired)throw Error('Weekly backup required');
-  if(serial<=(machine.media.backupSerial??0))throw Error('Sequence already used');
+  selectPair(machine,pair);
+  const series=machine.day?((machine.media.series??=[])[pair]??={}):machine.media;
+  if(!weekly&&series.weeklyRequired)throw Error('Weekly backup required');
+  if(serial<=(series.backupSerial??0))throw Error('Sequence already used');
   if(lines!==null)machine.input(lines);
-  machine.media.weeklyRequired=true;
-  machine.media.backupSerial=serial;
+  series.weeklyRequired=true;
+  series.backupSerial=serial;
   machine.backupDrives=[0,1].map(q=>new BackupDrive(machine.cpu,q));
+  if(machine.day)for(const drive of machine.backupDrives)drive.cc+=36864;
   machine.set(55232,serial);
   const op=weekly?'WEEKLY':'DAILY';
   machine.cpu.memory.set([op.length,...new TextEncoder().encode(op)],55000);
@@ -59,10 +67,11 @@ export function finishBackup(machine){
   const pair=drives.map((drive,q)=>{
     const status=drive.buffer+4464;
     const chapters=machine.get(status+20);
-    if(machine.get(65536+2176*(3+q)+96)!==1||machine.get(status+24)||!drive.verified||drive.position!==drive.records.length)
+    if(machine.get(65536+2176*((machine.day?7:3)+q)+96)!==1||machine.get(status+24)||!drive.verified||drive.position!==drive.records.length)
       throw Error('Tape check on '+(q?'ENGINR':'MANAGR')+' · repeat weekly backup');
     return {name:q?'ENGINR':'MANAGR',chapters,verified:drive.verified,records:drive.records};
   });
-  machine.media.weeklyRequired=false;
+  const series=machine.day?machine.media.series[machine.get(56716)]:machine.media;
+  series.weeklyRequired=false;
   return pair;
 }

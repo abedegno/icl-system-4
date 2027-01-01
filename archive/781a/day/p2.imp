@@ -1,0 +1,1325 @@
+! Report 4 reconstruction. P2 event entry, addresses local to this test.
+! Each processor has 128 control bytes and up to 128 page slots.
+! Control words (byte offsets):
+!  0 state: asleep, queued, fault return, normal, penalized, suspended
+!  4 category, 8 batch, 12 wake time, 16 queue arrival sequence
+! 20 core held, 24 drum held, 28 periods since last checkpoint
+! 32 CPU left, 36 strobe left, 40 admissions, 44 transition
+! 48 sleep time, 52 timeout action taken, 56 penalty counter
+! 60 checkpoints, 64 short computation, 68 core grant, 72 slice left
+! 76 metered ticks, 80 dispatches, 84 page faults, 88 clock interrupts
+! 92 outstanding transfers, 96 sleep reason, 100 input symbol
+! Slot 0 always describes logical page 32 (the master).
+%begin
+%constinteger s=40960,cats=41216,wheel=42240,frames=43008,sites=45056
+%constinteger start=65536,stride=2176,buffer=303104
+%constinteger daemon=78592
+%integer op,p,arg,now,top,limit,real,end,mode,i,t,u,x
+
+%routine fail(%integer why)
+ integer(s+12)=why
+ %stop
+%end
+%integerfn cat(%integer proc)
+ %result=cats+48*integer(proc+4)
+%end
+%integerfn penalty(%integer proc)
+ %result=1 %if integer(proc+8)#0 %or now-integer(proc+12)>360
+ %result=0
+%end
+%routine queue(%integer proc,state)
+ integer(s+32)=integer(s+32)+1
+ integer(proc+16)=integer(s+32)
+ state=4 %if state>=2 %and penalty(proc)#0
+ integer(proc)=state
+%end
+! Slot fields: disc page, drum number, frame address and flags.
+! Flags 1 and 2 denote changes since drum and disc respectively.
+! Bit 4 is the reference latch for the main storage strobe.
+! Six local allocations within the two writable file-store quadrants.
+! Keep the transient master slots at the start of each quadrant clear.
+%integerfn portof(%integer id)
+ %result=122880+20480*(id-1) %if id<=2
+ %result=221184+20480*(id-3)
+%end
+%integerfn baseof(%integer id)
+ %result=(id-1)*12288 %if id<=3
+ %result=40960+(id-4)*12288
+%end
+%integerfn backing(%integer proc,n,action)
+ %integer id,q,k,mask
+ integer(s+116)=0
+ id=integer(proc+124)
+ q=baseof(id)
+ %result=1000000+n %if 48<=n<=51
+! INCLUDE day/roles.imp
+ %if id=7 %start
+  %result=1000025+n-39 %if 39<=n<=44
+  %result=300+n-80 %if 80<=n<=128
+  integer(s+116)=1000036 %if n=47
+  %result=baseof(n-63)+2 %if 64<=n<=69
+  %result=baseof(1+((n-170)>>1))+((n-170)&1) %if 170<=n<=181
+  integer(s+116)=1000034 %if n=32
+ %finish %else %start
+  %if 32<=n<=47 %start
+   k=55400+16*id
+   fail(43) %if integer(k)=0
+   mask=1<<(n-32)
+   %if action=4 %then integer(k+4)=integer(k+4)!mask
+   %result=integer(k)+n-32 %if integer(k+4)&mask#0
+  %finish
+  %result=q+2 %if n=64
+  %if 512<=n<=517 %then %c
+   %result=integer(integer(proc+136)+720)+n-512
+  %if n=528 %then integer(s+116)=integer(integer(proc+136)+724)
+  %if id=1 %and integer(55216)=1 %and 1244<=n<=1340 %then %c
+   %result=92000+n-1244
+templates:
+  k=integer(1804)
+  k=integer(55208) %if id=1 %and integer(55208)#0
+  %if k#0 %start
+   %result=k+n-1000 %if 1000<=n<=1026
+   %result=k+27 %if n=2320
+   ! ASSS still needs the mounted runtime while building its successor.
+   k=integer(1804) %if integer(55212)=0
+   %if k#0 %start
+    %result=k+28 %if n=2323
+    %result=k+29 %if n=2321
+   %finish
+  %finish
+  %if 1000<=n<=1026 %then %result=82128+n
+  %if n>=512 %and n#528 %then integer(s+116)=82128+n
+  ->private %if id=11
+
+  %result=q+n-66 %if 66<=n<=67
+  %result=baseof(integer(integer(proc+136)+736))+2 %if n=65
+  %result=q+3 %if n=2470
+  %result=q+8 %if n=2471
+window:
+  q=baseof(integer(integer(proc+136)+736)) %if id<=6 %and %c
+   2400<=n<=2431
+  %if 2400<=n<=2431 %start
+   k=integer(proc+104)
+   k=integer(proc+100) %if n>=2416
+   fail(35) %unless q+720<=k<q+12288
+   %result=k+(n&15)
+  %finish
+  integer(s+116)=1000032 %if n=32
+  integer(s+116)=1000035 %if n=36
+ %finish
+private:
+ %result=2000000+id*4096+n
+%end
+%integerfn common(%integer proc,n)
+ %result=0 %if integer(proc+124)=0
+ %result=n-47 %if 48<=n<=49
+
+
+ %result=n-479 %if 517<=n<=517
+ %result=n-482 %if 512<=n<=516
+ %result=0 %if proc=start %and integer(55208)#0
+ %result=n-997 %if 1000<=n<=1026
+ %result=0
+%end
+%routine move(%integer action,proc,slot,address)
+ integer(s+120)=0
+ %if action>=4 %or integer(slot)=32 %or integer(slot+4)>real %or %c
+  address=buffer %then integer(s+120)=1
+ %if proc#0 %and common(proc,integer(slot))#0 %then integer(s+120)=1
+ %if action=1 %or action=4 %then %c
+  integer(s+112)=backing(proc,integer(slot),action)
+ %if proc#0 %and proc<daemon %and (action<=2 %or %c
+  (action=3 %and integer(slot+12)&1#0)) %start
+  integer(portof(integer(proc+124))+180)=%c
+   integer(portof(integer(proc+124))+180)+1
+ %finish
+ %if proc=top %and (action<=2 %or %c
+  (action=3 %and integer(slot+12)&1#0)) %then %c
+  integer(164692)=integer(164692)+1
+ integer(s+64)=action
+ integer(s+68)=proc
+ integer(s+72)=slot
+ integer(s+76)=address
+ *BAL_15,2300(12)
+ fail(1) %unless integer(s+64)=0
+%end
+%integerfn site
+ %integer n
+ n=1
+ n=n+1 %while n<=end %and integer(sites+4*n)#0
+ fail(2) %if n>end
+ %result=n
+%end
+%routine release(%integer proc,slot)
+ %integer n
+ n=integer(slot+4)
+ integer(s+108)=integer(s+108)-1 %if n>real
+ integer(sites+4*n)=0
+ integer(slot+4)=0
+ integer(proc+24)=integer(proc+24)-1
+ integer(s+36)=integer(s+36)-1
+%end
+! Read-shared catalogue entries for the two-station installation only.
+%routine out(%integer proc,slot)
+ %integer f,k
+ f=integer(slot+8)
+ %return %if f=0
+ move(3,proc,slot,f) %if integer(slot+12)&1#0
+ integer(slot+12)=integer(slot+12)&2
+ k=common(proc,integer(slot))
+ %if k#0 %start
+  fail(27) %if integer(slot+12)&2#0
+  integer(44200+4*k)=integer(44200+4*k)-1
+  %if integer(44200+4*k)>0 %start
+   integer(s+44)=integer(s+44)-1
+   ->detach
+  %finish
+  integer(44032+4*k)=0
+ %finish
+ integer(frames+4*((f-buffer)>>12))=0
+ integer(s+40)=integer(s+40)-1
+detach:
+ integer(slot+8)=0
+ integer(proc+20)=integer(proc+20)-1
+%end
+%integerfn bit(%integer n)
+ %result=128>>(n&7)
+%end
+%routine mark(%integer proc,n)
+ %integer m,h
+ m=integer(proc+136)
+ h=m+integer(m+68)+(n>>3)
+ byteinteger(h)=byteinteger(h)!bit(n)
+ integer(proc+140)=7
+%end
+! Four maps in the same order and format as the terminal master page.
+%integerfn keep(%integer m,n)
+ %integer h,r,last,old,any,index
+ %result=0 %if mode=3
+ h=m+2048+(n>>3)
+ last=integer(m+68)-2048
+ old=255
+ any=0
+ %cycle index=0,512,1536
+  r=byteinteger(h+index)
+  any=any!r
+  old=old&r %unless index=last
+ %repeat
+ any=old!byteinteger(h+last) %if mode=2
+ %result=any&bit(n)
+%end
+%routine reduce(%integer proc,drop)
+ %integer slot,m,n,f,wanted
+ m=integer(proc+136)
+ %if m=0 %start
+  m=buffer
+  move(2,proc,proc+128,m)
+ %finish
+ ! Checkpoint every changed page before relinquishing any drum site.
+ %cycle slot=proc+128,16,proc+2160
+  %if integer(slot+4)#0 %and integer(slot+12)&2#0 %start
+   f=integer(slot+8)
+   move(3,proc,slot,f) %if f#0 %and integer(slot+12)&1#0
+   move(4,proc,slot,0)
+   integer(slot+12)=integer(slot+12)&12
+  %finish
+ %repeat
+ %cycle slot=proc+128,16,proc+2160
+  %if integer(slot+4)#0 %start
+   n=integer(slot)
+   wanted=keep(m,n)
+   wanted=0 %if n=drop
+   wanted=0 %if drop=2500 %and n>=518
+   wanted=0 %if drop=64 %and 65<=n<=72
+   wanted=0 %if drop=2470 %and n=2471
+   wanted=0 %if drop=2400 %and 2400<=n<=2431
+   wanted=1 %if n=32 %and integer(slot+8)#0
+   %if wanted=0 %start
+    out(proc,slot)
+    release(proc,slot)
+   %finish
+  %finish
+ %repeat
+ integer(proc+28)=0
+ integer(proc+60)=integer(proc+60)+1
+%end
+%routine fetch(%integer proc,slot,n)
+ %integer f,q,new,k
+ new=0
+ %if integer(slot+4)=0 %start
+  q=site
+  integer(s+108)=integer(s+108)+1 %if q>real
+  integer(sites+4*q)=slot
+  integer(slot+4)=q
+  integer(slot)=n
+  integer(slot+12)=0
+  integer(proc+24)=integer(proc+24)+1
+  integer(s+36)=integer(s+36)+1
+  new=1
+ %finish
+ k=common(proc,n)
+ %if k#0 %start
+  integer(44200+4*k)=integer(44200+4*k)+1
+  f=integer(44032+4*k)
+  %if f#0 %start
+   integer(s+44)=integer(s+44)+1
+   integer(proc+20)=integer(proc+20)+1
+   integer(slot+8)=f
+   move(3,proc,slot,f) %if new=1
+   %return
+  %finish
+ %finish
+ f=1
+ f=f+1 %while f<=limit %and integer(frames+4*f)#0
+ fail(3) %if f>limit
+ integer(frames+4*f)=slot
+ f=buffer+4096*f
+ integer(44032+4*k)=f %if k#0
+ integer(slot+8)=f
+ integer(proc+20)=integer(proc+20)+1
+ integer(s+40)=integer(s+40)+1
+ move(2-new,proc,slot,f)
+ move(3,proc,slot,f) %if new=1
+%end
+%routine leave(%integer proc,reason)
+ %integer c,n,slot
+ c=cat(proc)
+ %if reason=2 %and integer(c+32)#0 %start
+  n=integer(c+32)
+  reason=3 %if integer(proc+20)<integer(cats+48*n+8)
+ %finish
+ %cycle slot=proc+128,16,proc+2160
+  %if integer(slot+8)#0 %start
+   out(proc,slot)
+   integer(slot+12)=integer(slot+12)!8 %unless reason=1
+  %finish
+ %repeat
+ integer(proc+28)=integer(proc+28)+1
+ reduce(proc,-1) %if integer(proc+28)>=integer(c+12)
+ n=integer(c+20+reason*4)
+ ! Row major, from category to category. Counters start at X E400.
+ slot=58368+4*(20*(integer(proc+4)-1)+n-1)
+ integer(slot)=integer(slot)+1
+ integer(proc+4)=n
+ integer(proc+44)=reason
+ integer(proc+68)=0
+ integer(proc+48)=now
+ integer(proc+52)=0
+ %if reason=4 %then integer(proc)=0 %else queue(proc,1)
+%end
+%routine enter(%integer proc,c,allowance)
+ %integer m,h,n,slot
+ fetch(proc,proc+128,32)
+ m=integer(proc+136)
+ h=2048+512*(integer(m+64)&3)
+ integer(m+68)=h
+ integer(m+64)=integer(m+64)+1
+ %cycle n=m+h,4,m+h+508
+  integer(n)=0
+ %repeat
+ mark(proc,32)
+ integer(proc+32)=integer(c+40)
+ integer(proc+36)=integer(c+44)
+ integer(proc+40)=integer(proc+40)+1
+ integer(proc+68)=allowance
+ integer(proc+72)=13107
+ ! Preload retained pages of the previous core set. A prepage alone
+ ! does not set a reference bit in this period.
+ %cycle slot=proc+144,16,proc+2160
+  %exit %if integer(proc+20)>=allowance %or integer(s+40)>=limit
+  %if integer(slot+4)#0 %and integer(slot+12)&8#0 %start
+   integer(s+104)=1
+   fetch(proc,slot,integer(slot))
+   integer(s+104)=0
+   integer(slot+12)=integer(slot+12)&2
+  %finish
+ %repeat
+ queue(proc,3)
+%end
+%integerfn reserve(%integer proc)
+ %integer n
+ n=integer(cat(proc)+20)-integer(proc+24)
+ n=0 %if n<0
+ %result=n
+%end
+%routine admit
+ %integer r,c,n,q,first,normal,tries,low,active,space
+ space=limit+integer(s+44)
+ active=end-integer(s+36)
+ low=0
+ %cycle r=start,stride,top
+  %if integer(r)>=2 %start
+   c=cat(r)
+   space=space-integer(r+68)
+   active=active-reserve(r)
+   low=low+1 %if integer(c+4)>=4
+  %finish
+ %repeat
+ ! Finish an outstanding partial allocation before taking another.
+ %cycle r=start,stride,top
+  %if integer(r)>=2 %and integer(r+68)<integer(cat(r)+8) %start
+   c=cat(r)
+   %return %if space+integer(r+68)<=integer(c+8)
+   space=space+integer(r+68)-integer(c+8)
+   integer(r+68)=integer(c+8)
+   queue(r,3) %if integer(r)=5
+  %finish
+ %repeat
+ first=integer(s+88)
+ ->selected %if first#0
+ %cycle tries=1,1,64
+  q=byteinteger(wheel+integer(s+28))
+  integer(s+28)=(integer(s+28)+1)&63
+  ->skip %if q>=4 %and low>=integer(s+48)
+  first=0
+  normal=0
+  %cycle r=start,stride,top
+   %if integer(r)=1 %and integer(cat(r)+4)=q %start
+    normal=1 %if penalty(r)=0
+    first=r %if first=0 %or integer(r+16)<integer(first+16)
+   %finish
+  %repeat
+  ->skip %if first=0
+  %if penalty(first)=1 %and normal=1 %start
+   n=(integer(first+56)+1)&3
+   integer(first+56)=n
+   %if n#0 %start
+    queue(first,1)
+    ->skip
+   %finish
+  %finish
+  ->selected
+skip:
+ %repeat
+ %return
+selected:
+  integer(s+88)=first
+  c=cat(first)
+  %return %if reserve(first)>active %or integer(s+40)>=limit
+  n=integer(c+8)
+  %if n>=space %start
+   %return %if n=space %or space<=0 %or integer(s+84)<0
+   enter(first,c,space)
+   %if integer(first+64)=0 %or %c
+    limit-integer(s+40)<integer(s+84) %then %c
+    integer(first)=5
+  %finish %else enter(first,c,n)
+  integer(s+88)=0
+  integer(s+16)=first
+%end
+%routine page(%integer proc,n,write)
+ %integer slot,empty,c,r,avail
+ c=cat(proc)
+ empty=0
+ %cycle slot=proc+128,16,proc+2160
+  %if integer(slot+4)=0 %start
+   empty=slot %if empty=0 %and slot#proc+128
+  %finish %else %start
+   ->hit %if integer(slot)=n
+  %finish
+ %repeat
+ %if integer(proc+24)>=integer(c+16) %start
+  reduce(proc,-1)
+  %if proc=start %and integer(55200)#0 %and %c
+   integer(proc+24)>=integer(c+16) %then reduce(proc,2500)
+  %if integer(proc+24)>=integer(c+16) %start
+   integer(s+16)=-1
+   %return
+  %finish
+  page(proc,n,write)
+  %return
+ %finish
+ avail=end-integer(s+36)
+ %cycle r=start,stride,top
+  avail=avail-reserve(r) %if r#proc %and integer(r)>=2
+ %repeat
+ %if avail<=0 %start
+  integer(s+16)=-1
+  %return
+ %finish
+ slot=empty
+ fail(4) %if slot=0
+hit:
+ %if integer(slot+8)=0 %start
+  %if integer(proc+20)>=integer(c+8) %start
+   leave(proc,1)
+   %return
+  %finish
+  %if integer(proc+20)>=integer(proc+68) %or integer(s+40)>=limit %start
+   integer(proc)=5
+   %return
+  %finish
+  fetch(proc,slot,n)
+  queue(proc,2)
+ %finish
+ mark(proc,n)
+ integer(slot+12)=integer(slot+12)!4
+ integer(slot+12)=7 %if write#0
+ integer(s+16)=integer(slot+8)
+%end
+%routine charge(%integer proc,ticks)
+ %integer slot
+ integer(proc+32)=integer(proc+32)-ticks
+ integer(proc+36)=integer(proc+36)-ticks
+ %if integer(proc+32)<=0 %start
+  leave(proc,2)
+  %return
+ %finish
+ %if integer(proc+36)<=0 %start
+  %cycle slot=proc+144,16,proc+2160
+   %if integer(slot+8)#0 %start
+    out(proc,slot) %if integer(slot+12)&4=0
+    integer(slot+12)=integer(slot+12)&3
+   %finish
+  %repeat
+  integer(proc+36)=integer(proc+36)+integer(cat(proc)+44)
+ %finish
+ integer(proc+72)=integer(proc+72)-ticks
+ %if integer(proc+72)<=0 %start
+  integer(proc+72)=13107
+  queue(proc,3)
+ %finish
+%end
+%routine migrate
+ %integer i,t,u
+ %return %if real=end
+ %cycle i=real+1,1,end
+  t=integer(sites+i*4)
+  %if t#0 %start
+   %return %if integer(s+36)=end
+   u=site
+   %return %if u>real
+   move(5,0,t,u)
+   integer(s+108)=integer(s+108)-1
+   integer(sites+4*u)=t
+   integer(t+4)=u
+   integer(sites+i*4)=0
+  %finish
+ %repeat
+%end
+%integerfn choose
+ %integer r,w
+ w=0
+ %cycle r=start,stride,top
+  %if 2<=integer(r)<=4 %and integer(r+92)=0 %start
+   %if w=0 %or integer(r)<integer(w) %or %c
+    (integer(r)=integer(w) %and integer(r+16)<integer(w+16)) %then w=r
+  %finish
+ %repeat
+ %result=w
+%end
+%routine expire
+ %integer i
+ %cycle i=start,stride,top
+  %if integer(i)=0 %and now-integer(i+48)>=120 %and %c
+    integer(i+24)>0 %and integer(i+52)=0 %start
+   reduce(i,-1)
+   integer(i+52)=1
+  %finish
+ %repeat
+%end
+! Local call numbers and register save areas. P2 is entered via P3.
+%routine copyregs(%integer to,from)
+ %integer k
+ %cycle k=0,4,108
+  integer(to+k)=integer(from+k)
+ %repeat
+%end
+%routine change(%integer proc,m,call)
+ %integer k,kind
+ kind=integer(proc+120)
+ %if call=6 %start
+  fail(21) %unless kind=1
+  copyregs(m+544,m+128)
+  integer(m+656)=1
+  copyregs(m+128,m+256)
+  integer(proc+120)=integer(m+368)
+  %return
+ %finish
+ %if call=2 %start
+  fail(22) %unless kind>=2
+  copyregs(m+128,m+384)
+  integer(proc+120)=0
+  %return
+ %finish
+ %if call=5 %start
+  fail(23) %if kind=1
+  copyregs(m+256,m+128)
+  integer(m+368)=kind
+  integer(proc+120)=1
+  %if integer(m+656)#0 %start
+   copyregs(m+128,m+544)
+   %return
+  %finish
+ %finish %else %start
+  fail(24) %unless kind=0
+  copyregs(m+384,m+128)
+  integer(proc+120)=call-5
+ %finish
+ %cycle k=m+136,4,m+236
+  integer(k)=0
+ %repeat
+ integer(m+132)=X'02200600'
+ %if call=5 %start
+  integer(m+132)=X'02000600'
+  integer(m+136)=196608
+  integer(m+184)=196608
+  integer(m+188)=151552
+  integer(m+192)=200704
+  integer(m+196)=147456
+ %finish %else %start
+  k=2000000
+  k=1048576 %if call=8
+  integer(m+136)=k
+  integer(m+184)=k
+  integer(m+188)=32768
+  integer(m+192)=1750000
+  integer(m+196)=24576
+ %finish
+%end
+! Experimental P2 continuation. The low control words belong to gate.uc.
+! A browser station can supply a line at a time. The first symbol
+! completes the outstanding read. Subsequent reads use the private queue.
+%routine retire(%integer proc)
+ %integer slot
+ fail(16) %unless integer(proc)=0 %and integer(proc+92)=0
+ %cycle slot=proc+128,16,proc+2160
+  release(proc,slot) %if integer(slot+4)#0
+  integer(slot+12)=0
+ %repeat
+ integer(proc+28)=0
+ integer(proc+96)=0
+ integer(proc+104)=0
+ integer(proc+108)=0
+%end
+%routine sample(%integer proc,n)
+ integer(n+176)=integer(proc+76)
+ ! A backwards station clock must never debit negative connected time.
+ %if integer(proc+8)=0 %and %c
+  integer(164640)-integer(n+188)>integer(n+184) %then %c
+  integer(n+184)=integer(164640)-integer(n+188)
+%end
+%routine execute(%integer proc)
+ %integer slot,n,m,f,r,grant,used,reason,kport
+ m=integer(proc+136)
+ %if integer(proc+96)=1 %start
+  integer(m+148)=integer(proc+100)
+  integer(proc+96)=0
+ %finish
+ ! Deliver only on a return to the user's computation. A Director call
+ ! and the message handler itself run to completion before another notice.
+ %if proc=start %and integer(proc+120)>=2 %and %c
+  byteinteger(55300)#0 %start
+  copyregs(m+800,m+128)
+  integer(m+912)=integer(proc+120)
+  copyregs(m+128,m+384)
+  integer(proc+120)=0
+  string(118912)=string(55300)
+  byteinteger(55300)=0
+  integer(55220)=integer(55220)+1
+ %finish
+ %if integer(proc+120)=1 %start
+  integer(204800+64)=X'8000000D'
+  integer(204800+128)=X'80000000'!(m>>12)
+ %finish
+ %if proc<daemon %start
+  f=55632+4*integer(proc+124)
+  %if integer(f)#0 %start
+   integer(m+512)=integer(f)
+   integer(f)=0
+  %finish
+ %finish
+ integer(m+128)=integer(m+128)!16
+ integer(2000)=m
+ integer(s+100)=proc
+ grant=integer(proc+72)
+ grant=integer(proc+32) %if grant>integer(proc+32)
+ grant=integer(proc+36) %if grant>integer(proc+36)
+ integer(2012)=grant
+ integer(2028)=32
+ %cycle slot=proc+144,16,proc+2160
+  f=integer(slot+8)
+  %if f#0 %start
+   n=integer(slot)
+   %if n=2470 %and integer(proc+124)<=6 %then integer(2028)=48
+   %if 2400<=n<=2431 %and integer(m+704)=1 %then integer(2028)=48
+   fail(12) %unless 36<=n<2560
+   %if integer(proc+120)>=2 %start
+    ->skipmap %if n=512 %or n=516 %or n=528 %or n=529
+    n=516 %if n=2347
+    n=512 %if n=2344
+    n=n-1817 %if 2345<=n<=2346
+   %finish
+   %if n>=512 %or integer(proc+124)=0 %or integer(proc+120)=1 %then %c
+    integer(204800+4*n)=X'80000000'!((n&15)<<12)!(f>>12)
+skipmap:
+   integer(2020)=f
+   integer(2028)=48 %if common(proc,integer(slot))#0
+   *BAL_15,2500(12)
+   integer(2028)=32
+  %finish
+ %repeat
+! INCLUDE day/map.imp
+ integer(204800+2064)=0
+ integer(204800+2048)=0
+ integer(204800+2112)=0
+ integer(204800+2116)=0
+ integer(204800+64)=0
+ integer(204800+128)=0
+ now=integer(2016)
+ %if now>integer(s+20) %start
+  integer(s+20)=now
+  expire
+ %finish
+ reason=integer(2004)
+ ! Clock has priority if an SVC completed on the final tick.
+ %if reason=72 %and integer(m+140)&X'00100000'#0 %start
+  integer(m+140)=integer(m+140)&X'FFEFFFFF'
+  reason=80
+ %finish
+ integer(proc+140)=7
+ integer(2028)=32
+ %cycle slot=proc+144,16,proc+2160
+  f=integer(slot+8)
+  %if f#0 %start
+   n=integer(slot)
+   integer(204800+4*n)=0
+   integer(2020)=f
+   *BAL_15,2500(12)
+   r=integer(2024)&12
+   r=7 %if r&8#0
+   %if r#0 %start
+    mark(proc,n)
+    integer(slot+12)=integer(slot+12)!r
+   %finish
+  %finish
+ %repeat
+ used=grant-integer(2012)
+ integer(proc+76)=integer(proc+76)+used
+ integer(proc+80)=integer(proc+80)+1
+ ! Time a detached job across commands. Never retire in the middle
+ ! of a Director critical section.
+ %if proc<daemon %and integer(proc+8)=1 %and %c
+  integer(proc+120)#1 %start
+  n=portof(integer(proc+124))
+  %if reason=80 %and integer(proc+120)=3 %and %c
+   byteinteger(m+135)=5 %start
+   copyregs(m+800,m+128)
+   integer(m+912)=3
+   copyregs(m+128,m+384)
+   integer(proc+120)=0
+   integer(n+60)=1
+   charge(proc,used)
+   %return
+  %finish
+  %if reason=80 %and integer(proc+120)>=2 %and %c
+   byteinteger(m+135)#2 %then %c
+   reason=88
+  %if reason>80 %or integer(proc+76)>=integer(n+20)*7864320 %start
+   integer(n+16)=12
+   integer(proc+120)=0
+   ->terminate
+  %finish
+ %finish
+ ! DEMONS posts one temporary job before sleeping. A new master and
+ ! private work area are used for every invocation, including retries.
+ %if proc=daemon %and reason=80 %and byteinteger(m+135)=1 %c
+  %and integer(163844)=1 %start
+  fail(54) %unless integer(top)=0
+  integer(163844)=2
+  integer(top+12)=now
+  integer(top+4)=1
+  integer(top+76)=0
+  queue(top,1)
+ %finish
+ %if proc=top %start
+  r=byteinteger(m+135)
+  ->abandon %if reason>80 %or integer(proc+76)>=5242880
+  %if reason=80 %start
+   %if integer(proc+120)=0 %start
+    ->proceed %if r=18 %and integer(m+912)=3
+    ->abandon %unless r=1 %or r=7 %or r=8
+   %finish %else %start
+    %if r=5 %and integer(proc+120)=3 %start
+     copyregs(m+800,m+128)
+     integer(m+912)=3
+     copyregs(m+128,m+384)
+     integer(proc+120)=0
+     integer(163900)=1
+     charge(proc,used)
+     %return
+    %finish
+    ->abandon %unless r=2
+   %finish
+   ->finished %if r=1
+  %finish
+  ->proceed
+abandon:
+  integer(163856)=12
+finished:
+  integer(164688)=integer(proc+76)
+  leave(proc,4)
+  reduce(proc,-1)
+  retire(proc)
+  integer(proc+120)=0
+  *BAL_15,2340(12)
+  integer(163844)=3
+  n=daemon
+  integer(n+12)=now
+  queue(n,1) %if integer(n)=0
+  %return
+proceed:
+ %finish
+ ! Optional station limits are local browser safeguards.
+ %if integer(proc+112)#0 %start
+  %if integer(proc+76)>=integer(proc+112) %or %c
+   integer(proc+80)>=integer(proc+116) %start
+   integer(proc+96)=4
+   leave(proc,4)
+   %return
+  %finish
+ %finish
+ ! Stop an application locally on a processor exception.
+ %if reason>80 %start
+  integer(proc+96)=reason
+  leave(proc,4)
+  %return
+ %finish
+ %if reason=80 %start
+  integer(proc+96)=byteinteger(m+135)
+  %if integer(proc+124)#0 %start
+   r=integer(proc+96)
+! INCLUDE cold/resume.imp
+  ! Temporary system generation port. Control and DMA pages at 118784,114688.
+  %if r=14 %start
+   fail(37) %unless proc=start %and integer(proc+120)=0
+   n=integer(118784)
+   f=integer(118788)
+   integer(118792)=-1
+   ->reply %if integer(55200)=0
+   %if n=0 %start
+    integer(118792)=integer(55200)
+    integer(118808)=integer(55228)
+    integer(118796)=1-integer(1800)
+    integer(118804)=integer(55208)
+    integer(118800)=integer(1804)
+    integer(118800)=integer(55208) %if integer(55208)#0
+    %if integer(55200)=7 %start
+     reduce(proc,2500)
+     integer(55216)=1
+    %finish
+    ->reply
+   %finish
+   %if n=3 %start
+    ->reply %unless f=integer(55200)
+    ->reply %unless 1<=f<=5 %or f=7 %or f=8
+    ! Release the compiler work files and listing between installations.
+    reduce(proc,2500)
+    integer(55200)=f+1
+    integer(55200)=8 %if f=1 %and integer(55208)#0
+    integer(55212)=1 %if f=8
+    integer(55200)=2 %if f=8
+    %if f=7 %start
+     integer(55216)=0
+     integer(55212)=0
+     integer(55208)=93000
+     integer(55208)=93032 %if integer(1804)=93000
+     integer(55200)=1
+    %finish
+   %finish %else %start
+    ->reply %unless n=1 %or n=2
+    %if integer(55200)=7 %start
+     ->access %if n=1 %and f=91037
+     ->reply %unless 93000<=f<=93027
+     f=f+32 %if integer(1804)=93000
+     ->access
+    %finish
+    %if 93028<=f<=93029 %start
+     ->reply %unless integer(55200)=8
+     ->reply %if integer(55208)=0
+     f=f+integer(55208)-93000
+     ->access
+    %finish
+    ->reply %if integer(55200)=6
+    %if 91000<=f<91264 %start
+     ->reply %unless n=1
+    %finish %else %start
+     %if 90000<=f<=90016 %start
+      f=f-7360 %if integer(1800)=1
+     %finish %else %start
+      ->reply %unless 0<=f<52
+      f=1100000+f
+     %finish
+    %finish
+access:
+    integer(s+64)=n
+    integer(s+112)=f
+    *BAL_15,2350(12)
+   %finish
+   integer(118792)=0
+reply:
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  %if r=22 %start
+   fail(52) %unless integer(proc+120)=1 %and proc<daemon
+   reduce(proc,2470)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  ! Queue a Director request. VOLUMES handles one mount at a time.
+  %if r=21 %or (r=1 %and proc=top-stride) %start
+   %if r=21 %start
+    fail(51) %unless proc<daemon %and integer(proc+120)=1
+    integer(proc+96)=0
+    charge(proc,used)
+    integer(m+756)=1
+    %return %if integer(55236)=proc %or integer(55240)#0
+    integer(m+756)=0
+    f=56832+8*integer(proc+124)
+    integer(f)=integer(m+772)
+    integer(f+4)=integer(m+776)
+    string(56900+16*integer(proc+124))=string(m+760)
+    %if integer(55236)#0 %start
+     integer(55240)=proc
+     %return
+    %finish
+    n=proc
+   %finish %else %start
+    n=integer(55236)
+    %cycle f=53248,512,53760
+     %if integer(f+272)=integer(n+124) %start
+      integer(55536)=f
+      string(55540)=string(111000)." RESTORED"
+      %if integer(110984)#0 %then %c
+       string(55540)=string(111000)." RESTORE FAILED"
+      *BAL_15,2380(12)
+     %finish
+    %repeat
+    leave(proc,4)
+    reduce(proc,-1)
+    n=integer(55240)
+    integer(55240)=0
+   %finish
+   integer(55236)=n
+   %if n#0 %start
+    integer(110968)=integer(n+124)-1
+    f=56832+8*integer(n+124)
+    integer(111016)=integer(f)
+    integer(111020)=integer(f+4)
+    string(111000)=string(56900+16*integer(n+124))
+    integer(110972)=4
+    integer(110984)=1
+    integer(top-stride+12)=now
+    queue(top-stride,1)
+   %finish
+   %return
+  %finish
+  %if r=19 %start
+   fail(48) %unless 8<=integer(proc+124)<=10
+   integer(s+112)=integer(proc+124)-8
+   *BAL_15,2360(12)
+   leave(proc,4)
+   %return
+  %finish
+! INCLUDE day/locks.imp
+  %if r=25 %start
+   fail(58) %unless proc=daemon
+   integer(164540)=1
+   integer(164544)='E'
+   *SDV_305,0
+   leave(proc,4)
+   %return
+  %finish
+  %if r=24 %or r=26 %start
+   fail(60) %unless proc=daemon
+   %if r=26 %start
+    reduce(proc,64)
+   %finish %else %start
+    %cycle slot=start,stride,daemon-stride
+     n=portof(integer(slot+124))
+     %if integer(n+4)=-1 %and integer(n)=0 %and integer(slot)=0 %and %c
+      integer(164644)=1972 %start
+      sample(slot,n)
+      %if integer(n+184)-integer(n+204)>=1200 %then integer(n+212)=1
+     %finish
+    %repeat
+   %finish
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  %if r=23 %start
+   fail(56) %unless proc<daemon %and integer(proc+120)=0
+   n=portof(integer(proc+124))
+   leave(proc,4)
+   sample(proc,n)
+   integer(n)=integer(n+68)
+   %return
+  %finish
+  ! The master slot is held until termination, including a detached wait.
+  %if r=11 %start
+   fail(31) %unless proc=daemon
+   f=integer(m+512)-65536
+   fail(32) %unless f=0 %or f=512 %or f=-65536
+   slot=integer(m+740)
+   fail(45) %unless 1<=slot<=6
+   n=start+stride*(slot-1)
+   integer(m+744)=0
+   kport=portof(slot)
+   %if f=-65536 %start
+    fail(57) %unless integer(kport+4)=1 %and integer(55400+16*slot)=0
+    integer(n+8)=1
+    integer(n+76)=0
+    integer(n+4)=1
+    ->allocate
+   %finish
+   %if integer(kport+4)=1 %start
+    integer(m+744)=2
+    ->already
+   %finish
+   integer(kport+4)=-1
+   integer(53248+f+272)=slot
+   %if integer(55400+16*slot)#0 %and integer(n+96)#17 %start
+    integer(m+744)=1
+    ->already
+   %finish
+   integer(55632+slot*4)=65536+f
+   %if integer(n+96)=17 %start
+    integer(n+96)=0
+   %finish %else %start
+allocate:
+    integer(n+76)=0
+    %cycle slot=176,4,216
+     integer(kport+slot)=0
+    %repeat
+    integer(kport+188)=integer(164640)
+    slot=1
+    slot=slot+1 %while slot<=63 %and integer(55800+4*slot)#0
+    %if slot>63 %start
+     integer(m+744)=3
+     integer(kport+4)=0
+     %if f>=0 %then integer(53248+f+272)=0
+     ->already
+    %finish
+    integer(55800+4*slot)=n
+    integer(55400+16*integer(n+124))=%c
+     16*(1+((slot-1)>>2))+40960*((slot-1)&3)
+    integer(n+120)=1
+   %finish
+   integer(n+12)=now
+   queue(n,1)
+already:
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  %if r=12 %or r=17 %start
+   fail(33) %unless integer(proc+120)=0
+terminate:
+   r=12 %if integer(proc+8)=1
+   ->finishjob %if integer(proc+8)=1
+   f=integer(m+512)-65536
+   integer(53248+f+272)=0
+   slot=53248+512-f
+   %if integer(slot+272)=integer(proc+124) %start
+    %if r=17 %start
+     integer(m+512)=slot+12288
+     integer(proc+96)=0
+     charge(proc,used)
+     %return
+    %finish
+    integer(slot+272)=0
+   %finish
+finishjob:
+   leave(proc,4)
+   reduce(proc,-1)
+   %return %if r=17
+   byteinteger(55300)=0 %if proc=start
+   n=portof(integer(proc+124))
+   sample(proc,n)
+   integer(n)=7
+   integer(n)=5 %if integer(proc+8)=1
+   integer(n+4)=0
+   integer(proc+8)=0
+   retire(proc)
+   %cycle slot=1,1,63
+    integer(55800+4*slot)=0 %if integer(55800+4*slot)=proc
+   %repeat
+   f=55400+16*integer(proc+124)
+   integer(f)=0
+   integer(f+4)=0
+   *BAL_15,2340(12)
+   %return
+  %finish
+  %if r=13 %start
+   fail(34) %unless integer(proc+120)=1
+   reduce(proc,2400)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+
+   %if r=2 %or 5<=r<=8 %or r=10 %start
+    %if r=10 %start
+     fail(25) %unless integer(proc+120)=1
+     *BAL_15,2320(12)
+    %finish %else change(proc,m,r)
+    integer(proc+96)=0
+    charge(proc,used)
+    %return
+   %finish
+  %finish
+  %if integer(proc+96)=1 %and integer(proc+104)<integer(proc+108) %start
+   integer(m+148)=byteinteger(integer(proc+104))
+   integer(proc+104)=integer(proc+104)+1
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  fail(13) %unless 1<=integer(proc+96)<=3
+  leave(proc,4)
+  reduce(proc,-1) %if integer(proc+96)=2 %or integer(proc+124)#0
+  %return
+ %finish
+ charge(proc,used)
+ %if reason=0 %start
+  integer(proc+84)=integer(proc+84)+1
+  %return %if integer(proc)=1
+  integer(s+16)=0
+  n=integer(2008)>>12
+  %if integer(proc+120)>=2 %start
+   n=2347 %if n=516
+   n=2344 %if n=512
+   n=n+1817 %if 528<=n<=529
+  %finish
+  fail(26) %if n<36
+  %if 2400<=n<=2431 %start
+   fail(36) %unless integer(m+704)#0
+   fail(44) %unless n-2400<integer(m+708)
+   integer(proc+104)=integer(m+700)
+   integer(proc+100)=integer(m+712)
+  %finish
+  page(proc,n,0)
+  fail(14) %if integer(s+16)<0
+ %finish %else %start
+  fail(15) %unless reason=72 %or reason=16
+  integer(proc+88)=integer(proc+88)+1
+ %finish
+%end
+! Local physical checkpoint. Only at a P2 wait, no open writers.
+%routine checkpoint
+ %constinteger cc=119264,h=114664
+ %integer n,seq,i,total
+ %routine emit
+  integer(h)=X'781A0001'
+  integer(h+4)=seq
+  integer(h+8)=n
+  integer(h+12)=\n
+  total=0
+  %cycle i=h+24,4,h+4116
+   total=total!!integer(i)
+  %repeat
+  integer(h+16)=total
+  integer(h+20)=\seq
+  integer(cc)=X'03000000'+h
+  integer(cc+4)=4120
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_528,0
+  seq=seq+1
+ %end
+ string(55100)="CHECKPOINT BUSY"
+ %return %unless integer(55200)=0
+ %cycle n=1,1,6
+  %return %if integer(56200+64*n)#0
+ %repeat
+ string(55100)="MOUNT WRITE TAPE"
+ seq=0
+ %cycle n=0,1,93061
+  integer(cc)=X'05000000'+h+24
+  integer(cc+4)=4096
+  integer(cc+8)=n
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_304,0
+  ->next %if integer(92)=X'48011000'
+  %return %unless integer(92)=X'48010000'
+  emit
+  %return %unless integer(92)=X'48010000'
+next:
+ %repeat
+ %cycle n=1000001,1,1000052
+  integer(cc)=X'05000000'+h+24
+  integer(cc+4)=4096
+  integer(cc+8)=n
+  integer(cc+8)=1000000 %if n=1000052
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_304,0
+  %return %unless integer(92)=X'48010000'
+  emit
+  %return %unless integer(92)=X'48010000'
+ %repeat
+ n=-1
+ emit
+ %return %unless integer(92)=X'48010000'
+ integer(55224)=seq
+ string(55100)="DUMP COMPLETE"
+%end
+! Local typewriter protocol. Only P2 decides when power can be removed.
+%routine operator
+ %string(63) cmd
+ %integer i,r
+ cmd=string(55000)
+ string(55000)=""
+ string(55100)="UNKNOWN REQUEST"
+ %if cmd="WEEKLY" %or cmd="DAILY" %or cmd="MIGRATE" %or %c
+  cmd="RECOVER" %start
+  string(55100)="BACKUP BUSY"
+  %return %unless integer(55200)=0
+  %cycle i=start+7*stride,stride,top-2*stride
+   %return %unless integer(i)=0
+  %repeat
+  %cycle i=start+7*stride,stride,top-2*stride
+   ->omit %if cmd="RECOVER" %and integer(55252)=integer(i+124)
+   integer(i+12)=now
+   integer(i+4)=1
+   r=94576+8192*(integer(i+124)-8)
+   integer(r+8)=3*(integer(i+124)-8)+integer(56716)
+   integer(r+12)=0
+   integer(r+12)=1 %if cmd="WEEKLY"
+   integer(r+12)=2 %if cmd="RECOVER"
+   integer(r+12)=3 %if cmd="MIGRATE"
+   integer(r+16)=integer(55232)
+   integer(r+24)=-1
+   string(r+64)=string(56800) %if cmd="MIGRATE"
+   queue(i,1)
+omit:
+  %repeat
+  string(55100)="MANAGR ENGINR ".cmd
+  %return
+ %finish
+ %if cmd="LINKMAP" %or cmd="NOMAP" %start
+  integer(55228)=0
+  integer(55228)=1 %if cmd="LINKMAP"
+  string(55100)=cmd
+ %finish
+ %if cmd="DUMP" %then checkpoint %and %return
+ %if cmd="STATUS" %start
+  string(55100)="EMAS 781A  RDU A"
+  string(55100)="EMAS 781A  RDU B" %if integer(1800)=1
+ %finish
+ %if cmd="REBUILD" %or cmd="BUILD" %or cmd="CANCEL" %start
+  integer(55208)=0
+  integer(55212)=0
+  integer(55216)=0
+ %finish
+ %if cmd="REBUILD" %start
+  integer(55200)=7
+  string(55100)="COMPILER GENERATION ENABLED FOR GUEST1"
+ %finish
+ %if cmd="BUILD" %start
+  integer(55200)=1
+  string(55100)="GENERATION ENABLED FOR GUEST1"
+ %finish
+ %if cmd="CANCEL" %start
+  integer(55200)=0
+  string(55100)="GENERATION CANCELLED"
+ %finish
+ %if cmd="CLOSE" %or cmd="CHANGE" %start
+  string(55100)="USERS STILL PRESENT"
+  %cycle i=53248,512,53760
+   %return %if integer(i+272)#0 %or integer(i+276)#0
+  %repeat
+  %return %if integer(55416)#0 %or integer(55432)#0 %or %c
+   integer(55448)#0 %or integer(55464)#0 %or integer(55480)#0 %or %c
+   integer(55496)#0
+  string(55100)="PACK INCOMPLETE"
+  %return %if cmd="CHANGE" %and integer(55200)#6
+  reduce(daemon,-1)
+  integer(55204)=1
+  integer(55204)=2 %if cmd="CHANGE"
+  string(55100)="SYSTEM CLOSED"
+ %finish
+%end
+%routine runall
+ %integer proc,r,waiting
+ %cycle r=0,1,159
+  integer(60000+4*r)=204800+64*r
+ %repeat
+ %cycle
+  ! Each owner has a single outstanding request. Only P2 posts it
+  ! once the calling process is asleep. DEMONS replies through word 0.
+  %if integer(164540)=2 %start
+   integer(164540)=0
+   r=daemon
+   fail(59) %unless integer(r+96)=25 %and integer(r)=0
+   integer(r+96)=0
+   queue(r,1)
+  %finish
+  %cycle r=start,stride,daemon-stride
+   waiting=portof(integer(r+124))
+   %if integer(waiting)>0 %and integer(daemon)=0 %and %c
+    integer(164540)=0 %then %c
+    queue(daemon,1)
+   %if integer(waiting)=-1 %start
+    integer(waiting)=0
+    fail(55) %unless integer(r+96)=23 %and integer(r)=0
+    integer(r+96)=0
+    integer(r+12)=now
+    queue(r,1)
+   %finish
+  %repeat
+  ! A channel completion can arrive on a dispatch or during an idle wait.
+  %cycle r=start+7*stride,stride,top-stride
+   waiting=56700+4*(integer(r+124)-8)
+   %if integer(waiting)=2 %start
+    fail(53) %unless integer(r+96)=19 %and integer(r)=0
+    integer(waiting)=0
+    integer(r+96)=0
+    integer(r+12)=now
+    queue(r,1)
+   %finish
+  %repeat
+  %cycle
+   waiting=0
+   %cycle r=start,stride,top
+    waiting=1 %if integer(r)=1 %or integer(r)=5
+   %repeat
+   %exit %if waiting=0
+   integer(s+16)=0
+   admit
+   %exit %if integer(s+16)=0
+  %repeat
+  operator %if byteinteger(55000)#0
+  proc=choose
+  %if proc=0 %start
+   waiting=0
+   %cycle r=start,stride,top
+    waiting=1 %if integer(r+92)#0
+   %repeat
+   %if waiting=0 %start
+    %exit %if integer(56700)#1 %and integer(56704)#1 %and %c
+     integer(56708)#1
+    *BAL_15,2370(12)
+   %finish %else %start
+    *BAL_15,2310(12)
+   %finish
+  %finish %else execute(proc)
+  migrate %if integer(s+108)#0
+ %repeat
+%end
+! INCLUDE day/boot.imp
+
+now=0
+top=start+10*stride
+integer(s+24)=top
+limit=181
+real=1536
+end=2048
+mode=1
+cold
+%endofprogram

@@ -1,0 +1,47 @@
+ ! Addresses are local. P2 binds services to descriptors 7..11.
+ r=0
+ n=40
+ %if proc=start %and integer(proc+120)=0 %start
+  integer(214800)=X'8000401D'
+  integer(214804)=X'8000501C'
+ %finish
+ %if 8<=integer(proc+124)<=10 %start
+  f=22+2*(integer(proc+124)-8)
+  integer(204864)=X'80000000'!f
+  integer(204868)=X'80001000'!(f+1)
+ %finish
+ %if proc=daemon %start
+  r=204880
+  %cycle f=0,1,29
+   kport=30+f
+   kport=54+f-10 %if f>=10
+   integer(205360+4*f)=X'80000000'+kport+(((12+f)&15)<<12)
+  %repeat
+ %finish
+ %if proc<daemon %start
+  byteinteger(m+522)=48+integer(proc+124)
+  %if integer(proc+120)=0 %start
+   r=214720
+   n=portof(integer(proc+124))>>12
+  %finish
+ %finish
+ r=214720 %if proc=top %and integer(proc+120)=0
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=X'80000000'+n+f+((((r>>2)+f)&15)<<12)
+  %repeat
+ %finish
+ *BAL_15,2400(12)
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=0
+  %repeat
+ %finish
+ %if proc=daemon %start
+  %cycle f=0,1,29
+   integer(205360+4*f)=0
+  %repeat
+ %finish
+ integer(204868)=0
+ integer(214800)=0
+ integer(214804)=0

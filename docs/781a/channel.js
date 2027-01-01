@@ -7,7 +7,7 @@ export class TapeChannel {
   constructor(machine){this.m=machine;}
   submit(unit){
     const m=this.m,drive=unit===2?m.volumeDrive:m.backupDrives?.[unit];
-    const ctl=94576+8192*unit,flag=55460+4*unit,op=m.get(ctl)|0;
+    const ctl=94576+8192*unit,flag=(m.day?56700:55460)+4*unit,op=m.get(ctl)|0;
     if(m.get(flag))throw Error('Outstanding tape request');
     m.set(ctl+4,1);
     if(!drive){m.set(flag,2);return;}
@@ -33,7 +33,7 @@ export class TapeChannel {
     const d=this.m.volumeDrive;
     if(reel)d.loadReel(reel);
     this.m.set(110964,reel?0:1);
-    this.m.set(55468,2);
+    this.m.set(this.m.day?56708:55468,2);
     this.mount=null;
   }
   wait(){

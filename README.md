@@ -8,6 +8,8 @@ Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 li
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
 
+[Run the 781A working day](https://abedegno.github.io/icl-system-4/781a-ipl.html?day&six=1976) with GUEST1 and GUEST4, password DEMO. The [replay](archive/781a/day/README.md) runs a reader job and six overnight compilations, then checks recovery from tape. Run `npm run replay:day` to reproduce it or `npm run backlog` to inspect the [evidence and outstanding work](BACKLOG.md).
+
 See the [search for the original Supervisor and Director](PRESERVATION.md) and the [historical audit of all 173 EMAP units](EMAP-INDEX.md).
 
 ## Cross-compile IMP for the PDP-11

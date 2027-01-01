@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Cold,format} from './docs/781a/cold.js';
+import {station} from './docs/781a/station.js';
+import {startBackup,finishBackup} from './docs/781a/online.js';
+
+for(const [pack,id] of [['system',2],['six',6]])test(pack+' keeps the owner when a station moves',()=>{
+  const m=new Cold(format(readFileSync('docs/781a/'+pack+'.bin')));
+  const desc=65536+2176*(id-1),slot=55400+16*id;
+  assert.equal(station(m,0).descriptor,null);
+  m.lines('GUEST'+id);
+  assert.equal(station(m,0).password,true);
+  assert.equal(station(m,0).owner,0);
+  m.lines('DEMO');
+  for(const line of ['EDIT(T)','LEFT','.','CHERISH(T)','EDIT(J)','RENAME(T,U)','.','DETACH(J,NOW)'])m.lines(line);
+  const before=station(m,0),master=m.get(slot);
+  assert.equal(before.descriptor,desc);
+  assert.ok(master&&before.ticks);
+  m.lines('DETACH');
+  assert.equal(m.get(desc+96),17);
+  assert.equal(m.get(slot),master);
+  assert.equal(station(m,0).ticks,0);
+  m.lines('GUEST1','GUEST'+id);
+  m.lines('DEMO','DEMO');
+  assert.equal(m.get(slot),master);
+  assert.equal(station(m,1).descriptor,desc);
+  assert.ok(station(m,1).ticks>=before.ticks);
+  assert.equal(station(m,0).owner,1);
+  if(!m.six){
+    startBackup(m,true,1,['FLIST','LIST(T)']);
+    m.run();
+    assert.ok(finishBackup(m)[1].verified>0);
+    assert.ok(m.channel.interrupts>0);
+  }else m.lines('FLIST','LIST(T)');
+  assert.equal(m.output[1],'LEFT\nCOMMAND:');
+  assert.doesNotMatch(m.output[0],/^T$/m);
+  m.lines(null,'LOGOUT');
+  assert.ok(m.trace.some(t=>t.ownerJob&&t.id===id));
+  assert.equal(m.get(slot),0);
+  assert.equal(station(m,1).owner,0);
+  assert.equal(station(m,0).owner,1);
+  m.lines(null,'GUEST'+id);m.lines(null,'DEMO');
+  assert.equal(m.lines(null,'LIST(U)')[1],'LEFT\nCOMMAND:');
+});

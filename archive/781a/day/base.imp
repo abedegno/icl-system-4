@@ -1,0 +1,875 @@
+! Command subset from Report 3. Dot alone ends the local line editor.
+%begin
+%constinteger box=7000000,data=7000256
+%string(127) line,cmd,a,b,third,fourth
+%integer i,n,j,k,ptr,total,part
+%string(127) names,rest
+%constinteger catalogue=8019968
+%string(63) row
+%routine split
+ %integer h
+ a=""
+ %cycle h=1,1,length(rest)
+  %exit %if charno(rest,h)='+'
+  a=a.tostring(charno(rest,h))
+ %repeat
+ row=""
+ %if length(a)<length(rest) %start
+  %if length(a)+1=length(rest) %then a="" %else %start
+   %cycle h=length(a)+2,1,length(rest)
+    row=row.tostring(charno(rest,h))
+   %repeat
+  %finish
+ %finish
+ rest=row
+%end
+! INCLUDE cold/printer.imp
+%routine service(%integer op)
+ %if op=5 %and integer(job+4)#-1 %then printchunk %and %return
+ integer(box)=op
+ *SVC_5
+%end
+%routine output(%string(127) t)
+ string(box+64)=t
+ service(5)
+%end
+%routine say(%string(120) t)
+ output(t.tostring(10))
+%end
+%routine input
+ %integer k
+ service(3)
+ line=string(box+64)
+ length(line)=length(line)-1
+ %return %if line=""
+ %cycle k=1,1,length(line)
+  charno(line,k)=charno(line,k)-32 %if 'a'<=charno(line,k)<='z'
+ %repeat
+%end
+! INCLUDE cold/window.imp
+! Report 3 header. Private linkage area with five lengths and raw links.
+%constinteger perm=1750000,gla=24576,org=1048576,file=3000000
+%constinteger listing=6000000
+%routine copy(%integer dest,src,count)
+ %integer k
+ %return %if count<=0
+ %cycle k=0,4,(count-1)&(-4)
+  integer(dest+k)=integer(src+k)
+ %repeat
+%end
+%routine display(%integer first,last)
+ %integer k,c
+ %return %unless first<last<=listing+131072
+ %cycle
+  c=last-first
+  c=120 %if c>120
+  %cycle k=1,1,c
+   byteinteger(box+64+k)=byteinteger(first+k-1)
+  %repeat
+  byteinteger(box+64)=c
+  service(5)
+  first=first+c
+  %exit %if first=last
+ %repeat
+%end
+%routine compile(%integer count)
+ %integer k,d,p,x,y
+ copy(7503872,7417856,4096)
+ copy(gla,7405568,4096)
+ copy(perm,7409664,4096)
+ integer(file)=24+count
+ integer(file+4)=24
+ copy(file+24,data,count)
+ *SVC_7
+ %if string(7000200)="GUEST1" %start
+  %while byteinteger(8142976)#0 %cycle
+   say(string(8142976))
+   byteinteger(8142976)=0
+   *SVC_18
+  %repeat
+ %finish
+ %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
+  integer(job+16)=8 %if integer(job+4)=1
+  say("COMPILATION FAILED")
+  display(listing,integer(7507272))
+  %return
+ %finish
+ x=integer(perm+3072)+integer(perm+3076)+%c
+  integer(perm+3084)+integer(perm+3088)
+ ->large %unless 0<x<=4024 %and integer(perm+3080)=0
+ integer(data+4)=16
+ integer(data+8)=16+integer(perm+3072)+%c
+  integer(perm+3084)
+ integer(data+12)=16+x
+ d=16
+ %cycle k=0,1,4
+  j=k
+  j=3 %if k=1
+  j=1 %if k=3
+  x=integer(perm+3072+4*j)
+  p=integer(perm+3020+4*j)
+  p=integer(perm+3116) %if j=4
+  copy(data+d,p,x)
+  d=d+x
+ %repeat
+ copy(data+d,perm+3072,20)
+ p=integer(perm+3116)+integer(perm+3044)
+ y=integer(perm+3104)-p
+ ->large %unless 0<=y<=4064-d-24
+ integer(data+d+20)=y
+ d=d+24
+ copy(data+d,p,y)
+ integer(data)=d+y
+ %if byteinteger(box+200)=0 %start
+  display(listing,integer(7507272))
+  integer(job+16)=0
+  %return
+ %finish
+ %if third=".LP" %start
+  %if integer(job+4)=1 %start
+   display(listing,integer(7507272))
+  %finish %else %start
+   k=integer(7507272)-listing
+   %if 0<k<=4096 %start
+    copy(job+4096,listing,k)
+    integer(job+104)=k
+    string(job+116)=".LP"
+    string(job+80)=a
+    integer(job+68)=4
+    *SVC_23
+    say(string(job+512))
+   %finish %else say("LISTING TOO LARGE")
+  %finish
+ %finish
+ save(b,d+y,2)
+ %return
+large:
+ say("OBJECT TOO LARGE")
+%end
+%routine run(%integer count)
+ %string(127) record
+ %integer batchpos,ch
+ %integer code,gl,shared,priv,p,q,k,t,x,last
+ ->badobj %unless integer(data)=count %and integer(data+4)=16
+ p=integer(data+12)
+ ->badobj %unless 16<p<=count-24
+ p=data+p
+ code=integer(p)
+ gl=integer(p+4)
+ shared=integer(p+12)
+ priv=integer(p+16)
+ ->badobj %unless code>0 %and gl>0 %and gl+priv<=3072
+ ->badobj %unless integer(p+8)=0
+ ->badobj %unless integer(data+8)=16+code+shared
+ ->badobj %unless p=data+integer(data+8)+gl+priv
+ copy(org,data+16,code+shared)
+ copy(gla,data+integer(data+8),gl+priv)
+ p=p+24
+ last=data+count
+ ->badobj %unless p+integer(p-4)=last
+ %while p<last %cycle
+  ->badobj %if p+24>last
+  k=integer(p)
+  q=gla+integer(p+8)
+  ->badobj %unless gla<=q<=gla+gl-4
+  %if k=12 %start
+   t=perm
+   %if string(p+12)="S#IOCP" %then t=perm+1850 %else %start
+    %if string(p+12)="S#COMREG" %then t=perm+1320 %else %start
+     ->unresolved %unless string(p+12)="I#PERM"
+    %finish
+   %finish
+   integer(q)=perm
+   integer(q+4)=gla
+   integer(q+8)=t
+  %finish %else %start
+   %if k=16 %start
+   integer(q)=1
+   integer(q+4)=950000
+  %finish %else %start
+   ->badobj %unless 18<=k<=21
+   x=org
+   x=org+code %if k=18
+   x=gla+gl %if k=19
+   x=gla %if k=21
+   integer(q)=integer(q)+x
+   %finish
+  %finish
+  p=p+24
+ %repeat
+ copy(7503872,7417856,4096)
+ copy(perm,7413760,4096)
+ integer(box+232)=0
+ integer(7507276)=listing+4096
+ *SVC_8
+ %if string(7000200)="GUEST1" %start
+  %while byteinteger(8142976)#0 %cycle
+   say(string(8142976))
+   byteinteger(8142976)=0
+   *SVC_18
+  %repeat
+ %finish
+! INCLUDE cold/batch-read.imp
+ display(listing,integer(7507272))
+ output(tostring(10))
+ %return
+exhausted:
+ say("SYSIN EXHAUSTED")
+ %return
+unresolved:
+ say("UNRESOLVED ".string(p+12))
+ %return
+badobj:
+ say("BAD OBJECT")
+%end
+
+! Local installation job. The generation kit has source and unlinked
+! runtime pages. No Supervisor, Director or DEMONS object is supplied.
+%routine generate
+ %constinteger port=8142848,page=8146944,work=7008256,area=7118848
+ %integer phase,other,i,j,t,l,n,c,target,r,sp,base,entry,limit
+ %integer k,p,q,x,body,width,err,rescue
+ %routine transfer(%integer action,block)
+  integer(port)=action
+  integer(port+4)=block
+  *SVC_14
+  err=1 %if integer(port+8)#0 %and action#0
+ %end
+ %routine store(%integer source,destination)
+  %integer a
+  %return %if err#0
+  copy(page,source,4096)
+  transfer(2,destination)
+  transfer(1,destination)
+  %cycle a=0,4,4092
+   %if integer(page+a)#integer(source+a) %start
+    err=1
+    %return
+   %finish
+  %repeat
+ %end
+! Run the linked ERCC assembler on a deck from the generation kit.
+! Target retains its own copy of the low page while the BCI runs.
+%routine assemble(%integer deck,expected)
+ %integer pos,count,a
+ transfer(1,deck)
+ count=integer(page)
+ ->failed %unless 0<count<32000
+ copy(file+24,page+4,4092)
+ pos=4092
+ %while pos<count %cycle
+  deck=deck+1
+  transfer(1,deck)
+  copy(file+24+pos,page,4096)
+  pos=pos+4096
+ %repeat
+ integer(file)=count+24
+ integer(file+4)=24
+ copy(7503872,7417856,4096)
+ copy(perm,7409664,4096)
+ copy(gla,area,4096)
+ integer(gla+3256)=file
+ integer(gla+3168)=1
+ *SVC_8
+ %if string(7000200)="GUEST1" %start
+  %while byteinteger(8142976)#0 %cycle
+   say(string(8142976))
+   byteinteger(8142976)=0
+   *SVC_18
+  %repeat
+ %finish
+ a=integer(gla+3252)-16
+ ->failed %unless integer(gla+3168)=0 %and 0<a<900000
+ ->failed %unless integer(a)=expected
+ count=expected
+ count=2936 %if expected=1824
+ copy(work,a,count)
+ %return
+failed:
+ display(listing,integer(7507272))
+ err=1
+%end
+! INCLUDE cold/link.imp
+
+ rescue=0
+ err=0
+ transfer(0,0)
+ phase=integer(port+8)
+ other=integer(port+12)
+ ->disabled %unless 1<=phase<=5 %or phase=7 %or phase=8
+ ->compiler %if phase=7
+ %if phase=1 %start
+  %cycle i=0,1,51
+   %if integer(port+20)#0 %and %c
+    (i=0 %or i=9 %or i=37 %or i=38 %or i=49 %or i=51) %then ->omit
+   ->omit %if i=39 %or i=40
+   transfer(1,91000+i)
+   integer(page+1804)=integer(port+16) %if i=0
+   integer(page+1800)=other %if i=0
+   integer(page+732)=other %if i=32 %or i=33
+   copy(work,page,4096)
+   store(work,i)
+omit:
+  %repeat
+  ->runtime %if integer(port+20)#0
+  transfer(1,91055)
+  copy(work,page,4096)
+  store(work,90005)
+runtime:
+  say("RUNTIME")
+  ->done
+ %finish
+ t=91064+(phase-2)*32
+ t=91200 %if phase=8
+readunit:
+ transfer(1,t)
+ n=integer(page)
+ ->badgen %unless 0<n<=131068
+ copy(file+24,page+4,4092)
+ j=4092
+ %while j<n %cycle
+  t=t+1
+  transfer(1,t)
+  copy(file+24+j,page,4096)
+  j=j+4096
+ %repeat
+compiler:
+ ! LPUT appends partial words. Start each code extent with cleared pads.
+ %cycle i=4194304,4,4214780
+  integer(i)=0
+ %repeat
+ %cycle i=4980736,4,4984828
+  integer(i)=0
+ %repeat
+ %cycle i=32768,4,110588
+  integer(i)=0 %unless 65536<=i<73728
+ %repeat
+ %cycle i=7507968,4,7516156
+  integer(i)=0
+ %repeat
+ copy(7503872,7417856,4096)
+ copy(gla,7405568,4096)
+ copy(perm,7409664,4096)
+ %if phase=7 %start
+  ->badgen %unless integer(file)=395267
+  integer(gla+3180)=X'81007E'
+  integer(7507276)=6900000
+ %finish %else %start
+  integer(file)=24+n
+  integer(file+4)=24
+ %finish
+ *SVC_7
+ %if string(7000200)="GUEST1" %start
+  %while byteinteger(8142976)#0 %cycle
+   say(string(8142976))
+   byteinteger(8142976)=0
+   *SVC_18
+  %repeat
+ %finish
+ %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
+  say("COMPILATION FAILED")
+  display(listing,integer(7507272))
+  %return
+ %finish
+ limit=1
+ sp=151552
+ target=147456
+ %if phase=2 %start
+  entry=1
+  base=7
+  limit=6
+  target=28672
+  sp=32768
+  r=36864
+ %finish
+ %if phase=3 %then entry=48 %and base=35 %and r=200704
+ %if phase=4 %then entry=50 %and base=36 %and r=208896
+ c=entry*4096
+ %if phase=4 %and rescue=0 %start
+  entry=25
+  limit=6
+  target=192512
+  c=159744
+ %finish
+ %if rescue=2 %start
+  entry=43
+  limit=4
+  base=47
+  target=192512
+  r=200704
+  c=entry*4096
+ %finish
+ %if rescue=1 %start
+  entry=39
+  base=40
+  target=16384
+  sp=24576
+  r=20480
+  c=12368
+ %finish
+ l=0
+ %if phase=5 %start
+  entry=90000
+  base=90016
+  limit=5
+  target=65536
+  sp=69632
+  r=20480
+  c=16
+  l=16
+ %finish
+ %if phase=7 %start
+  entry=93000
+  base=93027
+  limit=27
+  target=24576
+  sp=945904
+  r=1750000
+  c=2000000
+  l=1152
+  ->badgen %unless integer(gla+3260)=9024
+ %finish
+ %if phase=8 %start
+  limit=5
+  target=24576
+  sp=945904
+  r=1750000
+  c=org
+ %finish
+ body=integer(perm+3072)
+ width=integer(perm+3076)
+ ->badgen %unless 0<body<=limit*4096-l-integer(perm+3084)
+ ->badgen %unless 0<width<=4096-integer(perm+3088)
+ ->badgen %unless integer(perm+3080)=0
+ %cycle i=work,4,work+4096*limit-4
+  integer(i)=0
+ %repeat
+ %cycle i=area,4,area+4092
+  integer(i)=0
+ %repeat
+ %if phase=5 %then integer(work)=24576 %and integer(work+4)=16
+ copy(work+l,integer(perm+3020),body)
+ copy(work+l+body,integer(perm+3032),integer(perm+3084))
+ copy(area,integer(perm+3024),width)
+ copy(area+width,integer(perm+3116),integer(perm+3088))
+ %if phase>=7 %then transfer(1,91037) %else transfer(1,37)
+ ->badgen %unless err=0 %and integer(page)=6
+ %if integer(port+24)#0 %then %c
+  say("CODE ".hex(c)." GLA ".hex(target)." PERM ".hex(r))
+ p=integer(perm+3116)+integer(perm+3044)
+ %while p<integer(perm+3104) %cycle
+  k=integer(p)
+  q=area+integer(p+8)
+  ->badgen %unless area<=q<=area+width-4
+  %if k=12 %start
+   ->badgen %if q>area+width-12
+   bind
+   ->badgen %if err#0
+  %finish %else %start
+   %if k=16 %start
+    ->badgen %if q>area+width-8
+    integer(q)=1
+    integer(q+4)=sp+4096
+   %finish %else %start
+    ->badgen %unless 18<=k<=21
+    x=c
+    x=c+body %if k=18
+    x=target+width %if k=19
+    x=target %if k=21
+    integer(q)=integer(q)+x
+   %finish
+  %finish
+  p=p+24
+ %repeat
+ %if phase=8 %start
+  copy(org,work,body+integer(perm+3084))
+  assemble(91248,4112)
+  ->badgen %if err#0
+  p=work+16
+  integer(p+1800)=other
+  integer(p+1804)=integer(port+16)
+  store(p,0)
+  say("IPL")
+  assemble(91252,1064)
+  ->badgen %if err#0
+  %cycle i=1064,4,4092
+   integer(work+i)=0
+  %repeat
+  store(work,38)
+  say("MAGIPLS")
+  assemble(91216,1824)
+  ->badgen %if err#0
+  copy(area+4096,work,2936)
+  say("MINPERM")
+  assemble(91232,12304)
+  ->badgen %if err#0
+  %cycle i=area,4,area+4092
+   integer(i)=0
+  %repeat
+  copy(area,area+4096,2936)
+  say("PERMRTS")
+  p=work+16
+  %cycle i=0,1,63
+   integer(p+256+4*i)=i*4096
+  %repeat
+  store(p,49)
+  store(p,51)
+  store(p,90005)
+  t=p+4096
+  integer(area+40)=X'0A02C230'
+  integer(area+476)=X'47F00C1C'
+  copy(area+3000,t+3000,160)
+  integer(area+3400)=6000000
+  integer(area+3404)=6131072
+  store(area,93028)
+  copy(area,p,4096)
+  copy(area+1432,t+512,20)
+  copy(area+1512,t+544,4)
+  copy(area+1848,t+560,152)
+  store(area,93029)
+  %cycle i=2300,10,2380
+   byteinteger(p+i)=byteinteger(p+8192+i)
+   byteinteger(p+i+1)=byteinteger(p+8193+i)
+  %repeat
+  copy(p+2400,p+8192+2400,48)
+  copy(p+2500,p+8192+2500,104)
+  byteinteger(p+2604)=byteinteger(p+8192+2604)
+  byteinteger(p+2605)=byteinteger(p+8192+2605)
+  store(p,9)
+  %cycle i=area,4,area+4092
+   integer(i)=0
+  %repeat
+  copy(area,p+8192+3000,204)
+  store(area,37)
+  ->done
+ %finish
+ %cycle i=0,1,limit-1
+  store(work+4096*i,entry+i)
+ %repeat
+ %if phase=7 %start
+  integer(area+3180)=X'81007C'
+  integer(area+3256)=file
+  say("IMP 9/18")
+ %finish
+ store(area,base)
+ ->badgen %if err#0
+ %if phase=4 %and rescue=0 %start
+  rescue=1
+  t=91256
+  ->readunit
+ %finish
+ %if rescue=1 %start
+  say("RECOVERY")
+  rescue=2
+  t=91257
+  ->readunit
+ %finish
+ say("MANAGR ENGINR") %if rescue=2
+ say("SUPERVISOR") %if phase=2
+ say("DIRECTOR") %if phase=3
+ say("DEMONS") %if phase=4
+ say("BASEFILE") %if phase=5
+done:
+ ->badgen %if err#0
+ transfer(3,phase)
+ ->badgen %if err#0
+ say("VERIFIED")
+ say("PACK READY") %if phase=5
+ %return
+badgen:
+ say("GENERATION FAILED")
+ %return
+disabled:
+ say("GENERATION NOT ENABLED")
+%end
+! INCLUDE cold/batch.imp
+say("EMAS 781A   RECONSTRUCTION") %unless integer(job+4)=1
+%cycle
+! INCLUDE cold/owner-input.imp
+ ->next %if line=""
+ ->endjob %if line="LOGOUT" %and integer(job+4)=1
+ %if line="STOP" %or line="LOGOUT" %start
+  service(24)
+  integer(job+216)=integer(box+8)
+  integer(job+68)=8
+  *SVC_23
+  %cycle k=0,1,integer(job+72)-1
+   say(string(job+512+128*k))
+  %repeat
+  output("SYSTEM NAME:")
+  *SVC_12
+ %finish
+ third=""
+ fourth=""
+ cmd=""
+ a=""
+ b=""
+ j=0
+ %cycle i=1,1,length(line)
+  n=charno(line,i)
+  %if n='(' %then j=1 %and ->skip
+  %if n=',' %and cmd="DELETEJOB" %then n='+'
+  %if n=',' %then j=j+1 %and ->skip
+  ->skip %if n=')' %or n=32
+  cmd=cmd.tostring(n) %if j=0
+  a=a.tostring(n) %if j=1
+  b=b.tostring(n) %if j=2
+  third=third.tostring(n) %if j=3
+  fourth=fourth.tostring(n) %if j=4
+  ->bad %if j>4
+skip:
+ %repeat
+ ! DETACH with arguments submits a command file. Bare DETACH remains
+ ! the local station disconnect. Job names are allocated by DEMONS.
+! INCLUDE six/commands.imp
+ %if cmd="DETACH" %and a#"" %start
+  ->bad %if integer(job+4)=1 %or length(a)>55
+  ->bad %unless b="" %or b="NOW" %or b="LOW"
+  string(job+144)=""
+  fourth=".LP" %if fourth=""
+  %if charno(fourth,1)#'.' %start
+   ->bad %if length(fourth)>8
+   string(job+144)=fourth
+   fourth=".LP"
+  %finish
+  ->bad %unless fourth="" %or fourth=".LP" %or %c
+   fourth=".CP" %or fourth=".PP"
+  integer(job+112)=6
+  integer(job+112)=5 %if b="NOW"
+  integer(job+112)=7 %if b="LOW"
+  string(job+116)=fourth
+  integer(job+108)=2
+  %if third#"" %start
+   ->bad %if length(third)>3
+   n=0
+   %cycle j=1,1,length(third)
+    k=charno(third,j)-'0'
+    ->bad %unless 0<=k<=9
+    n=n*10+k
+   %repeat
+   ->bad %unless 1<=n<=120
+   integer(job+108)=n
+  %finish
+  integer(job+68)=1
+  ->submit
+ %finish
+ %if cmd="DELIVER" %start
+  ->bad %unless 1<=length(a)<=19 %and b=""
+  integer(job+68)=6
+  ->post
+ %finish
+ %if cmd="FINDJOB" %or cmd="DELETEJOB" %start
+  ->bad %if (cmd="FINDJOB" %and length(a)>8) %or b#""
+  ->bad %if cmd="DELETEJOB" %and a=""
+  integer(job+68)=2
+  %if cmd="DELETEJOB" %start
+   integer(job+68)=3
+   ->bad %if length(a)>63
+   rest=a
+anotherjob:
+   split
+   ->bad %unless 1<=length(a)<=8
+  %finish
+  ->post
+ %finish
+ ->send %if cmd="LIST" %and b#""
+ %if cmd="SEND" %start
+send:
+  ->bad %unless third="" %or third="1"
+  ->bad %unless 1<=length(a)<=8
+  b=".LP" %if b=""
+  ->bad %unless b=".LP" %or b=".PP" %or b=".CP"
+  string(job+116)=b
+  integer(job+68)=4
+submit:
+  total=0
+  names=a
+  rest=a
+  %cycle
+   split
+   ->bad %unless 1<=length(a)<=8
+   n=load(1)
+   ->missing %if n=0
+   ->bad %if total+n>4096
+   %cycle part=0,1,n-1
+    byteinteger(job+4096+total+part)=byteinteger(data+part)
+   %repeat
+   total=total+n
+   %exit %if rest=""
+  %repeat
+  integer(job+104)=total
+  %if cmd="DETACH" %and total>=2 %and byteinteger(job+4096)='/' %c
+   %and byteinteger(job+4097)='/' %then integer(job+68)=11
+  a=names
+  string(job+256)=names
+post:
+  length(a)=8 %if length(a)>8 %and cmd="DETACH"
+  string(job+80)=a
+  *SVC_23
+  %if cmd="SEND" %and integer(job+120)=1 %start
+   string(box+16)=a
+   service(17)
+   say("SOURCE RETAINED") %if integer(box+4)#0
+  %finish
+  %cycle i=0,1,integer(job+72)-1
+   say(string(job+512+128*i))
+  %repeat
+  ->anotherjob %if cmd="DELETEJOB" %and rest#""
+  ->next
+ %finish
+ %if integer(job+4)=1 %start
+  %if cmd="NEW" %and integer(job+232)=1 %start
+   string(box+16)=a
+   service(11)
+   %if integer(box+4)=0 %start
+    service(15)
+    integer(job+16)=16
+    ->endjob
+   %finish
+   i=integer(job+64)
+   n=0
+   %cycle
+    ->bad %if i>=integer(job+8)
+    k=byteinteger(job+8192+i)
+    byteinteger(data+n)=k
+    i=i+1
+    n=n+1
+    %exit %if k=10
+   %repeat
+   integer(job+64)=i
+   save(a,n,1)
+   ->next
+  %finish
+  ->bad %unless cmd="IMP" %or cmd="RUN" %or cmd="LIST" %or %c
+   cmd="FLIST" %or cmd="DESTROY" %or cmd="RENAME"
+ %finish
+! INCLUDE cold/rename.imp
+! INCLUDE cold/archive-commands.imp
+ %if line="DETACH" %start
+  output("SYSTEM NAME:")
+  *SVC_17
+  ->next
+ %finish
+ %if cmd="CHERISH" %or cmd="HAZARD" %or cmd="ARCHIVE" %start
+  ->bad %unless 1<=length(a)<=8
+  string(box+16)=a
+  integer(box+8)=0
+  integer(box+8)=1 %if cmd="CHERISH"
+  integer(box+8)=2 %if cmd="ARCHIVE"
+  service(18)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
+ %if cmd="DESTROY" %start
+  ->bad %unless 1<=length(a)<=8
+  string(box+16)=a
+  service(17)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
+ %if cmd="SYSGEN" %start
+  ->bad %unless string(7000200)="GUEST1"
+  generate
+  ->next
+ %finish
+ %if cmd="FLIST" %start
+  service(13)
+  n=integer(box+8)
+  %if n>0 %start
+   %cycle i=0,1,n-1
+    say(string(data+16*i))
+   %repeat
+  %finish
+  ->next
+ %finish
+ ->bad %unless 1<=length(a)<=15 %and length(b)<=8
+ ->bad %if length(a)>8 %and cmd#"LIST"
+ %if cmd="PERMIT" %start
+  string(box+16)=a
+  integer(box+8)=1
+  %if b#"R" %and b#"RW" %start
+   ->bad %unless length(b)=6
+   k=charno(b,6)-48
+   ->bad %unless 1<=k<=6 %and b="GUEST".tostring(48+k)
+   integer(box+8)=3+(k<<8)
+  %finish
+  integer(box+8)=3 %if b="RW"
+  service(16)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
+ %if cmd="EDIT" %start
+  %cycle k=1,1,length(a)
+   ->bad %if charno(a,k)='.'
+  %repeat
+  n=0
+  %cycle
+   output(">")
+   input
+   %exit %if line="."
+   ->bad %if n+length(line)>131055
+   %if line#"" %start
+    %cycle i=1,1,length(line)
+     byteinteger(data+n+i-1)=charno(line,i)
+    %repeat
+   %finish
+   n=n+length(line)
+   byteinteger(data+n)=10
+   n=n+1
+  %repeat
+  save(a,n,1) %if n>0
+  ->next
+ %finish
+ %if cmd="LIST" %start
+  n=load(1)
+  ->missing %if n=0
+  j=0
+  %cycle i=0,1,n-1
+   j=j+1
+   byteinteger(box+64+j)=byteinteger(data+i)
+   %if j=120 %or i=n-1 %start
+    byteinteger(box+64)=j
+    service(5)
+    j=0
+   %finish
+  %repeat
+  ->next
+ %finish
+ %if cmd="IMP" %and b#"" %start
+  ->bad %unless third="" %or third=".LP"
+  n=load(1)
+  ->missing %if n=0
+  %if integer(job+4)=1 %and integer(job+232)=1 %start
+   string(box+16)=b
+   service(11)
+   %if integer(box+4)=0 %start
+    service(15)
+    integer(job+16)=16
+    ->endjob
+   %finish
+  %finish
+  compile(n)
+  ->next
+ %finish
+ %if cmd="RUN" %start
+  n=load(2)
+  ->missing %if n=0
+  run(n)
+  ->next
+ %finish
+bad:
+ integer(job+16)=12 %if integer(job+4)=1
+ say("INVALID COMMAND")
+ ->next
+missing:
+ integer(job+16)=12 %if integer(job+4)=1
+ say("FILE NOT FOUND OR WRONG TYPE")
+next:
+%repeat
+endjob:
+ %if byteinteger(job+144)#0 %and integer(job+12)>0 %start
+  copy(data,job+12288,integer(job+12))
+  save(string(job+144),integer(job+12),1)
+ %finish
+*SVC_12
+%endofprogram

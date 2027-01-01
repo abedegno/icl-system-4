@@ -9,6 +9,7 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   history.replaceState(null,'','?'+query);
 }
 const tariff=cold&&['1972','1976'].includes(query.get('six'))?Number(query.get('six')):0;
+const dayPack=tariff&&query.has('day');
 if(tariff){
   el('#loginHelp').textContent='Sign on as GUEST1 to GUEST6 using DEMO. Use either terminal. Each tariff has its own local discs. Never enter a real password.';
   el('#tariff').hidden=el('#charges').hidden=false;
@@ -17,9 +18,12 @@ if(tariff){
   el('#traceKey').textContent='1–6 = owners · D = DEMONS · Latest at right';
   el('#rates').textContent=tariff===1972?'1972 tariff · Deferred jobs wait for a rate of 0.8 or less. Day selects noon and Night selects 22:00.':'1976 tariff · Use PROJECT(A9) to assign subsequent charges. LOW discounts computing to one third.';
   if(tariff===1972)el('#shiftHelp').textContent='The 1972 rates apply at 00:00, 08:00, 10:00 and 18:00. This trial uses the later command file syntax.';
-  for(const e of document.querySelectorAll('.decks'))e.hidden=true;
+  if(dayPack){
+    el('#traceKey').textContent='1–6 = owners · D = DEMONS · B = reader · Latest at right';
+    el('#loginHelp').textContent='Working-day reconstruction. Sign on as GUEST1 to GUEST6 with DEMO. Separate local discs for each tariff. Use demonstration data only.';
+  }else for(const e of document.querySelectorAll('.decks'))e.hidden=true;
 }
-const coldURL='./781a/cold-worker.js?v=six1'+(tariff?'&six='+tariff:'')+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=day1'+(dayPack?'&day':'')+(tariff?'&six='+tariff:'')+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
@@ -79,7 +83,7 @@ function displayBatch(b,disabled){
     if(b.rate)el('#shift').textContent='1972 · R = '+(b.rate/10).toFixed(1)+(b.held?' · held':' · running');
     el('#journal').textContent=b.accounts.slice().reverse().map(r=>{
       const job=r.serial?'job '+r.serial:'terminal';
-      const what=r.kind===3?'storage  '+r.turns+' cherished  '+r.units+' ordinary':r.kind===2?'output   '+r.units+' records':job.padEnd(8)+' '+(r.ticks/131072).toFixed(3)+'s CPU  '+r.turns+' PT  '+r.seconds+'s CT';
+      const what=r.kind===4?'reader   '+r.units+' records incl. output':r.kind===3?'storage  '+r.turns+' cherished  '+r.units+' ordinary':r.kind===2?'output   '+r.units+' records':job.padEnd(8)+' '+(r.ticks/131072).toFixed(3)+'s CPU  '+r.turns+' PT  '+r.seconds+'s CT';
       return 'GUEST'+r.owner+'  '+(r.project||'  ')+'  '+(r.cost/1000).toFixed(3).padStart(8)+'p  '+what+(r.priority===7?' LOW':'');
     }).join('\n')||'No charges recorded';
   }
@@ -98,7 +102,7 @@ function displayBatch(b,disabled){
   }
   for(const button of devices){
     const action=button.dataset.unit;
-    button.hidden=(tariff&&action==='cancel')||(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
+    button.hidden=(tariff&&!dayPack&&action==='cancel')||(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
     button.disabled=disabled||(['print','punch','release'].includes(action)&&!b.jobs.some(j=>j.state===3))
       ||(action==='print'&&['.CP','.PP'].includes(ready?.device))
       ||(action==='punch'&&ready?.device==='.LP')

@@ -115,6 +115,10 @@ def locations(paths):
 
 
 details = []
+search = '--services' in sys.argv
+if search:
+    terms = re.compile(r'(?<![A-Z])(?:DEMONS?|DAEMONS?|JOB *RECEPTION|SLOW *DEVICE|JOBREC|SPOOLR?|JOBBER|FORTE|FPROG|IMPR|PROG1Y|BASE11S|BASES|BASEFILE|S#MDIAG|S#LOAD|S#SIGNAL)(?![A-Z])')
+
 if '--content' in sys.argv:
     from archive.layout.content import evidence
 rows = []
@@ -165,6 +169,11 @@ for key, paths in sorted(records.items()):
     if result == 'member extracts':
         assert [label for label,_ in copies] == list(members), name
     for label,b in copies:
+        if search:
+            for encoding in ('latin1','cp037'):
+                hits = Counter(terms.findall(b.decode(encoding).upper()))
+                if hits:
+                    print(name, date, label, encoding, dict(hits))
         if '--content' in sys.argv:
             details.append([name,date,label,digest(b),*evidence(b)])
         match = matches(b)
@@ -174,11 +183,15 @@ for key, paths in sorted(records.items()):
     rows.append([name,date,kind,*dims,ids,result,len(copies),','.join(members),
                  ';'.join(local),';'.join(urls),';'.join(hashes)])
 assert len({row[0] for row in rows})==183
-if '--content' in sys.argv:
+if search or '--content' in sys.argv:
     with open('arch475-payloads.tsv', newline='') as source:
         rows_to_check = csv.reader(source, delimiter='\t')
         next(rows_to_check)
         expected = [row[:3] + [row[4]] for row in rows_to_check]
+    if search:
+        assert expected == [row[:3]+[row[4]] for row in contents]
+        print(len(contents), 'verified members')
+        sys.exit()
     assert expected == [row[:4] for row in details]
     with open('arch475-content.tsv','w',newline='') as out:
         writer=csv.writer(out,delimiter='\t',lineterminator='\n')

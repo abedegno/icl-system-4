@@ -1,3 +1,4 @@
+import {windows} from './windows.mjs';
 // Instrument an isolated copy. No changes to the browser clock.
 import {Cold,format} from '../../docs/781a/cold.js';
 import {instructionNs} from '../../docs/meter.js';
@@ -62,7 +63,9 @@ for(const workload of process.argv.slice(2).filter(x=>!x.startsWith('--'))){
    for(const args of input)target.lines(args);
   }
   const finish=transfers?observe(target):null;
+  const first=target.drums.history.length;
   const r=profile(target,mode);
+  if(process.argv.includes("--windows"))r.windows=windows(target.drums.history.slice(first));
   if(finish)r.transfers=finish();
   for(let i=1;i<=6;i++){
    request(target,{action:'print'});target.run();

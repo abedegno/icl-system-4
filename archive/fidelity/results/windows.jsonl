@@ -1,0 +1,3 @@
+{"workload": "short", "mode": "control", "model": 40944052835, "drum": 1877, "windows": {"pages": 1755, "adjacent": 731, "sameTrack": 181, "switch": 550, "otherDrum": 0}}
+{"workload": "short", "mode": "overlap", "model": 38570536395, "drum": 1880, "windows": {"pages": 1758, "adjacent": 408, "sameTrack": 58, "switch": 350, "otherDrum": 0}}
+{"workload": "resident", "mode": "overlap", "model": 48672076025, "drum": 839, "windows": {"pages": 717, "adjacent": 176, "sameTrack": 45, "switch": 131, "otherDrum": 0}}

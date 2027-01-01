@@ -12,7 +12,7 @@ const sizes={S:12,R:12,H:10,D:10,B:12,C:10,A:10,G:8,V:8};
 assert.deepEqual(rows.map(r=>r[1]),Object.entries(sizes).flatMap(([k,n])=>Array.from({length:n},(_,i)=>k+String(i+1).padStart(2,'0'))));
 const blocked=rows.filter(r=>r[2]==='blocked').map(r=>r[1]);
 assert.deepEqual([...data.matchAll(/^\* \*\*([A-Z]\d\d)\*\* .{30,}$/gm)].map(r=>r[1]),blocked);
-for(const file of ['BACKLOG.md','README.md','EVIDENCE.md']){
+for(const file of ['BACKLOG.md','README.md','EVIDENCE.md','FOLLOWUP.md']){
  for(const [,target] of read(file).matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)){
   if(!target.startsWith('https://'))assert.ok(existsSync(dir+target),file+' missing '+target);
  }
@@ -35,7 +35,7 @@ assert.equal(run(dir+'locations.mjs',dir+'results/timing.jsonl'),read('results/l
 if(process.argv.includes('--replay')){
  const audit=JSON.parse(run(dir+'profile.mjs','--transfers','short'));
  assert.deepEqual(audit.transfers,JSON.parse(read('results/transfers.json')));
- const observed=[];
+ const observed=[],windows=[];
  for(const [flag,work] of [['',['short','loop','long','resident']],['--bounded',['short','loop']],['--site',['short']],['--chain',[]]]){
   if(flag)console.log(run('archive/781a/cold/build.mjs',flag));
   if(flag==='--chain'){
@@ -44,9 +44,17 @@ if(process.argv.includes('--replay')){
   }
   for(const name of work){
    console.log('Profiling',flag||'control',name);
-   observed.push(...run(dir+'profile.mjs',...[flag,name].filter(Boolean)).trim().split('\n'));
+   for(const line of run(dir+'profile.mjs',...[flag,'--windows',name].filter(Boolean)).trim().split('\n')){
+    const {windows:stats,...r}=JSON.parse(line);
+    observed.push(r);
+    if(!flag&&['short','resident'].includes(name)){
+     const {workload,mode,model,drum}=r;
+     windows.push({workload,mode,model,drum,windows:stats});
+    }
+   }
   }
  }
- assert.deepEqual(observed.map(line=>JSON.parse(line)),read('results/timing.jsonl').trim().split('\n').map(line=>JSON.parse(line)));
+ assert.deepEqual(windows,read('results/windows.jsonl').trim().split('\n').map(line=>JSON.parse(line)));
+ assert.deepEqual(observed,read('results/timing.jsonl').trim().split('\n').map(line=>JSON.parse(line)));
 }
 console.log('Fidelity checks passed');

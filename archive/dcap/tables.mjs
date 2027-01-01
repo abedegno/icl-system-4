@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {single} from './sources.mjs';
-function parse(text){
+export function parse(text){
  const [,last,raw,entry]=text.match(/SYMBOL\(1300:\s*(\d+)\)=([\s\S]*?);\s*%CONSTINTEGER SS=\s*(\d+)/);
  const numbers=raw.split(',').map(Number);
  assert.equal(numbers.length,Number(last)-1299);

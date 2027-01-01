@@ -141,7 +141,7 @@ The [timing report](README.md) and [evidence notes](EVIDENCE.md) give the scope 
 
 ## Reopening conditions
 
-Each item below requires external evidence. The corresponding record above describes the source search or the closest available comparison.
+The [follow-up tests](FOLLOWUP.md) narrow all ten questions. Each item below requires external evidence. The corresponding record above describes the source search or the closest available comparison.
 
 * **S12** Original job decks, arrivals, machine configuration and measurement interval for Report 4, or a matched counter trace. The arithmetic workloads cannot substitute for them.
 * **R11** A matched 781A Supervisor and Director listing or load image with revision evidence. MAGIPLS and the papers establish interfaces only.
@@ -150,6 +150,6 @@ Each item below requires external evidence. The corresponding record above descr
 * **D10** An original 781A user pack or sector dump with known account contents and geometry. Neither the generated RDU nor the 2900 archive is such a specimen.
 * **B12** A complete, revision-matched subsystem image or source and link map. The 1977 modules, later NEWCLI fragment and 2900 exports cannot fill this gap.
 * **C10** The 4/75 slow-device peer and matching station build or a contemporary protocol trace. DVDUPY establishes device handling only.
-* **A03** The matched 4/75 ALGOL front end, code generator and runtime. The six tested tables differ and PALGCONS is a converter.
+* **A03** The matched 4/75 ALGOL front end, code generator and runtime. Later compiler tables now match. PALGCONS is a converter.
 * **A04** The System 4 FORTE compiler plus ERCC06.IMPR and ERCC06.FPROG or an original distribution containing them. This also blocks J05 of the first backlog.
 * **G08** An authenticated compatible set of IPL, system and generation tapes with the necessary seeds. The reconstructed rescue reel depends on locally packaged material.

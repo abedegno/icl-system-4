@@ -1,0 +1,34 @@
+member	cards	read	stop	stream25_bytes	longest_input	IMP_faults_with_extra_semicolon
+algolbm_alg54.txt	292	292	read	8774	109	25
+algolbm_alg52.txt	87	87	read	4320	107	45
+algolbm_calg52.txt	87	87	read	4320	107	45
+algolbm_alg50.txt	498	498	read	17097	239	50
+algolbm_alg49.txt	112	112	read	2838	142	40
+algolbm_calg50.txt	500	500	read	17181	239	50
+algolbm_alg48.txt	128	128	read	3385	257	38
+algolbm_alg47.txt	108	108	read	2808	111	27
+algolbm_calg49.txt	116	116	read	2675	142	38
+algolbm_alg55.txt	661	661	read	18415	172	20
+algolbm_alg46.txt	94	32	Unmapped address	124	430	-
+algolbm_calg46.txt	95	32	Unmapped address	124	430	-
+algolbm_alg44.txt	990	864	P38	26057	409	-
+algolbm_alg45.txt	193	193	read	7364	136	40
+algolbm_calg45.txt	194	194	read	7378	136	41
+algolbm_alg42.txt	82	82	read	2173	93	9
+algolbm_calg44.txt	991	864	P38	26046	409	-
+algolbm_alg43.txt	1519	1519	read	41471	342	51
+algolbm_alg40.txt	86	86	read	2399	89	8
+algolbm_calg43.txt	1524	1524	read	41415	342	52
+algolbm_calg40.txt	86	86	read	2379	89	8
+algolbm_alg19.txt	53	53	read	1531	64	14
+algolbm_alg18.txt	174	11	P38	7	77	-
+algolbm_alg2.txt	116	116	read	2511	90	5
+algolbm_alg3.txt	971	845	P38	25690	409	-
+algolbm_alg5.txt	561	561	read	17002	104	91
+algolbm_alg13.txt	76	11	P38	7	74	-
+algolbm_alg14.txt	29	11	P38	7	53	-
+algolbm_alg15.txt	31	11	P38	7	58	-
+algolbm_alg16.txt	93	79	P38	1438	75	-
+algolbm_calg5.txt	562	562	read	16981	104	91
+algolbm_calg3.txt	972	845	P38	25690	409	-
+algolbm_calg2.txt	116	116	read	2497	90	5

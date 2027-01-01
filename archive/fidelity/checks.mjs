@@ -120,3 +120,37 @@ test('Reject truncated, shifted and unrelated RX02 candidates',()=>{
  disk.writeUInt32BE(512544,0);
  assert.throws(()=>decodeRX02(disk,'a'),/specimen mismatch/);
 });
+
+import {quadrantPage} from './geometry.mjs';
+import {windows} from './windows.mjs';
+test('Rees quadrant interleaving with both published cylinder counts',()=>{
+ for(const cylinders of [1023,1024]){
+  const seen=new Set();
+  for(let q=0;q<4;q++){
+   const length=80*Math.floor((cylinders+1-(q&1))/2);
+   assert.equal(quadrantPage(q,80,cylinders).cylinder,quadrantPage(q,79,cylinders).cylinder+2);
+   assert.throws(()=>quadrantPage(q,length,cylinders),/Beyond/);
+   for(let i=0;i<length;i++){
+    const {device,cylinder,slot}=quadrantPage(q,i,cylinders);
+    seen.add((device*cylinders+cylinder)*80+slot);
+    assert.equal(2*device+(cylinder&1),q);
+    assert.equal(80*(cylinder>>1)+slot,i);
+   }
+  }
+  assert.equal(seen.size,160*cylinders);
+ }
+});
+test('Selector observations exclude warm-up and distinguish adjacent tracks',()=>{
+ const d=new Drums([0]);
+ for(const n of [1,2,7,4,1]){d.request(n,'demand',()=>{});d.wait()}
+ assert.deepEqual(windows(d.history),{pages:5,adjacent:4,sameTrack:2,switch:2,otherDrum:0});
+ const timings=records('timing.jsonl').trim().split('\n').map(l=>JSON.parse(l));
+ for(const l of records('windows.jsonl').trim().split('\n')){
+  const {model,drum,windows:w}=JSON.parse(l);
+  const r=timings.find(x=>x.model===model);
+  assert.equal(r.drum,drum);
+  assert.equal(drum-w.pages,122);
+  assert.equal(w.adjacent,w.switch+w.sameTrack+w.otherDrum);
+  assert.ok(w.pages*5000000<=model);
+ }
+});

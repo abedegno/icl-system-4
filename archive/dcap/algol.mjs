@@ -17,7 +17,9 @@ const src=dir+'psprog2s.txt';
 if(!existsSync(src)&&process.argv.includes('--fetch'))writeFileSync(src,execFileSync('curl',['-fsS',stem+'impalgs_psprog2s.txt']));
 const b=readFileSync(src);
 assert.equal(createHash('sha256').update(b).digest('hex'),'608e880cb8eed803651f38705e827acca1987c364bdc1657c9a152d904b496ec');
-const result=compileArchive(b,0x810000);
+const old=process.argv.includes('--oldps');
+const {legacy,compare}=old?await import('../fidelity/oldps.mjs'):{};
+const result=compileArchive(old?legacy.generator:b,0x810000);
 console.log(result.count);
 const {bci}=JSON.parse(readFileSync('docs/shared475.json'));
 const t=residentTerminal(new StudentMachine(16,'GUEST1.TOALBASE'),bci,'GUEST1',[]);
@@ -45,14 +47,17 @@ for(const i of revisions.slice(2)){
  assert.equal(createHash('sha256').update(bytes).digest('hex'),hashes[i-6]);
  image.files.push(['ALGOLPS'+i,'S'+bytes.toString('latin1')]);
 }
+if(old)image.files.push(['S4LATER','S'+legacy.input]);
 const accounts=['ERCC07','GUEST2'];
 const site=new DiscMachine(await libraryPack(image,{accounts}),{accounts,libraries:true});
 const u=await site.login('ERCC07');
-for(const line of ['INSERTFILE(GENOBJ)',...revisions.map(i=>'PSPROG2('+(i===4?'S4ALGPS':'ALGOLPS'+i)+',TAB'+i+',REP'+i+')'),'QUIT']){
+const commands=old?['OLDPS(S4ALGPS,EARLY,ERPT)','OLDPS(S4LATER,LATER,LRPT)']:revisions.map(i=>'PSPROG2('+(i===4?'S4ALGPS':'ALGOLPS'+i)+',TAB'+i+',REP'+i+')');
+for(const line of ['INSERTFILE(GENOBJ)',...commands,'QUIT']){
  const r=u.enter(line); console.log(line,r.message.slice(-250));
- if(line.startsWith('PSPROG2'))assert.equal(r.message.trim(),'NO ERRORS');
+ if(commands.includes(line))assert.equal(r.message.trim(),old?'NO ERRORS\n\nWARNING PHRASE NOT USED :NAMELIST':'NO ERRORS');
  else assert.equal(r.message,'');
 }
-for(const k of revisions.flatMap(i=>['TAB'+i,'REP'+i])){
+if(old)compare(u.director);
+else for(const k of revisions.flatMap(i=>['TAB'+i,'REP'+i])){
  const out=u.director.read(k);console.log(k,out?.length,out?.slice(-72));if(out)writeFileSync(dir+k,out.slice(1));
 }

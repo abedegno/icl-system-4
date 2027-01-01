@@ -1,4 +1,4 @@
-PALGCONS 429 statements 15625 steps. Stream 25 25424547494e0a20202025494e544547455220490a20202049a0bda0322b330a202020575249544528492c31290a25454e440a
+PALGCONS 429 statements 15872 steps. Stream 25 25424547494e0a20202025494e544547455220490a20202049a0bda0322b330a202020575249544528492c31290a25454e440a
 %BEGIN
    %INTEGER I
    I = 2+3
@@ -6,3 +6,61 @@ PALGCONS 429 statements 15625 steps. Stream 25 25424547494e0a20202025494e5445474
 %END
 
 IMP 9/18 output  5
+algolbm_alg18.txt original, P38 at source card 11 T:=CPUTIME;
+algolbm_alg18.txt edited, stream 25 3776 bytes, IMP faults 19
+algolbm_alg13.txt original, P38 at source card 11 T:=CPUTIME;
+algolbm_alg13.txt edited, stream 25 2403 bytes, IMP faults 26
+algolbm_alg14.txt original, P38 at source card 11 T:=CPUTIME;
+algolbm_alg14.txt edited, stream 25 327 bytes including final %END
+%BEGIN
+   %ROUTINE CPUTIM(%REAL %NAME T)
+      T = CPUTIME
+   %END
+   %INTEGER %ARRAY P(1:100)
+   %ROUTINE A(%INTEGER M,N,I)
+      %INTEGER Z,K
+      %CYCLE Z=1,1,M
+         P(I) = Z
+         %IF Z = N %THEN -> EX
+         A(Z,N-Z,I+1)
+      %REPEAT
+EX:%END
+   %REAL T
+   CPUTIM(T)
+   A(30,30,1)
+   CPUTIM(T)
+   OUTPUT(T)
+%END
+algolbm_alg14.txt later declarations only: 24 statements, imports S#CPUTIM S#OUTPUT I#PERM
+algolbm_alg14.txt fault 16 CPUTIME and OUTPUT. Kernel only: 793467 steps, 28628 stores checked
+algolbm_alg15.txt original, P38 at source card 11 T:=CPUTIME;
+algolbm_alg15.txt edited, stream 25 446 bytes including final %END
+%BEGIN
+   %ROUTINE CPUTIM(%REAL %NAME T)
+      T = CPUTIME
+   %END
+   %INTEGER I,J,K,M,N
+   %REAL T
+   %INTEGER %ARRAY A(1:2000)
+   CPUTIM(T)
+   N = 2000
+   %CYCLE I=1,1,N
+      A(I) = I
+   %REPEAT
+   %CYCLE I=1,1,N-1
+      K = I
+      M = A(I)
+      %CYCLE J=I+1,1,N
+         %IF A(J)>M %THEN %START
+            K = J
+            M = A(J)
+         %FINISH
+      %REPEAT
+      A(K) = A(I)
+      A(I) = M
+   %REPEAT
+   CPUTIM(T)
+   OUTPUT(T)
+%END
+algolbm_alg15.txt later declarations only: 31 statements, imports S#CPUTIM S#OUTPUT I#PERM
+algolbm_alg15.txt fault 16 CPUTIME and OUTPUT. Kernel only: 14058045 steps, 2000 sorted elements checked

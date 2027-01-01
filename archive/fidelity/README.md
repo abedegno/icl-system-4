@@ -4,6 +4,8 @@ The short six-job trial spends **19.32 of 40.94 model seconds waiting for forced
 
 The [92 investigations](BACKLOG.md) continue the [working day](../781a/day/README.md) from commit 0fa9067. The experimental builds live in build/781a. The browser retains the control image. Read the [evidence by installation](EVIDENCE.md) alongside the results.
 
+[Follow-up on all ten open questions](FOLLOWUP.md)
+
 ## S01–S11 · Reproducing the discrepancy
 
 [Profile](profile.mjs) · [Measurements in nanoseconds](results/timing.jsonl) · [Address map](results/locations.tsv)
@@ -52,7 +54,7 @@ Most forced wait occurs in checkpoints (8.505 s) and staging (6.734 s), followed
 
 From a built checkout with Node 22 run `npm run verify:fidelity`. It checks the saved measurements, input decks, address map, two-owner live test and backlog. Run `npm run replay:fidelity` to repeat the timing trials and the single-command guest rebuild. This takes several minutes. The optional source and station trials require external historical files, described in [the evidence notes](EVIDENCE.md).
 
-For regression isolation the following command passed 279 tests, including earlier configurations. The seven additional fidelity tests run separately.
+For regression isolation the following command passed 279 tests, including earlier configurations. The nine additional fidelity tests run separately.
 
 ```
 node --test --test-concurrency=2 test.mjs tape-tests.mjs mps74-tests.mjs 781a-*-tests.mjs 729-director-tests.mjs

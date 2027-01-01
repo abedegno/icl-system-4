@@ -115,7 +115,11 @@ def locations(paths):
 
 
 details = []
-search = '--services' in sys.argv
+scan = '--fidelity' in sys.argv
+if scan:
+    from archive.fidelity.members import identify, report
+    witnesses = []
+search = '--services' in sys.argv or scan
 if search:
     terms = re.compile(r'(?<![A-Z])(?:DEMONS?|DAEMONS?|JOB *RECEPTION|SLOW *DEVICE|JOBREC|SPOOLR?|JOBBER|FORTE|FPROG|IMPR|PROG1Y|BASE11S|BASES|BASEFILE|S#MDIAG|S#LOAD|S#SIGNAL)(?![A-Z])')
 
@@ -169,7 +173,9 @@ for key, paths in sorted(records.items()):
     if result == 'member extracts':
         assert [label for label,_ in copies] == list(members), name
     for label,b in copies:
-        if search:
+        if scan:
+            witnesses.append(identify(name, date, label, b, result))
+        elif search:
             for encoding in ('latin1','cp037'):
                 hits = Counter(terms.findall(b.decode(encoding).upper()))
                 if hits:
@@ -190,6 +196,8 @@ if search or '--content' in sys.argv:
         expected = [row[:3] + [row[4]] for row in rows_to_check]
     if search:
         assert expected == [row[:3]+[row[4]] for row in contents]
+        if scan:
+            report(witnesses, lines)
         print(len(contents), 'verified members')
         sys.exit()
     assert expected == [row[:4] for row in details]

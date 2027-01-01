@@ -1,0 +1,25 @@
+{
+  "reads": {
+    "store": 97,
+    "copy": 204,
+    "RDU": 2,
+    "zero": 6,
+    "sparse": 12
+  },
+  "writes": {
+    "private": 264,
+    "store": 164,
+    "sparse": 10
+  },
+  "templates": {
+    "RDU": 12,
+    "store": 172,
+    "sparse": 20
+  },
+  "barriers": {
+    "reload": 3226200020,
+    "bring": 853555665,
+    "stage": 6734486687.5,
+    "checkpoint": 8505000000
+  }
+}

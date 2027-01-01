@@ -1,0 +1,175 @@
+=== verify-ios77.mjs ===
+IOS 992 statements, 24008 code bytes
+SERVS 949 statements, 26624 code bytes
+CONVS 425 statements, 10712 code bytes
+LIST            SELF  ALL        PUBLIC  SR
+ GUEST2  SR
+
+
+LIST            OTHER  HAS NO SPECIAL ACCESS
+
+           CODE  200000 100 65536 6 1
+           CODE  200000 100 65536 6 1
+All 16 permission displays and 21 recorded service calls passed.
+
+=== verify-files77.mjs ===
+Guest rename and two persistent named grants passed.
+Cold login through named SR, compilation, release and denied login passed.
+
+=== verify-tty77.mjs ===
+BCIS diagnostic, prompt and continuation exercised 203, 206 and 208.
+BUFFER1 drew the transfer and returned through CLOSE.
+QUEUES displayed two times, stopped, restarted and counted 1,000 draws.
+
+=== verify-sim475.mjs ===
+Disc ECCE, CHECK, SIM2, JIOCP excerpt and restart passed.
+
+=== verify-streams475.mjs ===
+Resident input selection, rewind, margins, NUL padding, output protection and error returns passed.
+Archived R selected distinct input and output files on virtual stream 1.
+Chained input, rejected device chains and recovery passed.
+
+=== verify-newcli.mjs ===
+CALLS 288 bytes of code
+CLIS 960 bytes of code
+GETCOMNDS 1280 bytes of code
+BCI remains a fragment. 60 compiler faults.
+NEWCLI compiled, linked and ran from the rebooted disc. BCIS resumed.
+
+=== verify-bcis-options.mjs ===
+Experimental BCIS options, command loading and return passed.
+
+=== verify-bcis-libraries.mjs ===
+WHICH followed ROOTLIB → LIB1 → LIBA → LIBB → LIBC → LIB2
+Default library, multiple operands, re-insertion and rejected updates passed.
+Sixteen siblings, sixteen levels, depth failure, indirect cycle and recovery passed.
+
+=== verify-toal78.mjs ===
+Original MINPERMS and INTPERMS imports and stack chain, plus deferred and data fixtures passed.
+Uncompleted listing has exactly ten missing bodies and no other compiler faults.
+IMP PROBES,PROBEO
+11 STATEMENTS COMPILED SUCCESSFULLY
+PROBEO · 328 object bytes
+IMP BCIS,TOALOBJ
+453 STATEMENTS COMPILED SUCCESSFULLY
+TOALOBJ · 8000 object bytes
+75 STATEMENTS COMPILED SUCCESSFULLY
+MOD0 · 1304 object bytes
+647 STATEMENTS COMPILED SUCCESSFULLY
+MOD1 · 10472 object bytes
+190 STATEMENTS COMPILED SUCCESSFULLY
+MOD2 · 2728 object bytes
+107 STATEMENTS COMPILED SUCCESSFULLY
+MOD3 · 1528 object bytes
+149 STATEMENTS COMPILED SUCCESSFULLY
+MOD4 · 2568 object bytes
+4 STATEMENTS COMPILED SUCCESSFULLY
+MOD5 · 160 object bytes
+1751 STATEMENTS COMPILED SUCCESSFULLY
+MOD6 · 31208 object bytes
+362 STATEMENTS COMPILED SUCCESSFULLY
+JOINO · 5488 object bytes
+1600 STATEMENTS COMPILED SUCCESSFULLY
+PACKO · 25744 object bytes
+
+BASEFILE 62432 16 55520 60768
+#SETBASE(TOALBASE)
+BASEFILE SET TO TOALBASE
+#LISTSFI
+USER NAME: GUEST1
+BASE FILE: TOALBASE
+BASE GLA :
+MODLIB   : SS#LIB
+LOADLIB  : SS#LIB
+BASELIB  : MANAGR.BASELIB
+SFI 7: 0000000000000000
+LOGOFF
+PROCESS STOPPED
+51 entries in list 1
+Concurrent private and standard logins shared IMP frame 37
+Private login at X200010, R0, SFI selection, reset and standard login passed.
+Resident BCIS, guest compilation, listing, R, syntax, continuation, guest LOAD, divide recovery and QUIT passed.
+Guest BCIS and PACK rebuild matched BASEFILE byte for byte. NEXTBASE compiled and ran HELLO.
+
+=== verify-march.mjs ===
+Six IMP totals agree. Both ASSS runs agree through PEND.
+March LOAD resolved data and procedures, rejected unknown and wrong-kind names.
+Paged March IMPI passed squares, fault recovery and cold procedure reload.
+
+=== verify-late-impi.mjs ===
+
+
+   IMP Interpreter Version 8d
+
+
+%EXTERNALROUTINESPEC OUTER
+$TRAP 7
+OUTER
+break: INNER ( 3 ) line 7
+
+PRINTSTRING(MON_B) BLUE
+NEWLINE
+
+$UP break: OUTER ( 1 ) line 11
+
+WRITE(MON_A,1)  11
+NEWLINE
+
+MON_A=88
+$DOWN break: INNER ( 3 ) line 7
+
+MON_B='GREEN'
+$MONITOR ENTERED FROM LINE 7 OF RT/FN/MAP INNER STARTING AT LINE 3
+B = 'GREEN'
+
+ENTERED FROM LINE 11 OF RT/FN/MAP OUTER STARTING AT LINE 1
+A = 88
+
+
+
+MONITOR ENTERED FROM BASIC LEVEL
+NO LOCAL VARIABLES
+
+
+$RESUME GREEN 88
+
+%ENDOFPROGRAM #CLOSE
+
+
+=== verify-late-monitor.mjs ===
+plain block offset 0 SCALAR = 15
+array block offset 16 SCALAR = 15
+record block offset 0 SCALAR = 15
+both block offset 16 SCALAR = 15
+
+=== verify-late-runtime.mjs ===
+Runtime differences in alignment and record padding [
+   1455, 10159, 12631,
+  12653, 12654, 12655,
+  12679, 12775, 18351,
+  26543
+]
+Cold boot and IMP with guest-built #PERM passed
+
+=== verify-late-perm.mjs ===
+Guest built assembler
+
+RELOCATION REQUIRED AT      90D
+RELOCATION REQUIRED AT      911
+RELOCATION REQUIRED AT      915 0 2936
+ 0 8164
+
+MINCODE all defined bytes agree. Pool padding 00f0
+PERMRTS installed fragments agree
+
+=== verify-late-obey.mjs ===
+OBEYFILE returned synchronously after nested command calls, redirection and errors
+
+=== verify-command-pressure.mjs ===
+{ user: 1, segment: 223, code: 135168, reads: 0, floReads: 0 }
+{ user: 2, segment: 222, code: 135168, reads: 0, floReads: 0 }
+{ user: 1, segment: 223, code: 135168, reads: 0, floReads: 0 }
+{ user: 2, segment: 222, code: 135168, reads: 0, floReads: 0 }
+{ compilerReads: 34, evictions: 20 }
+{ user: 1, segment: 223, code: 131072, reads: 2, floReads: 1 }
+{ user: 2, segment: 222, code: 131072, reads: 0, floReads: 0 }

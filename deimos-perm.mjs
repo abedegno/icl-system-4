@@ -69,17 +69,27 @@ export function catalogue(disk) {
   return files;
 }
 
+export function readRX02(directory,letter) {
+  assert.ok(Object.hasOwn(hashes,letter),'unknown RX02 specimen');
+  return decodeRX02(readFileSync(join(directory, 'rx02' + letter + '.bin')),letter);
+}
+
+export function decodeRX02(disk,letter) {
+  if (disk.length === 524288) {
+    assert.equal(disk.readUInt32BE(4),32,'bad RX02 data offset');
+    assert.equal(disk.readUInt32BE(0),32+1001*512,'bad RX02 data end');
+    disk = disk.subarray(32, disk.readUInt32BE(0));
+  }
+  assert.equal(disk.length,1001*512,'bad RX02 capacity');
+  assert.equal(createHash('sha256').update(disk).digest('hex'),hashes[letter],'RX02 specimen mismatch');
+  return disk;
+}
+
 export function verifyDisks(directory) {
   const results = [];
   const loaded = new Map();
-  for (const [letter, hash] of Object.entries(hashes)) {
-    let disk = readFileSync(join(directory, 'rx02' + letter + '.bin'));
-    if (disk.length === 524288) {
-      assert.equal(disk.readUInt32BE(4), 32);
-      assert.equal(disk.readUInt32BE(0), 32 + 1001 * 512);
-      disk = disk.subarray(32, disk.readUInt32BE(0));
-    }
-    assert.equal(createHash('sha256').update(disk).digest('hex'), hash);
+  for (const letter of Object.keys(hashes)) {
+    const disk = readRX02(directory,letter);
     const files = catalogue(disk);
     if (letter === 'a') {
       for (const [name, slot, start, length] of [

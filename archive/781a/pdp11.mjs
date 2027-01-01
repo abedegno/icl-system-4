@@ -59,8 +59,36 @@ try{
   }
   assert.match(m.output[1],/SAVED/);
   assert.match(m.lines(null,'RUN(O)')[1],/ 55/);
+  // Laboratory framing only. DEMONS produces the entire listing.
+  let listing;
+  if(process.argv.includes('--printer')){
+    const op=action=>{request(m,{action});m.run();return panel(m,action)};
+    op('release');
+    request(m,{action:'read',text:"//GUEST1AB JOB 'PRINTER'\n// EXEC IMP\n//SYSIN DD *\n%BEGIN\nWRITE(73,1)\n%ENDOFPROGRAM\n//\n"});
+    m.run();
+    const text=op('print').listing;
+    assert.match(text,/\n 73\n/);
+    listing=Buffer.from(text,'ascii');
+    for(let i=0;i<listing.length;i+=32){
+      const data=listing.subarray(i,i+32);
+      const packet=Buffer.concat([Buffer.from([3,data.length]),data]);
+      if(!i){
+        child.stdin.write(packet);
+        assert.equal(await read(),'N');
+        child.stdin.write(Buffer.from([0,3]));
+        assert.equal(await read(),'ATTACHED');
+      }
+      child.stdin.write(packet);
+      assert.equal(await read(),'Y');
+    }
+  }
   child.stdin.end(Uint8Array.of(0,0));
   assert.equal(await closed,0);
+  if(listing){
+    assert.deepEqual(readFileSync(cwd+'/listing.txt'),listing);
+    console.log('LP11 verified',listing.length,'bytes');
+    request(m,{action:'release'});m.run();
+  }
   assert.deepEqual(new Uint8Array(readFileSync(cwd+'/punched.bin')),punch(line+'\nSECOND RECORD\n'));
   console.log('DVDUPY punched',2,'blocks with',blocks.length-2,'guest retries. GUEST2 compiled and printed 55.',cwd);
 }finally{

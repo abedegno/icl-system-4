@@ -1,0 +1,83 @@
+=== tables.mjs ===
+4 982 2146 first difference from JALG01S at 1310
+5 967 2174 first difference from JALG01S at 1327
+6 967 2174 first difference from JALG01S at 1327
+7 979 2185 first difference from JALG01S at 1313
+8 980 2186 first difference from JALG01S at 1313
+9 1005 2211 first difference from JALG01S at 1313
+
+=== verify-applications475.mjs ===
+SKIMPAS 473 STATEMENTS COMPILED SUCCESSFULLY
+SKIMPAO · 17408 object bytes
+SKIMPBS 267 STATEMENTS COMPILED SUCCESSFULLY
+SKIMPBO · 6432 object bytes
+SKIMPCS 99 STATEMENTS COMPILED SUCCESSFULLY
+SKIMPCO · 2232 object bytes
+SKIMPDS 339 STATEMENTS COMPILED SUCCESSFULLY
+SKIMPDO · 9640 object bytes
+SKIMPES 184 STATEMENTS COMPILED SUCCESSFULLY
+SKIMPEO · 4352 object bytes
+Guest-compiled POP-2 and IMPI 8.5 alternated in the same login.
+UTILITS 64 STATEMENTS COMPILED SUCCESSFULLY
+UTILITO · 1040 object bytes
+RR(SKIMP,HANOI,OUT)
+IMP AIS918,AIO 352 STATEMENTS COMPILED SUCCESSFULLY
+AIO · 8576 object bytes
+IMP HDVS,HDVO 7 STATEMENTS COMPILED SUCCESSFULLY
+HDVO · 280 object bytes
+RUN HDVO  1 3
+ 1 2
+ 3 2
+ 1 3
+ 2 1
+ 2 3
+ 1 3
+
+STOPPED AT 50$, 395 INSTRUCTIONS EXECUTED
+
+All 74 listing records matched. Two runs through the guest catalogue gave seven moves.
+Saved compiler listing and interpreter ran again after a cold boot.
+
+=== verify-logo475.mjs ===
+7625 STATEMENTS COMPILED SUCCESSFULLY
+LOGOBJ · 173304 object bytes
+AI2LOGO 7.2 ran before and after a cold boot.
+
+=== review.mjs ===
+imptests_cycle.txt compiled 5
+imptests_recmap1.txt *    4   FAULT 84 (ILLEGAL RECORD OPERATN)  RECORD *    4   FAULT 16 (NAME NOT SET)  REC *    4   FAULT 216 (SEE IMP MANUAL)  DISASTER
+imptests_recmap2.txt *   11   FAULT 84 (ILLEGAL RECORD OPERATN)  RECORD *   11   FAULT 16 (NAME NOT SET)  REC *   11   FAULT 216 (SEE IMP MANUAL)  DISASTER
+imptests_cnstiarr.txt *    6   FAULT 22 (ACTUAL PARAMETERS NOT AS SPEC)
+imptests_cnstsarr.txt compiled 7
+imptests_events.txt compiled 17
+imptests_algimp3.txt *    9   FAULT 29 (LHS NOT DESTNTN)  S
+imptests_algimp4.txt compiled 8
+imptests_lenchar.txt compiled 19
+imptests_parmtest.txt compiled 18
+imptests_state.txt compiled 3
+imptests_rtspecp1.txt compiled 10
+imptests_rtspecp2.txt compiled 9
+imptests_rtspecp3.txt compiled 4
+33 files 33 with //ALGOL
+S4ALGPS 6264 103 65
+ALGOLPS5 6281 109 65
+JALG01S 286631 undefined undefined
+CYCLE 5 STATEMENTS COMPILED SUCCESSFULLY
+CYCLEO · 168 object bytes
+CYCLE ""
+LENCHAR 19 STATEMENTS COMPILED SUCCESSFULLY
+LENCHARO · 384 object bytes
+LENCHAR "FIRST LINE\nFIRST LINE SECOND LINE\n"
+PARMTEST 18 STATEMENTS COMPILED SUCCESSFULLY
+ARMTESTO · 360 object bytes
+PARMTEST "    4\n A STRING \n"
+RTSPECP1 10 STATEMENTS COMPILED SUCCESSFULLY
+TSPECP1O · 248 object bytes
+RTSPECP3 4 STATEMENTS COMPILED SUCCESSFULLY
+TSPECP3O · 160 object bytes
+USERLIB(TESTLIB) USERLIB TESTLIB
+INSERTFILE(TSPECP3O)
+RUN TSPECP1O  19
+LOGOFF PROCESS STOPPED
+
+EDINBURGH MULTI-ACCESS SYSTEM

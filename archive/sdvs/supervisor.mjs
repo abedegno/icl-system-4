@@ -2,15 +2,15 @@
 import {down4m} from './node6.mjs';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
+import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {catalogue, verifyDisks} from '../../deimos-perm.mjs';
+import {catalogue, readRX02, verifyDisks} from '../../deimos-perm.mjs';
 
 const dir=process.argv.slice(2).find(a=>a!=='--netboot');
 if (!dir) throw Error('Supply the directory containing rx02a.bin through rx02d.bin');
 verifyDisks(dir);
-const disk=readFileSync(join(dir,'rx02a.bin'));
+const disk=readRX02(dir,'a');
 const image=disk.subarray(14*512,71*512);
 const core=Buffer.alloc(image.length);
 const word=a=>core.readUInt16LE(a);

@@ -7,7 +7,12 @@ import {install} from '../installation.mjs';
 const upper=text=>text.replace(/'[^']*'|"[^"]*"|[a-z]+/g,s=>/^[a-z]/.test(s)?s.toUpperCase():s);
 import {firstPage,nightSupervisor,nightDemons} from '../six/profile.mjs';
 import {decks} from '../day/profile.mjs';
-const day=process.argv.includes('--day');
+const cache=process.argv.includes('--site');
+const bounded=cache||process.argv.includes('--bounded');
+const chain=process.argv.includes('--chain');
+if(chain&&bounded)throw Error('Select one experiment');
+if((chain||bounded)&&process.argv.includes('--browser'))throw Error('Experimental Supervisor is local only');
+const day=chain||bounded||process.argv.includes('--day');
 const six=day||process.argv.includes('--six');
 const read=name=>readFileSync(new URL(name,import.meta.url),'ascii');
 function source(name){
@@ -27,6 +32,8 @@ const combined=day?decks(read):null;
 let scheduler,coldDir,bci;
 if(day){
   ({p2:scheduler,files:coldDir,base:bci}=combined);
+  if(chain)bci=(await import('../../fidelity/chain.mjs')).chain(bci);
+  if(bounded)scheduler=(await import('../../fidelity/bounds.mjs')).bounded(scheduler,cache);
 }else{
 scheduler=source('../../mps74/scheduler.imp');
 let live=source('../live.imp').replace('grant,used,reason','grant,used,reason,kport').replace('common(proc,n)','common(proc,integer(slot))')
@@ -468,7 +475,7 @@ for(const [i,[n,p]] of sparse.entries()){
 }
 if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
 if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
-const path=new URL(day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

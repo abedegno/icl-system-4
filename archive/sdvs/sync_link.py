@@ -62,6 +62,7 @@ def serve(path, command, assemble, records, probe):
             return exercise(command, exchange)
         print('READY',flush=True)
         truncate=False
+        printer=False
         with open('frames.txt','w') as trace:
             while True:
                 header=sys.stdin.buffer.read(2)
@@ -72,10 +73,16 @@ def serve(path, command, assemble, records, probe):
                 if header==bytes([0,1]):
                     command('attach -n ptp punched.bin')
                     print('ATTACHED',flush=True)
+                elif header==bytes([0,3]):
+                    command('attach -n lpt listing.txt')
+                    printer=True
+                    print('ATTACHED',flush=True)
                 elif header==bytes([0,2]):
                     # Lab fault switch. Break the next frame mid-payload.
                     truncate=True
                 elif header==bytes([0,0]):
+                    if printer:
+                        command('detach lpt')
                     command('detach ptp')
                     break
                 else:

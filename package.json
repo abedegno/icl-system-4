@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "verify:fidelity": "node archive/fidelity/verify.mjs",
+    "replay:fidelity": "node archive/fidelity/verify.mjs --replay",
     "backlog": "node backlog.mjs",
     "build": "tsc && node make-system-code.mjs && node make-terminal-volume.mjs && node make-load475.mjs --volume && node make-729.mjs && node make-781a.mjs && node archive/781a/cold/build.mjs && node archive/781a/cold/build.mjs --six && npm run build:day && node version-emulator.mjs",
     "build:ios77": "node ios77.mjs",

@@ -43,7 +43,21 @@ listen: JSR PC,@#1300
        SUB R2,R5
        CMP R5,R3
        BNE @fatal
-       TST @#177554
+; Local type 3 is enabled by the bench only. LP11 CSR and buffer.
+       CMP R4,#3
+       BNE @punch
+       TST @#177514
+       BMI @retry
+lp:    TSTB @#177514
+       BPL @lp
+       MOVB (R2)+,@#177516
+lpwait: TSTB @#177514
+       BPL @lpwait
+       TST @#177514
+       BMI @fatal
+       SOB R3,@lp
+       BR @ack
+punch: TST @#177554
        BMI @retry
 write: MOVB (R2)+,R0
        CMP R4,#2
@@ -68,7 +82,7 @@ done:  TSTB @#177554
        TST @#177554
        BMI @fatal
        SOB R3,@write
-       MOV #131,R0
+ack:   MOV #131,R0
        BR @reply
 retry: MOV #116,R0
        BR @reply
@@ -87,5 +101,6 @@ flag:  TSTB @#160054
        JSR PC,@#1300
        MOV #20,@#160054
        CMP @#40,#177740
-       BEQ @arm
+       BNE @fail
+       MOV #@arm,PC
 fail:  HALT

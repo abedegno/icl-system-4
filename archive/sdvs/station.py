@@ -91,7 +91,13 @@ def download(blocks,base):
         if not block:
             assert 'Step expired' in result,result[-170:]
             return
-        assert 'HALT instruction' in result,result[-170:]
+        # SIMH polls the terminal on its own clock. A step limit can
+        # expire with octets still queued. Never inject the record twice.
+        for _ in range(4):
+            if 'Step expired' not in result or 'bytes of pending input' not in command('show send'):
+                break
+            result=command('step 12000000')
+        assert 'HALT instruction' in result,(seq,len(block),result[-170:])
         words=values(command(f'ex {target:o}-{target+len(block)-2:o}'))
         actual=b''.join(int(w,8).to_bytes(2,'little') for w in words)
         assert actual==block,(seq,target,actual[:12],block[:12])

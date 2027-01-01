@@ -1,0 +1,19 @@
+  ! Count physical listing records and 80-column card images on issue.
+  %if p>=397312 %and integer(port+32)>0 %and %c
+   (action=7 %or (action=8 %and string(p+124)=".CP")) %start
+   units=0
+   col=0
+   %cycle j=p+8192,1,p+8191+integer(p+12)
+    k=byteinteger(j)
+    %if k=10 %or (action=7 %and k=12) %start
+     units=units+1
+     col=0
+    %finish %else %start
+     %if action=8 %and col=80 %then units=units+1 %and col=0
+     col=col+1
+    %finish
+   %repeat
+   units=units+1 %if col>0
+   u=integer(p+104)
+   recorduse(2,0,0,0,units,integer(p+20),integer(p+4),string(p+196))
+  %finish

@@ -1,0 +1,18 @@
+  %if r=24 %or r=26 %start
+   fail(60) %unless proc=top
+   %if r=26 %start
+    reduce(proc,64)
+   %finish %else %start
+    %cycle slot=start,stride,top-stride
+     n=portof(integer(slot+124))
+     %if integer(n+4)=-1 %and integer(n)=0 %and integer(slot)=0 %and %c
+      integer(164644)=1972 %start
+      sample(slot,n)
+      %if integer(n+184)-integer(n+204)>=1200 %then integer(n+212)=1
+     %finish
+    %repeat
+   %finish
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

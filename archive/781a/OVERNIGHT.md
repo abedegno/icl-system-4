@@ -31,7 +31,7 @@ The optional clock checks London time every 15 seconds while the page is running
 
 ## What Edinburgh documented
 
-[EMAS Report 3](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%203.ocr.txt) distinguishes work that can use a special daytime process from work that needs the owner's process to create or extend permanent files. This is why the [card trial](BATCH.md) keeps its object temporary. [Report 4](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.ocr.txt) describes six overnight streams. This installation has two owner processes.
+[EMAS Report 3](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%203.ocr.txt) distinguishes work that can use a special daytime process from work that needs the owner's process to create or extend permanent files. This is why the [card trial](BATCH.md) keeps its object temporary. [Report 4](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.ocr.txt) describes six overnight streams. This installation has two owner processes. The [six-stream trial](SIX-STREAMS.md) dedicates six to overnight work and adds two dated accounting policies.
 
 The [October 1972 manual, scan 40](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Manuals/User_Manuals/EMAS4-75_User_Manual.pdf#page=40) already describes preparing a job file. The more detailed rules below follow the [December 1976 guide, printed pages 115–117](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Manuals/User_Manuals/EMAS_Users_Guide.pdf#page=119). The guide warns that the schedule can change. I could not establish the precise shift policy in force for 781A.
 

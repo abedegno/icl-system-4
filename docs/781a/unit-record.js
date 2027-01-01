@@ -2,7 +2,7 @@ import {parity} from './punch.js';
 // Device side only. The IMP executive interprets JCL, owns the queue,
 // selects the next job and supplies the print and punch buffers.
 const port=40*4096,encoder=new TextEncoder();
-const actions=['','read','hold','start','night','day','cancel','print','punch','release','status','offline','online'];
+const actions=['','read','hold','start','night','day','cancel','print','punch','release','status','offline','online','tick','accounts'];
 // Older installations have no special-process master on page 31.
 const master=31*4096+516;
 export const owners=m=>new DataView(m.media.rdu.buffer,m.media.rdu.byteOffset).getUint32(31*4096+192)===20480;
@@ -28,7 +28,7 @@ export function cards(text){
     return (row.startsWith('//')?row.slice(0,72):row).trimEnd()+'\n';
   }).join('');
 }
-export function request(m,{action,text,bytes,lines=[]}){
+export function request(m,{action,text,bytes,lines=[],hour}){
   if(!installed(m)||m.get(port)||m.get(port+4)||m.get(55200)||m.channel.mount)throw Error('Unit record service unavailable');
   const code=actions.indexOf(action);
   if(code<1)throw Error('Unknown unit record request');
@@ -38,6 +38,13 @@ export function request(m,{action,text,bytes,lines=[]}){
     if(!data.length||data.length>4096)throw Error('Reader capacity is 4096 characters');
   }
   m.input(lines);
+  if(m.six){
+    if(hour===undefined)hour=action==='day'?12:action==='night'?22:undefined;
+    if(hour!==undefined){
+      if(!Number.isInteger(hour)||hour<0||hour>23)throw Error('Invalid hour');
+      m.set(port+812,hour+1);
+    }
+  }
   if(data){
     m.cpu.memory.set(data,port+4096);
     m.set(port+36,data.length);
@@ -52,7 +59,7 @@ export function panel(m,action){
   const field=p=>text(p+1,m.cpu.memory[port+p]);
   const jobs=[];
   const extended=owners(m),start=extended?1024:128;
-  for(let i=start;i<start+(extended?512:256);i+=64){
+  for(let i=start;i<start+(m.six?768:extended?512:256);i+=64){
     const state=m.get(port+i);
     if(state)jobs.push({state,device:extended?field(i+12):"",serial:m.get(port+i+4),rc:m.get(port+i+8),name:field(i+16),title:field(i+32)});
   }

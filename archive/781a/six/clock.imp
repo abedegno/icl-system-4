@@ -1,0 +1,43 @@
+  ! Local clock and control interface. Store the selected hour on disc.
+  %if integer(port+804)=1972 %start
+   %if integer(port+812)#0 %then integer(book+28)=integer(port+812)
+   %if integer(book+28)=0 %then integer(book+28)=13
+   rate=10
+   rate=6 %if integer(book+28)<=8
+   rate=8 %if 9<=integer(book+28)<=10 %or integer(book+28)>18
+   integer(book+8)=0
+   integer(book+8)=1 %if rate<=8
+  %finish %else rate=0
+  integer(port+816)=rate
+  %if integer(book+32)=0 %then integer(book+32)=integer(port+808)
+  %if action=13 %or action=14 %start
+   *SVC_24
+   %cycle u=1,1,6
+    v=573440+(u-1)*20480
+    %if integer(v+212)=1 %start
+     integer(v+212)=0
+     op=10
+     account
+    %finish
+   %repeat
+   %if integer(book+32)<integer(port+808) %start
+    %cycle u=1,1,6
+     v=573440+(u-1)*20480
+     %return %unless integer(v+4)=0 %and integer(v)=0
+    %repeat
+    *SVC_26
+    %cycle u=1,1,6
+     j=262144+(u-1)*4096
+     col=0
+     units=0
+     %cycle k=j+128,24,j+3176
+      %if byteinteger(k)#0 %start
+       seq=integer(k+16)&65535
+       %if byteinteger(k+13)&1#0 %then col=col+seq %else units=units+seq
+      %finish
+     %repeat
+     recorduse(3,0,col,0,units,0,0,"")
+    %repeat
+    integer(book+32)=integer(port+808)
+   %finish
+  %finish

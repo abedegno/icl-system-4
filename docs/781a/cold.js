@@ -35,6 +35,8 @@ export class Cold {
   loads=[];
   constructor(media){
     this.media=media;
+    this.six=new DataView(media.rdu.buffer,media.rdu.byteOffset).getUint32(31*B+524)===6;
+    if(this.six)this.clock();
     this.asyncTape=media.rdu[9*4096+2370]!==0;
     media.spare??=new Uint8Array(52*B);
     this.writes=[];
@@ -140,7 +142,7 @@ export class Cold {
       this.ticks[i]-=value*1e9;
       return value;
     };
-    const start=cpu.steps,budget=this.get(55200)===7?900000000:70000000;
+    const start=cpu.steps,budget=this.get(55200)===7?900000000:this.six?300000000:70000000;
     this.trace=[];
     this.drums.history.length=0;
     do{
@@ -200,7 +202,7 @@ export class Cold {
           case 2400:{
             const compiler=this.get(204800+4000)&4095;
             this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
-              ownerJob:this.get(p+124)<=2&&this.get(p+8)===1,compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
+              ownerJob:this.get(p+124)<=(this.six?6:2)&&this.get(p+8)===1,compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
               archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
             break;
           }
@@ -218,9 +220,9 @@ export class Cold {
       }
       try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
     }while(cpu.state!==2||cpu.pc!==perm+2330);
-    if(this.punch.pending&&this.get(desc(2)+96)===25)return this.output;
-    if(this.get(desc(2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(2)+96)+' '+this.output.join(' '));
-    for(let i=0;i<2;i++)if(this.get(55416+16*i)&&![1,17].includes(this.get(desc(i)+96)))
+    if(this.punch.pending&&this.get(desc(this.six?6:2)+96)===25)return this.output;
+    if(this.get(desc(this.six?6:2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(this.six?6:2)+96)+' '+this.output.join(' '));
+    for(let i=0;i<(this.six?6:2);i++)if(this.get(55416+16*i)&&![1,17].includes(this.get(desc(i)+96)))
       throw Error('Guest stop '+this.get(desc(i)+96));
     return this.output;
   }
@@ -236,7 +238,15 @@ export class Cold {
     this.input(lines);
     return this.run();
   }
+  clock(){
+    const now=Date.now();
+    this.set(164640,Math.floor(now/1000));
+    this.set(164644,this.media.tariff===1972?1972:1976);
+    this.set(164648,Math.floor(now/86400000));
+    this.set(164652,0);
+  }
   input(lines){
+    if(this.six)this.clock();
     const stamp=new Date().toISOString().slice(0,19).replace('T',' ');
     this.cpu.memory.set([stamp.length,...new TextEncoder().encode(stamp)],40*4096+400);
     if(this.get(55204))throw Error('System closed');

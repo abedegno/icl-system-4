@@ -1,0 +1,33 @@
+ ! Seven virtual processors. The seventh is DEMONS.
+ r=0
+ %if proc=top %start
+  r=204880
+  n=40
+  %cycle f=0,1,29
+   kport=30+f
+   kport=54+f-10 %if f>=10
+   integer(205360+4*f)=X'80000000'+kport+(((12+f)&15)<<12)
+  %repeat
+ %finish %else %start
+  byteinteger(m+522)=48+integer(proc+124)
+  %if integer(proc+120)=0 %start
+   r=214720
+   n=portof(integer(proc+124))>>12
+  %finish
+ %finish
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=X'80000000'+n+f+((((r>>2)+f)&15)<<12)
+  %repeat
+ %finish
+ *BAL_15,2400(12)
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=0
+  %repeat
+ %finish
+ %if proc=top %start
+  %cycle f=0,1,29
+   integer(205360+4*f)=0
+  %repeat
+ %finish

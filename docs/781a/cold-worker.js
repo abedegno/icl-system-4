@@ -1,16 +1,18 @@
-import {request as unitRequest,panel} from './unit-record.js?v=night1';
+import {accounts} from './accounts.js';
+import {request as unitRequest,panel} from './unit-record.js?v=six1';
 import {printerOutput} from './printer.js';
-import {Cold,format} from './cold.js?v=night1';
+import {Cold,format} from './cold.js?v=six1';
 
 // Separate from every previous trial, including the two-index 781A console.
-import {startBackup,finishBackup} from './online.js?v=night1';
-import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=night1';
+import {startBackup,finishBackup} from './online.js?v=six1';
+import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=six1';
 import {tapeBytes,tapeRecords} from '../tape.js';
 let machine,db,revision=0,archives=[],copy=0,tapes=[],running=false,pending;
 
 const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
-const namespace=recovery?'icl-781a-restored-'+recovery:
+const tariff=Number(new URL(location.href).searchParams.get('six'));
+const namespace=tariff?'icl-781a-six-'+tariff+'-1':recovery?'icl-781a-restored-'+recovery:
   location.search.includes('overnight')?'icl-781a-overnight-1':
   location.search.includes('batch')?'icl-781a-batch-1':
   location.search.includes('operator')?'icl-781a-operator-1':
@@ -79,7 +81,7 @@ self.onmessage=async({data})=>{
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=night1');
+          const response=await fetch('./recovery.tap?v=six1');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -88,7 +90,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=night1');
+        const response=await fetch(tariff?'./six.bin?v=six1':'./system.bin?v=six1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -106,6 +108,7 @@ self.onmessage=async({data})=>{
         media=recoverFiles(media,stacks,serial).media;
         reply='BACKUP RECOVERY COMPLETE';
       }
+      if(tariff)media.tariff=tariff;
       machine=new Cold(media);
       if(machine.asyncTape)copy='manual';
       mountVolumes(machine,archives,copy);
@@ -199,7 +202,11 @@ self.onmessage=async({data})=>{
     if(batch?.extended&&m.trace.some(x=>x.ownerJob)){
       batch.ownerRuns=[...new Set(m.trace.filter(x=>x.ownerJob&&x.domain===2).map(x=>x.id))];
     }
-    if(batch&&data?.batch){
+    if(m.six){
+      batch.accounts=accounts(m);
+      batch.rate=m.get(164656);
+      batch.peak=Math.max(0,...m.trace.filter(x=>x.ownerJob&&x.domain===2).map(x=>x.compilerRefs));
+    }else if(batch&&data?.batch){
       const shared=m.trace.find(x=>x.domain===2&&x.compiler&&x.compilerRefs===3);
       if(shared){
         batch.frame=shared.compiler;
@@ -216,7 +223,7 @@ self.onmessage=async({data})=>{
       executives:m.media.files.has(91257),canIncrement:tapes.length>0&&!m.media.weeklyRequired,
       rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,
       detached:m.get(65536+96)===17||m.get(67712+96)===17,
-      total:m.get(65536+76)+m.get(67712+76),frames:b?[a.base,a.gla,b.gla]:null,
-      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E','V','B'][x.id])});
+      total:m.six?Array.from({length:6},(_,i)=>m.get(65536+2176*i+76)).reduce((a,b)=>a+b):m.get(65536+76)+m.get(67712+76),frames:b?[a.base,a.gla,b.gla]:null,
+      trace:m.trace.slice(-60).map(x=>m.six?(x.id===7?'D':x.id):[null,1,2,'D','M','E','V','B'][x.id])});
   }catch(e){running=false;self.postMessage({stop:e.message});}
 };

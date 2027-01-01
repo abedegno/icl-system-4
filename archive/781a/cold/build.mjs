@@ -5,7 +5,16 @@ import {placeIMP,put} from '../../../docs/resident.js';
 import {System781A} from '../system.mjs';
 import {install} from '../installation.mjs';
 const upper=text=>text.replace(/'[^']*'|"[^"]*"|[a-z]+/g,s=>/^[a-z]/.test(s)?s.toUpperCase():s);
-const source=name=>readFileSync(new URL(name,import.meta.url),'ascii');
+import {firstPage,nightSupervisor,nightDemons} from '../six/profile.mjs';
+const six=process.argv.includes('--six');
+const read=name=>readFileSync(new URL(name,import.meta.url),'ascii');
+function source(name){
+  if(six){
+    if(['channel.imp','generation.imp','executive-svc.imp','dump.imp','batch-svc.imp','archive-commands.imp','sysgen.imp','batch.imp'].includes(name))return '';
+    if(['operator.imp','locks.imp','address.imp'].includes(name))return read('../six/'+name);
+  }
+  return read(name);
+}
 const replace=(text,from,to,value)=>{
   const a=text.indexOf(from),b=text.indexOf(to,a+1);
   if(a<0||b<0)throw Error('Missing source boundary '+from);
@@ -148,10 +157,11 @@ mode=1
 cold
 %endofprogram
 `;
+if(six)scheduler=nightSupervisor(scheduler,read,replace);
 const bytes=new TextEncoder().encode(scheduler.toUpperCase());
 const supervisor=compileArchive(bytes);
 let dir=source('../director.imp');
-const coldDir=source('director.imp')
+let coldDir=source('director.imp')
  .replace('! DIRECTORY',source('directory.imp'))
  .replace('! CONSOLE',dir.slice(dir.indexOf('%if op=3'),dir.indexOf('%if op=14')))
  .replace(' %if integer(b)=0 %start\n  *SVC_1\n %finish',`again:
@@ -164,6 +174,10 @@ found:
  integer(master+512)=b`)
  .replace('%if op=5 %start','%if op=5 %start\n b=integer(master+512)')
  .replace('! SEARCH',dir.slice(dir.indexOf('spare=0'),dir.indexOf('%if op=11')));
+if(six)coldDir=coldDir.replace('n=(owner-1)*40960','n=(owner-1)*12288\n  n=n+4096 %if owner>3')
+ .replace(' %if op=19 %start',read('../six/space.imp')+' %if op=19 %start')
+ .replace('idx=266240 %if owner#who','->bad %if owner#who')
+ .replaceAll('40960','12288').replace('40240','11568');
 let bci=replace(source('../bci.imp'),'%integerfn load','! LOADER',source('window.imp'));
 bci=replace(bci,'login:', '%cycle\n output("COMMAND:', '')
  .replace(' ->login %if line="LOGOUT"',` %if line="LOGOUT" %start
@@ -268,6 +282,16 @@ bci=bci.replace(/\*SVC_[78]\n/g,call=>call+` %if string(7000200)="GUEST1" %start
   %repeat
  %finish
 `);
+if(six)bci=bci.replace('  generate','  ->bad')
+ .replace(' %if cmd="DETACH"',read('../six/commands.imp')+' %if cmd="DETACH"')
+ .replace(' %if line="LOGOUT" %start',` %if line="STOP" %or line="LOGOUT" %start
+  service(24)
+  integer(job+216)=integer(box+8)
+  integer(job+68)=8
+  *SVC_23
+  %cycle k=0,1,integer(job+72)-1
+   say(string(job+512+128*k))
+  %repeat`);
 const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:28672});
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
@@ -302,8 +326,9 @@ const d=new Uint8Array(64*B);
 placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
 rdu.set(d.subarray(36*B,37*B),35*B);
 d.fill(0,36*B,37*B);
-const demons=source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
-const unitRecord=compile918(demons);
+let demons=source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
+if(six)demons=nightDemons(demons,read,replace);
+const unitRecord=six?compileArchive(new TextEncoder().encode(upper(demons))):compile918(demons);
 console.log('DEMONS',unitRecord.sizes);
 placeIMP(d,unitRecord,39*B,47*B,151552,51*B,3*B);
 rdu.set(d.subarray(39*B,42*B),28*B);
@@ -338,6 +363,7 @@ bw.setUint32(512,0);
 batch.fill(0,516,524);
 batch.set([5,...new TextEncoder().encode('BATCH')],516);
 [16,69632,20480,65536].forEach((x,k)=>bw.setUint32(184+k*4,x));
+if(six)bw.setUint32(524,6);
 rdu.set(batch,31*B);
 const user=template.memory;
 user.fill(0,0,6*B);
@@ -407,8 +433,8 @@ for(let i=0;i<2048;i++){
   if(p.some(Boolean)&&!(i>=1760&&i<=1764))sparse.push([82640+i,p]);
 }
 // Offline formatting of two owner indexes and two quadrant name tables.
-for(let i=0;i<2;i++){
-  const q=40960*i,index=new Uint8Array(B),names=new Uint8Array(B);
+for(let i=0;i<(six?6:2);i++){
+  const q=six?firstPage(i):40960*i,index=new Uint8Array(B),names=new Uint8Array(B);
   const label=(at,name)=>at.set([name.length,...new TextEncoder().encode(name)]);
   label(names.subarray(1024),'GUEST'+(i+1));
   label(names.subarray(1032),'DEMO');
@@ -430,7 +456,7 @@ for(const [i,[n,p]] of sparse.entries()){
   new DataView(out.buffer).setUint32(at,n);
   out.set(p,at+4);
 }
-const path=new URL('../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

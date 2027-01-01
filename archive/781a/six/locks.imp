@@ -1,0 +1,9 @@
+  ! One process per private index. No cross-account connections here.
+  %if r=15 %or r=16 %or r=20 %start
+   fail(38) %unless integer(proc+120)=1 %and %c
+    integer(m+736)=integer(proc+124)
+   reduce(proc,64) %if r=16
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

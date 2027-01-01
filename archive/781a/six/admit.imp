@@ -1,0 +1,26 @@
+  ! Select across the entire eligible queue, one job per free owner.
+  %cycle
+   best=121
+   seq=2147483647
+   p=0
+   %cycle d=397312,16384,512000
+    ->omit %unless integer(d)>=5
+    ->omit %if integer(book+8)=0 %and integer(d)#5
+    ->omit %if integer(d)=7 %and pending#0
+    v=573440+(integer(d+104)-1)*20480
+    ->omit %unless integer(v+4)=0 %and integer(v)=0
+    minutes=integer(d+108)
+    minutes=1 %if rate#0
+    ->omit %if minutes>best
+    ->omit %if minutes=best %and integer(d+4)>=seq
+    p=d
+    best=minutes
+    seq=integer(d+4)
+omit:
+   %repeat
+   %return %if p=0
+   u=integer(p+104)
+   v=573440+(u-1)*20480
+   best=integer(p+108)
+   integer(book+20)=integer(book+20)+1
+   integer(p+192)=integer(book+20)

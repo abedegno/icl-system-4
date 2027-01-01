@@ -1,0 +1,49 @@
+! Six local allocations within the two writable file-store quadrants.
+! Keep the transient master slots at the start of each quadrant clear.
+%integerfn portof(%integer id)
+ %result=122880+20480*(id-1) %if id<=2
+ %result=221184+20480*(id-3)
+%end
+%integerfn baseof(%integer id)
+ %result=(id-1)*12288 %if id<=3
+ %result=40960+(id-4)*12288
+%end
+%integerfn backing(%integer proc,n,action)
+ %integer id,q,k,mask
+ integer(s+116)=0
+ id=integer(proc+124)
+ q=baseof(id)
+ %result=1000000+n %if 48<=n<=51
+ %if id=7 %start
+  %result=1000028+n-39 %if 39<=n<=41
+  %result=300+n-80 %if 80<=n<=128
+  integer(s+116)=1000036 %if n=47
+  %result=baseof(n-63)+2 %if 64<=n<=69
+  %result=baseof(1+((n-170)>>1))+((n-170)&1) %if 170<=n<=181
+  integer(s+116)=1000034 %if n=32
+ %finish %else %start
+  %if 32<=n<=47 %start
+   k=55400+16*id
+   fail(43) %if integer(k)=0
+   mask=1<<(n-32)
+   %if action=4 %then integer(k+4)=integer(k+4)!mask
+   %result=integer(k)+n-32 %if integer(k+4)&mask#0
+  %finish
+  %result=q+2 %if n=64
+  %if 512<=n<=517 %then %c
+   %result=integer(integer(proc+136)+720)+n-512
+  %if n=528 %then integer(s+116)=integer(integer(proc+136)+724)
+  %if 1000<=n<=1026 %then %result=82128+n
+  %if n>=512 %and n#528 %then integer(s+116)=82128+n
+  %result=q+n-66 %if 66<=n<=67
+  %if 2400<=n<=2431 %start
+   k=integer(proc+104)
+   k=integer(proc+100) %if n>=2416
+   fail(35) %unless q+720<=k<q+12288
+   %result=k+(n&15)
+  %finish
+  integer(s+116)=1000032 %if n=32
+  integer(s+116)=1000035 %if n=36
+ %finish
+ %result=2000000+id*4096+n
+%end

@@ -8,7 +8,18 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=night1'+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const tariff=cold&&['1972','1976'].includes(query.get('six'))?Number(query.get('six')):0;
+if(tariff){
+  el('#loginHelp').textContent='Sign on as GUEST1 to GUEST6 using DEMO. Use either terminal. Each tariff has its own local discs. Never enter a real password.';
+  el('#tariff').hidden=el('#charges').hidden=false;
+  el('#bands').hidden=tariff!==1972;
+  el('#slots').textContent='Eight';
+  el('#traceKey').textContent='1–6 = owners · D = DEMONS · Latest at right';
+  el('#rates').textContent=tariff===1972?'1972 tariff · Deferred jobs wait for a rate of 0.8 or less. Day selects noon and Night selects 22:00.':'1976 tariff · Use PROJECT(A9) to assign subsequent charges. LOW discounts computing to one third.';
+  if(tariff===1972)el('#shiftHelp').textContent='The 1972 rates apply at 00:00, 08:00, 10:00 and 18:00. This trial uses the later command file syntax.';
+  for(const e of document.querySelectorAll('.decks'))e.hidden=true;
+}
+const coldURL='./781a/cold-worker.js?v=six1'+(tariff?'&six='+tariff:'')+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
@@ -20,14 +31,22 @@ if(cold){
   const check=()=>{
     if(!clock.checked||status.textContent!=='P2 idle'||el('[data-unit=night]').disabled)return;
     const h=Number(hour.format(new Date())),now=h>=21||h<9;
+    if(tariff===1972)return send(-2,null,{action:'tick',hour:h});
     if(now!==night)send(-2,null,{action:now?'night':'day'});
   };
   clock.onchange=check;
-  setInterval(check,15000);
+  setInterval(check,tariff===1972?60000:15000);
+  if(tariff)setInterval(()=>{
+    if(status.textContent==='P2 idle'&&!el('[data-unit=night]').disabled&&!(tariff===1972&&clock.checked))send(-2,null,{action:'tick'});
+  },60000);
 }
 for(const button of devices)button.onclick=async()=>{
   const action=button.dataset.unit;
   const batch={action};
+  if(action==='tick'){
+    batch.hour=Number(button.dataset.hour);
+    el('#autoShift').checked=false;
+  }
   if(action==="night"||action==="day")el("#autoShift").checked=false;
   if(action==='read')batch.text=el('#cards').value;
   if(action==='tape'){
@@ -48,7 +67,7 @@ function displayBatch(b,disabled){
   el('#oldBatch').hidden=!!b;
   el('#oldOwner').hidden=!!b?.extended;
   el('#owners').hidden=!b?.extended;
-  if(b&&el('#batch').hidden&&(query.has('batch')||query.has('overnight')))el('#batch').open=true;
+  if(b&&el('#batch').hidden&&(tariff||query.has('batch')||query.has('overnight')))el('#batch').open=true;
   el('#batch').hidden=!b;
   if(!b)return;
   night=b.night;
@@ -56,8 +75,16 @@ function displayBatch(b,disabled){
   el('[data-unit=punch]').textContent=ready?.device==='.CP'?'Punch cards':ready?.device==='.PP'?'Punch paper tape':'Punch SYSIN';
   el('#shift').textContent=(b.night?'Night':'Day')+' shift · '+(b.held?'held':'running')+' · printer '+(b.offline?'offline':'online');
   el('#queue').textContent=b.jobs.map(j=>j.serial+'  '+j.name+'  '+['','Waiting','Running','Output RC '+j.rc,'Low','NOW','Standard','Low'][j.state]+'  '+(j.device||'Deck')+'  '+j.title).join('\n')||'Queue empty';
+  if(b.accounts){
+    if(b.rate)el('#shift').textContent='1972 · R = '+(b.rate/10).toFixed(1)+(b.held?' · held':' · running');
+    el('#journal').textContent=b.accounts.slice().reverse().map(r=>{
+      const job=r.serial?'job '+r.serial:'terminal';
+      const what=r.kind===3?'storage  '+r.turns+' cherished  '+r.units+' ordinary':r.kind===2?'output   '+r.units+' records':job.padEnd(8)+' '+(r.ticks/131072).toFixed(3)+'s CPU  '+r.turns+' PT  '+r.seconds+'s CT';
+      return 'GUEST'+r.owner+'  '+(r.project||'  ')+'  '+(r.cost/1000).toFixed(3).padStart(8)+'p  '+what+(r.priority===7?' LOW':'');
+    }).join('\n')||'No charges recorded';
+  }
   if(b.error||b.reply||b.dispatches!==undefined||b.ownerRuns?.length)
-    el('#receipt').textContent=[b.error||b.reply,b.ownerRuns?.length?'Background IMP in '+b.ownerRuns.map(n=>'GUEST'+n).join(' and '):'',b.dispatches?b.dispatches+' batch compiler dispatches':'',b.frame?'Three processes sharing IMP frame '+b.frame:'',b.glas?'Private GLA frames '+b.glas.join(', '):''].filter(Boolean).join(' · ');
+    el('#receipt').textContent=[b.error||b.reply,b.ownerRuns?.length?'Background IMP in '+new Intl.ListFormat('en-GB').format(b.ownerRuns.sort().map(n=>'GUEST'+n)):'',b.peak?'Peak IMP entry references '+b.peak:'',b.dispatches?b.dispatches+' batch compiler dispatches':'',b.frame?'Three processes sharing IMP frame '+b.frame:'',b.glas?'Private GLA frames '+b.glas.join(', '):''].filter(Boolean).join(' · ');
   if(b.listing){
     el('#listing').hidden=false;
     el('#listing').textContent=b.listing.replaceAll('\f','\n────────  New page  ────────\n');
@@ -71,7 +98,7 @@ function displayBatch(b,disabled){
   }
   for(const button of devices){
     const action=button.dataset.unit;
-    button.hidden=(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
+    button.hidden=(tariff&&action==='cancel')||(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
     button.disabled=disabled||(['print','punch','release'].includes(action)&&!b.jobs.some(j=>j.state===3))
       ||(action==='print'&&['.CP','.PP'].includes(ready?.device))
       ||(action==='punch'&&ready?.device==='.LP')
@@ -285,7 +312,7 @@ worker.onmessage=({data})=>{
     if(data.report)el('#backupReport').textContent=data.report;
     el('#mount').hidden=true;
     el('#tapeOps').hidden=!data.tapeOps;
-    el('#control').hidden=!modern;
+    el('#control').hidden=!!tariff||!modern;
     el('#older').hidden=modern;
     const stages=['Idle','Runtime','Supervisor','Director','DEMONS','BASEFILE','Pack ready','IMP 9/18','ASSS and PERM'];
     notice.querySelector('button').disabled=!data.bootstrap||data.closed;
@@ -345,7 +372,7 @@ step.onclick=()=>{
 };
 both.onclick=()=>send(-1);
 el('#reset').onclick=()=>location.reload();
-if(cold)el('#shutdown').onclick=()=>modern?operate('CLOSE'):powerOff(' · disc saved');
+if(cold)el('#shutdown').onclick=()=>modern&&!tariff?operate('CLOSE'):powerOff(' · disc saved');
 function powerOff(suffix){
   lock();
   worker.terminate();

@@ -4,12 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=night1">
-<script type="module" src="781a-console.js?v=night1"></script>
+<link rel="stylesheet" href="781a.css?v=six1">
+<script type="module" src="781a-console.js?v=six1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
-<p>Sign on as <b>GUEST1</b> on the left and <b>GUEST2</b> on the right. Both demonstration accounts use <b>DEMO</b>. Never enter a real password. Files stay in this browser.</p>
+<p id="loginHelp">Sign on as <b>GUEST1</b> on the left and <b>GUEST2</b> on the right. Both demonstration accounts use <b>DEMO</b>. Never enter a real password. Files stay in this browser.</p>
 <details><summary id="ipl">Initial program load</summary><pre id="load"></pre></details>
 <div class="pair"></div>
 <div id="deck" hidden>
@@ -27,6 +27,7 @@
 </section>
 </template>
 <div class="actions"><button id="both" disabled>Send both lines</button><button id="step" disabled>Enter next example</button><button id="shutdown" disabled>Power off</button><button id="reset">Cold boot</button></div>
+<p id="sixLink">Try six overnight streams with the <a href="?six=1972">1972 tariff</a> or <a href="?six=1976">1976 tariff</a>. Each installation keeps its own discs.</p>
 <p id="oldOwner" hidden><a href="?overnight">Start a separate installation with overnight processing</a>. Your current pack stays intact.</p>
 <p id="oldBatch" hidden><a href="?batch">Open a separate installation with daytime batch processing</a> and keep this pack intact.</p>
 <details id="batch" hidden>
@@ -43,13 +44,19 @@ FINDJOB
 LOGOUT</pre>
 <p>Choose <b>Night</b> below. Sign on again and enter <b>RUN(OBJ)</b>. To cancel before dispatch, use <b>DELETEJOB</b> with the name returned by DETACH, for example <b>DELETEJOB(GUEST101)</b>. For daytime execution after logout use <b>DETACH(J,NOW,3)</b>.</p>
 <label><input type="checkbox" id="autoShift"> Follow the Edinburgh clock while this page is open</label>
-<p>The night shift runs from 21:00 to 09:00. A suspended tab can delay a shift change. The operator buttons let you change shifts immediately.</p>
-<p>Use <b>LIST(S,.LP)</b>, <b>LIST(S,.CP)</b> or <b>LIST(S,.PP)</b> for a printout, cards or paper tape. <strong>SEND removes the guest file once queued.</strong> Four slots hold command jobs and device output. Release completed jobs to free space.</p>
-<h3>Self-contained batch stream</h3>
+<p id="shiftHelp">The night shift runs from 21:00 to 09:00. A suspended tab can delay a shift change. The operator buttons let you change shifts immediately.</p>
+<p>Use <b>LIST(S,.LP)</b>, <b>LIST(S,.CP)</b> or <b>LIST(S,.PP)</b> for a printout, cards or paper tape. <strong>SEND removes the guest file once queued.</strong> <span id="slots">Four</span> slots hold command jobs and device output. Release completed jobs to free space.</p>
+<h3 class="decks">Self-contained batch stream</h3>
 </div>
-<p>Submit one self-contained job on cards or ISO paper tape. To see all three compilations share IMP, prepare S on both terminals, type <b>IMP(S,O)</b> in each input and tick the box before reading the deck.</p>
+<p class="decks">Submit one self-contained job on cards or ISO paper tape. To see all three compilations share IMP, prepare S on both terminals, type <b>IMP(S,O)</b> in each input and tick the box before reading the deck.</p>
 <div class="unit-pair">
-<div>
+<div id="tariff" hidden>
+<h3>Accounting trial</h3>
+<p id="rates"></p>
+<div class="actions" id="bands"><button data-unit="tick" data-hour="2">02:00</button><button data-unit="tick" data-hour="9">09:00</button><button data-unit="tick" data-hour="12">12:00</button><button data-unit="tick" data-hour="18">18:00</button></div>
+<p>Use <b>METER</b> for a session estimate and <b>STOP</b> to log out. To try all six streams, submit one job per account in three pairs before selecting Night.</p>
+</div>
+<div class="decks">
 <label for="cards">Card images · 80 columns</label>
 <textarea id="cards" rows="8" spellcheck="false" maxlength="8192">//GUEST1A JOB 'EDINBURGH'
 // EXEC IMP
@@ -70,12 +77,17 @@ WRITE(73,1)
 <button data-unit="cancel">Cancel next waiting deck</button></div>
 <div id="receipt" role="status"></div>
 </div></div>
+<div id="charges" hidden>
+<h3>DEMONS accounting journal</h3>
+<p>Latest records first. Charges use the standard tariff in pence. CPU excludes the unknown Supervisor allowance. A project change closes the previous record. PT counts page turns and CT measures connection time.</p>
+<pre id="journal"></pre>
+</div>
 <h3>Output queue · oldest completed job</h3>
 <div class="actions"><button data-unit="print">Print listing</button><button data-unit="punch">Punch SYSIN</button>
 <button data-unit="offline">Take printer offline</button><button data-unit="online">Put printer online</button>
 <button data-unit="release">Release output</button></div>
 <pre id="listing" hidden></pre>
-<p>Four slots are reserved for reader decks. Each deck can contain up to 4,096 characters. In card data, a double quote deletes the previous character. Use <b>//SYSIN DD *,QUOTES</b> to keep quotes in an IMP string. Print or punch again until you release the output. For reader decks the punch saves SYSIN only. The reader expects a complete job including control cards. Use <b>(PRTY=LOW),</b> before the quoted title to defer a job until the night shift.</p>
+<p class="decks">Four slots are reserved for reader decks. Each deck can contain up to 4,096 characters. In card data, a double quote deletes the previous character. Use <b>//SYSIN DD *,QUOTES</b> to keep quotes in an IMP string. Print or punch again until you release the output. For reader decks the punch saves SYSIN only. The reader expects a complete job including control cards. Use <b>(PRTY=LOW),</b> before the quoted title to defer a job until the night shift.</p>
 </details>
 <details id="control" hidden>
 <summary>Operator typewriter · <span id="unit"></span></summary>
@@ -137,7 +149,7 @@ WRITE(73,1)
 </form>
 </div>
 <aside>
-<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · V = VOLUMES · B = Batch · Latest at right</small></h3>
+<h3>Processor dispatches <small id="traceKey">D = DEMONS · M = MANAGR · E = ENGINR · V = VOLUMES · B = Batch · Latest at right</small></h3>
 <div id="trace"></div>
 <div id="meter"></div>
 <div id="proof">Sign on together to observe shared BASEFILE instructions.</div>

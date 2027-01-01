@@ -1,0 +1,9 @@
+ ! Sample allocated pages while holding the caller's private index.
+ %if op=24 %start
+  pages=0
+  %cycle i=idx+128,24,idx+3176
+   pages=pages+(integer(i+16)&65535) %if byteinteger(i)#0
+  %repeat
+  integer(box+8)=pages
+  ->done
+ %finish

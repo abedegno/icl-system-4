@@ -1,0 +1,16 @@
+ %if cmd="METER" %or cmd="PROJECT" %start
+  ->bad %unless b="" %and third="" %and fourth=""
+  service(24)
+  integer(job+216)=integer(box+8)
+  integer(job+68)=8
+  %if cmd="PROJECT" %start
+   ->bad %unless length(a)=2
+   %cycle j=1,1,2
+    k=charno(a,j)
+    ->bad %unless 'A'<=k<='Z' %or '0'<=k<='9'
+   %repeat
+   integer(job+68)=9
+  %finish
+  ->bad %if cmd="METER" %and a#""
+  ->post
+ %finish

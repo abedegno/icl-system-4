@@ -1,5 +1,7 @@
 # EMAS 781A scheduling trial
 
+The [six-stream trial](SIX-STREAMS.md) runs six owners’ IMP jobs on one 4/75. Compare Edinburgh’s 1972 and 1976 tariffs in the guest accounting journal.
+
 The [781A overnight trial](OVERNIGHT.md) lets two users submit IMP command files with DETACH, log out and run their saved objects at the next login.
 
 The [781A batch trial](BATCH.md) runs a card or paper-tape job while two users compile their own programs. All three share the IMP 9/18 instructions. The reconstructed DEMONS executive keeps the job queue and printer output on disc.

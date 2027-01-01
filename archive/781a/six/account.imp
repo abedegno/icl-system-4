@@ -1,0 +1,83 @@
+  ! December 1976 guide, chapter 20. Store thousandths of a penny.
+  ! Work in 1500ths of a second to keep the arithmetic in one word.
+  %integerfn cost(%integer ticks,turns,seconds,units,priority)
+   %integer t,r
+   %if rate#0 %start
+    r=rate
+    r=8 %if priority=6 %and r>8
+    t=(ticks>>17)*200*r+((ticks&131071)*200*r+65536)//131072
+    %result=t+(turns*200*r+128)//256+(units*1000+64)//128
+   %finish
+   t=(ticks>>17)*1500+(((ticks&131071)*1500+65536)>>17)
+   t=t+6*turns+30*seconds
+   t=t*3 %unless priority=7
+   %result=((t+15*units)*23+15)//30
+  %end
+  %string(12)%fn decimal(%integer n,width)
+   %string(12) digits
+   digits=""
+   %cycle
+    digits=tostring('0'+n-10*(n//10)).digits
+    n=n//10
+    %exit %if n=0 %and length(digits)>=width
+   %repeat
+   %result=digits
+  %end
+  %routine recorduse(%integer kind,t,pt,ct,units,pri,serial,%c
+   %string(2) project)
+   %integer a,r
+   r=integer(book+24)
+   a=book+512+64*(r-56*(r//56))
+   integer(book+24)=r+1
+   integer(a)=r+1
+   integer(a+4)=kind
+   integer(a+8)=u
+   integer(a+12)=serial
+   integer(a+16)=t
+   integer(a+20)=pt
+   integer(a+24)=ct
+   integer(a+28)=units
+   integer(a+32)=pri
+   integer(a+36)=cost(t,pt,ct,units,pri)
+   %if kind=3 %start
+    integer(a+36)=pt*150+units*75
+    %if rate=0 %then integer(a+36)=(pt*7935+units*4830+5)//10
+   %finish
+   string(a+40)=project
+   integer(a+44)=rate
+   integer(a+48)=integer(port+800)
+   integer(a+52)=integer(port+808)
+  %end
+  %routine account
+   %integer t,pt,ct,pri,serial,charge,cs
+   t=integer(v+176)
+   pt=integer(v+180)
+   ct=integer(v+184)
+   pri=0
+   serial=0
+   %if op=5 %or integer(v+4)=1 %start
+    p=integer(v+76)
+    pri=integer(p+20)
+    serial=integer(p+4)
+   %finish
+   %if op=8 %start
+    cs=(t>>17)*100+(((t&131071)*100)>>17)
+    charge=cost(t,pt,ct,0,pri)
+    respond("CPU=".decimal(cs//100,1).".".%c
+     decimal(cs-(cs//100)*100,2)." SECS CT=".decimal(ct//60,1).%c
+     " MINS PT=".decimal(pt,1)." CH=".decimal((charge+500)//1000,1)."P")
+    %if rate#0 %start
+     respond("FILE PAGES=".decimal(integer(v+216),1))
+     %if rate=10 %then respond("R=1.0")
+     respond("R=0.".decimal(rate,1)) %if rate<10
+    %finish
+    %return
+   %finish
+   recorduse(1,t-integer(v+196),pt-integer(v+200),%c
+    ct-integer(v+204),0,pri,serial,string(v+192))
+   integer(v+196)=t
+   integer(v+200)=pt
+   integer(v+204)=ct
+   string(v+192)=string(v+80) %if op=9
+   string(p+196)=string(v+192) %if op=5
+  %end

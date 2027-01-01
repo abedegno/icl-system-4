@@ -9,10 +9,10 @@
   cmd="RECOVER" %start
   string(55100)="BACKUP BUSY"
   %return %unless integer(55200)=0
-  %cycle i=start+3*stride,stride,top-stride
+  %cycle i=start+3*stride,stride,top-2*stride
    %return %unless integer(i)=0
   %repeat
-  %cycle i=start+3*stride,stride,top-stride
+  %cycle i=start+3*stride,stride,top-2*stride
    ->omit %if cmd="RECOVER" %and integer(55252)=integer(i+124)
    integer(i+12)=now
    integer(i+4)=1

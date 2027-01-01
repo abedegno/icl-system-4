@@ -1,0 +1,15 @@
+! The special daytime process has no owner directory or station.
+%if byteinteger(box+200)=0 %start
+ integer(job+12)=0
+ integer(job+52)=0
+ integer(job+60)=0
+ integer(job+64)=0
+ integer(job+16)=8
+ copy(data,job+8192,integer(job+8))
+ compile(integer(job+8))
+ %if integer(job+16)=0 %and integer(job+20)=0 %start
+  integer(job+16)=12
+  run(integer(data))
+ %finish
+ *SVC_1
+%finish

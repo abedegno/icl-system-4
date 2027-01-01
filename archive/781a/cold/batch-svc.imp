@@ -1,0 +1,48 @@
+ ! DEMONS posts one temporary job before sleeping. A new master and
+ ! private work area are used for every invocation, including retries.
+ %if proc=start+2*stride %and reason=80 %and byteinteger(m+135)=1 %c
+  %and integer(163844)=1 %start
+  fail(54) %unless integer(top)=0
+  integer(163844)=2
+  integer(top+12)=now
+  integer(top+4)=1
+  integer(top+76)=0
+  queue(top,1)
+ %finish
+ %if proc=top %start
+  r=byteinteger(m+135)
+  ->abandon %if reason>80 %or integer(proc+76)>=5242880
+  %if reason=80 %start
+   %if integer(proc+120)=0 %start
+    ->proceed %if r=18 %and integer(m+912)=3
+    ->abandon %unless r=1 %or r=7 %or r=8
+   %finish %else %start
+    %if r=5 %and integer(proc+120)=3 %start
+     copyregs(m+800,m+128)
+     integer(m+912)=3
+     copyregs(m+128,m+384)
+     integer(proc+120)=0
+     integer(163900)=1
+     charge(proc,used)
+     %return
+    %finish
+    ->abandon %unless r=2
+   %finish
+   ->finished %if r=1
+  %finish
+  ->proceed
+abandon:
+  integer(163856)=12
+finished:
+  leave(proc,4)
+  reduce(proc,-1)
+  retire(proc)
+  integer(proc+120)=0
+  *BAL_15,2340(12)
+  integer(163844)=3
+  n=start+2*stride
+  integer(n+12)=now
+  queue(n,1) %if integer(n)=0
+  %return
+proceed:
+ %finish

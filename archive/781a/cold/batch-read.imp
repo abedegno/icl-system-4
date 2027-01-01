@@ -1,0 +1,39 @@
+ ! IOCP asked for a fresh line while the application was running.
+ ! Interpret SYSIN in the BCI, never issue a console read.
+ %if byteinteger(box+200)=0 %start
+  %while integer(job+60)#0 %cycle
+   integer(job+60)=0
+   ->exhausted %unless integer(box)=3
+   %if integer(job+64)=0 %start
+    integer(job+64)=integer(job+8)
+    batchpos=0
+    %while batchpos<integer(job+8) %cycle
+     record=""
+     %cycle
+      ch=byteinteger(job+8192+batchpos)
+      batchpos=batchpos+1
+      %exit %if ch=10
+      record=record.tostring(ch) %unless ch=32
+     %repeat
+     %if record="%ENDOFPROGRAM" %start
+      integer(job+64)=batchpos
+      %exit
+     %finish
+    %repeat
+   %finish
+   batchpos=integer(job+64)
+   ->exhausted %unless batchpos<integer(job+8)
+   record=""
+   %cycle
+    ch=byteinteger(job+8192+batchpos)
+    batchpos=batchpos+1
+    ->exhausted %if length(record)=127
+    record=record.tostring(ch)
+    %exit %if ch=10
+   %repeat
+   string(box+64)=record
+   integer(job+64)=batchpos
+   *SVC_18
+  %repeat
+  integer(job+16)=0
+ %finish

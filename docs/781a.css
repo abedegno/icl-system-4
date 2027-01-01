@@ -60,3 +60,12 @@ footer{margin-top:24px;font-size:14px;max-width:85ch}
 #deck .actions{flex-wrap:wrap;justify-content:flex-start}
 #deck select{padding:9px;font:14px var(--mono)}
 #paper{height:auto;max-height:14rem;overflow:auto;white-space:pre}
+#batch{margin:0 0 18px;border:1px solid var(--line);border-radius:8px;padding:14px 18px}
+#batch summary{cursor:pointer}
+#batch .actions{flex-wrap:wrap;justify-content:flex-start;margin:10px 0}
+#batch input{width:auto;max-width:100%}
+#batch p,#receipt{font-size:14px}
+.unit-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px}
+#cards{display:block;box-sizing:border-box;width:100%;padding:10px;font:14px/1.45 var(--mono);margin-top:8px;white-space:pre;overflow:auto;resize:vertical}
+#queue,#listing{height:auto;max-height:26rem;white-space:pre;overflow:auto}
+#queue{min-height:7rem}

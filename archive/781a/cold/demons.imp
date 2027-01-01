@@ -4,6 +4,7 @@
 %integer i,j,b,k,n,a,idx,map,p,bit,mask,ready
 %string(127) line
 %integer count,first,part,cell,cells,z
+! SPOOL
 %routine reserve(%integer base,total)
  %integer r
  ->broken %unless 720<=base<=40960-total
@@ -86,6 +87,7 @@ broken:
  tell("SYSTEM NAME:")
 %repeat
 %cycle
+ spool %if integer(81920)#0 %or integer(81924)=3
  ready=0
  %cycle i=0,1,1
   b=65536+512*i

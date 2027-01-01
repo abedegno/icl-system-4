@@ -8,11 +8,58 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=desk1'+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=jobs1'+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
+const devices=[...document.querySelectorAll('[data-unit]')];
+for(const button of devices)button.onclick=async()=>{
+  const action=button.dataset.unit;
+  const batch={action};
+  if(action==='read')batch.text=el('#cards').value;
+  if(action==='tape'){
+    const file=el('#pt').files[0];
+    if(!file||file.size>65536){
+      el('#receipt').textContent='Choose an ISO tape up to 64 KiB';
+      return;
+    }
+    batch.action='read';
+    batch.bytes=new Uint8Array(await file.arrayBuffer());
+    if(button.disabled)return;
+  }
+  const together=['read','start','night'].includes(batch.action)&&el('#withBatch').checked;
+  if(together)el('#withBatch').checked=false;
+  send(together?-1:-2,null,batch);
+};
+function displayBatch(b,disabled){
+  el('#oldBatch').hidden=!!b;
+  if(b&&el('#batch').hidden&&query.has('batch'))el('#batch').open=true;
+  el('#batch').hidden=!b;
+  if(!b)return;
+  el('#shift').textContent=(b.night?'Night':'Day')+' shift · '+(b.held?'held':'running')+' · printer '+(b.offline?'offline':'online');
+  el('#queue').textContent=b.jobs.map(j=>j.serial+'  '+j.name+'  '+['','Waiting','Running','Output RC '+j.rc,'Low'][j.state]+'  '+j.title).join('\n')||'Queue empty';
+  if(b.error||b.reply||b.dispatches!==undefined)
+    el('#receipt').textContent=[b.error||b.reply,b.dispatches?b.dispatches+' batch compiler dispatches':'',b.frame?'Three processes sharing IMP frame '+b.frame:'',b.glas?'Private GLA frames '+b.glas.join(', '):''].filter(Boolean).join(' · ');
+  if(b.listing){
+    el('#listing').hidden=false;
+    el('#listing').textContent=b.listing.replaceAll('\f','\n────────  New page  ────────\n');
+  }
+  if(b.tape){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([b.tape],{type:'application/octet-stream'}));
+    a.download='SYSIN.pt';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  for(const button of devices){
+    const action=button.dataset.unit;
+    button.hidden=(action==='offline'&&b.offline)||(action==='online'&&!b.offline);
+    button.disabled=disabled||(['print','punch','release'].includes(action)&&!b.jobs.some(j=>j.state===3))
+      ||(action==='cancel'&&!b.jobs.some(j=>[1,4].includes(j.state)));
+  }
+}
 function lock(){
+  for(const button of devices)button.disabled=true;
   both.disabled=step.disabled=true;
   if(cold)el('#shutdown').disabled=el('#shelf button').disabled=true;
   for(const button of operators)button.disabled=true;
@@ -114,7 +161,7 @@ const panels=[1,2].map(id=>{
   find('form').onsubmit=e=>{e.preventDefault();send(id-1);};
   return {input,paper,find};
 });
-function send(i,backup){
+function send(i,backup,batch){
   const lines=panels.map(({input},n)=>i===-1||i===n?input.value:null);
   if(lines.some(s=>s!==null&&/[^ -~]/.test(s))){
     status.textContent='Use printable ASCII';
@@ -131,7 +178,7 @@ function send(i,backup){
     find('small').textContent='Running';
   });
   status.textContent='P2 running';
-  worker.postMessage(backup?{backup,lines}:lines);
+  worker.postMessage(batch?{batch,lines}:backup?{backup,lines}:lines);
 }
 worker.onerror=e=>{status.textContent=e.message||'Cannot start worker';};
 worker.onmessage=({data})=>{
@@ -197,6 +244,7 @@ worker.onmessage=({data})=>{
   if(data.stop){status.textContent=data.stop;if(cold)el('#fileRecovery button').disabled=el('#mount button').disabled=false;return;}
   if(cold){
     modern=data.modern;
+    displayBatch(data.batch,!!(data.phase||data.request||data.closed));
     el('#fileRecovery').hidden=true;
     el('#shelf button').disabled=false;
     el('#volumes').hidden=!data.volumes;

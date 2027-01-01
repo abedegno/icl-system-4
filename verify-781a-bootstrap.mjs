@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {request,panel} from './docs/781a/unit-record.js';
 import {Cold,format} from './docs/781a/cold.js';
 
 import {checkpoint,recover,rescueReel} from './docs/781a/recovery.js';
@@ -68,6 +69,17 @@ for(const target of [93000,93032]){
   assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
   run();
   console.log('Fresh IPL and both users compiled and ran again');
+  const daytime=new Cold(structuredClone(media));
+  daytime.lines('GUEST1','GUEST2');
+  daytime.lines('DEMO','DEMO');
+  request(daytime,{action:'read',lines:['IMP(S,O)','IMP(S,O)'],
+    text:"//GUEST1 JOB 'BOOT'\n// EXEC IMP\n//SYSIN DD *\n%BEGIN\nWRITE(73,1)\n%ENDOFPROGRAM\n//\n"});
+  assert.deepEqual(daytime.run(),['SAVED\nCOMMAND:','SAVED\nCOMMAND:']);
+  assert.ok(daytime.trace.some(x=>x.id===7&&x.domain===2));
+  request(daytime,{action:'print'});
+  daytime.run();
+  assert.match(panel(daytime,'print').listing,/\n 73\n[\s\S]*RETURN CODE 0/);
+  console.log('Rebuilt DEMONS compiled and ran alongside both foreground compilers');
   m.lines('CHERISH(S)','CHERISH(S)');
   startBackup(m,true,target,['RUN(O)','RUN(O)']);
   assert.deepEqual(m.run(),[' 42\nCOMMAND:',' 55\nCOMMAND:']);

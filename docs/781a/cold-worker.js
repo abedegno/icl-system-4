@@ -1,15 +1,17 @@
+import {request as unitRequest,panel} from './unit-record.js?v=jobs1';
 import {printerOutput} from './printer.js';
-import {Cold,format} from './cold.js?v=desk1';
+import {Cold,format} from './cold.js?v=jobs1';
 
 // Separate from every previous trial, including the two-index 781A console.
-import {startBackup,finishBackup} from './online.js?v=desk1';
-import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=desk1';
+import {startBackup,finishBackup} from './online.js?v=jobs1';
+import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=jobs1';
 import {tapeBytes,tapeRecords} from '../tape.js';
 let machine,db,revision=0,archives=[],copy=0,tapes=[],running=false,pending;
 
 const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
 const namespace=recovery?'icl-781a-restored-'+recovery:
+  location.search.includes('batch')?'icl-781a-batch-1':
   location.search.includes('operator')?'icl-781a-operator-1':
   location.search.includes('volumes')?'icl-781a-volumes-1':
   location.search.includes('executives')?'icl-781a-executives-1':
@@ -62,7 +64,7 @@ self.onmessage=async({data})=>{
       }catch(e){self.postMessage({notice:e.message});}
       return;
     }
-    let boot,reply,reel,report;
+    let boot,reply,reel,report,readerError;
     if(!machine){
       db??=await open();
       const saved=await mount();
@@ -76,7 +78,7 @@ self.onmessage=async({data})=>{
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=desk1');
+          const response=await fetch('./recovery.tap?v=jobs1');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -85,7 +87,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=desk1');
+        const response=await fetch('./system.bin?v=jobs1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -141,14 +143,21 @@ self.onmessage=async({data})=>{
         [d.rdu,d.spare]=[d.spare,d.rdu];
       }
     }else{
-      if(data.backup)startBackup(machine,data.backup==='WEEKLY',
+      if(data.batch){
+        try{unitRequest(machine,{...data.batch,lines:data.lines});}
+        catch(e){
+          readerError=e.message;
+          machine.input(data.lines);
+          data.batch=null;
+        }
+      }else if(data.backup)startBackup(machine,data.backup==='WEEKLY',
         (machine.media.backupSerial??0)+1,data.lines);
       else machine.input(data);
       pending=data.backup;
       running=true;
       for(const progress of machine.slices(200000)){
         self.postMessage({progress,request:machine.channel.mount,messages:machine.get(55220),
-          available:!pending&&!machine.get(55200)&&machine.media.files.has(91257),
+          available:!data.batch&&!pending&&!machine.get(55200)&&machine.media.files.has(91257),
           daily:tapes.length>0&&!machine.media.weeklyRequired});
         await new Promise(resolve=>setTimeout(resolve,0));
       }
@@ -185,7 +194,17 @@ self.onmessage=async({data})=>{
     const held=m.trace.filter(x=>x.refs===2&&x.base&&x.gla&&x.domain===0);
     const a=held.find(x=>x.id===1);
     const b=a&&held.find(x=>x.id===2&&x.base===a.base&&x.gla!==a.gla);
-    self.postMessage({pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
+    const batch=panel(m,data?.batch?.action);
+    if(batch&&data?.batch){
+      const shared=m.trace.find(x=>x.domain===2&&x.compiler&&x.compilerRefs===3);
+      if(shared){
+        batch.frame=shared.compiler;
+        const work=[1,2,7].map(id=>m.trace.find(x=>x.id===id&&x.domain===2&&x.compiler===shared.compiler&&x.compilerRefs===3&&x.gla)?.gla);
+        if(work.every(Boolean)&&new Set(work).size===3)batch.glas=work;
+      }
+      batch.dispatches=m.trace.filter(x=>x.domain===2&&x.id===7).length;
+    }else if(batch&&readerError)batch.error=readerError;
+    self.postMessage({batch,pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
       manual:m.asyncTape,request:m.channel.mount,interrupts:m.channel.interrupts,
       nextDate:m.asyncTape?archiveDate(m.media):null,
       paper:m.asyncTape?[0,1].flatMap(q=>[printerOutput(m.media,q),printerOutput(m.media,q,true)]):[],
@@ -194,6 +213,6 @@ self.onmessage=async({data})=>{
       rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,
       detached:m.get(65536+96)===17||m.get(67712+96)===17,
       total:m.get(65536+76)+m.get(67712+76),frames:b?[a.base,a.gla,b.gla]:null,
-      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E','V'][x.id])});
+      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E','V','B'][x.id])});
   }catch(e){running=false;self.postMessage({stop:e.message});}
 };

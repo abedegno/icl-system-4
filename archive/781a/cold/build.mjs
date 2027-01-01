@@ -13,17 +13,32 @@ const replace=(text,from,to,value)=>{
 };
 let scheduler=source('../../mps74/scheduler.imp');
 let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slot))')
+ .replace(' ! Optional station',source('batch-svc.imp')+' ! Optional station')
  .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('executive-svc.imp')+source('locks.imp')+source('services.imp'))
  .replace(' *BAL_15,2400(12)',` %if proc=start %and integer(proc+120)=0 %start
   integer(214800)=X'80004014'
   integer(214804)=X'8000501C'
  %finish
- %if integer(proc+124)>=4 %start
+ %if 4<=integer(proc+124)<=6 %start
   f=22+2*(integer(proc+124)-4)
   integer(204864)=X'80000000'!f
   integer(204868)=X'80001000'!(f+1)
  %finish
+ ! Local unit record buffers. Only DEMONS and the batch BCI see them.
+ r=0
+ r=204880 %if proc=start+2*stride
+ r=214720 %if proc=top %and integer(proc+120)=0
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=X'80000028'+f+((((r>>2)+f)&15)<<12)
+  %repeat
+ %finish
  *BAL_15,2400(12)
+ %if r#0 %start
+  %cycle f=0,1,4
+   integer(r+4*f)=0
+  %repeat
+ %finish
  integer(204868)=0
  integer(214800)=0
  integer(214804)=0`)
@@ -89,7 +104,7 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
    integer(proc+24)>=integer(c+16) %then reduce(proc,2500)
   %if integer(proc+24)`)
  .replace(' %result=n-997',` %result=34+integer(proc+124) %if n=2470 %and proc<start+2*stride
- %result=35+integer(110968) %if n=68 %and proc=top
+ %result=35+integer(110968) %if n=68 %and proc=top-stride
  %result=n-482 %if 512<=n<=516
  %result=0 %if proc=start %and integer(55208)#0
  %result=n-997`)
@@ -108,7 +123,7 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
    source('boot.imp'));
 scheduler=scheduler.slice(0,scheduler.indexOf('op=integer(s)'))+
 `now=0
-top=start+5*stride
+top=start+6*stride
 integer(s+24)=top
 limit=201
 real=1536
@@ -152,7 +167,18 @@ bci=replace(bci,'login:', '%cycle\n output("COMMAND:', '')
  %finish
  %if cmd="EDIT"`)
  .replace('! LOADER',source('../loader.imp').replaceAll('copy(0,','copy(7503872,').replaceAll('integer(3400)','integer(7507272)').replaceAll('integer(3404)','integer(7507276)'));
-bci=bci.replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',source('assembler.imp')+source('link.imp'))+'say("EMAS 781A')
+bci=bci.replace('%routine service',source('printer.imp')+'%routine service')
+ .replace(' integer(box)=op',' %if op=5 %and byteinteger(box+200)=0 %then printchunk %and %return\n integer(box)=op')
+ .replace(' save(b,d+y,2)',` %if byteinteger(box+200)=0 %start
+  display(listing,integer(7507272))
+  integer(job+16)=0
+  %return
+ %finish
+ save(b,d+y,2)`)
+ .replace(' %integer code,gl',' %string(127) record\n %integer batchpos,ch\n %integer code,gl')
+ .replace(' *SVC_8\n',' *SVC_8\n'+source('batch-read.imp'))
+ .replace('unresolved:', 'exhausted:\n say("SYSIN EXHAUSTED")\n %return\nunresolved:')
+ .replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',source('assembler.imp')+source('link.imp'))+source('batch.imp')+'say("EMAS 781A')
  .replace(' %if cmd="FLIST"',source('archive-commands.imp')+` %if line="DETACH" %start
   output("SYSTEM NAME:")
   *SVC_17
@@ -229,8 +255,12 @@ const d=new Uint8Array(64*B);
 placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
 rdu.set(d.subarray(36*B,37*B),35*B);
 d.fill(0,36*B,37*B);
-placeIMP(d,compile918(source('demons.imp')),50*B,147456,151552,51*B);
-rdu.set(d.subarray(36*B,37*B),36*B);
+const demons=source('demons.imp').replace('! SPOOL',source('spool.imp'));
+const unitRecord=compile918(demons);
+console.log('DEMONS',unitRecord.sizes);
+placeIMP(d,unitRecord,39*B,47*B,151552,51*B,3*B);
+rdu.set(d.subarray(39*B,42*B),28*B);
+rdu.set(d.subarray(47*B,48*B),36*B);
 rdu.set(d.subarray(48*B,52*B),48*B);
 const rescue=new Uint8Array(28672);
 const rescueSource=source('restore.imp');
@@ -249,12 +279,19 @@ const initial=template.pages.get(32);
 for(let i=0;i<5;i++){
   const page=initial.slice(),w=new DataView(page.buffer);
   w.setUint32(132,0x02000600);
-  w.setUint32(136,i>=3?43*B:i===2?50*B:48*B);
+  w.setUint32(136,i>=3?43*B:i===2?39*B:48*B);
   w.setUint32(512,65536+(i%2)*512);
   page[522]=49+i;
-  [w.getUint32(136),151552,(i===2?51:49)*B,i>=3?47*B:147456].forEach((x,k)=>w.setUint32(184+k*4,x));
+  [w.getUint32(136),151552,(i===2?51:49)*B,i>=2?47*B:147456].forEach((x,k)=>w.setUint32(184+k*4,x));
   rdu.set(page,(i>=3?38+i:32+i)*B);
 }
+const batch=initial.slice(),bw=new DataView(batch.buffer);
+bw.setUint32(136,16);
+bw.setUint32(512,0);
+batch.fill(0,516,524);
+batch.set([5,...new TextEncoder().encode('BATCH')],516);
+[16,69632,16384,65536].forEach((x,k)=>bw.setUint32(184+k*4,x));
+rdu.set(batch,31*B);
 const user=template.memory;
 user.fill(0,0,5*B);
 const interp=compileArchive(new TextEncoder().encode(upper(bci)));
@@ -304,9 +341,9 @@ new DataView(execDeck.buffer).setUint32(0,execText.length);
 execDeck.set(execText,4);
 for(let i=0;i*B<execText.length+4;i++)sparse.push([91257+i,execDeck.subarray(i*B,(i+1)*B)]);
 const kit=new Uint8Array(200*B);
-for(const i of [0,9,10,32,33,34,37,38,41,42,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
+for(const i of [0,9,10,31,32,33,34,37,38,41,42,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
 kit.set(user.subarray(16384,20480),55*B);
-const sources=[scheduler,coldDir,source('demons.imp'),bci];
+const sources=[scheduler,coldDir,demons,bci];
 for(const [i,text] of sources.entries()){
   const off=(64+i*32)*B;
   const bytes=new TextEncoder().encode(i===0?scheduler.toUpperCase():upper(text));

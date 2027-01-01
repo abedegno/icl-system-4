@@ -1,0 +1,230 @@
+! Experimental DEMONS file store, pages 300..316. Four fixed extents.
+! Directory holds a serial, suspension and shift. One 16K extent per
+! job contains descriptor, temporary SYSIN and temporary stream 99.
+%routine spool
+ %constinteger port=81920,book=327680,first=331776,last=380928
+ %integer action,p,q,h,x,y,pos,lim,kind,bytes,c,low,only
+ %string(127) card,name,title,t
+ %routine move(%integer to,from,count)
+  %integer z
+  %return %if count=0
+  %cycle z=0,4,(count-1)&(-4)
+   integer(to+z)=integer(from+z)
+  %repeat
+ %end
+ %routine read
+  %integer z
+  card=""
+  %while pos<lim %cycle
+   z=byteinteger(pos)
+   pos=pos+1
+   %return %if z=10
+   %if length(card)=127 %then pos=lim+1 %and %return
+   card=card.tostring(z)
+  %repeat
+  pos=lim+1
+ %end
+ %integerfn oldest(%integer state)
+  %integer d,pick,n
+  pick=0
+  n=2147483647
+  %cycle d=first,16384,last
+   %if integer(d)=state %and integer(d+4)<n %start
+    pick=d
+    n=integer(d+4)
+   %finish
+  %repeat
+  %result=pick
+ %end
+ action=integer(port)
+ integer(port)=0
+ string(port+64)=""
+ integer(port+32)=0
+ %if action=10 %start
+  ! Never silently repeat a partially executed step on restart.
+  %cycle p=first,16384,last
+   ->broken %unless 0<=integer(p)<=4
+   %if integer(p)#0 %start
+    ->broken %unless 1<=integer(p+8)<=4096
+    ->broken %unless 0<=integer(p+12)<=8192
+    ->broken %unless 6<=byteinteger(p+32)<=8 %and byteinteger(p+48)<=19
+    ->broken %unless byteinteger(p+80)<=20
+   %finish
+   %if integer(p)=2 %start
+    integer(p)=3
+    integer(p+12)=0
+    integer(p+16)=12
+   %finish
+  %repeat
+  integer(book+12)=0
+  ->report
+ %finish
+ %if integer(port+4)=3 %start
+  p=integer(book+12)
+  ->broken %unless first<=p<=last %and (p-first)&16383=0
+  ->broken %unless integer(p)=2
+  bytes=integer(port+12)
+  ->broken %unless 0<=bytes<=8192
+  move(p+8192,port+12288,bytes)
+  integer(p+12)=bytes
+  integer(p+16)=integer(port+16)
+  integer(p+16)=12 %if integer(port+28)#0
+  integer(p)=3
+  integer(book+12)=0
+  integer(port+4)=0
+  string(port+64)="OUTPUT QUEUED"
+ %finish
+ %if action=1 %start
+  p=oldest(0)
+  string(port+64)="QUEUE FULL"
+  ->report %if p=0
+  pos=port+4096
+  lim=pos+integer(port+36)
+  ->invalid %unless pos<lim<=pos+4096
+  read
+  ->invalid %unless 15<=length(card)<=71
+  ->invalid %unless charno(card,1)='/' %and charno(card,2)='/'
+  name=""
+  h=3
+  %while h<=10 %and charno(card,h)#32 %cycle
+   c=charno(card,h)
+   ->invalid %unless 'A'<=c<='Z' %or '0'<=c<='9'
+   name=name.tostring(c)
+   h=h+1
+  %repeat
+  ->invalid %unless length(name)>=6
+  t=""
+  %cycle c=h,1,h+4
+   t=t.tostring(charno(card,c))
+  %repeat
+  ->invalid %unless t=" JOB "
+  h=h+5
+  low=0
+  ->invalid %unless h<length(card)
+  %if charno(card,h)='(' %start
+   ->invalid %unless h+12<length(card)
+   t=""
+   %cycle c=h,1,h+10
+    t=t.tostring(charno(card,c))
+   %repeat
+   ->invalid %unless t="(PRTY=LOW),"
+   h=h+11
+   low=1
+  %finish
+  ->invalid %unless charno(card,h)=39 %and charno(card,length(card))=39
+  ->invalid %unless 2<=length(card)-h<=20
+  title=""
+  %cycle c=h+1,1,length(card)-1
+   title=title.tostring(charno(card,c))
+  %repeat
+  read
+  only=0
+  only=1 %if card="// EXEC IMP,PARM='NORUN'"
+  ->invalid %unless card="// EXEC IMP" %or only=1
+  read
+  ->invalid %unless card="//SYSIN DD *" %or card="//SYSIN DD *,QUOTES"
+  kind=integer(port+56)
+  kind=0 %if card="//SYSIN DD *,QUOTES"
+  x=pos
+  %cycle
+   y=pos
+   read
+   %exit %if card="//"
+   ->invalid %if pos>lim
+   %if length(card)>=2 %start
+    ->invalid %if charno(card,1)='/' %and charno(card,2)='/'
+   %finish
+  %repeat
+  ->invalid %unless y>x %and pos=lim
+  ! In ordinary card data a quote rubs out the preceding column.
+  bytes=0
+  %cycle h=x,1,y-1
+   c=byteinteger(h)
+   %if c=34 %and kind=1 %start
+    %if bytes>0 %start
+     bytes=bytes-1 %unless byteinteger(p+4095+bytes)=10
+    %finish
+   %finish %else %start
+    byteinteger(p+4096+bytes)=c
+    bytes=bytes+1
+   %finish
+  %repeat
+  integer(book)=integer(book)+1
+  integer(p+4)=integer(book)
+  integer(p+8)=bytes
+  integer(p+12)=0
+  integer(p+16)=0
+  integer(p+20)=only
+  string(p+32)=name
+  string(p+48)=title
+  string(p+80)=string(port+400)
+  integer(p)=1+low*3
+  string(port+64)="JOB QUEUED"
+ %finish
+ %if action=2 %then integer(book+4)=1
+ %if action=3 %then integer(book+4)=0
+ %if action=4 %then integer(book+8)=1
+ %if action=5 %then integer(book+8)=0
+ %if action=11 %then integer(book+16)=1
+ %if action=12 %then integer(book+16)=0
+ %if 6<=action<=9 %start
+  p=oldest(3)
+  %if action=6 %start
+   p=oldest(1)
+   p=oldest(4) %if p=0
+  %finish
+  string(port+64)="QUEUE EMPTY"
+  ->report %if p=0
+  string(port+64)=string(p+32)." ".string(p+48)
+  %if action=7 %start
+   string(port+64)="PRINTER OFF LINE"
+   ->report %if integer(book+16)#0
+   string(port+64)=string(p+32)." ".string(p+48)
+   string(port+448)="EMAS  ".string(port+64)."  RECEIVED ".%c
+    string(p+80)."  PRINTED ".string(port+400)
+   integer(port+32)=integer(p+12)
+   move(port+12288,p+8192,integer(p+12))
+   integer(port+16)=integer(p+16)
+  %finish
+  %if action=8 %start
+   integer(port+32)=integer(p+8)
+   move(port+12288,p+4096,integer(p+8))
+  %finish
+  integer(p)=0 %if action=6 %or action=9
+ %finish
+ %if integer(book+4)=0 %and integer(port+4)=0 %start
+  p=oldest(1)
+  p=oldest(4) %if p=0 %and integer(book+8)=1
+  ->report %if p=0
+  integer(book+12)=p
+  integer(p)=2
+  integer(port+8)=integer(p+8)
+  integer(port+20)=integer(p+20)
+  integer(port+24)=0
+  integer(port+28)=0
+  move(port+8192,p+4096,integer(p+8))
+  integer(port+4)=1
+ %finish
+ ->report
+invalid:
+ string(port+64)="INVALID JOB"
+ ->report
+broken:
+ string(port+64)="SPOOL FAULT"
+ *SVC_3
+report:
+ integer(port+48)=integer(book+16)
+ integer(port+40)=integer(book+4)
+ integer(port+44)=integer(book+8)
+ q=port+128
+ %cycle p=first,16384,last
+  integer(q)=integer(p)
+  %if integer(p)#0 %start
+   integer(q+4)=integer(p+4)
+   integer(q+8)=integer(p+16)
+   string(q+16)=string(p+32)
+   string(q+32)=string(p+48)
+  %finish
+  q=q+64
+ %repeat
+%end

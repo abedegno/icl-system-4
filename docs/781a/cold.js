@@ -27,7 +27,7 @@ export class Cold {
   privatePages=new Map();
   busyFrames=new Set();
   output=['',''];
-  ticks=[0,0,0,0,0,0];
+  ticks=[0,0,0,0,0,0,0];
   trace=[];
   reads=new Set();
   loads=[];
@@ -56,7 +56,7 @@ export class Cold {
     if(!write)this.reads.add(address);
     if(address>=2000000){
       const id=Math.floor((address-2000000)/4096);
-      if(id<1||id>6)throw Error('Invalid workspace page');
+      if(id<1||id>7)throw Error('Invalid workspace page');
       if(!this.privatePages.has(address)){
         const source=this.get(s+116);
         if(source>=2000000)throw Error('Recursive template');
@@ -67,7 +67,7 @@ export class Cold {
     }
     if(address>=1000000){
       const n=address-1000000;
-      if(write||n<32||n>51)throw Error('Invalid system read');
+      if(write||n<28||n>51)throw Error('Invalid system read');
       return rdu.subarray(n*B,(n+1)*B);
     }
     if(address>=163840||(address>=81920&&write&&!(address%40960>=16&&address%40960<272)))throw Error('Invalid file-store address');
@@ -194,10 +194,13 @@ export class Cold {
               if(Math.floor((key-2000000)/4096)===id)this.privatePages.delete(key);
             break;
           }
-          case 2400:
+          case 2400:{
+            const compiler=this.get(204800+4000)&4095;
             this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
+              compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
               archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
             break;
+          }
           case 2430:this.drums.advance(elapsed);elapsed=0;this.set(2016,Math.floor(this.drums.now/1e9));break;
         }
       }

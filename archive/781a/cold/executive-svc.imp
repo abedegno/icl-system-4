@@ -6,7 +6,7 @@
    %return
   %finish
   ! Queue a Director request. VOLUMES handles one mount at a time.
-  %if r=21 %or (r=1 %and proc=top) %start
+  %if r=21 %or (r=1 %and proc=top-stride) %start
    %if r=21 %start
     fail(51) %unless proc<start+2*stride %and integer(proc+120)=1
     integer(proc+96)=0
@@ -48,8 +48,8 @@
     string(111000)=string(55240+16*integer(n+124))
     integer(110972)=4
     integer(110984)=1
-    integer(top+12)=now
-    queue(top,1)
+    integer(top-stride+12)=now
+    queue(top-stride,1)
    %finish
    %return
   %finish

@@ -1,19 +1,26 @@
 ! Local 781A profile. The third descriptor belongs to DEMONS.
 %routine cold
  %integer i,r,b
- %cycle i=0,1,5
+ %cycle i=0,1,6
   r=start+i*stride
   integer(r+4)=1
   integer(r+124)=i+1
  %repeat
- %cycle i=start+2*stride,stride,top
+ %cycle i=start+2*stride,stride,top-stride
   integer(i+120)=1
  %repeat
+ integer(top+8)=1
+ integer(163840)=10
  queue(start+2*stride,1)
  %cycle
   runall
   *BAL_15,2330(12)
   operator %if byteinteger(55000)#0
+  %if integer(163840)#0 %start
+   r=start+2*stride
+   integer(r+12)=now
+   queue(r,1) %if integer(r)=0
+  %finish
   %cycle i=0,1,1
    b=53248+512*i
    %if integer(b)#0 %start

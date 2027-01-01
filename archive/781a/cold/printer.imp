@@ -1,0 +1,31 @@
+! Capture temporary stream 99. Count columns across display chunks.
+%constinteger job=8060928
+%routine printchunk
+ %integer ch,h,end,col
+ end=integer(job+12)
+ col=integer(job+24)
+ %return %if byteinteger(box+64)=0
+ %cycle h=1,1,byteinteger(box+64)
+  ch=byteinteger(box+64+h)
+  %if col=132 %and ch>=32 %start
+   ->full %if end>=8192
+   byteinteger(job+12288+end)=10
+   end=end+1
+   col=0
+  %finish
+  col=col+1
+  col=0 %if ch=10 %or ch=12 %or ch=13
+  integer(job+52)=integer(job+52)+1 %if ch=10
+  %if integer(job+52)=60 %then ch=12
+  integer(job+52)=0 %if ch=12
+  ->full %if end>=8192
+  byteinteger(job+12288+end)=ch
+  end=end+1
+ %repeat
+ integer(job+12)=end
+ integer(job+24)=col
+ %return
+full:
+ integer(job+12)=8192
+ integer(job+28)=1
+%end

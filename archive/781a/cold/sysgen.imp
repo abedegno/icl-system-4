@@ -111,6 +111,12 @@ compiler:
  %if phase=3 %then entry=48 %and base=35 %and r=200704
  %if phase=4 %then entry=50 %and base=36 %and r=208896
  c=entry*4096
+ %if phase=4 %and rescue=0 %start
+  entry=28
+  limit=3
+  target=192512
+  c=159744
+ %finish
  %if rescue=2 %start
   entry=43
   limit=4

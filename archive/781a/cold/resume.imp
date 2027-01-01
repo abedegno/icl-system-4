@@ -1,5 +1,5 @@
   %if r=18 %start
-   fail(46) %unless proc=start %and integer(proc+120)=0
+   fail(46) %unless (proc=start %or proc=top) %and integer(proc+120)=0
    fail(47) %unless 2<=integer(m+912)<=3
    copyregs(m+384,m+128)
    copyregs(m+128,m+800)

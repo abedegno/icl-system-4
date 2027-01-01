@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=desk1">
-<script type="module" src="781a-console.js?v=desk1"></script>
+<link rel="stylesheet" href="781a.css?v=jobs1">
+<script type="module" src="781a-console.js?v=jobs1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
@@ -27,6 +27,39 @@
 </section>
 </template>
 <div class="actions"><button id="both" disabled>Send both lines</button><button id="step" disabled>Enter next example</button><button id="shutdown" disabled>Power off</button><button id="reset">Cold boot</button></div>
+<p id="oldBatch" hidden><a href="?batch">Open a separate installation with daytime batch processing</a> and keep this pack intact.</p>
+<details id="batch" hidden>
+<summary>DEMONS · Background IMP jobs</summary>
+<p>Submit one self-contained job on cards or ISO paper tape. To see all three compilations share IMP, prepare S on both terminals, type <b>IMP(S,O)</b> in each input and tick the box before reading the deck.</p>
+<div class="unit-pair">
+<div>
+<label for="cards">Card images · 80 columns</label>
+<textarea id="cards" rows="8" spellcheck="false" maxlength="8192">//GUEST1A JOB 'EDINBURGH'
+// EXEC IMP
+//SYSIN DD *
+%BEGIN
+WRITE(73,1)
+%ENDOFPROGRAM
+//</textarea>
+<div class="actions"><button data-unit="read">Read cards</button>
+<label><input type="checkbox" id="withBatch"> Send both terminal lines too</label></div>
+<div class="actions"><input id="pt" type="file" aria-label="ISO paper tape"><button data-unit="tape">Read tape</button></div>
+</div>
+<div>
+<b id="shift"></b>
+<pre id="queue"></pre>
+<div class="actions"><button data-unit="hold">Hold</button><button data-unit="start">Start</button>
+<button data-unit="night">Night</button><button data-unit="day">Day</button>
+<button data-unit="cancel">Cancel next waiting job</button></div>
+<div id="receipt" role="status"></div>
+</div></div>
+<h3>Output queue · oldest completed job</h3>
+<div class="actions"><button data-unit="print">Print listing</button><button data-unit="punch">Punch SYSIN</button>
+<button data-unit="offline">Take printer offline</button><button data-unit="online">Put printer online</button>
+<button data-unit="release">Release output</button></div>
+<pre id="listing" hidden></pre>
+<p>Four jobs fit in this reconstructed queue. Each deck can contain up to 4,096 characters. In card data, a double quote deletes the previous character. Use <b>//SYSIN DD *,QUOTES</b> to keep quotes in an IMP string. Print or punch again until you release the output. The punch saves SYSIN only. The reader expects a complete job including control cards. Use <b>(PRTY=LOW),</b> before the quoted title to defer a job until the night shift.</p>
+</details>
 <details id="control" hidden>
 <summary>Operator typewriter · <span id="unit"></span></summary>
 <div class="actions">
@@ -87,7 +120,7 @@
 </form>
 </div>
 <aside>
-<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · V = VOLUMES · Latest at right</small></h3>
+<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · V = VOLUMES · B = Batch · Latest at right</small></h3>
 <div id="trace"></div>
 <div id="meter"></div>
 <div id="proof">Sign on together to observe shared BASEFILE instructions.</div>

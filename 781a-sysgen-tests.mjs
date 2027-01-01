@@ -95,7 +95,7 @@ test('guest compiles and verifies a second pack, boots without the original and 
   const expected=d.rdu.slice();
   for(const at of [1803,32*4096+735,33*4096+735])expected[at]=1;
   assert.equal(d.spare.findIndex((b,i)=>b!==expected[i]),-1,'Unexpected RDU byte difference');
-  for(const n of [0,1,2,3,16]){
+  for(const n of [0,1,2,3,4,16]){
     assert.deepEqual(d.files.get(90000+n),d.files.get(82640+n)??new Uint8Array(4096));
     d.files.delete(82640+n);
   }

@@ -1,10 +1,15 @@
 // The operator mounts complete reels. Selection of files, addressing chapters,
 // allocation, permission handling and the catalogue are all guest IMP.
-import {Cold} from './cold.js?v=vol2';
-import {BackupDrive} from './online.js';
+import {Cold} from './cold.js?v=desk1';
+import {BackupDrive} from './online.js?v=desk1';
 import {tapeRecords,tapeBytes} from '../tape.js';
 
 class Reader extends BackupDrive {
+  loadReel(reel){
+    this.records=tapeRecords(reel.bytes);
+    this.position=0;
+    this.writeRing=false;
+  }
   service(){
     // Local mount operations extend the read/mark commands in online.js.
     // -6 requests an archive serial, -3 the next dump, -4 checks the
@@ -29,6 +34,8 @@ class Reader extends BackupDrive {
 export function mountVolumes(machine,archives=[],copy=0){
   const drive=new Reader(machine.cpu,2);
   drive.selector=0x210;
+  drive.writeRing=false;
+  drive.manual=machine.asyncTape&&copy==='manual';
   drive.mount=(q,serial)=>{
     const reel=archives.find(a=>a.q===q&&a.serial===serial&&a.copy===copy);
     return reel&&tapeRecords(reel.bytes);
@@ -86,9 +93,20 @@ class Twin extends BackupDrive {
 }
 
 // One period per operator request. Commit the four reels with the disc.
+export function archiveDate(media){
+  const page=media.files.get(3);
+  const period=page?new DataView(page.buffer,page.byteOffset).getUint32(4):0;
+  return new Date(Date.UTC(1974,2,1+7*period)).toLocaleDateString('en-GB',
+    {timeZone:'UTC',year:'2-digit',month:'2-digit',day:'2-digit'});
+}
 export function migrate(machine){
+  if(machine.channel.mount)throw Error('VOLUMES waiting for a tape');
+  const stamp=archiveDate(machine.media);
+  if(!/^\d\d\/\d\d\/\d\d$/.test(stamp))throw Error('Expected DD/MM/YY');
+  machine.cpu.memory.set([8,...new TextEncoder().encode(stamp)],55480);
   const drives=[0,1].map(q=>new Twin(machine.cpu,q));
   dispatch(machine,'MIGRATE',0,drives);
+
   return drives.flatMap((drive,q)=>[drive,drive.other].map((d,copy)=>({
     q,copy,serial:machine.get(d.buffer+4480),mode:'ARCHIVE',name:['MANAGR','ENGINR'][q]+(copy?'-B':'-A'),
     chapters:machine.get(d.buffer+4484),bytes:tapeBytes(d.records)

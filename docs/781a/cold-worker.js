@@ -1,14 +1,16 @@
-import {Cold,format} from './cold.js?v=vol2';
+import {printerOutput} from './printer.js';
+import {Cold,format} from './cold.js?v=desk1';
 
 // Separate from every previous trial, including the two-index 781A console.
-import {startBackup,finishBackup} from './online.js';
-import {migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=vol2';
+import {startBackup,finishBackup} from './online.js?v=desk1';
+import {archiveDate,migrate,mountVolumes,mountArchiveReels,recoverFiles} from './volumes.js?v=desk1';
 import {tapeBytes,tapeRecords} from '../tape.js';
 let machine,db,revision=0,archives=[],copy=0,tapes=[],running=false,pending;
 
 const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
 const namespace=recovery?'icl-781a-restored-'+recovery:
+  location.search.includes('operator')?'icl-781a-operator-1':
   location.search.includes('volumes')?'icl-781a-volumes-1':
   location.search.includes('executives')?'icl-781a-executives-1':
   location.search.includes('fresh')?'icl-781a-generation-1':'icl-781a-ipl-1';
@@ -35,6 +37,13 @@ function mount(write=false){
 }
 self.onmessage=async({data})=>{
   try{
+    if(data?.mountReply!==undefined){
+      if(!machine?.channel.mount)return self.postMessage({notice:'Mount request expired'});
+      const reel=data.mountReply<0?null:archives[data.mountReply];
+      machine.channel.respond(reel);
+      if(running)return;
+      data=[null,null];
+    }
     if(data?.interruptBackup){
       if(!running||pending||machine.get(55200)){
         self.postMessage({notice:'Backup not started. Select the operation again at the prompt.'});
@@ -67,7 +76,7 @@ self.onmessage=async({data})=>{
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=vol2');
+          const response=await fetch('./recovery.tap?v=desk1');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -76,7 +85,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=vol2');
+        const response=await fetch('./system.bin?v=desk1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -95,6 +104,7 @@ self.onmessage=async({data})=>{
         reply='BACKUP RECOVERY COMPLETE';
       }
       machine=new Cold(media);
+      if(machine.asyncTape)copy='manual';
       mountVolumes(machine,archives,copy);
       boot={existing:!!saved,loads:machine.loads,steps:machine.cpu.steps};
     }else if(data.archiveFiles){
@@ -137,7 +147,7 @@ self.onmessage=async({data})=>{
       pending=data.backup;
       running=true;
       for(const progress of machine.slices(200000)){
-        self.postMessage({progress,messages:machine.get(55220),
+        self.postMessage({progress,request:machine.channel.mount,messages:machine.get(55220),
           available:!pending&&!machine.get(55200)&&machine.media.files.has(91257),
           daily:tapes.length>0&&!machine.media.weeklyRequired});
         await new Promise(resolve=>setTimeout(resolve,0));
@@ -176,6 +186,9 @@ self.onmessage=async({data})=>{
     const a=held.find(x=>x.id===1);
     const b=a&&held.find(x=>x.id===2&&x.base===a.base&&x.gla!==a.gla);
     self.postMessage({pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
+      manual:m.asyncTape,request:m.channel.mount,interrupts:m.channel.interrupts,
+      nextDate:m.asyncTape?archiveDate(m.media):null,
+      paper:m.asyncTape?[0,1].flatMap(q=>[printerOutput(m.media,q),printerOutput(m.media,q,true)]):[],
       volumes:m.media.files.has(91258),copy,
       executives:m.media.files.has(91257),canIncrement:tapes.length>0&&!m.media.weeklyRequired,
       rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,

@@ -1,24 +1,66 @@
- %if cmd="RESTORE" %start
-  ->bad %unless 1<=length(a)<=8
+ %if cmd="RENAME" %start
+  ->bad %unless 1<=length(a)<=8 %and 1<=length(b)<=8
   string(box+16)=a
-  service(21)
+  string(box+32)=b
+  service(23)
   ->missing %if integer(box+4)#0
-  say("RESTORED")
   ->next
  %finish
- %if cmd="FINDFILE" %start
+ %if cmd="RESTORE" %or cmd="FINDFILE" %start
+  ->bad %if length(a)>8 %or length(b)>8
+  ->bad %if cmd="RESTORE" %and a=""
+  ->bad %if cmd="FINDFILE" %and a#"" %and b#""
   service(19)
-  ->bad %unless 0<=integer(data)<=127
+  ->bad %unless 0<=integer(catalogue)<=127
   n=0
-  i=data+32
-  %while i<=data+32*integer(data) %cycle
-   ->bad %unless 1<=byteinteger(i)<=8 %and 1<=byteinteger(i+20)<=10
-   %if a="" %or a=string(i) %start
-    say(string(i)." ".string(i+20))
-    n=n+1
+  ptr=catalogue+32*integer(catalogue)
+  %while ptr>catalogue %cycle
+   ->bad %unless 1<=byteinteger(ptr)<=8 %and byteinteger(ptr+20)=8
+   %if a="" %or a=string(ptr) %start
+    %if cmd="RESTORE" %start
+     %if b="" %or b=string(ptr+20) %start
+      string(box+16)=a
+      integer(box+32)=integer(ptr+12)
+      integer(box+36)=integer(ptr+16)
+      service(21)
+      ->missing %if integer(box+4)#0
+      ->next
+     %finish
+    %finish %else %start
+     row=string(box+200).".".string(ptr)." ".string(ptr+20)." "
+     k=byteinteger(ptr+29)
+     row=row.tostring(48+k//10) %if k>=10
+     row=row.tostring(48+k-10*(k//10))
+     %if b="" %start
+      say(row)
+      %if a#"" %start
+       output("CONTINUE SEEK?")
+       input
+       ->next %unless line="Y" %or line="YES"
+      %finish
+     %finish %else %start
+      row=row.tostring(10)
+      %cycle k=1,1,length(row)
+       byteinteger(data+n)=charno(row,k)
+       n=n+1
+      %repeat
+     %finish
+    %finish
    %finish
-   i=i+32
+   ptr=ptr-32
   %repeat
-  ->missing %if n=0
+  ->missing %if cmd="RESTORE"
+  %if b=".LP" %start
+   integer(catalogue+4096)=n
+   %if n>0 %start
+    %cycle k=0,1,n-1
+     byteinteger(catalogue+4100+k)=byteinteger(data+k)
+    %repeat
+   %finish
+   service(19)
+  %finish %else %start
+   save(b,n,1) %if b#"" %and n#0
+  %finish
+  say("SEARCH ENDS") %if a#""
   ->next
  %finish

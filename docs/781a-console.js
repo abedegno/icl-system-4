@@ -8,7 +8,7 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=vol2'+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=desk1'+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
@@ -59,7 +59,37 @@ if(notice)notice.onsubmit=e=>{
 };
 let next=0,focus=-1;
 const reelURLs=[];
+let archiveShelf=[],activeRequest='';
+function mountPanel(request){
+  el('#deck').hidden=!request;
+  if(!request){activeRequest='';return;}
+  const key=[request.q,request.serial,request.chapter].join('-');
+  if(activeRequest===key)return;
+  activeRequest=key;
+  const name=['MANAGR','ENGINR'][request.q];
+  el('#request').textContent='Mount '+name+' '+request.serial+' · chapter '+request.chapter+
+    '. Both terminals remain available while the request waits.';
+  const select=el('#reel');
+  select.replaceChildren();
+  archiveShelf.forEach((a,i)=>{
+    const option=new Option(a.name+' · '+a.serial,String(i));
+    select.add(option);
+    if(a.q===request.q&&a.serial===request.serial&&!a.copy)option.selected=true;
+  });
+  el('#loadReel').disabled=!archiveShelf.length;
+}
+function answer(reel){
+  el('#deck').hidden=true;
+  if(status.textContent!=='P2 running')lock();
+  worker.postMessage({mountReply:reel});
+}
+if(cold){
+  el('#loadReel').onclick=()=>answer(Number(el('#reel').value));
+  el('#refuse').onclick=()=>answer(-1);
+}
 function showReels(tapes){
+  archiveShelf=tapes.filter(t=>t.mode==='ARCHIVE');
+  activeRequest='';
   for(const url of reelURLs)URL.revokeObjectURL(url);
   reelURLs.length=0;
   const list=el('#reels');
@@ -151,6 +181,7 @@ worker.onmessage=({data})=>{
   }
   if(data.progress){
     if(cold){
+      mountPanel(data.request);
       el('[data-op=WEEKLY]').disabled=!data.available;
       el('[data-op=DAILY]').disabled=!data.available||!data.daily;
       el('#withUsers').disabled=true;
@@ -175,6 +206,14 @@ worker.onmessage=({data})=>{
     el('#executives').hidden=!data.executives;
     el('#oldExecutive').hidden=!!data.executives;
     if(data.tapes)showReels(data.tapes);
+    mountPanel(data.request);
+    el('#legacy').hidden=!!data.manual;
+    el('[data-op=COPY]').hidden=!!data.manual;
+    el('#instructions').hidden=!data.manual;
+    if(data.manual){
+      el('#channel').textContent='Next archive period '+data.nextDate+' · '+data.interrupts+' tape interrupts since IPL';
+      el('#paper').textContent=data.paper.map((s,i)=>s?'GUEST'+(1+(i>>1))+(i%2?' · FINDFILE':' · ARCHIVE')+'\n'+s:'').filter(Boolean).join('\n')||'No output yet';
+    }
     if(data.report)el('#backupReport').textContent=data.report;
     el('#mount').hidden=true;
     el('#tapeOps').hidden=!data.tapeOps;
@@ -189,7 +228,7 @@ worker.onmessage=({data})=>{
       powerOff(data.closed===2?' · discs exchanged':' · disc saved');
       return;
     }
-    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(['DUMP','WEEKLY','DAILY','MIGRATE'].includes(button.dataset.op)&&data.phase!==0)||(button.dataset.op==='DAILY'&&!data.canIncrement);
+    for(const button of operators)button.disabled=(!!data.request&&['BUILD','REBUILD','CHANGE','MIGRATE','DUMP'].includes(button.dataset.op))||(button.dataset.op==='CHANGE'&&data.phase!==6)||(['DUMP','WEEKLY','DAILY','MIGRATE'].includes(button.dataset.op)&&data.phase!==0)||(button.dataset.op==='DAILY'&&!data.canIncrement);
   }
   data.pair.forEach((s,i)=>{
     const {input,paper,find}=panels[i];
@@ -222,7 +261,7 @@ worker.onmessage=({data})=>{
     const [frame,g1,g2]=data.frames;
     el('#proof').textContent='Shared BASEFILE frame '+frame+' · private GLA frames '+g1+' and '+g2;
   }
-  if(cold)el('#shutdown').disabled=data.detached||data.pair.some(x=>x.attached||x.password);
+  if(cold)el('#shutdown').disabled=!!data.request||data.detached||data.pair.some(x=>x.attached||x.password);
   if(data.proof){
     const [a,b]=data.proof;
     el('#proof').textContent='Last shared IMP entry frame '+a.frame+' · key '+a.key+' · private GLA frames '+a.gla+' and '+b.gla;

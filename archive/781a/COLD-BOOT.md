@@ -142,7 +142,7 @@ replacement releases surplus pages and the continuation cell. DEMONS
 reconstructs the free list and detects duplicate claims on restart.
 The source editor can use two sections of sixteen pages each. The small
 ordinary object loader retains its single-page limit. Edinburgh allowed
-up to 1,024 pages per file. General resizing, archiving, account creation,
+up to 1,024 pages per file. General resizing, account creation,
 the full permissions lists and the other DEMONS device services remain
 outside this trial.
 

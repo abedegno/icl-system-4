@@ -56,3 +56,7 @@ footer{margin-top:24px;font-size:14px;max-width:85ch}
 #reels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;font:13px var(--mono);margin-bottom:10px}
 #volumes .actions,#fileRecovery form,#shelf{flex-wrap:wrap}
 #fileRecovery input,#shelf input{min-width:0;max-width:100%}
+#deck{border:1px solid var(--line);border-left:4px solid #884928;padding:12px 18px;margin:12px 0}
+#deck .actions{flex-wrap:wrap;justify-content:flex-start}
+#deck select{padding:9px;font:14px var(--mono)}
+#paper{height:auto;max-height:14rem;overflow:auto;white-space:pre}

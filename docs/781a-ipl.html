@@ -4,14 +4,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=vol2">
-<script type="module" src="781a-console.js?v=vol2"></script>
+<link rel="stylesheet" href="781a.css?v=desk1">
+<script type="module" src="781a-console.js?v=desk1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
 <p>Sign on as <b>GUEST1</b> on the left and <b>GUEST2</b> on the right. Both demonstration accounts use <b>DEMO</b>. Never enter a real password. Files stay in this browser.</p>
 <details><summary id="ipl">Initial program load</summary><pre id="load"></pre></details>
 <div class="pair"></div>
+<div id="deck" hidden>
+<h3>VOLUMES · drive 210 · read only</h3>
+<p id="request" role="status"></p>
+<div class="actions"><select id="reel" aria-label="Archive reel"></select>
+<button id="loadReel">Mount without write ring</button><button id="refuse">Decline</button></div>
+</div>
 <template>
 <section>
 <h2><span></span><small>Starting</small></h2>
@@ -50,9 +56,15 @@
 <div class="actions"><button data-op="MIGRATE">MIGRATE one period</button>
 <button data-op="COPY">Use archive copy B</button>
 <a href="?recover&amp;files" target="_blank" rel="noopener">Recover weekly and daily tapes on a fresh installation ↗</a></div>
-<p>Use <b>FINDFILE(S)</b> to list archive numbers and <b>RESTORE(S)</b> to retrieve the latest copy. Save the archive tapes separately from DUMP.</p>
+<div id="instructions" hidden>
+<p><b>FINDFILE(S)</b> shows the latest copy. Reply Y for earlier copies or N to stop. <b>FINDFILE(,.LP)</b> prints the full list. Use <b>RESTORE(S)</b> or supply a date as in <b>RESTORE(S,01/03/74)</b>. Use <b>RENAME(S,OLD)</b> first if S already exists.</p>
+<p id="channel"></p>
+<h3>Line printer · latest listings</h3>
+<pre id="paper"></pre>
+</div>
+<p id="legacy">Use <b>FINDFILE(S)</b> to list archive numbers and <b>RESTORE(S)</b> to retrieve the latest copy. <a href="?operator">Open the separate operator trial</a>.</p>
 <h3>Mount archive tapes after a full system recovery</h3>
-<p>The recovered system dump must contain the corresponding archive index. Select saved archive reels with their original filenames.</p>
+<p>Save archive reels separately from DUMP. The recovered system dump must contain the corresponding archive index. Select saved archive reels with their original filenames.</p>
 <form id="shelf"><input type="file" accept=".tap" multiple required aria-label="Archive tapes"><button>Mount archive tapes</button></form>
 </div>
 <pre id="typewriter" role="log" aria-live="polite"></pre>

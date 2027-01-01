@@ -1,6 +1,6 @@
 # File recovery and archive storage on EMAS 781A
 
-[Open the separate 781A installation](https://abedegno.github.io/icl-system-4/781a-ipl.html?volumes).
+[Open the separate 781A installation](https://abedegno.github.io/icl-system-4/781a-ipl.html?operator).
 An existing installation keeps its own disc and interpreter. The new URL
 selects a different browser database. Use demonstration files only.
 
@@ -30,17 +30,42 @@ We have no verified listing or production tape for this release.
    This affects both accounts. **It can permanently delete inactive,
    unprotected files.** Run it before the next WEEKLY to keep migrated
    files out of the next backup cycle.
-3. Check `FLIST` and `FINDFILE(S)`. The former lists the disc directory.
-   The latter lists S and its archive run number in chronological order.
-   `FINDFILE` alone lists the account's archive. These display conventions
-   are local. The number identifies a reel pair within the quadrant.
-4. Choose **Use archive copy B** if you want to try the duplicate.
-   Send `RESTORE(S)` from both terminals at once. V marks the VOLUMES
-   dispatches. Check each account with `LIST(S)`.
+3. Check `FLIST` and `FINDFILE(S)`. The first searches disc. The
+   second prints the owner, name, archive date and page count of the most
+   recent copy. Answer Y or YES at `CONTINUE SEEK?` for an earlier copy,
+   N or NO to finish. `SEARCH ENDS` means there are no further matches.
+4. Send `RESTORE(S)` on both terminals. Each returns to the command
+   prompt. At the operator panel select the requested MANAGR or ENGINR
+   reel and choose **Mount without write ring**. Either A or B works.
+   Repeat for the queued request. Check the messages on each terminal
+   and use `LIST(S)`. V denotes a VOLUMES dispatch.
 5. Keep the archive reels with the corresponding full system DUMP.
-   After a [full recovery](RECOVERY.md), mount the saved archive tapes
-   using their downloaded names. DUMP preserves the catalogue and its
-   sequence number. It cannot replace missing tape data.
+   After a [full recovery](RECOVERY.md), load the saved archive tapes
+   onto the shelf using their downloaded names. DUMP preserves the
+   catalogue and its sequence number. It cannot replace missing tape data.
+
+### Two versions of the same file
+
+On a fresh pack, archive S in the first period, then edit a new S and
+archive that in the next period. The operator display starts on 1 March
+1974 and advances by seven days per run. These are demonstration dates.
+Try the following commands, answering the operator requests as they appear.
+
+| Command | Effect |
+| --- | --- |
+| `FINDFILE` | List every copy belonging to this user, newest first. |
+| `FINDFILE(,OUT)` | Write the same listing to OUT. Check it with `LIST(OUT)`. |
+| `FINDFILE(,.LP)` | Send the list to the line printer in the operator panel. |
+| `RESTORE(S)` | Request the copy from 8 March. |
+| `RENAME(S,LATEST)` | After the completion message, move the current disc name out of the way. |
+| `RESTORE(S,01/03/74)` | Retrieve the earlier version as S. Compare S with LATEST. |
+
+The requesting user can issue commands during a mount wait. For example,
+give GUEST2 a source file, submit `IMP(S,O)` there and answer the mount
+request for GUEST1 while IMP runs. A wrong tape or a declined request
+leaves the archive intact. If the requester has created S meanwhile,
+the guest refuses to overwrite it. The trial allows one outstanding
+request per owner. A cold boot loses outstanding requests.
 
 ### What the executive does
 
@@ -60,16 +85,47 @@ spool before freeing its disc extents. A failed readback stops removal
 in that quadrant. The browser saves the whole operation in one database
 transaction. Reload the last committed pack after a device error.
 
-The guest Director gives the subsystem a copy of its own quadrant's
-catalogue. RESTORE passes a name through the [P2 queue](cold/executive-svc.imp).
-A sixth scheduled virtual processor, VOLUMES, selects the most recent
-matching entry, requests its reel, reads forward to the chapter and
-checks the label, owner, filename, block numbering and length. It claims
-space using the same [allocator](cold/directory.imp) as the Director.
-Only a completed transfer adds a name. An existing file blocks a restore.
-The caller waits while other processes can run. The second request waits
-behind the first. VOLUMES releases the owner mapping before switching
-quadrants.
+### Shared index and request path
+
+The [subsystem](cold/archive-commands.imp) reads the owner's MANAGR index
+through a read-only connection at virtual page 2470. The address is local.
+The [Supervisor](cold/build.mjs) uses a common frame key per quadrant for
+this mapping and VOLUMES page 68. A frame can be reused while resident.
+Each process can also fault the page in separately. FINDFILE no longer
+needs the Director to copy the index into its transfer area. Service 19
+drops the old mapping before a new search. Each owner sees one quadrant.
+
+The subsystem selects the serial and chapter before submitting the name
+and address to the [P2 queue](cold/executive-svc.imp). VOLUMES, the sixth
+scheduled process, rechecks the catalogue and releases the index lock
+before requesting a mount. It verifies the tape label, chapter, owner,
+name and page sequence. It allocates extents with the [same routines
+as the Director](cold/directory.imp) and publishes a name only after
+reading every page. P2 sends the result to the owner's attached station.
+
+### Channel and printer
+
+[The tape channel](../../docs/781a/channel.js) schedules tape operations
+against the drum clock. SVC 19 blocks the issuing executive. P2 dispatches
+other work. When a transfer completes during P1 execution the CPU accepts
+a channel 2 interrupt, enters P3 and returns through the Supervisor.
+[The P2 handler](cold/channel.imp) makes completed requests runnable.
+When no process can run, the idle gate advances simulated time to the next
+transfer. A pending manual mount leaves the machine available to terminals.
+
+Four selectors share one data path. Rewind holds the selected drive.
+The 120,000 byte/s transfer rate follows Wight. The one millisecond
+overhead, rewind estimate, arbitration policy, channel gates, synthetic
+labels and browser controls are local choices. Data moves as one record
+at completion. This does not model tape acceleration or byte-level DMA.
+Archive input is write-protected. The backup and migration jobs start
+with writable blank media. The full system DUMP and IPL remain separate.
+
+[Guest IMP](cold/executive.imp) writes an archive and destruction listing
+before freeing the corresponding extents. The browser [renders the
+stored lines](../../docs/781a/printer.js). The latest operator job and
+FINDFILE print job for each quadrant survive reload. Earlier output is
+replaced. This is a bounded spool without a general printer daemon.
 
 ## Recover weekly and daily tapes
 
@@ -91,22 +147,19 @@ reappear because the tapes carry no deletion log.
 
 ## Limits of the reconstruction
 
-* The archive catalogue occupies reserved page 3 of each quadrant,
-  the latest printer list page 4. They represent MANAGR records and
-  printer output. There is no general MANAGR file namespace or printer
-  daemon. A catalogue holds 127 entries. A full catalogue stops a run.
-* Wight describes shared MANAGR files mapped into user memory. This
-  subsystem takes a snapshot through the Director. It has no historical
-  date selector, alternate destination, output redirection or purge
-  command. Selection of the latest copy and the local operator spelling
-  MIGRATE are reconstruction choices.
-* MANAGR and ENGINR use the same executive program on RDU pages 43–46.
-  VOLUMES uses a separate master instantiated from page 41. Each
-  process gets private data from page 47. The request protocol, reel
-  labels, sequence numbers and chapter offsets are local conventions.
-  [The channel adapter](../../docs/781a/volumes.js) supplies mounted
-  media and synchronous record operations. There is no deck timing,
-  operator mount delay or claim of interchange with Edinburgh tapes.
+* The archive catalogue occupies reserved page 3 per quadrant. Pages 4–7
+  hold operator output and page 8 holds user printer output. These
+  represent MANAGR records without a general MANAGR namespace. A full
+  catalogue of 127 entries stops a run. Operator listings use a local
+  format. See the [source comparison](ARCHIVE-EVIDENCE.md).
+* Archive dates, console syntax and delayed notification follow evidence
+  from different releases. The exact 781A revision remains uncertain.
+  The trial uses one filename per ARCHIVE command and a generic failure
+  message. Recovery uses the original name. Purge, permission
+  overrides and alternative destination arguments are outside the trial.
+* MANAGR and ENGINR use RDU pages 43–46. VOLUMES uses the same program
+  and a private master instantiated from page 41. Each process gets its
+  own data from page 47. No interchange with production reels is claimed.
 * This installation has two single-owner quadrants, 32-page files and
   manual period advances. Recovery assumes an intact system and owner
   name table. Browser imports accept up to 64 MiB per selection. Use

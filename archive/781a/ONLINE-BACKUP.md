@@ -27,7 +27,7 @@ maintenance and engineering duties are outside this reconstruction.
    ENGINR writes an empty daily dump with a label and two marks. The
    operator counts records, including identifiers and headers. Each
    download link counts files. The [browser test](../../verify-781a-online.mjs)
-   downloads all four reels, recovers both sources on a separate
+   downloads all four backup reels, tests operator mounts and recovers both sources on a separate
    installation and compiles them again. The results are 77 and 55.
 
 DAILY is incremental from the last successful dump. The names describe
@@ -78,7 +78,7 @@ user file dump. The IMP source here is newly written.
   [SVC 19](cold/executive-svc.imp) passes requests to the emulated
   [drives](../../docs/781a/online.js). Tape4 transfers the bytes through
   core. The guest rewinds, checks each record and mark and compares a
-  rolling word check. Transfer completion is synchronous per request.
+  rolling word check. The [asynchronous tape channel](VOLUMES.md#channel-and-printer) wakes the executive on completion.
   A failed check prevents further increments until a fresh weekly run.
   Requiring both tapes to pass together is a conservative local policy.
 * Section 5 describes an 80-byte chapter header and page blocks with

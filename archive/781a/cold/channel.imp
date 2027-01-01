@@ -1,0 +1,11 @@
+  ! A channel completion can arrive on a dispatch or during an idle wait.
+  %cycle r=start+3*stride,stride,top
+   waiting=55460+4*(integer(r+124)-4)
+   %if integer(waiting)=2 %start
+    fail(53) %unless integer(r+96)=19 %and integer(r)=0
+    integer(waiting)=0
+    integer(r+96)=0
+    integer(r+12)=now
+    queue(r,1)
+   %finish
+  %repeat

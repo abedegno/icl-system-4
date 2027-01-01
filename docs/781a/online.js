@@ -8,12 +8,13 @@ export class BackupDrive extends Tape4 {
     this.buffer=90112+8192*q;
     this.cc=82560+q*16;
     this.verified=0;
+    this.writeRing=true;
   }
   service(){
     const {store}=this.cpu,b=this.buffer,cc=this.cc;
     const size=store.controlWord(b+4464)|0;
     store.putWord(b+4468,1);
-    if(this.unloaded)return;
+    if(this.unloaded||(!this.writeRing&&size>=0))return;
     if(!size){
       if(this.position!==this.records.length)return;
       this.records[this.position++]=null;

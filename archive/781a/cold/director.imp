@@ -28,7 +28,7 @@ integer(master+264)=16
 integer(master+272)=65536
 integer(master+312)=16
 integer(master+316)=69632
-integer(master+320)=12288
+integer(master+320)=16384
 integer(master+324)=65536
 integer(master+368)=0
 %cycle
@@ -70,13 +70,21 @@ integer(master+368)=0
  *SVC_15
  held=1
  %if op=19 %start
-  %cycle i=0,4,4092
-   integer(box+256+i)=integer(278528+i)
-  %repeat
+  *SVC_22
   ->done
  %finish
 ! SEARCH
+ %if op=23 %and p#0 %start
+  ->bad %unless 1<=byteinteger(box+32)<=8 %and byteinteger(p+12)=0
+  %cycle i=idx+128,24,idx+3176
+   ->bad %if string(i)=string(box+32)
+  %repeat
+  string(p)=string(box+32)
+  ->done
+ %finish
  %if op=21 %and p=0 %start
+  integer(master+772)=integer(box+32)
+  integer(master+776)=integer(box+36)
   string(master+760)=string(box+16)
   *SVC_16
   held=0

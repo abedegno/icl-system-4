@@ -79,7 +79,7 @@ for(const target of [93000,93032]){
   trial.lines('DEMO','DEMO');
   trial.lines('ARCHIVE(S)','ARCHIVE(S)');
   mountVolumes(trial,migrate(trial));
-  assert.deepEqual(trial.lines('RESTORE(S)','RESTORE(S)'),Array(2).fill('RESTORED\nCOMMAND:'));
+  assert.deepEqual(trial.lines('RESTORE(S)','RESTORE(S)'),Array(2).fill('COMMAND:\nS RESTORED\n'));
   assert.ok(trial.trace.some(t=>t.id===6));
   console.log('Guest-built VOLUMES restored both sources');
   const reel=checkpoint(m);

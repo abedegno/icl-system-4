@@ -59,7 +59,7 @@ transfers the page. It never invokes a compiler or linker during the job.
 The [worker](../../docs/781a/cold-worker.js) exchanges device attachments
 after P2 accepts CHANGE. The replacement selects its matching BASEFILE
 through the master templates. The addresses and this pairing are local
-conventions. Edinburgh could [replace a subsystem independently](../../SYSTEM-GENERATION.md).
+conventions. The archive commands occupy part of a fourth BASEFILE code page. PERM now follows on page 4, starting at byte 16,384. Edinburgh could [replace a subsystem independently](../../SYSTEM-GENERATION.md).
 
 ## Testing the result
 

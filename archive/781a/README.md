@@ -1,6 +1,6 @@
 # EMAS 781A scheduling trial
 
-The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. The guest can [build a replacement RDU](GENERATION.md), boot from it and run both users’ saved programs. The [longer build](BOOTSTRAP.md) compiles IMP 9/18 with itself, then uses the new compiler to build the assembler and system programs. Save a boot reel and a dump tape to [restore both accounts on blank discs](RECOVERY.md). The reconstructed [MANAGR and ENGINR backup routines](ONLINE-BACKUP.md) write weekly and incremental tapes while both users work. The guest can [recover those backups and retrieve archived files through VOLUMES](VOLUMES.md).
+The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. The guest can [build a replacement RDU](GENERATION.md), boot from it and run both users’ saved programs. The [longer build](BOOTSTRAP.md) compiles IMP 9/18 with itself, then uses the new compiler to build the assembler and system programs. Save a boot reel and a dump tape to [restore both accounts on blank discs](RECOVERY.md). The reconstructed [MANAGR and ENGINR backup routines](ONLINE-BACKUP.md) write weekly and incremental tapes while both users work. The guest can [recover those backups and retrieve archived files through VOLUMES](VOLUMES.md). [Try the operator console](https://abedegno.github.io/icl-system-4/781a-ipl.html?operator) to mount an archive tape while the other terminal compiles IMP.
 
 ## Command sessions
 

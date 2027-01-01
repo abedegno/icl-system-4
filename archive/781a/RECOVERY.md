@@ -143,8 +143,8 @@ the production dump syntax or that MAGIPLS was used for this purpose.
   mounts them on a fresh recovery URL, blocks both packaged media
   downloads and runs the two objects before and after a reload.
 
-In the A → B → A trial each recovery restored 426 pages. Both exported
+In the A → B → A trial each recovery restored 428 pages. Both exported
 boot reels matched their independent reference builds byte for byte,
 using the newer loader format for B and the older one for A. The clean
-two-user browser trial restored 284 pages. The difference in counts
+two-user browser trial restored 285 pages. The difference in counts
 reflects the additional pages present after system generation.

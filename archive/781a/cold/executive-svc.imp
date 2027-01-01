@@ -1,9 +1,23 @@
+  %if r=22 %start
+   fail(52) %unless integer(proc+120)=1 %and proc<start+2*stride
+   reduce(proc,2470)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
   ! Queue a Director request. VOLUMES handles one mount at a time.
   %if r=21 %or (r=1 %and proc=top) %start
    %if r=21 %start
     fail(51) %unless proc<start+2*stride %and integer(proc+120)=1
+    integer(proc+96)=0
+    charge(proc,used)
+    integer(m+756)=1
+    %return %if integer(55236)=proc %or integer(55240)#0
+    integer(m+756)=0
+    f=55500+8*integer(proc+124)
+    integer(f)=integer(m+772)
+    integer(f+4)=integer(m+776)
     string(55240+16*integer(proc+124))=string(m+760)
-    leave(proc,4)
     %if integer(55236)#0 %start
      integer(55240)=proc
      %return
@@ -11,10 +25,15 @@
     n=proc
    %finish %else %start
     n=integer(55236)
-    integer(55240+4*integer(n+124))=integer(110984)
-    integer(n+96)=21
-    integer(n+12)=now
-    queue(n,1)
+    %cycle f=53248,512,53760
+     %if integer(f+272)=integer(n+124) %start
+      integer(55536)=f
+      string(55540)=string(111000)." RESTORED"
+      %if integer(110984)#0 %then %c
+       string(55540)=string(111000)." RESTORE FAILED"
+      *BAL_15,2380(12)
+     %finish
+    %repeat
     leave(proc,4)
     reduce(proc,-1)
     n=integer(55240)
@@ -23,6 +42,9 @@
    integer(55236)=n
    %if n#0 %start
     integer(110968)=integer(n+124)-1
+    f=55500+8*integer(n+124)
+    integer(111016)=integer(f)
+    integer(111020)=integer(f+4)
     string(111000)=string(55240+16*integer(n+124))
     integer(110972)=4
     integer(110984)=1
@@ -35,7 +57,6 @@
    fail(48) %unless 4<=integer(proc+124)<=6
    integer(s+112)=integer(proc+124)-4
    *BAL_15,2360(12)
-   integer(proc+96)=0
-   charge(proc,used)
+   leave(proc,4)
    %return
   %finish

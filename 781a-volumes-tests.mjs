@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {printerOutput} from './docs/781a/printer.js';
 import {Cold,format} from './docs/781a/cold.js';
 import {migrate,mountVolumes,recoverFiles} from './docs/781a/volumes.js';
 import {dump} from './archive/781a/backup.mjs';
@@ -55,8 +56,9 @@ test('four idle periods archive two copies of protected files and destroy unused
   assert.deepEqual(m.lines('FLIST','FLIST'),['COMMAND:','T\nCOMMAND:']);
   const r=login(m.media);
   mountVolumes(r,reels,1);
-  assert.deepEqual(r.lines('FINDFILE(S)','FINDFILE(S)'),Array(2).fill('S 5\nCOMMAND:'));
-  assert.deepEqual(r.lines('RESTORE(S)','RESTORE(S)'),Array(2).fill('RESTORED\nCOMMAND:'));
+  assert.deepEqual(r.lines('FINDFILE(S)','FINDFILE(S)'),['GUEST1.S 29/03/74 1\nCONTINUE SEEK?','GUEST2.S 29/03/74 1\nCONTINUE SEEK?']);
+  r.lines('NO','N');
+  assert.deepEqual(r.lines('RESTORE(S)','RESTORE(S)'),Array(2).fill('COMMAND:\nS RESTORED\n'));
   assert.ok(r.trace.some(t=>t.id===6));
   assert.deepEqual(r.lines('LIST(S)','LIST(S)'),['ONE\nCOMMAND:','TWO\nCOMMAND:']);
   assert.match(r.lines('RESTORE(S)','LIST(GUEST1.S)')[1],/NOT FOUND/);
@@ -70,12 +72,14 @@ test('an explicit request can archive an unprotected file and the newest matchin
   m.lines('ARCHIVE(A)');
   m.lines('ARCHIVE(S)');
   reels.push(...migrate(m));
-  assert.equal(m.lines('FINDFILE(S)')[0],'S 1\nS 2\nCOMMAND:');
+  assert.equal(m.lines('FINDFILE(S)')[0],'GUEST1.S 08/03/74 1\nCONTINUE SEEK?');
+  assert.equal(m.lines('YES')[0],'GUEST1.S 01/03/74 1\nCONTINUE SEEK?');
+  assert.equal(m.lines('Y')[0],'SEARCH ENDS\nCOMMAND:');
   mountVolumes(m,reels);
   const real=reels[4].bytes,tape=tapeRecords(real);
   tape[8][41]=84;
   reels[4].bytes=tapeBytes(tape);
-  assert.match(m.lines('RESTORE(S)')[0],/NOT FOUND/);
+  assert.match(m.lines('RESTORE(S)')[0],/RESTORE FAILED/);
   assert.equal(m.lines('FLIST')[0],'COMMAND:');
   reels[4].bytes=real;
   assert.match(m.lines('RESTORE(S)')[0],/RESTORED/);
@@ -97,7 +101,7 @@ test('second reel readback failure keeps the nominated disc file and catalogue i
   assert.throws(()=>migrate(m),/MIGRATE/);
   m.run=run;
   assert.equal(m.lines('LIST(S)')[0],'SAFE\nCOMMAND:');
-  assert.match(m.lines('FINDFILE(S)')[0],/NOT FOUND/);
+  assert.match(m.lines('FINDFILE(S)')[0],/SEARCH ENDS/);
 });
 
 test('both guest readers recover a seventeenth page from a noncontiguous extent',()=>{
@@ -123,4 +127,100 @@ test('both guest readers recover a seventeenth page from a noncontiguous extent'
   assert.ok(cell>=3200);
   assert.deepEqual(d.files.get(v.getUint32(cell)),new Uint8Array(4096).fill(16));
   assert.equal(new Cold(d).operator('STATUS'),'EMAS 781A  RDU A');
+});
+
+test('dated copies, RENAME, owner listings and the guest printer',()=>{
+  const m=login();
+  file(m,'S','OLD');
+  m.lines('ARCHIVE(S)');
+  const reels=migrate(m);
+  assert.match(printerOutput(m.media,0),/GUEST1.S 01\/03\/74 1 PAGES ARCHIVED A\+B 1 CHAPTER 1/);
+  file(m,'S','NEW');
+  m.lines('ARCHIVE(S)');
+  reels.push(...migrate(m));
+  mountVolumes(m,reels);
+  const listing='GUEST1.S 08/03/74 1\nGUEST1.S 01/03/74 1\n';
+  assert.equal(m.lines('FINDFILE')[0],listing+'COMMAND:');
+  assert.ok(m.trace.some(t=>t.id===1&&t.domain===0&&t.archive));
+  m.lines('FINDFILE(,.LP)');
+  assert.equal(printerOutput(m.media,0,true),listing);
+  m.lines('FINDFILE(,OUT)');
+  assert.equal(m.lines('LIST(OUT)')[0],listing+'COMMAND:');
+  assert.match(m.lines('RESTORE(S,31/02/74)')[0],/NOT FOUND/);
+  m.lines('RESTORE(S)');
+  assert.match(m.lines('RENAME(S,OUT)')[0],/NOT FOUND/);
+  m.lines('RENAME(S,NEW)');
+  m.lines('RESTORE(S,01/03/74)');
+  assert.match(m.lines('LIST(S)')[0],/^OLD/);
+  assert.match(m.lines('LIST(NEW)')[0],/^NEW/);
+});
+
+test('the operator can mount while IMP runs, or decline, without reserving the file name',()=>{
+  const m=login();
+  for(const s of ['EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.'])m.lines(s,s);
+  m.lines('ARCHIVE(S)');
+  const tapes=migrate(m);
+  mountVolumes(m,tapes,'manual');
+  function request(){
+    assert.equal(m.lines('RESTORE(S)')[0],'COMMAND:');
+    assert.deepEqual(m.channel.mount,{q:0,serial:1,chapter:1});
+  }
+  request();
+  m.channel.respond(null);
+  assert.match(m.lines('FLIST')[0],/RESTORE FAILED/);
+  request();
+  m.channel.respond(tapes[2]);
+  assert.match(m.lines('FLIST')[0],/RESTORE FAILED/);
+  request();
+  for(const s of ['EDIT(S)','REPLACEMENT','.'])m.lines(s);
+  m.channel.respond(tapes[0]);
+  assert.match(m.lines('FLIST')[0],/RESTORE FAILED/);
+  assert.match(m.lines('LIST(S)')[0],/^REPLACEMENT/);
+  m.lines('RENAME(S,T)');
+  request();
+  m.input(['FLIST','IMP(S,O)']);
+  const before=m.channel.interrupts;
+  for(const _ of m.slices(20000)){
+    if(m.channel.mount&&m.trace.some(t=>t.id===2&&t.domain===2))m.channel.respond(tapes[1]);
+  }
+  assert.match(m.output[0],/S RESTORED/);
+  assert.match(m.output[1],/SAVED/);
+  assert.ok(m.channel.interrupts>before);
+  assert.match(m.lines(null,'RUN(O)')[1],/ 42/);
+  const drive=m.volumeDrive,position=drive.position;
+  m.set(drive.buffer+4464,80);
+  drive.service();
+  assert.equal(m.get(drive.buffer+4468),1);
+  assert.equal(drive.position,position);
+  const history=m.channel.history;
+  assert.equal(new Set(history.map(t=>t.selector)).size,4);
+  assert.ok(history.some(t=>t.op===-1&&t.end>t.begin));
+});
+
+test('simultaneous transfers on four decks contend for a single path',()=>{
+  const m=new Cold(blank());
+  const issued=[];
+  const drives=Array.from({length:4},(_,unit)=>({
+    selector:0x210+unit,service:()=>issued.push(unit)
+  }));
+  // MANAGR and ENGINR can each address two decks on alternate requests.
+  // Use both primary decks together, then both duplicate decks.
+  for(const offset of [0,2]){
+    m.backupDrives=drives.slice(offset,offset+2);
+    for(let q=0;q<2;q++){
+      m.set(94576+q*8192,4120);
+      m.channel.submit(q);
+    }
+    const [a,b]=m.channel.events;
+    assert.equal(a.requested,b.requested);
+    assert.equal(b.begin,a.end);
+    assert.ok(b.begin>b.requested);
+    m.channel.wait();
+    assert.equal(m.get(55460),2);
+    assert.equal(m.get(55464),1);
+    m.channel.wait();
+    m.set(55460,0);
+    m.set(55464,0);
+  }
+  assert.deepEqual(issued,[0,1,2,3]);
 });

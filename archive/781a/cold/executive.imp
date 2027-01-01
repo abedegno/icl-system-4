@@ -100,9 +100,20 @@ bad:
  transfer(-2)
  failed=1 %if check#recorded
 %end
+%string(10)%fn decimal(%integer x)
+ %string(10) text
+ text=""
+ %cycle
+  text=tostring(48+x-10*(x//10)).text
+  x=x//10
+  %exit %if x=0
+ %repeat
+ %result=text
+%end
 %routine migrate
  ! Retain the semaphore through both readbacks and the printed list.
  %integer k,t
+ %string(96) line
  ->bad %unless 0<=integer(cat)<=127
  %cycle p=idx+128,24,idx+3176
   mode=byteinteger(p+13)
@@ -137,25 +148,19 @@ bad:
      string(entry)=string(p)
      integer(entry+12)=serial
      integer(entry+16)=pos
-     t=serial
-     k=entry+30
-     %cycle
-      byteinteger(k)=48+t-10*(t//10)
-      k=k-1
-      t=t//10
-      %exit %if t=0
-     %repeat
-     byteinteger(entry+20)=entry+30-k
-     %while k<entry+30 %cycle
-      k=k+1
-      byteinteger(k+byteinteger(entry+20)-10)=byteinteger(k)
-     %repeat
+     string(entry+20)=string(ctl+64)
+     byteinteger(entry+29)=integer(p+16)&65535
     %finish
-    t=printer+16+24*integer(printer)
-    integer(printer)=integer(printer)+1
-    string(t)=string(p)
-    integer(t+12)=serial
-    integer(t+16)=act
+    line=string(idx).".".string(p)." ".string(ctl+64)." "
+    line=line.decimal(integer(p+16)&65535)." PAGES "
+    %if act=0 %then line=line."DESTROYED" %else %c
+     line=line."ARCHIVED A+B ".decimal(serial)." CHAPTER ".decimal(act)
+    line=line.tostring(10)
+    t=printer+4+integer(printer)
+    %cycle k=1,1,length(line)
+     byteinteger(t+k-1)=charno(line,k)
+    %repeat
+    integer(printer)=integer(printer)+length(line)
     ->bad %if resize(p,0)=0
     %cycle k=p,4,p+20
      integer(k)=0

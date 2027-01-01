@@ -3,6 +3,7 @@
 import {StateMachine} from '../states.js';
 import {initialLoad,startChain,readChain} from '../ipl.js';
 import {instructionNs} from '../meter.js';
+import {TapeChannel} from './channel.js';
 import {Drums} from './drums.js';
 
 const B=4096,perm=36864,s=40960;
@@ -21,6 +22,7 @@ export class Cold {
   cpu=new StateMachine({bytes:new Uint8Array(),codeEnd:0},1<<20);
   core=new DataView(this.cpu.memory.buffer);
   drums=new Drums();
+  channel=new TapeChannel(this);
   drum=new Uint8Array(2048*B);
   privatePages=new Map();
   busyFrames=new Set();
@@ -31,6 +33,7 @@ export class Cold {
   loads=[];
   constructor(media){
     this.media=media;
+    this.asyncTape=media.rdu[9*4096+2370]!==0;
     media.spare??=new Uint8Array(52*B);
     this.writes=[];
     const {cpu}=this,{rdu}=media;
@@ -154,10 +157,17 @@ export class Cold {
           }
           case 2360:{
             const unit=this.get(s+112);
+            if(this.asyncTape){this.channel.submit(unit);break;}
             const drive=unit===2?this.volumeDrive:this.backupDrives?.[unit];
             if(!drive&&unit===2){this.set(110964,1);break;}
             if(!drive)throw Error("Backup drive unavailable");
             drive.service();
+            break;
+          }
+          case 2370:this.channel.wait();break;
+          case 2380:{
+            const station=(this.get(55536)-53248)/512;
+            this.output[station]+='\n'+String.fromCharCode(...cpu.memory.subarray(55541,55541+cpu.memory[55540]))+'\n';
             break;
           }
           case 2350:{
@@ -186,7 +196,7 @@ export class Cold {
           }
           case 2400:
             this.trace.push({id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
-              refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
+              archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
             break;
           case 2430:this.drums.advance(elapsed);elapsed=0;this.set(2016,Math.floor(this.drums.now/1e9));break;
         }
@@ -194,6 +204,11 @@ export class Cold {
       if(--remaining===0){
         remaining=interval;
         yield cpu.steps-start;
+      }
+      if(cpu.state===1&&this.channel.events.length&&
+        this.drums.now+elapsed>=this.channel.events[0].end&&(cpu.scratch[32]&16)&&!cpu.testPending){
+        this.drums.advance(elapsed);elapsed=0;
+        this.channel.complete(true);
       }
       try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
     }while(cpu.state!==2||cpu.pc!==perm+2330);

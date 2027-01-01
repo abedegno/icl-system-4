@@ -29,33 +29,34 @@ let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slo
  integer(214804)=0`)
  .replace(' %if integer(proc+120)=1 %start',source('message.imp')+' %if integer(proc+120)=1 %start')
  .replace(' integer(2000)=m',` %if proc<start+2*stride %start
-  %if integer(proc+96)=21 %start
-   integer(m+756)=integer(55240+4*integer(proc+124))
-   integer(proc+96)=0
-  %finish
   f=55632+4*integer(proc+124)
   %if integer(f)#0 %start
    integer(m+512)=integer(f)
    integer(f)=0
   %finish
  %finish
+ integer(m+128)=integer(m+128)!16
  integer(2000)=m`)
  .replace('   integer(2028)=48 %if common(proc,n)#0',`   integer(2028)=48 %if common(proc,n)#0
    integer(2028)=48 %if 1000<=n<=1026 %or n=2320`)
- .replace('   fail(12)',`   %if 2400<=n<=2431 %and integer(m+704)=1 %then integer(2028)=48
+ .replace('   fail(12)',`   %if n=2470 %and integer(proc+124)<=2 %then integer(2028)=48
+   %if 2400<=n<=2431 %and integer(m+704)=1 %then integer(2028)=48
    fail(12)`)
  .replace('   %if n>=512',`   %if integer(proc+120)>=2 %start
-    ->skipmap %if n=512 %or n=528 %or n=529
+    ->skipmap %if n=512 %or n=516 %or n=528 %or n=529
+    n=516 %if n=2347
     n=512 %if n=2344
     n=n-1817 %if 2345<=n<=2346
    %finish
    %if n>=512`)
  .replace('   integer(2020)=f\n   integer(2028)=48','skipmap:\n   integer(2020)=f\n   integer(2028)=48')
- .replace(' integer(204800+64)=0',` integer(204800+2048)=0
+ .replace(' integer(204800+64)=0',` integer(204800+2064)=0
+ integer(204800+2048)=0
  integer(204800+2112)=0
  integer(204800+2116)=0
  integer(204800+64)=0`)
  .replace('  fail(26)',`  %if integer(proc+120)>=2 %start
+   n=2347 %if n=516
    n=2344 %if n=512
    n=n+1817 %if 528<=n<=529
   %finish
@@ -79,19 +80,31 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
   integer(s+112)=backing(proc,integer(slot),action)
  integer(s+64)=action`)
  .replace('   wanted=0 %if n=drop',`   wanted=0 %if n=drop
-   wanted=0 %if drop=2500 %and n>=516
-   wanted=0 %if drop=64 %and 65<=n<=69
+   wanted=0 %if drop=2500 %and n>=517
+   wanted=0 %if drop=64 %and 65<=n<=72
+   wanted=0 %if drop=2470 %and n=2471
    wanted=0 %if drop=2400 %and 2400<=n<=2431`)
  .replace('  reduce(proc,-1)\n  %if integer(proc+24)',`  reduce(proc,-1)
   %if proc=start %and integer(55200)#0 %and %c
    integer(proc+24)>=integer(c+16) %then reduce(proc,2500)
   %if integer(proc+24)`)
- .replace(' %result=n-997',` %result=n-482 %if 512<=n<=515
+ .replace(' %result=n-997',` %result=34+integer(proc+124) %if n=2470 %and proc<start+2*stride
+ %result=35+integer(110968) %if n=68 %and proc=top
+ %result=n-482 %if 512<=n<=516
  %result=0 %if proc=start %and integer(55208)#0
  %result=n-997`)
  .replace('! LIVE ROUTINES',source('../domains.imp')+
    live.replace('%routine runall',source('dump.imp')+source('operator.imp')+'%routine runall')
-    .replace('  proc=choose','  operator %if byteinteger(55000)#0\n  proc=choose')+
+    .replace('  proc=choose','  operator %if byteinteger(55000)#0\n  proc=choose')
+    .replace('  %cycle\n   waiting=0',source('channel.imp')+'  %cycle\n   waiting=0')
+    .replace('   %exit %if waiting=0\n   *BAL_15,2310(12)',`   %if waiting=0 %start
+    %exit %if integer(55460)#1 %and integer(55464)#1 %and %c
+     integer(55468)#1
+    *BAL_15,2370(12)
+   %finish %else %start
+    *BAL_15,2310(12)
+   %finish`)
+    .replace(' fail(15) %unless reason=72',' fail(15) %unless reason=72 %or reason=16')+
    source('boot.imp'));
 scheduler=scheduler.slice(0,scheduler.indexOf('op=integer(s)'))+
 `now=0
@@ -168,6 +181,8 @@ bci=bci.replace('say("EMAS 781A',source('sysgen.imp').replace('! ASSEMBLER',sour
   ->next
  %finish
  %if cmd="FLIST"`);
+bci=bci.replace('%integer i,n,j','%integer i,n,j,k,ptr\n%constinteger catalogue=8019968\n%string(63) row')
+
 bci=bci.replace('n+length(line)>4063','n+length(line)>131055')
  .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',` ->bad %unless 1<=length(a)<=15 %and length(b)<=8
  ->bad %if length(a)>8 %and cmd#"LIST"`);
@@ -184,6 +199,8 @@ const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:245
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
+put(mem,36864+2380,' BCR 15,15');
+put(mem,36864+2370,' BCR 15,15');
 put(mem,36864+2360,' BCR 15,15');
 put(mem,36864+2350,' BCR 15,15');
 const boot=assemble(source('ipl.uc')).bytes;
@@ -239,12 +256,12 @@ for(let i=0;i<5;i++){
   rdu.set(page,(i>=3?38+i:32+i)*B);
 }
 const user=template.memory;
-user.fill(0,0,4*B);
+user.fill(0,0,5*B);
 const interp=compileArchive(new TextEncoder().encode(upper(bci)));
 console.log('BCI',interp.sizes);
-if(interp.sizes[0]+interp.sizes[3]>12272)throw Error('BASEFILE overflow');
-placeIMP(user,interp,16,65536,69632,12288,12272);
-new DataView(user.buffer).setUint32(0,16384);
+if(interp.sizes[0]+interp.sizes[3]>16368)throw Error('BASEFILE overflow');
+placeIMP(user,interp,16,65536,69632,16384,16368);
+new DataView(user.buffer).setUint32(0,20480);
 new DataView(user.buffer).setUint32(4,16);
 const sparse=[];
 // The original stream starts at user address 3000024, partway into a page.
@@ -257,7 +274,7 @@ stream.set(archived,3000000%B+24);
 for(let i=0;i<97;i++)sparse.push([92000+i,stream.subarray(i*B,(i+1)*B)]);
 const original=file=>readFileSync(new URL('../../../docs/'+file,import.meta.url));
 const gates=[' ORG HIGH+8192','GATES EQU *',' ORG GATES+2300',' BCR 15,15',
- ...[2310,2320,2330,2340,2350,2360].flatMap(n=>[' ORG GATES+'+n,' BCR 15,15']),
+ ...[2310,2320,2330,2340,2350,2360,2370,2380].flatMap(n=>[' ORG GATES+'+n,' BCR 15,15']),
  ' ORG GATES+2400',source('../gate.uc').trimEnd(),
  ' ORG GATES+2500',source('../keys.uc').trimEnd(),' ORG GATES+3000',exportsDeck.trimEnd(),' END'].join('\n');
 const port=original('permrts.txt').toString('ascii').replaceAll("F'8208'","F'12304'")
@@ -288,7 +305,7 @@ execDeck.set(execText,4);
 for(let i=0;i*B<execText.length+4;i++)sparse.push([91257+i,execDeck.subarray(i*B,(i+1)*B)]);
 const kit=new Uint8Array(200*B);
 for(const i of [0,9,10,32,33,34,37,38,41,42,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
-kit.set(user.subarray(12288,16384),55*B);
+kit.set(user.subarray(16384,20480),55*B);
 const sources=[scheduler,coldDir,source('demons.imp'),bci];
 for(const [i,text] of sources.entries()){
   const off=(64+i*32)*B;

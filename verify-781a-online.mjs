@@ -21,7 +21,7 @@ try{
     await idle();
   }
   page.on('pageerror',e=>console.error(e.message));
-  await page.goto(process.argv[2]||'http://127.0.0.1:8719/781a-ipl.html?executives');
+  await page.goto(process.argv[2]||'http://127.0.0.1:8719/781a-ipl.html?operator');
   await idle();
   await at('#control summary').click();
   await send('GUEST1','GUEST2');
@@ -82,14 +82,22 @@ try{
   await at('#shelf button').click();
   await idle();
   assert.match(await at('#typewriter').textContent(),/ARCHIVE TAPES MOUNTED/);
-  await at('[data-op=COPY]').click();
-  await idle();
+
   await send('GUEST1','GUEST2');
   await send('DEMO');
   await send('FINDFILE(S)');
-  for(const t of await at('section pre').all())assert.match(await t.textContent(),/S 1\nCOMMAND:$/);
+  for(const t of await at('section pre').all())assert.match(await t.textContent(),/S 01\/03\/74 1\nCONTINUE SEEK\?$/);
+  await send('N');
+  await send('FINDFILE(,.LP)');
+  assert.match(await at('#paper').textContent(),/GUEST1.S 01\/03\/74 1\n/);
   await send('RESTORE(S)');
-  for(const t of await at('section pre').all())assert.match(await t.textContent(),/RESTORED\nCOMMAND:$/);
+  for(let i=0;i<2;i++){
+    const q=(await at('#request').textContent()).includes('MANAGR')?'MANAGR':'ENGINR';
+    await at('#reel').selectOption({label:q+'-B · 1'});
+    await at('#loadReel').click();
+    await idle();
+  }
+  for(const t of await at('section pre').all())assert.match(await t.textContent(),/S RESTORED/);
   console.log('Both terminals retrieved S from the second archive copies after IPL');
   await page.goto(new URL('?recover&files',page.url()).href);
   await at('#fileReels').setInputFiles(reels);
@@ -99,5 +107,23 @@ try{
   for(const s of ['DEMO','IMP(S,O)','RUN(O)'])await send(s);
   assert.match(await at('section pre').first().textContent(),/ 77\nCOMMAND:$/);
   assert.match(await at('section pre').last().textContent(),/ 55\nCOMMAND:$/);
+  await at('#control summary').click();
+  await send('ARCHIVE(S)','FLIST');
+  await at('[data-op=MIGRATE]').click();
+  await idle();
+  await send('RESTORE(S)','FLIST');
+  await at('#deck').waitFor({state:'visible'});
+  await send('FLIST','FLIST');
+  await at('section input').first().fill('FLIST');
+  await at('section input').last().fill('IMP(S,O)');
+  await at('#both').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent==='P2 running'&&document.querySelector('[data-op=WEEKLY]').disabled===false);
+  await at('#loadReel').click();
+  await idle();
+  assert.match(await at('section pre').first().textContent(),/S RESTORED/);
+  await send('LIST(S)','RUN(O)');
+  assert.match(await at('section pre').first().textContent(),/WRITE\(77,1\)/);
+  assert.match(await at('section pre').last().textContent(),/ 55\nCOMMAND:$/);
+  console.log(await at('#channel').textContent());
   console.log('Guest recovered 77 and 55 from four browser tapes');
 }finally{await browser.close();}

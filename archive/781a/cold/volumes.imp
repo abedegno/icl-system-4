@@ -7,17 +7,21 @@
  target=0
  %if job=4 %start
   ->bad %unless 1<=integer(cat)<=127
+  serial=integer(ctl+56)
+  target=integer(ctl+60)
   %cycle t=1,1,integer(cat)
    ptr=cat+32*t
    ->bad %unless 1<=byteinteger(ptr)<=8
-   %if string(ptr)=string(ctl+40) %start
-    serial=integer(ptr+12)
-    target=integer(ptr+16)
-   %finish
+   %if integer(ptr+12)=serial %and integer(ptr+16)=target %and %c
+    string(ptr)=string(ctl+40) %then ->identified
   %repeat
+  ->bad
+identified:
   ->bad %unless 1<=target<=128
   integer(ctl+16)=serial
+  *SVC_16
   transfer(-6)
+  *SVC_15
  %finish %else %start
   ->bad %unless integer(idx+16)=0
  %finish

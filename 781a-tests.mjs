@@ -117,3 +117,54 @@ test('the Pages pair shares P2 and survives private replacement and a runaway jo
   assert.equal(results()[1].output,' 88\n');
   assert.equal(m,pair.machine);
 });
+
+import {Installation} from './docs/781a/installation.js';
+
+test('resident Director, shared compiler, private file indexes and cold reload',()=>{
+  const m=new Installation();
+  const pair=line=>m.lines(line,line);
+  assert.deepEqual(m.lines('GUEST2','GUEST1'),['SYSTEM NAME:','SYSTEM NAME:']);
+  assert.deepEqual(m.lines('GUEST1','GUEST2'),['COMMAND:','COMMAND:']);
+  for(const line of ['EDIT(S)','%begin','%integer i','readsymbol(i)'])
+    assert.deepEqual(pair(line),['>','>']);
+  m.lines('write(i,1)','write(i+1,1)');
+  pair('%endofprogram');
+  const saved=['SAVED\nCOMMAND:','SAVED\nCOMMAND:'];
+  assert.deepEqual(pair('.'),saved);
+  assert.deepEqual(pair('IMP(S,O)'),saved);
+  const shared=m.dispatches.filter(d=>d.domain===2&&d.references===2&&d.gla);
+  const a=shared.find(d=>d.id===1),b=shared.find(d=>d.id===2);
+  assert.ok(a&&b&&a.frame&&a.frame===b.frame);
+  assert.notEqual(a.gla,b.gla);
+  assert.equal(a.key,3);
+  assert.equal(b.key,3);
+  for(const id of [1,2]){
+    const master=new DataView(m.jobs[id-1].get(32).buffer);
+    assert.equal(master.getInt32(656),1);
+    assert.equal(m.get(m.proc(id)+120),1);
+    assert.equal(m.state(id).core,0);
+  }
+  assert.equal(m.get(41004),0);
+  assert.equal(m.get(44212),0);
+  const areas=[m.files(1),m.files(2)];
+  for(const bytes of areas){
+    const v=new DataView(bytes.buffer);
+    assert.equal(v.getInt32(16),2);
+    const descriptors=Array.from({length:128},(_,i)=>128+24*i).filter(p=>bytes[p]);
+    assert.equal(descriptors.length,2);
+    for(const p of descriptors){
+      const off=(v.getUint16(p+22)-255)*4096;
+      assert.equal(v.getUint16(p+18),1);
+      assert.equal(v.getUint32(off+4),16);
+      assert.ok(v.getUint32(off)>16&&v.getUint32(off)<=4096);
+    }
+  }
+  const cold=new Installation(areas);
+  cold.lines('GUEST1','GUEST2');
+  assert.deepEqual(cold.lines('RUN(O)','RUN(O)'),['','']);
+  assert.equal(cold.dispatches.some(d=>d.domain===2),false);
+  assert.deepEqual(cold.lines('A',null),[' 65\nCOMMAND:','']);
+  assert.deepEqual(cold.lines(null,'A'),['',' 66\nCOMMAND:']);
+  assert.deepEqual(cold.lines('LOGOUT','LIST(S)'),['SYSTEM NAME:',
+    '%BEGIN\n%INTEGER I\nREADSYMBOL(I)\nWRITE(I+1,1)\n%ENDOFPROGRAM\nCOMMAND:']);
+});

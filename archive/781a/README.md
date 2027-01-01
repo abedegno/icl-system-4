@@ -1,5 +1,13 @@
 # EMAS 781A scheduling trial
 
+## Command sessions
+
+The [separate command trial](COMMANDS.md) runs a reconstructed paged
+Director and a basic command interpreter on each virtual processor.
+It can save and reload files, invoke shared IMP code and load the
+resulting objects in guest IMP. The host replacement procedure below
+applies only to the original two-program trial.
+
 ## Two browser terminals
 
 [Open the 781A terminal pair](https://abedegno.github.io/icl-system-4/781a.html).
@@ -73,7 +81,7 @@ timing, terminal symbol and collection of checkpointed results. The
 local IOCP entry uses SVC 1 to wait for a character and SVC 2 marks
 completion. Both follow the sleep transition. Completion also forces a
 checkpoint for result collection. The low storage addresses, register
-save layout, P3 handlers and these two calls are experimental. There is
+save layout, P3 handlers and these two calls are experimental. In the Node trial there is
 no 781A login session, shared compiler code or recovered 781A disc image.
 
 ## Transfers

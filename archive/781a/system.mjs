@@ -8,7 +8,7 @@ import {flags} from '../../docs/states.js';
 import {instructionNs} from '../../docs/meter.js';
 
 const source=file=>readFileSync(new URL(file,import.meta.url),'ascii');
-const program=compileLive(source('live.imp'));
+const program=compileLive(source('domains.imp')+'\n'+source('live.imp'));
 const size=4096,bias=64;
 function image(memory,options){
   // The bootstrap normally stops on entry to 40. End via an actual SVC.
@@ -56,6 +56,7 @@ export class System781A extends MPS {
     this.busyFrames=new Set();
     this.elapsed=0;
     const {cpu,unit}=this;
+    put(cpu.memory,unit.perm+2320,' BCR 15,15');
     put(cpu.memory,unit.perm+2310,' BCR 15,15');
     put(cpu.memory,1024,' PC 1200,4');
     put(cpu.memory,1200,' ST 15,2004\n PC 1200,4');

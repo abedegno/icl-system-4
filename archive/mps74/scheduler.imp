@@ -59,16 +59,34 @@
  integer(proc+24)=integer(proc+24)-1
  integer(s+36)=integer(s+36)-1
 %end
+! Read-shared catalogue entries for the two-station installation only.
+%integerfn common(%integer proc,n)
+ %result=0 %if integer(proc+124)=0
+ %result=n-47 %if 48<=n<=49
+ %result=n-997 %if 1000<=n<=1026
+ %result=0
+%end
 %routine out(%integer proc,slot)
- %integer f
+ %integer f,k
  f=integer(slot+8)
  %return %if f=0
  move(3,proc,slot,f) %if integer(slot+12)&1#0
  integer(slot+12)=integer(slot+12)&2
+ k=common(proc,integer(slot))
+ %if k#0 %start
+  fail(27) %if integer(slot+12)&2#0
+  integer(44200+4*k)=integer(44200+4*k)-1
+  %if integer(44200+4*k)>0 %start
+   integer(s+44)=integer(s+44)-1
+   ->detach
+  %finish
+  integer(44032+4*k)=0
+ %finish
  integer(frames+4*((f-buffer)>>12))=0
+ integer(s+40)=integer(s+40)-1
+detach:
  integer(slot+8)=0
  integer(proc+20)=integer(proc+20)-1
- integer(s+40)=integer(s+40)-1
 %end
 %integerfn bit(%integer n)
  %result=128>>(n&7)
@@ -128,7 +146,7 @@
  integer(proc+60)=integer(proc+60)+1
 %end
 %routine fetch(%integer proc,slot,n)
- %integer f,q,new
+ %integer f,q,new,k
  new=0
  %if integer(slot+4)=0 %start
   q=site
@@ -141,11 +159,24 @@
   integer(s+36)=integer(s+36)+1
   new=1
  %finish
+ k=common(proc,n)
+ %if k#0 %start
+  integer(44200+4*k)=integer(44200+4*k)+1
+  f=integer(44032+4*k)
+  %if f#0 %start
+   integer(s+44)=integer(s+44)+1
+   integer(proc+20)=integer(proc+20)+1
+   integer(slot+8)=f
+   move(3,proc,slot,f) %if new=1
+   %return
+  %finish
+ %finish
  f=1
  f=f+1 %while f<=limit %and integer(frames+4*f)#0
  fail(3) %if f>limit
  integer(frames+4*f)=slot
  f=buffer+4096*f
+ integer(44032+4*k)=f %if k#0
  integer(slot+8)=f
  integer(proc+20)=integer(proc+20)+1
  integer(s+40)=integer(s+40)+1

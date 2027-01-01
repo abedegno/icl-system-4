@@ -1,0 +1,133 @@
+! Report 3 header. Private linkage area with five lengths and raw links.
+%constinteger perm=1750000,gla=24576,org=1048576,file=3000000
+%constinteger listing=6000000
+%routine copy(%integer dest,src,count)
+ %integer k
+ %return %if count<=0
+ %cycle k=0,4,(count-1)&(-4)
+  integer(dest+k)=integer(src+k)
+ %repeat
+%end
+%routine display(%integer first,last)
+ %integer k,c
+ %return %unless first<last<=listing+131072
+ %cycle
+  c=last-first
+  c=120 %if c>120
+  %cycle k=1,1,c
+   byteinteger(box+64+k)=byteinteger(first+k-1)
+  %repeat
+  byteinteger(box+64)=c
+  service(5)
+  first=first+c
+  %exit %if first=last
+ %repeat
+%end
+%routine compile(%integer count)
+ %integer k,d,p,x,y
+ copy(0,7417856,4096)
+ copy(gla,7405568,4096)
+ copy(perm,7409664,4096)
+ integer(file)=24+count
+ integer(file+4)=24
+ copy(file+24,data,count)
+ *SVC_7
+ %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
+  say("COMPILATION FAILED")
+  display(listing,integer(3400))
+  %return
+ %finish
+ x=integer(perm+3072)+integer(perm+3076)+%c
+  integer(perm+3084)+integer(perm+3088)
+ ->large %unless 0<x<=4024 %and integer(perm+3080)=0
+ integer(data+4)=16
+ integer(data+8)=16+integer(perm+3072)+%c
+  integer(perm+3084)
+ integer(data+12)=16+x
+ d=16
+ %cycle k=0,1,4
+  j=k
+  j=3 %if k=1
+  j=1 %if k=3
+  x=integer(perm+3072+4*j)
+  p=integer(perm+3020+4*j)
+  p=integer(perm+3116) %if j=4
+  copy(data+d,p,x)
+  d=d+x
+ %repeat
+ copy(data+d,perm+3072,20)
+ p=integer(perm+3116)+integer(perm+3044)
+ y=integer(perm+3104)-p
+ ->large %unless 0<=y<=4064-d-24
+ integer(data+d+20)=y
+ d=d+24
+ copy(data+d,p,y)
+ integer(data)=d+y
+ save(b,d+y,2)
+ %return
+large:
+ say("OBJECT TOO LARGE")
+%end
+%routine run(%integer count)
+ %integer code,gl,shared,priv,p,q,k,t,x,last
+ ->badobj %unless integer(data)=count %and integer(data+4)=16
+ p=integer(data+12)
+ ->badobj %unless 16<p<=count-24
+ p=data+p
+ code=integer(p)
+ gl=integer(p+4)
+ shared=integer(p+12)
+ priv=integer(p+16)
+ ->badobj %unless code>0 %and gl>0 %and gl+priv<=3072
+ ->badobj %unless integer(p+8)=0
+ ->badobj %unless integer(data+8)=16+code+shared
+ ->badobj %unless p=data+integer(data+8)+gl+priv
+ copy(org,data+16,code+shared)
+ copy(gla,data+integer(data+8),gl+priv)
+ p=p+24
+ last=data+count
+ ->badobj %unless p+integer(p-4)=last
+ %while p<last %cycle
+  ->badobj %if p+24>last
+  k=integer(p)
+  q=gla+integer(p+8)
+  ->badobj %unless gla<=q<=gla+gl-4
+  %if k=12 %start
+   t=perm
+   %if string(p+12)="S#IOCP" %then t=perm+1850 %else %start
+    %if string(p+12)="S#COMREG" %then t=perm+1320 %else %start
+     ->unresolved %unless string(p+12)="I#PERM"
+    %finish
+   %finish
+   integer(q)=perm
+   integer(q+4)=gla
+   integer(q+8)=t
+  %finish %else %start
+   %if k=16 %start
+   integer(q)=1
+   integer(q+4)=950000
+  %finish %else %start
+   ->badobj %unless 18<=k<=21
+   x=org
+   x=org+code %if k=18
+   x=gla+gl %if k=19
+   x=gla %if k=21
+   integer(q)=integer(q)+x
+   %finish
+  %finish
+  p=p+24
+ %repeat
+ copy(0,7417856,4096)
+ copy(perm,7413760,4096)
+ integer(box+232)=0
+ integer(3404)=listing+4096
+ *SVC_8
+ display(listing,integer(3400))
+ output(tostring(10))
+ %return
+unresolved:
+ say("UNRESOLVED ".string(p+12))
+ %return
+badobj:
+ say("BAD OBJECT")
+%end

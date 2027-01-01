@@ -1,0 +1,59 @@
+! Local call numbers and register save areas. P2 is entered via P3.
+%routine copyregs(%integer to,from)
+ %integer k
+ %cycle k=0,4,108
+  integer(to+k)=integer(from+k)
+ %repeat
+%end
+%routine change(%integer proc,m,call)
+ %integer k,kind
+ kind=integer(proc+120)
+ %if call=6 %start
+  fail(21) %unless kind=1
+  copyregs(m+544,m+128)
+  integer(m+656)=1
+  copyregs(m+128,m+256)
+  integer(proc+120)=integer(m+368)
+  %return
+ %finish
+ %if call=2 %start
+  fail(22) %unless kind>=2
+  copyregs(m+128,m+384)
+  integer(proc+120)=0
+  %return
+ %finish
+ %if call=5 %start
+  fail(23) %if kind=1
+  copyregs(m+256,m+128)
+  integer(m+368)=kind
+  integer(proc+120)=1
+  %if integer(m+656)#0 %start
+   copyregs(m+128,m+544)
+   %return
+  %finish
+ %finish %else %start
+  fail(24) %unless kind=0
+  copyregs(m+384,m+128)
+  integer(proc+120)=call-5
+ %finish
+ %cycle k=m+136,4,m+236
+  integer(k)=0
+ %repeat
+ integer(m+132)=X'02200600'
+ %if call=5 %start
+  integer(m+132)=X'02000600'
+  integer(m+136)=196608
+  integer(m+184)=196608
+  integer(m+188)=151552
+  integer(m+192)=200704
+  integer(m+196)=147456
+ %finish %else %start
+  k=2000000
+  k=1048576 %if call=8
+  integer(m+136)=k
+  integer(m+184)=k
+  integer(m+188)=32768
+  integer(m+192)=1750000
+  integer(m+196)=24576
+ %finish
+%end

@@ -1,0 +1,122 @@
+! Segment 3. The master page names this process's console buffer.
+%begin
+%constinteger box=9097152,master=131072,idx=262144
+%integer op,b,i,n,j,p,q,spare,h,f
+%cycle
+op=integer(box)
+b=integer(master+512)
+integer(box+4)=0
+%if op=3 %start
+ %if integer(b)=0 %start
+  *SVC_1
+ %finish
+ n=integer(b)
+ ->bad %unless 1<=n<=128
+ %cycle i=0,1,n-1
+  j=integer(b+4)
+  byteinteger(box+65+i)=byteinteger(b+16+j)
+  integer(b+4)=(j+1)&127
+ %repeat
+ byteinteger(box+64)=n
+ integer(b)=0
+ ->done
+%finish
+%if op=5 %start
+ n=byteinteger(box+64)
+ ->bad %unless 1<=n<=128
+ integer(b+8)=n
+ %cycle i=0,1,n-1
+  byteinteger(b+144+((integer(b+12)+i)&127))=byteinteger(box+65+i)
+ %repeat
+ *SVC_10
+ integer(b+12)=(integer(b+12)+n)&127
+ ->done
+%finish
+%if op=14 %start
+ ->bad %unless string(box+64)=string(master+516)
+ %if byteinteger(idx)=0 %start
+  string(idx)=string(master+516)
+  integer(idx+8)=224
+  integer(idx+12)=3200
+  %cycle i=3200,4,4088
+   integer(idx+i)=i+4
+  %repeat
+ %finish
+ ->bad %unless string(idx)=string(master+516)
+ ->done
+%finish
+spare=0
+p=0
+j=0
+! One owner index. Local hash and collision order.
+h=0
+%if op#13 %start
+ ->bad %unless 1<=byteinteger(box+16)<=8
+ %cycle i=1,1,byteinteger(box+16)
+  h=(33*h+byteinteger(box+16+i))&127
+ %repeat
+%finish
+%cycle i=0,1,127
+ q=idx+128+24*((h+i)&127)
+ %if byteinteger(q)=0 %start
+  spare=q %if spare=0
+ %finish %else %start
+  p=q %if string(q)=string(box+16)
+  %if op=13 %start
+   string(box+256+16*j)=string(q)
+   j=j+1
+  %finish
+ %finish
+%repeat
+%if op=13 %start
+ integer(box+8)=j
+ ->done
+%finish
+%if op=11 %start
+ ->bad %if p=0
+ f=(integer(p+20)&65535)<<12
+ ->bad %unless 1048576<=f<1572864
+ n=integer(f)
+ ->bad %unless 16<n<=4096
+ integer(box+12)=2
+ %if integer(f+12)=1 %start
+  integer(box+12)=1
+  f=f+16
+  n=n-16
+ %finish
+ integer(box+8)=n
+ %cycle i=0,4,(n-1)&(-4)
+  integer(box+256+i)=integer(f+i)
+ %repeat
+ ->done
+%finish
+%if op=12 %start
+ p=spare %if p=0
+ ->bad %if p=0
+ n=integer(box+8)
+ ->bad %unless 1<=n<=4064
+ j=256+(p-idx-128)//24
+ f=j<<12
+ %if integer(box+12)=1 %start
+  integer(f)=n+16
+  integer(f+4)=16
+  integer(f+8)=4096
+  integer(f+12)=1
+  f=f+16
+ %finish
+ %cycle i=0,4,(n-1)&(-4)
+  integer(f+i)=integer(box+256+i)
+ %repeat
+ integer(idx+16)=integer(idx+16)+1 %if byteinteger(p)=0
+ string(p)=string(box+16)
+ byteinteger(p+9)=3
+ integer(p+16)=1
+ integer(p+20)=j
+ ->done
+%finish
+bad:
+integer(box+4)=1
+done:
+*SVC_6
+%repeat
+%endofprogram

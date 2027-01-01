@@ -20,23 +20,33 @@
   integer(m+148)=integer(proc+100)
   integer(proc+96)=0
  %finish
+ %if integer(proc+120)=1 %start
+  integer(204800+64)=X'8000000D'
+  integer(204800+128)=X'80000000'!(m>>12)
+ %finish
  integer(2000)=m
  integer(s+100)=proc
  grant=integer(proc+72)
  grant=integer(proc+32) %if grant>integer(proc+32)
  grant=integer(proc+36) %if grant>integer(proc+36)
  integer(2012)=grant
+ integer(2028)=32
  %cycle slot=proc+144,16,proc+2160
   f=integer(slot+8)
   %if f#0 %start
    n=integer(slot)
-   fail(12) %unless 64<=n<2112
-   integer(204800+4*n)=X'80000000'!((n&15)<<12)!(f>>12)
+   fail(12) %unless 36<=n<2560
+   %if n>=512 %or integer(proc+124)=0 %or integer(proc+120)=1 %then %c
+    integer(204800+4*n)=X'80000000'!((n&15)<<12)!(f>>12)
    integer(2020)=f
+   integer(2028)=48 %if common(proc,n)#0
    *BAL_15,2500(12)
+   integer(2028)=32
   %finish
  %repeat
  *BAL_15,2400(12)
+ integer(204800+64)=0
+ integer(204800+128)=0
  now=integer(2016)
  %if now>integer(s+20) %start
   integer(s+20)=now
@@ -49,6 +59,7 @@
   reason=80
  %finish
  integer(proc+140)=7
+ integer(2028)=32
  %cycle slot=proc+144,16,proc+2160
   f=integer(slot+8)
   %if f#0 %start
@@ -84,6 +95,18 @@
  %finish
  %if reason=80 %start
   integer(proc+96)=byteinteger(m+135)
+  %if integer(proc+124)#0 %start
+   r=integer(proc+96)
+   %if r=2 %or 5<=r<=8 %or r=10 %start
+    %if r=10 %start
+     fail(25) %unless integer(proc+120)=1
+     *BAL_15,2320(12)
+    %finish %else change(proc,m,r)
+    integer(proc+96)=0
+    charge(proc,used)
+    %return
+   %finish
+  %finish
   %if integer(proc+96)=1 %and integer(proc+104)<integer(proc+108) %start
    integer(m+148)=byteinteger(integer(proc+104))
    integer(proc+104)=integer(proc+104)+1
@@ -93,7 +116,7 @@
   %finish
   fail(13) %unless 1<=integer(proc+96)<=3
   leave(proc,4)
-  reduce(proc,-1) %if integer(proc+96)=2
+  reduce(proc,-1) %if integer(proc+96)=2 %or integer(proc+124)#0
   %return
  %finish
  charge(proc,used)
@@ -101,7 +124,9 @@
   integer(proc+84)=integer(proc+84)+1
   %return %if integer(proc)=1
   integer(s+16)=0
-  page(proc,integer(2008)>>12,0)
+  n=integer(2008)>>12
+  fail(26) %if n<36
+  page(proc,n,0)
   fail(14) %if integer(s+16)<0
  %finish %else %start
   fail(15) %unless reason=72
@@ -110,7 +135,7 @@
 %end
 %routine runall
  %integer proc,r,waiting
- %cycle r=0,1,131
+ %cycle r=0,1,159
   integer(60000+4*r)=204800+64*r
  %repeat
  %cycle

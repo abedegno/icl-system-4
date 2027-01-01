@@ -2,7 +2,7 @@
 * R1 through R4 are preserved for the calling IMP routine.
  STM 1,4,2032
  L 1,2020
- LA 2,32
+ L 2,2028
  SR 3,3
  SR 4,4
  ISK 3,1

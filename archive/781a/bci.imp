@@ -1,0 +1,131 @@
+! Command subset from Report 3. Dot alone ends the local line editor.
+%begin
+%constinteger box=7000000,data=7000256
+%string(127) line,cmd,a,b
+%integer i,n,j
+%routine service(%integer op)
+ integer(box)=op
+ *SVC_5
+%end
+%routine output(%string(127) t)
+ string(box+64)=t
+ service(5)
+%end
+%routine say(%string(120) t)
+ output(t.tostring(10))
+%end
+%routine input
+ %integer k
+ service(3)
+ line=string(box+64)
+ length(line)=length(line)-1
+ %return %if line=""
+ %cycle k=1,1,length(line)
+  charno(line,k)=charno(line,k)-32 %if 'a'<=charno(line,k)<='z'
+ %repeat
+%end
+%integerfn load(%integer type)
+ string(box+16)=a
+ service(11)
+ %result=0 %if integer(box+4)#0 %or integer(box+12)#type
+ %result=integer(box+8)
+%end
+%routine save(%string(15) name,%integer size,type)
+ string(box+16)=name
+ integer(box+8)=size
+ integer(box+12)=type
+ service(12)
+ %if integer(box+4)=0 %then say("SAVED") %else say("FILE FULL")
+%end
+! LOADER
+say("EMAS 781A   RECONSTRUCTION")
+login:
+output("SYSTEM NAME:")
+input
+string(box+64)=line
+service(14)
+->login %if integer(box+4)#0
+%cycle
+ output("COMMAND:")
+ input
+ ->next %if line=""
+ ->login %if line="LOGOUT"
+ cmd=""
+ a=""
+ b=""
+ j=0
+ %cycle i=1,1,length(line)
+  n=charno(line,i)
+  %if n='(' %then j=1 %and ->skip
+  %if n=',' %then j=2 %and ->skip
+  ->skip %if n=')' %or n=32
+  cmd=cmd.tostring(n) %if j=0
+  a=a.tostring(n) %if j=1
+  b=b.tostring(n) %if j=2
+skip:
+ %repeat
+ %if cmd="FLIST" %start
+  service(13)
+  n=integer(box+8)
+  %if n>0 %start
+   %cycle i=0,1,n-1
+    say(string(data+16*i))
+   %repeat
+  %finish
+  ->next
+ %finish
+ ->bad %unless 1<=length(a)<=8 %and length(b)<=8
+ %if cmd="EDIT" %start
+  n=0
+  %cycle
+   output(">")
+   input
+   %exit %if line="."
+   ->bad %if n+length(line)>4063
+   %if line#"" %start
+    %cycle i=1,1,length(line)
+     byteinteger(data+n+i-1)=charno(line,i)
+    %repeat
+   %finish
+   n=n+length(line)
+   byteinteger(data+n)=10
+   n=n+1
+  %repeat
+  save(a,n,1) %if n>0
+  ->next
+ %finish
+ %if cmd="LIST" %start
+  n=load(1)
+  ->missing %if n=0
+  j=0
+  %cycle i=0,1,n-1
+   j=j+1
+   byteinteger(box+64+j)=byteinteger(data+i)
+   %if j=120 %or i=n-1 %start
+    byteinteger(box+64)=j
+    service(5)
+    j=0
+   %finish
+  %repeat
+  ->next
+ %finish
+ %if cmd="IMP" %and b#"" %start
+  n=load(1)
+  ->missing %if n=0
+  compile(n)
+  ->next
+ %finish
+ %if cmd="RUN" %start
+  n=load(2)
+  ->missing %if n=0
+  run(n)
+  ->next
+ %finish
+bad:
+ say("INVALID COMMAND")
+ ->next
+missing:
+ say("FILE NOT FOUND OR WRONG TYPE")
+next:
+%repeat
+%endofprogram

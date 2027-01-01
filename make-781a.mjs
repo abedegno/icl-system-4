@@ -3,9 +3,9 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const root=new URL('docs/781a/',import.meta.url);
 const read=file=>readFileSync(new URL('archive/'+file,import.meta.url),'utf8');
-const inputs=['live.imp','keys.uc','gate.uc'];
-const embedded=Object.fromEntries(inputs.map(file=>[file,read('781a/'+file)]));
-const parts=['mps74/table','mps74/machine','781a/drums','781a/system','781a/stations'];
+const inputs=['domains.imp','live.imp','keys.uc','gate.uc'];
+const texts=names=>Object.fromEntries(names.map(file=>[file,read('781a/'+file)]));
+const parts=['mps74/table','mps74/machine','781a/drums','781a/system','781a/stations','781a/installation'];
 const versions=new Map();
 function save(name,content){
   const file=new URL(name,root);
@@ -16,6 +16,8 @@ function save(name,content){
 }
 mkdirSync(root,{recursive:true});
 for(const part of parts){
+  const embedded=texts(part==='781a/installation'?
+    ['bci.imp','loader.imp','director.imp','read.uc']:inputs);
   const source=read(part+'.mjs')
     .replace(/^import .*from 'node:fs';\n/gm,'')
     .replaceAll('../../docs/','../')
@@ -30,3 +32,5 @@ for(const part of parts){
 }
 save('worker.js',read('781a/worker.mjs').replace('./stations.mjs','./'+versions.get('stations.js')));
 save('url.js',"export default './781a/"+versions.get('worker.js')+"';\n");
+save('console.js',read('781a/console.mjs').replace('./installation.mjs','./'+versions.get('installation.js')));
+save('console-url.js',"export default './781a/"+versions.get('console.js')+"';\n");

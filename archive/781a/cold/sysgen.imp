@@ -1,0 +1,290 @@
+! Local installation job. The generation kit has source and unlinked
+! runtime pages. No Supervisor, Director or DEMONS object is supplied.
+%routine generate
+ %constinteger port=8142848,page=8146944,work=7008256,area=7118848
+ %integer phase,other,i,j,t,l,n,c,target,r,sp,base,entry,limit
+ %integer k,p,q,x,body,width,err,rescue
+ %routine transfer(%integer action,block)
+  integer(port)=action
+  integer(port+4)=block
+  *SVC_14
+  err=1 %if integer(port+8)#0 %and action#0
+ %end
+ %routine store(%integer source,destination)
+  %integer a
+  %return %if err#0
+  copy(page,source,4096)
+  transfer(2,destination)
+  transfer(1,destination)
+  %cycle a=0,4,4092
+   %if integer(page+a)#integer(source+a) %start
+    err=1
+    %return
+   %finish
+  %repeat
+ %end
+! ASSEMBLER
+ rescue=0
+ err=0
+ transfer(0,0)
+ phase=integer(port+8)
+ other=integer(port+12)
+ ->disabled %unless 1<=phase<=5 %or phase=7 %or phase=8
+ ->compiler %if phase=7
+ %if phase=1 %start
+  %cycle i=0,1,51
+   %if integer(port+20)#0 %and %c
+    (i=0 %or i=9 %or i=37 %or i=38 %or i=49 %or i=51) %then ->omit
+   ->omit %if i=39 %or i=40
+   transfer(1,91000+i)
+   integer(page+1804)=integer(port+16) %if i=0
+   integer(page+1800)=other %if i=0
+   integer(page+732)=other %if i=32 %or i=33
+   copy(work,page,4096)
+   store(work,i)
+omit:
+  %repeat
+  ->runtime %if integer(port+20)#0
+  transfer(1,91055)
+  copy(work,page,4096)
+  store(work,90003)
+runtime:
+  say("RUNTIME")
+  ->done
+ %finish
+ t=91064+(phase-2)*32
+ t=91200 %if phase=8
+readunit:
+ transfer(1,t)
+ n=integer(page)
+ ->badgen %unless 0<n<=131068
+ copy(file+24,page+4,4092)
+ j=4092
+ %while j<n %cycle
+  t=t+1
+  transfer(1,t)
+  copy(file+24+j,page,4096)
+  j=j+4096
+ %repeat
+compiler:
+ ! LPUT appends partial words. Start each code extent with cleared pads.
+ %cycle i=4194304,4,4214780
+  integer(i)=0
+ %repeat
+ %cycle i=4980736,4,4984828
+  integer(i)=0
+ %repeat
+ %cycle i=32768,4,110588
+  integer(i)=0 %unless 65536<=i<73728
+ %repeat
+ %cycle i=7507968,4,7516156
+  integer(i)=0
+ %repeat
+ copy(7503872,7417856,4096)
+ copy(gla,7405568,4096)
+ copy(perm,7409664,4096)
+ %if phase=7 %start
+  ->badgen %unless integer(file)=395267
+  integer(gla+3180)=X'81007E'
+  integer(7507276)=6900000
+ %finish %else %start
+  integer(file)=24+n
+  integer(file+4)=24
+ %finish
+ *SVC_7
+ %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
+  say("COMPILATION FAILED")
+  display(listing,integer(7507272))
+  %return
+ %finish
+ limit=1
+ sp=151552
+ target=147456
+ %if phase=2 %start
+  entry=1
+  base=5
+  limit=4
+  target=20480
+  sp=32768
+  r=36864
+ %finish
+ %if phase=3 %then entry=48 %and base=35 %and r=200704
+ %if phase=4 %then entry=50 %and base=36 %and r=208896
+ c=entry*4096
+ %if rescue#0 %start
+  entry=39
+  base=40
+  target=16384
+  sp=24576
+  r=20480
+  c=12368
+ %finish
+ l=0
+ %if phase=5 %start
+  entry=90000
+  base=90016
+  limit=3
+  target=65536
+  sp=69632
+  r=12288
+  c=16
+  l=16
+ %finish
+ %if phase=7 %start
+  entry=93000
+  base=93027
+  limit=27
+  target=24576
+  sp=945904
+  r=1750000
+  c=2000000
+  l=1152
+  ->badgen %unless integer(gla+3260)=9024
+ %finish
+ %if phase=8 %start
+  limit=5
+  target=24576
+  sp=945904
+  r=1750000
+  c=org
+ %finish
+ body=integer(perm+3072)
+ width=integer(perm+3076)
+ ->badgen %unless 0<body<=limit*4096-l-integer(perm+3084)
+ ->badgen %unless 0<width<=4096-integer(perm+3088)
+ ->badgen %unless integer(perm+3080)=0
+ %cycle i=work,4,work+4096*limit-4
+  integer(i)=0
+ %repeat
+ %cycle i=area,4,area+4092
+  integer(i)=0
+ %repeat
+ %if phase=5 %then integer(work)=16384 %and integer(work+4)=16
+ copy(work+l,integer(perm+3020),body)
+ copy(work+l+body,integer(perm+3032),integer(perm+3084))
+ copy(area,integer(perm+3024),width)
+ copy(area+width,integer(perm+3116),integer(perm+3088))
+ %if phase>=7 %then transfer(1,91037) %else transfer(1,37)
+ ->badgen %unless err=0 %and integer(page)=6
+ %if integer(port+24)#0 %then %c
+  say("CODE ".hex(c)." GLA ".hex(target)." PERM ".hex(r))
+ p=integer(perm+3116)+integer(perm+3044)
+ %while p<integer(perm+3104) %cycle
+  k=integer(p)
+  q=area+integer(p+8)
+  ->badgen %unless area<=q<=area+width-4
+  %if k=12 %start
+   ->badgen %if q>area+width-12
+   bind
+   ->badgen %if err#0
+  %finish %else %start
+   %if k=16 %start
+    ->badgen %if q>area+width-8
+    integer(q)=1
+    integer(q+4)=sp+4096
+   %finish %else %start
+    ->badgen %unless 18<=k<=21
+    x=c
+    x=c+body %if k=18
+    x=target+width %if k=19
+    x=target %if k=21
+    integer(q)=integer(q)+x
+   %finish
+  %finish
+  p=p+24
+ %repeat
+ %if phase=8 %start
+  copy(org,work,body+integer(perm+3084))
+  assemble(91248,4112)
+  ->badgen %if err#0
+  p=work+16
+  integer(p+1800)=other
+  integer(p+1804)=integer(port+16)
+  store(p,0)
+  say("IPL")
+  assemble(91252,1064)
+  ->badgen %if err#0
+  %cycle i=1064,4,4092
+   integer(work+i)=0
+  %repeat
+  store(work,38)
+  say("MAGIPLS")
+  assemble(91216,1824)
+  ->badgen %if err#0
+  copy(area+4096,work,2936)
+  say("MINPERM")
+  assemble(91232,12304)
+  ->badgen %if err#0
+  %cycle i=area,4,area+4092
+   integer(i)=0
+  %repeat
+  copy(area,area+4096,2936)
+  say("PERMRTS")
+  p=work+16
+  %cycle i=0,1,63
+   integer(p+256+4*i)=i*4096
+  %repeat
+  store(p,49)
+  store(p,51)
+  store(p,90003)
+  t=p+4096
+  integer(area+40)=X'0A02C230'
+  integer(area+476)=X'47F00C1C'
+  copy(area+3000,t+3000,160)
+  integer(area+3400)=6000000
+  integer(area+3404)=6131072
+  store(area,93028)
+  copy(area,p,4096)
+  copy(area+1432,t+512,20)
+  copy(area+1512,t+544,4)
+  copy(area+1848,t+560,152)
+  store(area,93029)
+  %cycle i=2300,10,2350
+   byteinteger(p+i)=byteinteger(p+8192+i)
+   byteinteger(p+i+1)=byteinteger(p+8193+i)
+  %repeat
+  copy(p+2400,p+8192+2400,48)
+  copy(p+2500,p+8192+2500,104)
+  byteinteger(p+2604)=byteinteger(p+8192+2604)
+  byteinteger(p+2605)=byteinteger(p+8192+2605)
+  store(p,9)
+  %cycle i=area,4,area+4092
+   integer(i)=0
+  %repeat
+  copy(area,p+8192+3000,204)
+  store(area,37)
+  ->done
+ %finish
+ %cycle i=0,1,limit-1
+  store(work+4096*i,entry+i)
+ %repeat
+ %if phase=7 %start
+  integer(area+3180)=X'81007C'
+  integer(area+3256)=file
+  say("IMP 9/18")
+ %finish
+ store(area,base)
+ ->badgen %if err#0
+ %if phase=4 %and rescue=0 %start
+  rescue=1
+  t=91256
+  ->readunit
+ %finish
+ say("RECOVERY") %if rescue#0
+ say("SUPERVISOR") %if phase=2
+ say("DIRECTOR") %if phase=3
+ say("DEMONS") %if phase=4
+ say("BASEFILE") %if phase=5
+done:
+ ->badgen %if err#0
+ transfer(3,phase)
+ ->badgen %if err#0
+ say("VERIFIED")
+ say("PACK READY") %if phase=5
+ %return
+badgen:
+ say("GENERATION FAILED")
+ %return
+disabled:
+ say("GENERATION NOT ENABLED")
+%end

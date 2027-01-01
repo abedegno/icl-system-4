@@ -3,6 +3,20 @@
 %constinteger master=131072
 %integer i,j,b,k,n,a,idx,map,p,bit,mask,ready
 %string(127) line
+%integer count,first,part,cell,cells,z
+%routine reserve(%integer base,total)
+ %integer r
+ ->broken %unless 720<=base<=40960-total
+ %cycle r=base,1,base+total-1
+  bit=map+(r>>3)
+  mask=128>>(r&7)
+  ->broken %if byteinteger(bit)&mask#0
+  byteinteger(bit)=byteinteger(bit)!mask
+ %repeat
+ %return
+broken:
+ cells=-1
+%end
 %routine tell(%string(120) text)
  %integer k
  integer(master+512)=b
@@ -25,24 +39,48 @@
   integer(map+j)=-1 %if j<88
  %repeat
  integer(map+88)=X'FFFF0000'
- integer(map+5140)=720
+ %cycle z=5140,4,5200
+  integer(map+z)=720
+ %repeat
+ %cycle z=3200,4,4092
+  integer(idx+z)=integer(idx+z)&65535
+ %repeat
+ cells=0
  n=0
  %cycle p=idx+128,24,idx+3176
   %if byteinteger(p)#0 %start
    ->fault %unless byteinteger(p)<=8
-   ->fault %unless integer(p+16)&65535=1
-   a=integer(p+20)&65535
-   ->fault %unless 720<=a<40960
-   bit=map+(a>>3)
-   mask=128>>(a&7)
-   ->fault %if byteinteger(bit)&mask#0
-   byteinteger(bit)=byteinteger(bit)!mask
+   count=integer(p+16)&65535
+   ->fault %unless 1<=count<=32
+   first=integer(p+20)&65535
+   cell=integer(p+20)>>16
+   part=count
+   part=16 %if count>16
+   reserve(first,part)
+   ->fault %if cells<0
+   %if count>16 %start
+    ->fault %unless 3200<=cell<=4092 %and cell&3=0
+    ->fault %if integer(idx+cell)>>16#0
+    reserve(integer(idx+cell),count-16)
+    ->fault %if cells<0
+    integer(idx+cell)=integer(idx+cell)!65536
+    cells=cells+1
+   %finish
+   ->fault %if count<=16 %and cell#0
    byteinteger(p+11)=0
    byteinteger(p+12)=0
    n=n+1
   %finish
  %repeat
  ->fault %unless n=integer(idx+16)
+ integer(idx+12)=0
+ integer(idx+8)=224-cells
+ %cycle z=4092,-4,3200
+  %if integer(idx+z)>>16=0 %start
+   integer(idx+z)=integer(idx+12)
+   integer(idx+12)=z
+  %finish %else integer(idx+z)=integer(idx+z)&65535
+ %repeat
 %repeat
 %cycle b=65536,512,66048
  tell("SYSTEM NAME:")
@@ -63,17 +101,20 @@
    line=line.tostring(a) %unless a=10
   %repeat
   integer(b)=0
-  map=270336+i*8192
   %if integer(b+276)=0 %start
-   ->reject %unless line=string(map+5120)
-   integer(b+276)=1
+   integer(b+276)=1 %if line=string(275456)
+   integer(b+276)=2 %if line=string(283648)
+   ->reject %if integer(b+276)=0
    tell("PASSWORD:")
    ->next
   %finish
+  map=270336+(integer(b+276)-1)*8192
   ->reject %unless line=string(map+5128)
+  integer(master+740)=integer(b+276)
   integer(b+276)=0
   integer(master+512)=b
   *SVC_11
+  tell("CONSOLE ATTACHED") %if integer(master+744)#0
   ->next
 reject:
   integer(b+276)=0

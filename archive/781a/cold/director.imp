@@ -1,15 +1,24 @@
-! Local service numbers. A connection exposes one file page at user
-! offset 7733248 until the subsystem disconnects it.
+! Local service numbers. The owner index stays locked until disconnect.
 %begin
-%constinteger box=9097152,master=131072,idx=262144,map=270336
-%integer op,b,i,n,j,p,q,spare,h,f,bit,mask,attached
+%constinteger box=9097152,master=131072,map=270336
+%integer op,b,i,n,j,p,q,spare,h,f,attached,idx,who,owner,held,pages,cell
+%string(15) user
+! DIRECTORY
 attached=0
+held=0
 b=integer(master+512)
+idx=262144
+who=byteinteger(master+522)-48
+integer(master+736)=who
+*SVC_15
 %unless string(idx+32)="MANAGR.BASEFILE" %and %c
  string(idx+48)="SS#GLA" %then ->fault
 integer(master+720)=integer(idx+64)
 integer(master+724)=integer(idx+68)
-! Set up the suspended user register set in the master page.
+integer(master+720)=90000 %if integer(master+732)=1
+integer(master+724)=90016 %if integer(master+732)=1
+string(box+200)=string(idx)
+*SVC_16
 %cycle i=256,4,364
  integer(master+i)=0
 %repeat
@@ -34,50 +43,93 @@ integer(master+368)=0
   byteinteger(attached+12)=0
   integer(master+700)=0
   integer(master+704)=0
+  integer(master+708)=0
   attached=0
   ->done
  %finish
  ->bad %if attached#0
+ owner=who
+ %if op=11 %and length(string(box+16))>7 %start
+  %if byteinteger(box+23)='.' %start
+   owner=0
+   user=string(box+16)
+   length(user)=6
+   owner=1 %if user="GUEST1"
+   owner=2 %if user="GUEST2"
+   ->bad %if owner=0
+   user=""
+   %cycle i=8,1,byteinteger(box+16)
+    user=user.tostring(byteinteger(box+16+i))
+   %repeat
+   string(box+16)=user
+  %finish
+ %finish
+ idx=262144
+ idx=266240 %if owner#who
+ integer(master+736)=owner
+ *SVC_15
+ held=1
 ! SEARCH
  %if op=11 %or op=12 %start
-  %if p=0 %start
-   ->bad %unless op=12 %and spare#0
-   j=integer(map+5140)
-   %cycle i=1,1,40240
-    j=720 %if j>=40960
-    bit=map+(j>>3)
-    mask=128>>(j&7)
-    %exit %if byteinteger(bit)&mask=0
-    j=j+1
-   %repeat
-   ->bad %unless byteinteger(bit)&mask=0
-   byteinteger(bit)=byteinteger(bit)!mask
-   integer(map+5140)=j+1
-   p=spare
-   string(p)=string(box+16)
-   byteinteger(p+9)=3
-   integer(p+16)=1
-   integer(p+20)=j
-   integer(idx+16)=integer(idx+16)+1
-  %finish
   f=1
   f=3 %if op=12
+  %if p=0 %start
+   ->bad %unless op=12 %and spare#0
+   p=spare
+   byteinteger(p+9)=3
+  %finish
   ->bad %unless byteinteger(p+9)&f=f
+  ->bad %unless owner=who %or byteinteger(p+10)=who
   ->bad %unless byteinteger(p+12)=0
+  %if op=12 %start
+   pages=integer(box+8)
+   ->bad %unless 1<=pages<=32
+   ->bad %if resize(p,pages)=0
+   %if byteinteger(p)=0 %start
+    string(p)=string(box+16)
+    integer(idx+16)=integer(idx+16)+1
+   %finish
+  %finish
+  byteinteger(p+13)=byteinteger(p+13)!4
+  byteinteger(p+13)=byteinteger(p+13)!2 %if f=3
   byteinteger(p+11)=f
   byteinteger(p+12)=1
-  integer(master+700)=integer(p+20)&65535
+  n=(owner-1)*40960
+  integer(master+700)=n+(integer(p+20)&65535)
   integer(master+704)=f
+  integer(master+708)=integer(p+16)&65535
+  cell=integer(p+20)>>16
+  integer(master+712)=n+(integer(idx+cell)&65535) %if cell#0
+  integer(box+8)=integer(master+708)*4096
   attached=p
   ->done
  %finish
  %if op=16 %and p#0 %start
-  byteinteger(p+9)=integer(box+8)
+  byteinteger(p+9)=integer(box+8)&3
+  byteinteger(p+10)=integer(box+8)>>8
+  ->done
+ %finish
+ %if op=18 %and p#0 %start
+  byteinteger(p+13)=byteinteger(p+13)!3 %if integer(box+8)=1
+  byteinteger(p+13)=byteinteger(p+13)&254 %if integer(box+8)=0
+  ->done
+ %finish
+ %if op=17 %and p#0 %start
+  ->bad %unless byteinteger(p+9)=3
+  ->bad %if resize(p,0)=0
+  %cycle i=p,4,p+20
+   integer(i)=0
+  %repeat
+  integer(idx+16)=integer(idx+16)-1
   ->done
  %finish
 bad:
  integer(box+4)=1
 done:
+ %if held#0 %and attached=0 %start
+  *SVC_16
+  held=0
+ %finish
 %repeat
 fault:
 *SVC_3

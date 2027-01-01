@@ -22,8 +22,8 @@ export class MPS {
   view=new DataView(this.cpu.memory.buffer);
   unit;
   transfers=[];
-  constructor(jobs,{core=201,drums=3,pseudo=512,lowLimit=63,pressure=1,minimumFree=-1,program=object}={}){
-    this.unit=placeIMP(this.cpu.memory,program,4096,16384,32768,36864,12288);
+  constructor(jobs,{core=201,drums=3,pseudo=512,lowLimit=63,pressure=1,minimumFree=-1,program=object,globalAt=16384}={}){
+    this.unit=placeIMP(this.cpu.memory,program,4096,globalAt,32768,36864,globalAt-4096);
     this.jobs=jobs.map(job=>new Map(job.pages));
     this.real=check(drums,1,4)*512;
     this.total=this.real+check(pseudo,0,512);

@@ -2,7 +2,38 @@ import url from './781a/console-url.js';
 const el=s=>document.querySelector(s),status=el('#status'),both=el('#both'),step=el('#step');
 const cold=!!el('#ipl');
 const examples=['GUEST1',...(cold?['DEMO']:[]),'EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','IMP(S,O)','RUN(O)'];
-const worker=new Worker(new URL(cold?'./781a/cold-worker.js':url,import.meta.url),{type:'module'});
+const fresh=new URLSearchParams(location.search).has('fresh');
+const query=new URLSearchParams(location.search);
+if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
+  query.set('recover',crypto.randomUUID());
+  history.replaceState(null,'','?'+query);
+}
+const coldURL='./781a/cold-worker.js?v=reel1'+(fresh?'&fresh':'')+
+  (query.has('recover')?'&recover='+query.get('recover'):'');
+const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
+const operators=[...document.querySelectorAll('[data-op]')];
+function lock(){
+  both.disabled=step.disabled=true;
+  if(cold)el('#shutdown').disabled=true;
+  for(const button of operators)button.disabled=true;
+  for(const {input,find} of panels)input.disabled=find('button').disabled=true;
+  status.textContent='P2 running';
+}
+function operate(op){
+  lock();
+  el('#typewriter').textContent+='> '+op+'\n';
+  worker.postMessage({operator:op});
+}
+for(const button of operators)button.onclick=()=>operate(button.dataset.op);
+let modern=false;
+const notice=el('#notice');
+if(notice)notice.onsubmit=e=>{
+  e.preventDefault();
+  const input=notice.querySelector('input');
+  if(!/^[ -~]{1,63}$/.test(input.value))return;
+  worker.postMessage({notice:input.value});
+  input.value='';
+};
 let next=0,focus=-1;
 const panels=[1,2].map(id=>{
   const root=el('template').content.firstElementChild.cloneNode(true);
@@ -22,8 +53,7 @@ function send(i){
     return;
   }
   focus=i;
-  both.disabled=step.disabled=true;
-  if(cold)el('#shutdown').disabled=true;
+  lock();
   panels.forEach(({input,paper,find},n)=>{
     input.disabled=find('button').disabled=true;
     if(lines[n]===null)return;
@@ -37,7 +67,58 @@ function send(i){
 }
 worker.onerror=e=>{status.textContent=e.message||'Cannot start worker';};
 worker.onmessage=({data})=>{
-  if(data.stop){status.textContent=data.stop;return;}
+  if(data.blank){
+    lock();
+    el('#mount').hidden=false;
+    el('#mount form').onsubmit=async event=>{
+      event.preventDefault();
+      const file=el('#dumpReel').files[0],boot=el('#bootReel').files[0];
+      if(!file||file.size>64*1024*1024||boot?.size>64*1024*1024){
+        status.textContent='Select a tape of up to 64 MiB';
+        return;
+      }
+      el('#mount button').disabled=true;
+      status.textContent='Loading MAGIPLS…';
+      worker.postMessage({tape:new Uint8Array(await file.arrayBuffer()),
+        boot:boot?new Uint8Array(await boot.arrayBuffer()):null});
+    };
+    status.textContent='Mount dump tape';
+    return;
+  }
+  if(data.reel){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([data.reel],{type:'application/octet-stream'}));
+    a.download=data.rescue?'EMAS-781A-IPL.tap':'EMAS-781A.tap';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  if(data.progress){
+    status.textContent='P2 running';
+    el('#meter').textContent=data.progress.toLocaleString('en-GB')+' instructions · '+data.messages+' operator messages delivered';
+    return;
+  }
+  if(data.notice){
+    el('#typewriter').textContent+=data.notice+'\n';
+    return;
+  }
+  if(data.stop){status.textContent=data.stop;if(cold)el('#mount button').disabled=false;return;}
+  if(cold){
+    modern=data.modern;
+    el('#mount').hidden=true;
+    el('#tapeOps').hidden=!data.tapeOps;
+    el('#control').hidden=!modern;
+    el('#older').hidden=modern;
+    const stages=['Idle','Runtime','Supervisor','Director','DEMONS','BASEFILE','Pack ready','IMP 9/18','ASSS and PERM'];
+    notice.querySelector('button').disabled=!data.bootstrap||data.closed;
+    el('[data-op=REBUILD]').hidden=!data.bootstrap;
+    el('#unit').textContent='RDU '+data.pack+' · '+(data.phase>0&&data.phase!==6?'Next · ':'')+stages[data.phase];
+    if(data.reply)el('#typewriter').textContent+=data.reply+'\n';
+    if(data.closed){
+      powerOff(data.closed===2?' · discs exchanged':' · disc saved');
+      return;
+    }
+    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(button.dataset.op==='DUMP'&&data.phase!==0);
+  }
   data.pair.forEach((s,i)=>{
     const {input,paper,find}=panels[i];
     paper.textContent+=s.text;
@@ -59,7 +140,7 @@ worker.onmessage=({data})=>{
     if(id===2)block.className='second';
     return block;
   }));
-  el('#meter').textContent='P2 · '+data.pair.reduce((a,s)=>a+s.ticks,0)+' user ticks · Disc revision '+data.revision;
+  el('#meter').textContent='P2 · '+(data.total??data.pair.reduce((a,s)=>a+s.ticks,0))+' user ticks · Disc revision '+data.revision;
   if(data.boot){
     el('#ipl').textContent=(data.boot.existing?'Mounted saved media':'Installed system media')+
       ' · '+data.boot.steps.toLocaleString('en-GB')+' instructions to the first wait';
@@ -69,7 +150,7 @@ worker.onmessage=({data})=>{
     const [frame,g1,g2]=data.frames;
     el('#proof').textContent='Shared BASEFILE frame '+frame+' · private GLA frames '+g1+' and '+g2;
   }
-  if(cold)el('#shutdown').disabled=data.pair.some(x=>x.attached||x.password);
+  if(cold)el('#shutdown').disabled=data.detached||data.pair.some(x=>x.attached||x.password);
   if(data.proof){
     const [a,b]=data.proof;
     el('#proof').textContent='Last shared IMP entry frame '+a.frame+' · key '+a.key+' · private GLA frames '+a.gla+' and '+b.gla;
@@ -85,10 +166,12 @@ step.onclick=()=>{
 };
 both.onclick=()=>send(-1);
 el('#reset').onclick=()=>location.reload();
-if(cold)el('#shutdown').onclick=()=>{
+if(cold)el('#shutdown').onclick=()=>modern?operate('CLOSE'):powerOff(' · disc saved');
+function powerOff(suffix){
+  lock();
   worker.terminate();
   step.disabled=both.disabled=el('#shutdown').disabled=true;
   for(const {find,input} of panels)input.disabled=find('button').disabled=true;
-  status.textContent='Power off · disc saved';
+  status.textContent='Power off'+suffix;
 };
 worker.postMessage(null);

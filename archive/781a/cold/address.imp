@@ -1,8 +1,8 @@
 ! Address ranges in the local channel interface.
 ! The first two users have separate quadrants. No addresses are shared
 ! for update across owners. The system image is read only.
-%integerfn backing(%integer proc,n)
- %integer id,q
+%integerfn backing(%integer proc,n,action)
+ %integer id,q,k,mask
  integer(s+116)=0
  id=integer(proc+124)
  q=(id-1)*40960
@@ -11,16 +11,40 @@
   %result=(n-64)*40960+2 %if 64<=n<=65
   %result=((n-66)>>1)*40960+((n-66)&1) %if 66<=n<=69
  %finish %else %start
+  %if 32<=n<=47 %start
+   k=55400+16*id
+   fail(43) %if integer(k)=0
+   mask=1<<(n-32)
+   %if action=4 %then integer(k+4)=integer(k+4)!mask
+   %result=integer(k)+n-32 %if integer(k+4)&mask#0
+  %finish
   %result=q+2 %if n=64
+  %result=40960-q+2 %if n=65
   %if 512<=n<=515 %then %c
    %result=integer(integer(proc+136)+720)+n-512
   %if n=528 %then integer(s+116)=integer(integer(proc+136)+724)
+  %if id=1 %and integer(55216)=1 %and 1244<=n<=1340 %then %c
+   %result=92000+n-1244
+  k=integer(1804)
+  k=integer(55208) %if id=1 %and integer(55208)#0
+  %if k#0 %start
+   %result=k+n-1000 %if 1000<=n<=1026
+   %result=k+27 %if n=2320
+   ! ASSS still needs the mounted runtime while building its successor.
+   k=integer(1804) %if integer(55212)=0
+   %if k#0 %start
+    %result=k+28 %if n=2323
+    %result=k+29 %if n=2321
+   %finish
+  %finish
   %if 1000<=n<=1026 %then %result=82128+n
   %if n>=512 %and n#528 %then integer(s+116)=82128+n
   %result=q+n-66 %if 66<=n<=67
-  %if n=2400 %start
-   fail(35) %unless 720<=integer(proc+104)<40960
-   %result=q+integer(proc+104)
+  %if 2400<=n<=2431 %start
+   k=integer(proc+104)
+   k=integer(proc+100) %if n>=2416
+   fail(35) %unless 720<=k-40960*(k//40960)<40960
+   %result=k+(n&15)
   %finish
  %finish
  integer(s+116)=1000031+id %if n=32

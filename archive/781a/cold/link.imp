@@ -1,0 +1,44 @@
+! Report 3, figure 4a. Follow static entry links relative to list base.
+%string(6)%fn hex(%integer v)
+ %string(6) h
+ %string(16) digits
+ %integer j
+ digits="0123456789ABCDEF"
+ h=""
+ %cycle j=20,-4,0
+  h=h.tostring(charno(digits,1+((v>>j)&15)))
+ %repeat
+ %result=h
+%end
+%routine bind
+ %integer off,z,seen
+ %string(11) name
+ ->badlink %unless 1<=byteinteger(p+12)<=11
+ name=string(p+12)
+ off=integer(page+4)
+ ! The assembler alternate entry precedes the standard exports.
+ off=176 %if phase=8
+ seen=0
+ %while off#0 %cycle
+  ->badlink %unless 28<=off<=176 %and off&3=0 %and seen<6
+  seen=seen+1
+  z=page+off
+  ->badlink %unless integer(z+16)=X'80000000'
+  ->badlink %unless 1<=byteinteger(z+20)<=11
+  %if name=string(z+20) %start
+   ->badlink %unless 0<=integer(z+4)<4096
+   ->badlink %unless 0<=integer(z+8)<4096
+   ->badlink %unless 0<=integer(z+12)<4096
+   integer(q)=r+integer(z+4)
+   integer(q+4)=target+integer(z+8)
+   integer(q+8)=r+integer(z+12)
+   %if integer(port+24)#0 %then %c
+    say(name." ".hex(integer(q+8)))
+   %return
+  %finish
+  off=integer(z)
+ %repeat
+ say("UNRESOLVED ".name)
+badlink:
+ err=1
+%end

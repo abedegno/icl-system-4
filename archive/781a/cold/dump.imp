@@ -1,0 +1,58 @@
+! Local physical checkpoint. Only at a P2 wait, no open writers.
+%routine checkpoint
+ %constinteger cc=73600,h=77800
+ %integer n,seq,i,total
+ %routine emit
+  integer(h)=X'781A0001'
+  integer(h+4)=seq
+  integer(h+8)=n
+  integer(h+12)=\n
+  total=0
+  %cycle i=h+24,4,h+4116
+   total=total!!integer(i)
+  %repeat
+  integer(h+16)=total
+  integer(h+20)=\seq
+  integer(cc)=X'03000000'+h
+  integer(cc+4)=4120
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_528,0
+  seq=seq+1
+ %end
+ string(55100)="CHECKPOINT BUSY"
+ %return %unless integer(55200)=0
+ %return %if integer(55600)#0 %or integer(55608)#0
+ string(55100)="MOUNT WRITE TAPE"
+ seq=0
+ %cycle n=0,1,93061
+  integer(cc)=X'05000000'+h+24
+  integer(cc+4)=4096
+  integer(cc+8)=n
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_304,0
+  ->next %if integer(92)=X'48011000'
+  %return %unless integer(92)=X'48010000'
+  emit
+  %return %unless integer(92)=X'48010000'
+next:
+ %repeat
+ %cycle n=1000001,1,1000052
+  integer(cc)=X'05000000'+h+24
+  integer(cc+4)=4096
+  integer(cc+8)=n
+  integer(cc+8)=1000000 %if n=1000052
+  integer(72)=cc
+  integer(92)=-1
+  *SDV_304,0
+  %return %unless integer(92)=X'48010000'
+  emit
+  %return %unless integer(92)=X'48010000'
+ %repeat
+ n=-1
+ emit
+ %return %unless integer(92)=X'48010000'
+ integer(55224)=seq
+ string(55100)="DUMP COMPLETE"
+%end

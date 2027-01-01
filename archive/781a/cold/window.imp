@@ -13,7 +13,7 @@
  %finish %else %start
   n=0 %unless type=2
  %finish
- %if 1<=n<=4064 %start
+ %if 1<=n<=integer(box+8)-(p-window) %start
   %cycle k=0,4,(n-1)&(-4)
    integer(data+k)=integer(p+k)
   %repeat
@@ -24,21 +24,31 @@
 %routine save(%string(15) name,%integer size,type)
  %integer p,k
  string(box+16)=name
+ integer(box+8)=(size+4095)//4096
+ integer(box+8)=(size+4111)//4096 %if type=1
  service(12)
  %if integer(box+4)#0 %start
   say("NO WRITE ACCESS")
   %return
  %finish
  p=window
+ ! Replace the entire file, including the unused tail of its last page.
+ %cycle k=window,4,window+integer(box+8)-4
+  integer(k)=0
+ %repeat
  %if type=1 %start
   integer(p)=size+16
   integer(p+4)=16
-  integer(p+8)=4096
+  integer(p+8)=integer(box+8)
   integer(p+12)=1
   p=p+16
  %finish
  %cycle k=0,4,(size-1)&(-4)
   integer(p+k)=integer(data+k)
+ %repeat
+ %while size&3#0 %cycle
+  byteinteger(p+size)=0
+  size=size+1
  %repeat
  service(15)
  say("SAVED")

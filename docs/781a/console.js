@@ -1,4 +1,4 @@
-import {Installation} from './installation.js?v=7bdee5e69075';
+import {Installation} from './installation.js?v=3b4018f411da';
 
 // Browser storage contains two opaque disc extents. Only guest IMP interprets
 // descriptors, file types and linkage records. Commit the pair atomically.

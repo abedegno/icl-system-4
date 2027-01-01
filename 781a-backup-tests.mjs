@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Cold,format} from './docs/781a/cold.js';
+import {dump,restore} from './archive/781a/backup.mjs';
+
+test('Report 5 protected files restore newest first and leave the other quadrant alone',()=>{
+  const d=format(readFileSync(new URL('docs/781a/system.bin',import.meta.url)));
+  const m=new Cold(d);
+  m.lines('GUEST1','GUEST2');m.lines('DEMO','DEMO');
+  for(const line of ['EDIT(S)','ONE','.','CHERISH(S)','EDIT(T)','WEEKLY','.','CHERISH(T)'])
+    m.lines(line,line);
+  const week=dump(d,0,1,true);
+  assert.equal(week.length,13);
+  assert.deepEqual(week.slice(0,6).map(x=>x?.length),[80,undefined,80,4120,undefined,4120]);
+  assert.equal(dump(d,0,2).length,3);
+  m.lines('EDIT(S)');m.lines('TWO');m.lines('.');
+  m.lines('PERMIT(S,GUEST2)');
+  const day=dump(d,0,3);
+  assert.equal(day.length,8);
+  m.lines('HAZARD(S)');m.lines('EDIT(S)');m.lines('THREE');m.lines('.');
+  assert.equal(dump(d,0,4).length,3);
+  m.lines('LOGOUT','LOGOUT');
+  d.files.delete(2);
+  const bad=structuredClone(day);
+  bad[5][7]=7;
+  assert.throws(()=>restore(d,0,[bad,week]),/Invalid backup/);
+  assert.throws(()=>restore(d,1,[day,week]),/Invalid backup/);
+  assert.throws(()=>restore(d,0,[day]),/Weekly checkpoint/);
+  const next=new Cold(restore(d,0,[day,week]));
+  next.lines('GUEST1','GUEST2');next.lines('DEMO','DEMO');
+  assert.deepEqual(next.lines('LIST(S)','LIST(S)'),['TWO\nCOMMAND:','ONE\nCOMMAND:']);
+  assert.deepEqual(next.lines('LIST(T)','LIST(GUEST1.S)'),['WEEKLY\nCOMMAND:','TWO\nCOMMAND:']);
+});
+
+test('skip a writer, then recover a second extent across a gap in the original allocation',()=>{
+  const d=format(readFileSync(new URL('docs/781a/system.bin',import.meta.url)));
+  const index=d.files.get(2),v=new DataView(index.buffer,index.byteOffset);
+  const p=128+24*65;
+  index.set([1,65],p);
+  index[p+9]=3;
+  index[p+11]=3;
+  index[p+12]=1;
+  index[p+13]=7;
+  v.setUint32(16,1);
+  v.setUint32(p+16,17);
+  v.setUint32(p+20,(3200<<16)+720);
+  v.setUint32(3200,800);
+  for(let i=0;i<17;i++)d.files.set(i===16?800:720+i,new Uint8Array(4096).fill(i));
+  assert.equal(dump(d,0,1,true).length,3);
+  assert.equal(index[p+13],7);
+  index[p+11]=index[p+12]=0;
+  const tape=dump(d,0,2,true);
+  assert.equal(index[p+13],5);
+  assert.equal(dump(d,0,3).length,3);
+  const restored=restore(d,0,[tape]);
+  assert.equal(restored.files.has(800),false);
+  assert.deepEqual(restored.files.get(736),d.files.get(800));
+  const m=new Cold(restored);
+  assert.equal(m.operator('STATUS'),'EMAS 781A  RDU A');
+  assert.equal(new DataView(restored.files.get(2).buffer).getUint32(3200),736);
+});

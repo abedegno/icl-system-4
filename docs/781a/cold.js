@@ -31,6 +31,8 @@ export class Cold {
   loads=[];
   constructor(media){
     this.media=media;
+    media.spare??=new Uint8Array(52*B);
+    this.writes=[];
     const {cpu}=this,{rdu}=media;
     if(rdu.length!==52*B)throw Error('Short RDU');
     const records=[rdu.subarray(0,24),rdu.subarray(1024,B),
@@ -65,7 +67,7 @@ export class Cold {
       if(write||n<32||n>51)throw Error('Invalid system read');
       return rdu.subarray(n*B,(n+1)*B);
     }
-    if(address>=163840||(address>=81920&&write))throw Error('Invalid file-store address');
+    if(address>=163840||(address>=81920&&write&&!(address%40960>=16&&address%40960<272)))throw Error('Invalid file-store address');
     if(!files.has(address))files.set(address,new Uint8Array(B));
     return files.get(address);
   }
@@ -111,6 +113,15 @@ export class Cold {
     this.set(s+64,0);
   }
   run(){
+    for(const _ of this.slices()){}
+    return this.output;
+  }
+  message(text){
+    if(!/^[ -~]{1,63}$/.test(text)||this.cpu.memory[55300])throw Error('Operator buffer unavailable');
+    this.cpu.memory.set([text.length,...new TextEncoder().encode(text)],55300);
+  }
+  *slices(interval=Infinity){
+    let remaining=interval;
     const {cpu}=this;
     let elapsed=0;
     cpu.timer=2012;
@@ -123,11 +134,11 @@ export class Cold {
       this.ticks[i]-=value*1e9;
       return value;
     };
-    const start=cpu.steps;
+    const start=cpu.steps,budget=this.get(55200)===7?900000000:70000000;
     this.trace=[];
     this.drums.history.length=0;
     do{
-      if((cpu.state===3&&cpu.opcode===0x80)||cpu.done||cpu.steps-start>70000000||cpu.state===4)throw Error('CPU stopped at '+cpu.pc+" "+JSON.stringify(this.trace.slice(-2))+" "+this.get(2008));
+      if((cpu.state===3&&cpu.opcode===0x80)||cpu.done||cpu.steps-start>budget||cpu.state===4)throw Error('CPU stopped at '+cpu.pc+" "+JSON.stringify(this.trace.slice(-2))+" "+this.get(2008));
       if(cpu.state===2){
         const p=this.get(s+100);
         switch(cpu.pc-perm){
@@ -139,6 +150,21 @@ export class Cold {
             if(![53248,53760].includes(b)||this.get(b+8)>128)throw Error('Console address');
             for(let j=0;j<this.get(b+8);j++)
               this.output[(b-53248)/512]+=String.fromCharCode(cpu.memory[b+144+((this.get(b+12)+j)&127)]);
+            break;
+          }
+          case 2350:{
+            const address=this.get(s+112),write=this.get(s+64)===2;
+            let data;
+            if(address>=1100000&&address<1100052){
+              const offset=(address-1100000)*B;
+              data=this.media.spare.subarray(offset,offset+B);
+            }else if(address>=91000&&address<91264&&!write)data=this.page(address,false);
+            else if((address>=93000&&address<93062)||(address>=90000&&address<=90016)||(address>=82640&&address<=82656))
+              data=this.page(address,false);
+            else throw Error('Generation channel address');
+            const result=cpu.store.transfer({data,address:77824,direction:write?'out':'in',selector:address>=1100000?273:304,key:2});
+            if(result.error||result.count!==B)throw Error('Generation channel check');
+            if(write)this.writes.push(address);
             break;
           }
           case 2340:{
@@ -154,14 +180,30 @@ export class Cold {
           case 2430:this.drums.advance(elapsed);elapsed=0;this.set(2016,Math.floor(this.drums.now/1e9));break;
         }
       }
+      if(--remaining===0){
+        remaining=interval;
+        yield cpu.steps-start;
+      }
       try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
     }while(cpu.state!==2||cpu.pc!==perm+2330);
     if(this.get(desc(2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(2)+96)+' '+this.output.join(' '));
-    for(let i=0;i<2;i++)if(this.get(53248+i*512+272)&&this.get(desc(i)+96)!==1)
+    for(let i=0;i<2;i++)if(this.get(55416+16*i)&&![1,17].includes(this.get(desc(i)+96)))
       throw Error('Guest stop '+this.get(desc(i)+96));
     return this.output;
   }
+  operator(line){
+    if(!/^[A-Z]{1,63}$/.test(line)||this.get(55204))throw Error('Operator unavailable');
+    this.cpu.memory.set([line.length,...new TextEncoder().encode(line)],55000);
+    this.output=['',''];
+    this.run();
+    return String.fromCharCode(...this.cpu.memory.subarray(55101,55101+this.cpu.memory[55100]));
+  }
   lines(...lines){
+    this.input(lines);
+    return this.run();
+  }
+  input(lines){
+    if(this.get(55204))throw Error('System closed');
     this.output=['',''];
     lines.forEach((line,i)=>{
       if(line==null)return;
@@ -171,6 +213,5 @@ export class Cold {
       this.set(b,bytes.length);
       bytes.forEach((x,k)=>this.cpu.memory[b+16+((this.get(b+4)+k)&127)]=x);
     });
-    return this.run();
   }
 }

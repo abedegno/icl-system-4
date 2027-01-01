@@ -11,12 +11,14 @@
  %cycle
   runall
   *BAL_15,2330(12)
+  operator %if byteinteger(55000)#0
   %cycle i=0,1,1
-   r=start+i*stride
    b=53248+512*i
    %if integer(b)#0 %start
-    r=top %if integer(b+272)=0
+    r=top
+    r=start+(integer(b+272)-1)*stride %if integer(b+272)#0
     %if integer(r)=0 %start
+     %if r=start %and integer(55200)#0 %then integer(r+4)=17
      integer(r+12)=now
      queue(r,1)
     %finish

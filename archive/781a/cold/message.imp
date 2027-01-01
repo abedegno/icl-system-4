@@ -1,0 +1,12 @@
+ ! Deliver only on a return to the user's computation. A Director call
+ ! and the message handler itself run to completion before another notice.
+ %if proc=start %and integer(proc+120)>=2 %and %c
+  byteinteger(55300)#0 %start
+  copyregs(m+800,m+128)
+  integer(m+912)=integer(proc+120)
+  copyregs(m+128,m+384)
+  integer(proc+120)=0
+  string(73856)=string(55300)
+  byteinteger(55300)=0
+  integer(55220)=integer(55220)+1
+ %finish

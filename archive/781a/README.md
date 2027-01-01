@@ -1,6 +1,6 @@
 # EMAS 781A scheduling trial
 
-The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. Two users can sign on, compile different IMP programs and run their saved objects after power off.
+The [781A cold boot trial](COLD-BOOT.md) loads a reconstructed Supervisor from a persistent system disc. The guest can [build a replacement RDU](GENERATION.md), boot from it and run both users’ saved programs. The [longer build](BOOTSTRAP.md) compiles IMP 9/18 with itself, then uses the new compiler to build the assembler and system programs. Save a boot reel and a dump tape to [restore both accounts on blank discs](RECOVERY.md).
 
 ## Command sessions
 

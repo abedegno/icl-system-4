@@ -42,3 +42,10 @@ footer{margin-top:24px;font-size:14px;max-width:85ch}
 @media(max-width:790px){.pair{grid-template-columns:1fr}header span{display:none}#reset{margin:0}#trace span{font-size:0}#trace{gap:1px}.actions button{font-size:13px;padding:10px}h3{flex-wrap:wrap}}
 
 #load {white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+
+#control{margin:0 0 20px;padding:14px 18px;border:1px solid var(--line);border-radius:8px}
+#control summary{cursor:pointer}
+#typewriter{height:auto;max-height:10rem;white-space:pre-wrap;overflow:auto}
+#typewriter:empty{display:none}
+[hidden]{display:none!important} #tapeOps{flex-wrap:wrap} #mount form{flex-wrap:wrap}
+#mount label{min-width:0;flex:1 1 230px} #mount input{margin-top:6px}

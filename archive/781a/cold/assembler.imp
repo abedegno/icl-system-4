@@ -1,0 +1,34 @@
+! Run the linked ERCC assembler on a deck from the generation kit.
+! Target retains its own copy of the low page while the BCI runs.
+%routine assemble(%integer deck,expected)
+ %integer pos,count,a
+ transfer(1,deck)
+ count=integer(page)
+ ->failed %unless 0<count<32000
+ copy(file+24,page+4,4092)
+ pos=4092
+ %while pos<count %cycle
+  deck=deck+1
+  transfer(1,deck)
+  copy(file+24+pos,page,4096)
+  pos=pos+4096
+ %repeat
+ integer(file)=count+24
+ integer(file+4)=24
+ copy(7503872,7417856,4096)
+ copy(perm,7409664,4096)
+ copy(gla,area,4096)
+ integer(gla+3256)=file
+ integer(gla+3168)=1
+ *SVC_8
+ a=integer(gla+3252)-16
+ ->failed %unless integer(gla+3168)=0 %and 0<a<900000
+ ->failed %unless integer(a)=expected
+ count=expected
+ count=2936 %if expected=1824
+ copy(work,a,count)
+ %return
+failed:
+ display(listing,integer(7507272))
+ err=1
+%end

@@ -1,0 +1,72 @@
+  ! Temporary system generation port. Control and DMA pages at 73728,77824.
+  %if r=14 %start
+   fail(37) %unless proc=start %and integer(proc+120)=0
+   n=integer(73728)
+   f=integer(73732)
+   integer(73736)=-1
+   ->reply %if integer(55200)=0
+   %if n=0 %start
+    integer(73736)=integer(55200)
+    integer(73752)=integer(55228)
+    integer(73740)=1-integer(1800)
+    integer(73748)=integer(55208)
+    integer(73744)=integer(1804)
+    integer(73744)=integer(55208) %if integer(55208)#0
+    %if integer(55200)=7 %start
+     reduce(proc,2500)
+     integer(55216)=1
+    %finish
+    ->reply
+   %finish
+   %if n=3 %start
+    ->reply %unless f=integer(55200)
+    ->reply %unless 1<=f<=5 %or f=7 %or f=8
+    ! Release the compiler work files and listing between installations.
+    reduce(proc,2500)
+    integer(55200)=f+1
+    integer(55200)=8 %if f=1 %and integer(55208)#0
+    integer(55212)=1 %if f=8
+    integer(55200)=2 %if f=8
+    %if f=7 %start
+     integer(55216)=0
+     integer(55212)=0
+     integer(55208)=93000
+     integer(55208)=93032 %if integer(1804)=93000
+     integer(55200)=1
+    %finish
+   %finish %else %start
+    ->reply %unless n=1 %or n=2
+    %if integer(55200)=7 %start
+     ->access %if n=1 %and f=91037
+     ->reply %unless 93000<=f<=93027
+     f=f+32 %if integer(1804)=93000
+     ->access
+    %finish
+    %if 93028<=f<=93029 %start
+     ->reply %unless integer(55200)=8
+     ->reply %if integer(55208)=0
+     f=f+integer(55208)-93000
+     ->access
+    %finish
+    ->reply %if integer(55200)=6
+    %if 91000<=f<91264 %start
+     ->reply %unless n=1
+    %finish %else %start
+     %if 90000<=f<=90016 %start
+      f=f-7360 %if integer(1800)=1
+     %finish %else %start
+      ->reply %unless 0<=f<52
+      f=1100000+f
+     %finish
+    %finish
+access:
+    integer(s+64)=n
+    integer(s+112)=f
+    *BAL_15,2350(12)
+   %finish
+   integer(73736)=0
+reply:
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

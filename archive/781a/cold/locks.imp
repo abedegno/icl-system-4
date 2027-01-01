@@ -1,0 +1,31 @@
+  ! A single owner-index semaphore covers its exclusive quadrant.
+  ! Two user processors mean at most one waiter per owner.
+  %if r=15 %or r=16 %start
+   fail(38) %unless integer(proc+120)=1
+   n=integer(m+736)
+   fail(39) %unless 1<=n<=2
+   f=55600+8*n
+   %if r=15 %start
+    %if integer(f)#0 %start
+     fail(40) %unless integer(f)#proc %and integer(f+4)=0
+     integer(f+4)=proc
+     leave(proc,4)
+     %return
+    %finish
+    integer(f)=proc
+   %finish %else %start
+    fail(41) %unless integer(f)=proc
+    reduce(proc,64)
+    n=integer(f+4)
+    integer(f)=n
+    integer(f+4)=0
+    %if n#0 %start
+     integer(n+96)=0
+     integer(n+12)=now
+     queue(n,1)
+    %finish
+   %finish
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

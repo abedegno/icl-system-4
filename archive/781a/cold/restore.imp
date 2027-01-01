@@ -1,0 +1,48 @@
+! Enter under MAGIPLS. The last physical page is the IPL page.
+%begin
+%constinteger cc=73600,h=77800
+%integer n,seq,i,total,last
+seq=0
+last=-1
+%cycle
+ integer(cc)=X'05000000'+h
+ integer(cc+4)=4120
+ integer(72)=cc
+ integer(92)=-1
+ *SDV_529,0
+ ->fail %unless integer(92)=X'48010000'
+ ->fail %unless integer(h)=X'781A0001'
+ ->fail %unless integer(h+4)=seq %and integer(h+20)=\seq
+ n=integer(h+8)
+ ->fail %unless integer(h+12)=\n
+ total=0
+ %cycle i=h+24,4,h+4116
+  total=total!!integer(i)
+ %repeat
+ ->fail %unless total=integer(h+16)
+ %if n=-1 %start
+  ->fail %unless last=1000052
+  integer(73624)=seq
+  *IDL_0
+ %finish
+ ->fail %unless n>last
+ %if n>=1000001 %start
+  ->fail %if n>1000052
+  ->fail %unless n=last+1 %or (n=1000001 %and last<93062)
+ %finish
+ ->fail %if 93062<=n<1000001
+ integer(cc)=X'03000000'+h+24
+ integer(cc+4)=4096
+ integer(cc+8)=n
+ integer(cc+8)=1000000 %if n=1000052
+ integer(72)=cc
+ integer(92)=-1
+ *SDV_304,0
+ ->fail %unless integer(92)=X'48010000'
+ last=n
+ seq=seq+1
+%repeat
+fail:
+integer(73624)=-1
+*IDL_0
+%endofprogram

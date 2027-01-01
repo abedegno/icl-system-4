@@ -1,0 +1,48 @@
+! Local typewriter protocol. Only P2 decides when power can be removed.
+%routine operator
+ %string(63) cmd
+ %integer i
+ cmd=string(55000)
+ string(55000)=""
+ string(55100)="UNKNOWN REQUEST"
+ %if cmd="LINKMAP" %or cmd="NOMAP" %start
+  integer(55228)=0
+  integer(55228)=1 %if cmd="LINKMAP"
+  string(55100)=cmd
+ %finish
+ %if cmd="DUMP" %then checkpoint %and %return
+ %if cmd="STATUS" %start
+  string(55100)="EMAS 781A  RDU A"
+  string(55100)="EMAS 781A  RDU B" %if integer(1800)=1
+ %finish
+ %if cmd="REBUILD" %or cmd="BUILD" %or cmd="CANCEL" %start
+  integer(55208)=0
+  integer(55212)=0
+  integer(55216)=0
+ %finish
+ %if cmd="REBUILD" %start
+  integer(55200)=7
+  string(55100)="COMPILER GENERATION ENABLED FOR GUEST1"
+ %finish
+ %if cmd="BUILD" %start
+  integer(55200)=1
+  string(55100)="GENERATION ENABLED FOR GUEST1"
+ %finish
+ %if cmd="CANCEL" %start
+  integer(55200)=0
+  string(55100)="GENERATION CANCELLED"
+ %finish
+ %if cmd="CLOSE" %or cmd="CHANGE" %start
+  string(55100)="USERS STILL PRESENT"
+  %cycle i=53248,512,53760
+   %return %if integer(i+272)#0 %or integer(i+276)#0
+  %repeat
+  %return %if integer(55416)#0 %or integer(55432)#0
+  string(55100)="PACK INCOMPLETE"
+  %return %if cmd="CHANGE" %and integer(55200)#6
+  reduce(top,-1)
+  integer(55204)=1
+  integer(55204)=2 %if cmd="CHANGE"
+  string(55100)="SYSTEM CLOSED"
+ %finish
+%end

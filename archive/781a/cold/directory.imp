@@ -1,0 +1,85 @@
+! One or two sections, each of up to sixteen consecutive pages.
+%routine bits(%integer first,count,value)
+ %integer z,at,mask
+ %return %if count=0
+ %cycle z=first,1,first+count-1
+  at=map+(z>>3)
+  mask=128>>(z&7)
+  byteinteger(at)=byteinteger(at)&(255-mask)
+  byteinteger(at)=byteinteger(at)!mask %if value#0
+ %repeat
+%end
+%integerfn free(%integer at,count)
+ %integer z
+ %result=0 %if at+count>40960
+ %cycle z=at,1,at+count-1
+  %result=0 %if byteinteger(map+(z>>3))&(128>>(z&7))#0
+ %repeat
+ %result=1
+%end
+%integerfn claim(%integer count)
+ %integer step,at,ptr,z
+ step=1
+ step=step*2 %while step*2<count
+ ptr=map+5136+4*count
+ at=integer(ptr)
+ at=720 %unless 720<=at<40960
+ %cycle z=1,1,40240//step
+  at=720 %if at+count>40960
+  %if free(at,count)#0 %start
+   bits(at,count,1)
+   integer(ptr)=at+step
+   %result=at
+  %finish
+  at=at+step
+ %repeat
+ %result=0
+%end
+%integerfn resize(%integer file,want)
+ %integer old,one,two,x,y,cell,left,right
+ old=integer(file+16)&65535
+ one=old
+ one=16 %if one>16
+ two=old-one
+ left=want
+ left=16 %if left>16
+ right=want-left
+ x=integer(file+20)&65535
+ cell=integer(file+20)>>16
+ y=0
+ %if cell#0 %then y=integer(idx+cell)&65535
+ %result=0 %if right#0 %and cell=0 %and integer(idx+8)=0
+ ! The editor supplies the whole replacement. Release its old claim
+ ! under the semaphore and restore both old sections on failure.
+ bits(x,one,0)
+ bits(y,two,0)
+ %if left>0 %start
+  %if one>0 %and free(x,left)#0 %then bits(x,left,1) %else x=claim(left)
+  ->undo %if x=0
+ %finish
+ %if right>0 %start
+  %if two>0 %and free(y,right)#0 %then %c
+   bits(y,right,1) %else y=claim(right)
+  %if y=0 %then bits(x,left,0) %and ->undo
+  %if cell=0 %start
+   cell=integer(idx+12)
+   integer(idx+12)=integer(idx+cell)
+   integer(idx+8)=integer(idx+8)-1
+  %finish
+  integer(idx+cell)=y
+ %finish %else %start
+  %if cell#0 %start
+   integer(idx+cell)=integer(idx+12)
+   integer(idx+12)=cell
+   integer(idx+8)=integer(idx+8)+1
+   cell=0
+  %finish
+ %finish
+ integer(file+20)=(cell<<16)!x
+ integer(file+16)=want
+ %result=1
+undo:
+ bits(integer(file+20)&65535,one,1)
+ bits(integer(idx+cell)&65535,two,1)
+ %result=0
+%end

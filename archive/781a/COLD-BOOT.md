@@ -1,7 +1,10 @@
 # Cold booting EMAS 781A
 
 The [cold boot trial](../../docs/781a-ipl.html) starts a 1 MiB 4/75 from reset.
-Only the replaceable disc unit (RDU) and file store survive a power cycle.
+The two replaceable disc units (RDUs) and file store survive a power cycle.
+The [system generation trial](GENERATION.md) builds a spare pack using
+the installed IMP compiler. The [seven-stage build](BOOTSTRAP.md) also
+regenerates the compiler and assembles its runtime on the running machine.
 The original [two terminals](README.md) and [command sessions](COMMANDS.md)
 remain separate experiments. Each uses its own startup path.
 
@@ -32,7 +35,7 @@ right prints 55. Send `LOGOUT` on both terminals, choose **Power off**,
 then **Cold boot**. Look for **Mounted saved media**. Sign on again and
 send `RUN(O)` without editing or compiling. The same results should appear.
 
-The [worker](../../docs/781a/cold-worker.js) commits the two devices
+The [worker](../../docs/781a/cold-worker.js) commits the devices
 together at a terminal wait. A revision check stops an older tab from
 overwriting a newer commit. Reloading during a command loses work since
 the last commit. Clearing site data removes all files. A previously
@@ -57,7 +60,7 @@ profile to try a newly built pack while keeping an old one.
    BASEFILE code in segment 32. Each has private SS#GLA in segment 33.
    Initial execution starts at user offset 16 with the GLA address in R0.
    The compiler has separate mappings for overlapping low addresses.
-4. The [command interpreter](cold/window.imp) uses one mapped file page
+4. The [command interpreter](cold/window.imp) uses a mapped file window
    at user offset 7733248. The Director checks owner access and selects
    the backing page. A read connection uses storage key 3 and an update
    uses key 2. Disconnect checkpoints and releases the mapping before
@@ -88,11 +91,11 @@ March 1974 build of IMP 9/18.
 
 | Local medium | Layout in this trial |
 | --- | --- |
-| RDU | 52 pages of 4,096 bytes. Pages 0–15 hold the load records and resident system, 32–36 master and data templates, 48–51 Director and DEMONS code and runtime. |
+| RDU | 52 pages of 4,096 bytes. Pages 0–15 hold the load records and resident system, 32–36 master and data templates, 37–40 PERM exports and rescue components, 48–51 Director and DEMONS code and runtime. |
 | File store | Sparse records after the RDU, each a big-endian four-byte logical page number and one page. Four quadrants of 40,960 pages. |
 | First two quadrants | One owner each. The first 5,120 bytes hold allocation bits, followed by name data. The index occupies page 2. Allocation starts at page 720 and searches cyclically. |
-| Index | 128-byte header, 128 descriptors of 24 bytes and 224 four-byte cells. Single-page files hold their page number directly in the descriptor. The cells are initialised but unused. |
-| Third quadrant | Read-only subsystem and compiler templates starting at page 82,640. The fourth quadrant is unused. |
+| Index | 128-byte header, 128 descriptors of 24 bytes and 224 four-byte cells. The descriptor names the first section. A list cell holds the second section address for files of 17–32 pages. |
+| Third quadrant | Subsystem areas starting at 82,640 and 90,000, compiler and generation kit. The fourth quadrant has no user files. |
 
 The [Edinburgh archive](https://history.dcs.ed.ac.uk/archive/os/emas/)
 search included [ZZZ](https://history.dcs.ed.ac.uk/archive/os/emas/ZZZ)
@@ -104,10 +107,48 @@ The loader, record boundaries, selector, system addresses, descriptor fields,
 hash, service numbers and assignment of the startup scan to DEMONS are
 reconstruction choices. The image represents logical data fields. Physical
 tracks, original bootstrap records and an operator shutdown sequence remain
-unverified. The two consoles have fixed accounts. The trial omits additional
-consoles on one process, cross-owner access, semaphore contention, multi-page
-extents and the full DEMONS device service. The editor and PERMIT syntax are
-local. Power off terminates the worker after both users log out.
+unverified. The editor and command syntax are local.
+
+## Processes and file services
+
+Either console can sign on to either of the two pre-accredited accounts.
+On first login the [Supervisor](cold/services.imp) chooses a free master
+slot from a 63-entry pool. A second console joining that account shares
+the existing command stream and process. Send commands on one console at
+a time if both are attached to the same user. Input on either can continue
+an edit started on the other. `DETACH` releases a console. The last detach
+suspends the process and leaves the master allocated. `LOGOUT` retires
+the process and releases the slot. Reattach before shutting down.
+
+Segment 2 uses a sixteen-page reservation in the system area of the file
+store. A per-slot mask records pages written by this process. First reads
+of the master and Director data use RDU templates. Changed pages use the
+reserved disc addresses on subsequent reads. The allocation order, mask
+and saved register offsets are reconstructed. Remaining private application
+pages still use emulator backing storage. A cold boot starts new processes.
+
+Use `PERMIT(S,GUEST2)` as GUEST1, then `LIST(GUEST1.S)` as GUEST2.
+Use `PERMIT(S,RW)` as GUEST1 to withdraw the grant. `DESTROY(S)` removes
+the owner's writable file. [P2](cold/locks.imp) suspends a second claimant
+until the first disconnects and releases the index. This trial uses one
+semaphore per owner and its quadrant, one named read grant and one file
+connection per process. Rees describes separate semaphores for indexes
+and bit tables and more general shared connections.
+
+[Allocation](cold/directory.imp) searches the quadrant bitmap cyclically
+with a cursor per length and a length-dependent step. Editing replaces
+the complete file. Growth first tries to reuse the old location. A shorter
+replacement releases surplus pages and the continuation cell. DEMONS
+reconstructs the free list and detects duplicate claims on restart.
+The source editor can use two sections of sixteen pages each. The small
+ordinary object loader retains its single-page limit. Edinburgh allowed
+up to 1,024 pages per file. General resizing, archiving, account creation,
+the full permissions lists and the other DEMONS device services remain
+outside this trial.
+
+Use `CHERISH(S)` and `HAZARD(S)` to set and clear protection. The
+[quadrant recovery trial](BOOTSTRAP.md#independent-file-recovery) uses
+these flags in an offline test. For a complete installation use the separate [tape recovery procedure](RECOVERY.md).
 
 ## Verification
 

@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css">
-<script type="module" src="781a-console.js?v=ipl1"></script>
+<link rel="stylesheet" href="781a.css?v=reel1">
+<script type="module" src="781a-console.js?v=reel1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
@@ -21,6 +21,32 @@
 </section>
 </template>
 <div class="actions"><button id="both" disabled>Send both lines</button><button id="step" disabled>Enter next example</button><button id="shutdown" disabled>Power off</button><button id="reset">Cold boot</button></div>
+<details id="control" hidden>
+<summary>Operator typewriter · <span id="unit"></span></summary>
+<div class="actions">
+<button data-op="STATUS">STATUS</button><button data-op="BUILD">BUILD</button>
+<button data-op="REBUILD">REBUILD</button><button data-op="CANCEL">CANCEL</button><button data-op="CHANGE">CHANGE</button>
+</div>
+<form id="notice"><input aria-label="Message to GUEST1" autocomplete="off" maxlength="63" required placeholder="Message to GUEST1"><button disabled>Message</button></form>
+<div class="actions" id="tapeOps" hidden>
+<button data-op="LINKMAP">LINKMAP</button><button data-op="NOMAP">NOMAP</button>
+<button data-op="RESCUE">Save boot reel</button><button data-op="DUMP">DUMP to tape</button>
+<a id="blank" href="?recover" target="_blank" rel="noopener">Recover on blank discs ↗</a>
+</div>
+<pre id="typewriter" role="log" aria-live="polite"></pre>
+<p>These commands are reconstructed. LINKMAP prints resolved addresses during generation. Save boot reel packages MAGIPLS and the recovery program from the active RDU. DUMP saves the active disc and file store, including both users’ files, to a local .tap file. Use it between builds. For the full build choose <b>REBUILD</b> and enter <b>SYSGEN</b> seven times as GUEST1. Allow several minutes. The Message button sends a notice to GUEST1 during compilation or program execution.</p>
+<p>For a shorter build using the installed compiler, choose <b>BUILD</b>, then enter <b>SYSGEN</b> five times as GUEST1. Wait for each verification. Once the pack is ready, log out both users. Choose <b>CHANGE</b> to close the system and exchange discs, then <b>Cold boot</b>.</p>
+</details>
+<p id="older" hidden>This saved pack predates system generation. <a href="?fresh">Start a separate installation</a> to keep these files intact.</p>
+<div id="mount" hidden>
+<h3>Blank discs · magnetic tape IPL</h3>
+<p>Mount a DUMP tape made by this trial. Drive 210 loads Edinburgh’s MAGIPLS and a reconstructed recovery program. Leave 210 empty to use the supplied boot reel. Drive 211 supplies your dump. The restored installation stays at this separate address. Keep the address to return to it.</p>
+<form>
+<label>210 · Boot reel (optional)<input id="bootReel" type="file" accept=".tap"></label>
+<label>211 · Dump tape<input id="dumpReel" type="file" accept=".tap" required></label>
+<button>Mount and boot</button>
+</form>
+</div>
 <aside>
 <h3>Processor dispatches <small>D = DEMONS · Latest at right</small></h3>
 <div id="trace"></div>
@@ -40,7 +66,7 @@ WRITE(42,1)        WRITE(55,1)
 IMP(S,O)           IMP(S,O)
 RUN(O)             RUN(O)</pre>
 <p>Try <b>FLIST</b>, <b>LIST(S)</b> and <b>LOGOUT</b>. Log out on both terminals to enable <b>Power off</b>. Choose <b>Cold boot</b>, sign on again and run the saved object with <b>RUN(O)</b>. Files remain local to this browser and site. Use one tab at a time.</p>
-<p>The IPL records, Supervisor, DEMONS, Director, interpreter and loader are reconstructions. The first visit installs a system pack. Subsequent starts reload it from IndexedDB. Cold boot discards any unfinished command. Use PERMIT(S,R) or PERMIT(S,RW) to test owner access. EDIT replaces a file using a simple line editor. A dot alone saves it. Names may have up to eight characters. Each file fits one page. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/781a">Read the reconstruction notes</a>.</p>
+<p>The IPL records, Supervisor, DEMONS, Director, interpreter and loader are reconstructions. The first visit installs a system pack. Subsequent starts reload it from IndexedDB. Cold boot discards any unfinished command. Use PERMIT(S,R) or PERMIT(S,RW) to test owner access. EDIT replaces a file using a simple line editor. A dot alone saves it. Names may have up to eight characters. This edition supports up to 32 pages per file. Try DETACH to leave your process running. Both consoles can join the same account. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/781a">Read the reconstruction notes</a>.</p>
 </footer>
 </main>
 </html>

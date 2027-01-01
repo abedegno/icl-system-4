@@ -1,0 +1,82 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {Cold,format} from './docs/781a/cold.js';
+
+import {checkpoint,recover,rescueReel} from './docs/781a/recovery.js';
+import {recoveryBoot} from './archive/781a/recovery.mjs';
+
+let media=format(readFileSync(new URL('docs/781a/system.bin',import.meta.url)));
+const original=media.rdu.slice();
+const seed=Array.from({length:28},(_,i)=>media.files.get(i===27?84448:83128+i));
+let m=new Cold(media);
+function users(){
+  m.lines('GUEST1','GUEST2');
+  assert.ok(m.lines('DEMO','DEMO').every(s=>s.endsWith('COMMAND:')));
+}
+function compare(a,b,name){
+  const first=a.findIndex((x,i)=>x!==b[i]);
+  if(first!==-1)throw Error(name+' differs at '+first+' ('+a[first]+' vs '+b[first]+')');
+}
+function run(){
+  for(const line of ['EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','IMP(S,O)'])
+    m.lines(line,line.replace('42','55'));
+  assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
+}
+users();
+run();
+for(const target of [93000,93032]){
+  assert.equal(m.operator('LINKMAP'),'LINKMAP');
+  assert.match(m.operator('REBUILD'),/ENABLED/);
+  for(const stage of ['IMP 9/18','RUNTIME','PERMRTS','SUPERVISOR','DIRECTOR','DEMONS','BASEFILE']){
+    const start=m.cpu.steps;
+    m.input(['SYSGEN',null]);
+    let sent=false;
+    for(const step of m.slices(1000000)){
+      if(!sent&&stage==='IMP 9/18'&&step>2000000){
+        m.message('OPERATOR TEST');
+        sent=true;
+      }
+    }
+    const answer=m.output[0];
+    console.log(target,stage,m.cpu.steps-start,answer.slice(-120));
+    assert.ok(answer.includes(stage+'\nVERIFIED'));
+    if(stage==='PERMRTS')assert.match(answer,/S#LPUT 1AB988[\s\S]*IPL\nMAGIPLS\nMINPERM/);
+    if(stage==='IMP 9/18'){
+      assert.match(answer,/S#LPUT 1AB968/);
+      assert.match(answer,/OPERATOR TEST/);
+      for(let i=0;i<28;i++)compare(seed[i],media.files.get(target+i),'compiler page '+i);
+      m.reads.clear();
+    }
+  }
+  assert.ok(m.reads.has(target)&&m.reads.has(target+27)&&m.reads.has(target+28)&&m.reads.has(target+29));
+  m.lines('LOGOUT','LOGOUT');
+  assert.equal(m.operator('CHANGE'),'SYSTEM CLOSED');
+  [media.rdu,media.spare]=[media.spare,media.rdu];
+  const expected=original.slice(),view=new DataView(expected.buffer);
+  view.setUint32(1804,target);
+  if(target===93000)for(const i of [1803,32*4096+735,33*4096+735])expected[i]=1;
+  compare(expected,media.rdu,'RDU');
+  media.spare.fill(0);
+  for(let i=0;i<30;i++){
+    const old=target===93000?(i<27?83128+i:[84448,84451,84449][i-27]):93000+i;
+    media.files.delete(old);
+  }
+  m=new Cold(media);
+  users();
+  assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
+  run();
+  console.log('Fresh IPL and both users compiled and ran again');
+  const reel=checkpoint(m);
+  const boot=rescueReel(media,target===93032);
+  compare(boot,recoveryBoot(target===93032),'rescue reel');
+  const restored=recover(boot,reel);
+  compare(media.rdu,restored.media.rdu,'restored RDU');
+  assert.equal(restored.media.files.size,media.files.size);
+  for(const [n,page] of media.files)compare(page,restored.media.files.get(n),'restored page '+n);
+  media=restored.media;
+  m=new Cold(media);
+  users();
+  assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
+  run();
+  console.log('Restored',restored.count,'pages to blank discs and ran both compilers');
+}

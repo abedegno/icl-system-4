@@ -1,0 +1,4 @@
+fragment INVALID JOB 1
+with test JOB INVALID JOB 2
+unlabelled INVALID JOB 3
+isolated EXEC INVALID JOB 2

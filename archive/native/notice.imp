@@ -1,0 +1,15 @@
+      ! Use the same cyclic output buffer as a normal Director transfer.
+      ! Save the interrupted executive's console mapping for the duration.
+      slot=integer(m+512)
+      integer(m+512)=f+12288
+      string(55540)=tostring(10).string(111000)." RESTORED"
+      %if integer(110984)#0 %then %c
+       string(55540)=tostring(10).string(111000)." RESTORE FAILED"
+      string(55540)=string(55540).tostring(10)
+      integer(f+8)=byteinteger(55540)
+      %cycle r=0,1,integer(f+8)-1
+       byteinteger(f+144+((integer(f+12)+r)&127))=byteinteger(55541+r)
+      %repeat
+      *BAL_15,2320(12)
+      integer(f+12)=(integer(f+12)+integer(f+8))&127
+      integer(m+512)=slot

@@ -1,0 +1,14 @@
+Offset	Day BAL sites	Trial BAL sites	Service
+24	0	0	Supervisor stop
+2300	1	1	Page transfer, private backing, barriers and drum submission
+2310	1	1	Wait for drum
+2320	1	2	Drain console output ring
+2330	1	1	Wait for external input
+2340	2	2	Release private backing store
+2350	1	1	Generation DMA and media selection
+2360	1	1	Tape submission
+2370	1	1	Wait for tape
+2380	1	0	Legacy restore message adapter
+2400	1	1	Observe dispatch before guest gate
+2430	0	0	Account elapsed instruction time on return from PC
+2500	2	2	Guest ISK and SSK routine

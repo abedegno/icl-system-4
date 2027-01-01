@@ -116,7 +116,7 @@ export class Cold {
     else if(op===3)drum(site,frame,'out');
     else if(op===4){
       drum(site,217088,'in');
-      transfer(this.page(address,true),217088,'out',304);
+      if(!this.discWrite?.(address))transfer(this.page(address,true),217088,'out',304);
     }else if(op===5){
       drum(site,217088,'in');
       drum(frame,217088,'out');
@@ -159,6 +159,7 @@ export class Cold {
           case 2320:{
             const m=this.get(2000),v=this.get(m+512),b=53248+v-65536;
             if(![53248,53760].includes(b)||this.get(b+8)>128)throw Error('Console address');
+            if(this.consoleWrite){this.consoleWrite(b);break;}
             for(let j=0;j<this.get(b+8);j++)
               this.output[(b-53248)/512]+=String.fromCharCode(cpu.memory[b+144+((this.get(b+12)+j)&127)]);
             break;
@@ -174,6 +175,7 @@ export class Cold {
           }
           case 2370:this.channel.wait();break;
           case 2380:{
+            this.drainOutput?.();
             const station=(this.get(55536)-53248)/512;
             this.output[station]+='\n'+String.fromCharCode(...cpu.memory.subarray(55541,55541+cpu.memory[55540]))+'\n';
             break;
@@ -222,8 +224,11 @@ export class Cold {
         this.drums.advance(elapsed);elapsed=0;
         this.channel.complete(true);
       }
+      if(this.pendingOutput)this.advanceOutput();
+      if(this.waitingInput)this.pollLine();
       try{cpu.step();}catch(e){throw Error(e.message+" P"+cpu.state+" PC "+cpu.pc+" steps "+cpu.steps+" R10 "+cpu.regs[10]);}
     }while(cpu.state!==2||cpu.pc!==perm+2330);
+    this.drainOutput?.();
     if(this.punch.pending&&this.get(desc(this.six?6:2)+96)===25)return this.output;
     if(this.get(desc(this.six?6:2)+96)!==1)throw Error('DEMONS stop '+this.get(desc(this.six?6:2)+96)+' '+this.output.join(' '));
     for(let i=0;i<(this.six?6:2);i++)if(this.get(55416+16*i)&&![1,17].includes(this.get(desc(i)+96)))

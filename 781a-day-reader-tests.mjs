@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {Cold,format} from './docs/781a/cold.js';
+import {Cold,format,pack} from './archive/installation/test-pack.mjs';
 import {accounts} from './docs/781a/accounts.js';
 import {panel,request,punch} from './docs/781a/unit-record.js';
-const fresh=()=>new Cold({...format(readFileSync('build/781a/day.bin')),tariff:1972},()=>Date.UTC(1974,2,5,12));
+const fresh=()=>new Cold({...format(readFileSync(pack)),tariff:1972},()=>Date.UTC(1974,2,5,12));
 const deck="//GUEST6AB  JOB  (C=12,LINES=5,T=5),'ROOM 42'\n// EXEC IMP\n//STREAM99 DD SYSOUT=A\n//SYSIN DD *\n%BEGIN\nWRITE(61,1)\n%ENDOFPROGRAM\n//\n";
 const owner="//GUEST6XY JOB (L=5,T=5,PA=BATCH)\n// EXEC IMP,PARM=NORUN\n//OBJECT DD DSN=GUEST6.O,DISP=(NEW,KEEP)\n//SYSIN DD DSN=GUEST6.S,DISP=SHR\n//\n";
 function op(m,action,params={}){request(m,{action,...params});m.run();return panel(m,action)}
@@ -103,7 +103,7 @@ test('Conditional SIMRUN depends on successful IMP step',()=>{
  }
 });
 test('Owner scheduling, ties, LOW pending and transition across midnight',()=>{
- const m=new Cold(format(readFileSync('build/781a/day.bin')));
+ const m=new Cold(format(readFileSync(pack)));
  for(let i=1;i<=3;i++){
   lines(m,'GUEST'+i,'DEMO','EDIT(J)','FLIST','.');
   if(i===1)lines(m,'DETACH(J,LOW,1)','DETACH(J,,9)');
@@ -137,7 +137,7 @@ test('A band change leaves both interactive masters attached. Equal limits use s
    assert.deepEqual(slots(),before);
    assert.ok(a.lines('METER','METER').every(s=>s.includes('CPU=')));
  }
- const m=new Cold(format(readFileSync('build/781a/day.bin')));
+ const m=new Cold(format(readFileSync(pack)));
  for(const id of [6,2,1])lines(m,'GUEST'+id,'DEMO','EDIT(J)','FLIST','.','DETACH(J,,2)','STOP');
  op(m,'night');
  assert.deepEqual([345,341,337].map(n=>new DataView(m.media.files.get(n).buffer).getUint32(192)),[1,2,3]);

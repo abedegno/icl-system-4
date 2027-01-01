@@ -1,0 +1,24 @@
+ ! Laboratory checksum of the first word on every connected page.
+ %if cmd="PAGECHECK" %start
+  string(box+16)=a
+  k=11
+  k=27 %if b="UR"
+  k=28 %if b="SW"
+  ->bad %unless b="" %or b="UR" %or b="SW"
+  service(k)
+  ->missing %if integer(box+4)#0
+  j=0
+  %cycle i=0,4096,integer(box+8)-4096
+   j=j!!integer(window+i)
+  %repeat
+  service(15)
+  line=""
+  %cycle i=1,1,8
+   k=j&15
+   k=k+7 %if k>9
+   line=tostring(k+48).line
+   j=j>>4
+  %repeat
+  say("PAGE CHECK ".line)
+  ->next
+ %finish

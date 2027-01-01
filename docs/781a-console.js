@@ -23,7 +23,9 @@ if(tariff){
     el('#loginHelp').textContent='Working-day reconstruction. Sign on as GUEST1 to GUEST6 with DEMO. Separate local discs for each tariff. Use demonstration data only.';
   }else for(const e of document.querySelectorAll('.decks'))e.hidden=true;
 }
-const coldURL='./781a/cold-worker.js?v=day1'+(dayPack?'&day':'')+(tariff?'&six='+tariff:'')+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
+const installation=dayPack&&query.has('installation');
+if(installation)el('#loginHelp').textContent='Experimental 4/75 installation. Sign on as GUEST1 and GUEST4 with DEMO. Discs are local to this browser. Use demonstration data only.';
+const coldURL='./781a/cold-worker.js?v=installation1'+(installation?'&installation':'')+(dayPack?'&day':'')+(tariff?'&six='+tariff:'')+(query.has('overnight')?'&overnight':'')+(query.has('batch')?'&batch':'')+(query.has('operator')?'&operator':'')+(query.has('volumes')?'&volumes':'')+(query.has('files')?'&files':'')+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
@@ -212,12 +214,16 @@ const panels=[1,2].map(id=>{
   find('form').onsubmit=e=>{e.preventDefault();send(id-1);};
   return {input,paper,find};
 });
+let availableStation=-1,submitted=0;
 function send(i,backup,batch){
   const lines=panels.map(({input},n)=>i===-1||i===n?input.value:null);
   if(lines.some(s=>s!==null&&/[^ -~]/.test(s))){
     status.textContent='Use printable ASCII';
     return;
   }
+  const independent=installation&&i>=0&&!backup&&!batch;
+  const other=independent&&status.textContent==='P2 idle'&&!panels[1-i].input.disabled?1-i:-1;
+  availableStation=other;
   focus=i;
   lock();
   panels.forEach(({input,paper,find},n)=>{
@@ -229,6 +235,10 @@ function send(i,backup,batch){
     find('small').textContent='Running';
   });
   status.textContent='P2 running';
+  if(independent){
+    worker.postMessage({station:i,line:lines[i],ticket:++submitted});
+    return;
+  }
   worker.postMessage(batch?{batch,lines}:backup?{backup,lines}:lines);
 }
 worker.onerror=e=>{status.textContent=e.message||'Cannot start worker';};
@@ -278,6 +288,10 @@ worker.onmessage=({data})=>{
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
   if(data.progress){
+    if(installation&&availableStation>=0&&data.ticket===submitted){
+      const p=panels[availableStation];
+      p.input.disabled=p.find('button').disabled=false;
+    }
     if(cold){
       mountPanel(data.request);
       el('[data-op=WEEKLY]').disabled=!data.available;
@@ -365,6 +379,8 @@ worker.onmessage=({data})=>{
     const [a,b]=data.proof;
     el('#proof').textContent='Last shared IMP entry frame '+a.frame+' · key '+a.key+' · private GLA frames '+a.gla+' and '+b.gla;
   }
+  availableStation=-1;
+  if(data.ticket&&data.ticket<submitted){lock();return;}
   status.textContent='P2 idle';
   if(focus>=0)panels[focus].input.focus({preventScroll:true});
 };

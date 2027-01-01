@@ -9,10 +9,14 @@ import {firstPage,nightSupervisor,nightDemons} from '../six/profile.mjs';
 import {decks} from '../day/profile.mjs';
 const cache=process.argv.includes('--site');
 const bounded=cache||process.argv.includes('--bounded');
+const integrated=process.argv.includes('--installation');
+const rotating=integrated||process.argv.includes('--rotating');
+const native=rotating||process.argv.includes('--native');
 const chain=process.argv.includes('--chain');
+if(native&&(chain||bounded))throw Error("Select one experiment");
 if(chain&&bounded)throw Error('Select one experiment');
-if((chain||bounded)&&process.argv.includes('--browser'))throw Error('Experimental Supervisor is local only');
-const day=chain||bounded||process.argv.includes('--day');
+if((native||chain||bounded)&&process.argv.includes('--browser'))throw Error('Experimental Supervisor is local only');
+const day=native||chain||bounded||process.argv.includes('--day');
 const six=day||process.argv.includes('--six');
 const read=name=>readFileSync(new URL(name,import.meta.url),'ascii');
 function source(name){
@@ -29,6 +33,9 @@ const replace=(text,from,to,value)=>{
   return text.slice(0,a)+value+text.slice(b);
 };
 const combined=day?decks(read):null;
+if(native)(await import('../../native/profile.mjs')).adapt(combined);
+if(rotating)(await import('../../rotating/profile.mjs')).adapt(combined);
+if(integrated)(await import('../../installation/profile.mjs')).adapt(combined);
 let scheduler,coldDir,bci;
 if(day){
   ({p2:scheduler,files:coldDir,base:bci}=combined);
@@ -308,7 +315,7 @@ if(six)bci=bci.replace('  generate','  ->bad')
   %repeat`);
 }
 const supervisor=compileArchive(new TextEncoder().encode(scheduler.toUpperCase()));
-const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:28672});
+const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:integrated?30720:28672});
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
@@ -327,7 +334,7 @@ for(let i=0;i<17;i++){
 }
 v.setUint32(1764,0x10000000+2560+17*8);
 v.setUint32(1768,0x48010000);
-[0x9f000000+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,28672,4096,416]
+[(integrated?0xdf000000:0x9f000000)+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,integrated?30720:28672,4096,416]
  .forEach((n,i)=>v.setUint32(1700+i*4,n));
 v.setUint32(0,1536);
 v.setUint32(8,0xa5000400);
@@ -339,7 +346,14 @@ rdu.set(assemble(exportsDeck).bytes,37*B);
 const mag=source('../../../docs/magipls.txt');
 rdu.set(assemble(mag).bytes,38*B);
 const d=new Uint8Array(64*B);
-placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
+if(native){
+  // The native trial has a two-page Director above its GLA.
+  const obj=compile918(coldDir);
+  if(obj.sizes[0]+obj.sizes[3]>2*B)throw Error('Director overflow');
+  placeIMP(d,obj,47*B,147456,151552,200704,2*B);
+  rdu.set(d.subarray(47*B,48*B),50*B);
+  d.fill(0,47*B,48*B);
+}else placeIMP(d,compile918(coldDir),196608,147456,151552,200704);
 rdu.set(d.subarray(36*B,37*B),35*B);
 d.fill(0,36*B,37*B);
 let demons=day?combined.unit:source('demons.imp').replace('! SPOOL',source('spool.imp').replace('! OWNERS',source('punch.imp')+source('owner-spool.imp')));
@@ -349,7 +363,8 @@ console.log('DEMONS',unitRecord.sizes);
 placeIMP(d,unitRecord,39*B,47*B,151552,51*B,(day?6:3)*B);
 rdu.set(d.subarray(39*B,(day?45:42)*B),(day?25:28)*B);
 rdu.set(d.subarray(47*B,48*B),36*B);
-rdu.set(d.subarray(48*B,52*B),48*B);
+rdu.set(d.subarray(48*B,native?50*B:52*B),48*B);
+if(native)rdu.set(d.subarray(51*B,52*B),51*B);
 const rescue=new Uint8Array(28672);
 const rescueSource=source('restore.imp');
 placeIMP(rescue,compile918(rescueSource),12368,16384,24576,20480,4016);
@@ -367,7 +382,7 @@ const initial=template.pages.get(32);
 for(let i=0;i<5;i++){
   const page=initial.slice(),w=new DataView(page.buffer);
   w.setUint32(132,0x02000600);
-  w.setUint32(136,i>=3?43*B:i===2?39*B:48*B);
+  w.setUint32(136,i>=3?43*B:i===2?39*B:native?47*B:48*B);
   w.setUint32(512,65536+(i%2)*512);
   page[522]=49+i;
   [w.getUint32(136),151552,(i===2?51:49)*B,i>=2?47*B:147456].forEach((x,k)=>w.setUint32(184+k*4,x));
@@ -409,7 +424,8 @@ const port=original('permrts.txt').toString('ascii').replaceAll("F'8208'","F'123
 const ipl=source('ipl.uc').split(' USING ROOT,0')[1].trimEnd()
  .replace('7,FAULT','7,FAULT-PAGE').replace('7,FAULT\n','7,FAULT-PAGE\n')
  .replace('4,KEY','4,KEY-PAGE').replace('SDV 272,0','SDV 272');
-const bootstrap=source('bootpage.uc').replace('* IPL',ipl);
+if(integrated&&supervisor.sizes[1]+supervisor.sizes[4]>2048)throw Error('P2 GLA overflow');
+const bootstrap=source('bootpage.uc').replace("DC F'28672'",integrated?"DC F'30720'":"DC F'28672'").replace('* IPL',ipl).replace('9F00EA60',integrated?'DF00EA60':'9F00EA60');
 for(const [i,data] of [original('asss.txt'),original('minperms.txt'),Buffer.from(port),Buffer.from(bootstrap)].entries()){
   const deck=new Uint8Array(16*B);
   new DataView(deck.buffer).setUint32(0,data.length);
@@ -475,7 +491,7 @@ for(const [i,[n,p]] of sparse.entries()){
 }
 if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
 if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
-const path=new URL(chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

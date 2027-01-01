@@ -1,0 +1,25 @@
+%routine events
+ %integer b,p,r
+ %cycle b=53248,512,53760
+  kick(1,1,0,0,b) %if integer(b+280)>0 %and integer(b)=0
+ %repeat
+ kick(2,1,0,0,55000) %if byteinteger(55000)#0
+ %cycle
+  p=take
+  %exit %if p=0
+  %if integer(p)>>16=1 %start
+   b=integer(p+12)
+   scan(b)
+   %if integer(b)#0 %start
+    r=daemon
+    r=start+(integer(b+272)-1)*stride %if integer(b+272)#0
+    %if integer(r)=0 %start
+     %if r=start %and integer(55200)#0 %then integer(r+4)=17
+     integer(r+12)=now
+     queue(r,1)
+    %finish
+   %finish
+  %finish %else operator
+  give(p)
+ %repeat
+%end

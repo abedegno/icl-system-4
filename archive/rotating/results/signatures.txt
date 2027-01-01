@@ -1,0 +1,9 @@
+build/fep78/os_emas_emas2_boottape_boottape.bin counted S#CPUTIME 1574368,1576152,1707957,1708549,1777589
+build/fep78/os_emas_emas2_boottape_boottape.bin counted ICL9CEZFORTRAN 1538859
+build/fep78/os_emas_emas2_boottape_boottape.bin counted CPUTIME 1531204,1567425,1573744,1576004,1706097,1775729
+build/fep78/os_emas_emas2_boottape_boottape.bin counted OUTPUT 1537500,2343660
+build/fep78/os_emas_emas2_boottape_boottape.bin counted FORTE 1568725,1573244,1621808,1707397,1759828,1777029
+build/fep78/os_emas_emas2_boottape_boottape.bin counted DIRECTOR 913056,965804,990880,1478304,1654432
+build/fep78/raw-objects/ecsc02_utils counted OUTPUT 9044
+build/fep78/raw-objects/ecsc02_utils2 counted OUTPUT 21732
+251 files, 248 distinct, 20671575 bytes, 34 patterns, 8 file-pattern matches

@@ -1,0 +1,22 @@
+! The Director returns a complete extent. The BCI consumes one block.
+%ownstring(128) pending=""
+%routine input
+ %integer k,ch
+ %if pending="" %start
+  service(3)
+  pending=string(box+64)
+ %finish
+ line=""
+ %cycle k=1,1,length(pending)
+  ch=charno(pending,k)
+  %exit %if ch=10 %or ch=25 %or ch=3
+  ch=ch-32 %if 'a'<=ch<='z'
+  line=line.tostring(ch)
+ %repeat
+ %if k=length(pending) %then pending="" %else %start
+  length(pending)=length(pending)-k
+  %cycle ch=1,1,length(pending)
+   charno(pending,ch)=byteinteger(addr(pending)+k+ch)
+  %repeat
+ %finish
+%end

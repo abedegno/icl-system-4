@@ -1,0 +1,4 @@
+Both programs verified 1
+Both programs verified 2
+Other terminal accepted PARTTEST during compilation
+Stale tab refused

@@ -10,7 +10,7 @@ export function placeIMP(mem, object, code, global = code + 4096, stack = code +
     if (code < 0 ||
         perm + 4096 > mem.length ||
         body.length + shared.length > codeExtent ||
-        (codeExtent > 4096 && code + codeExtent > global) ||
+        (code + codeExtent > global && global + 4096 > code) ||
         globals.length + data.length > 4096)
         throw Error('Resident IMP extent');
     const { cpu } = start(object, 2097152);

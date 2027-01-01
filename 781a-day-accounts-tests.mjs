@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Cold,format} from './docs/781a/cold.js';
+import {Cold,format,pack} from './archive/installation/test-pack.mjs';
 import {accounts} from './docs/781a/accounts.js';
 import {panel,request} from './docs/781a/unit-record.js';
 import {migrate,mountVolumes} from './docs/781a/volumes.js';
 
-const image=readFileSync('build/781a/day.bin');
+const image=readFileSync(pack);
 const boot=(tariff=1976,now=()=>Date.UTC(1974,2,5,10))=>new Cold({...format(image),tariff},now);
 function op(m,action,hour){
  request(m,{action,hour});

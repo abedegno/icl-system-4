@@ -1,0 +1,14 @@
+! Rees, Report 2. A transfer indication does not identify the delimiter.
+! +280 counts undispatched bytes supplied by the device. +284 counts restarts.
+%routine scan(%integer b)
+ %integer i,ch,n
+ n=integer(b+280)
+ %return %if n=0 %or integer(b)#0
+ fail(64) %unless 1<=n<=128
+ %cycle i=1,1,n
+  ch=byteinteger(b+16+((integer(b+4)+i-1)&127))
+  integer(b)=i %if ch=10 %or ch=25 %or ch=3
+  integer(b+284)=integer(b+284)+1 %if ch=3
+  %return %if integer(b)#0 %and integer(b+272)=0
+ %repeat
+%end

@@ -1,0 +1,32 @@
+! The last 8 words saved by SSP 96(24) are the four long FP registers.
+%routine submit(%integer m,id)
+ %integer i,p
+ integer(m+208)=0 %unless integer(m+208)>>16=3
+ %return %if integer(m+208)=0
+ kick(3,integer(m+208)&65535,101+id,integer(m+212)&65535,integer(m+220))
+ p=pool+32*integer(heads+16*3+4)
+ %cycle i=16,4,28
+  integer(p+i)=integer(m+208+i)
+ %repeat
+ integer(62900)=1
+%end
+%routine echo(%integer p)
+ %integer i,q,h
+ h=heads+16*(integer(p+4)>>16)
+ reply(p,integer(p+12))
+ q=pool+32*integer(h+4)
+ %cycle i=16,4,28
+  integer(q+i)=integer(p+i)
+ %repeat
+%end
+%routine collect(%integer m,id)
+ %integer i,p,h
+ h=heads+16*(101+id)
+ %return %if integer(h+8)=0 %or integer(h+12)#0
+ p=pool+32*integer(h+8)
+ %cycle i=0,4,28
+  integer(m+208+i)=integer(p+i)
+ %repeat
+ integer(m+216)=0
+ i=receive(101+id)
+%end

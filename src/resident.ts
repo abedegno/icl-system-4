@@ -22,7 +22,7 @@ export function placeIMP(
     code < 0 ||
     perm + 4096 > mem.length ||
     body.length + shared.length > codeExtent ||
-    (codeExtent > 4096 && code + codeExtent > global) ||
+    (code + codeExtent > global && global + 4096 > code) ||
     globals.length + data.length > 4096
   )
     throw Error('Resident IMP extent');

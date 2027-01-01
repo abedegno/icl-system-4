@@ -1,0 +1,16 @@
+%integerfn receive(%integer service)
+ %integer h,p,arg
+ h=heads+16*service
+ %result=0 %if integer(h+8)=0 %or integer(h+12)#0
+ p=pool+32*integer(h+8)
+ integer(h+8)=integer(p+8)
+ integer(h+4)=0 %if integer(h+8)=0
+ arg=integer(p+12)
+ give(p)
+ %result=arg
+%end
+%routine reply(%integer p,value)
+ %integer to
+ to=integer(p+4)
+ kick(to>>16,to&65535,integer(p)>>16,integer(p)&65535,value) %if to#0
+%end

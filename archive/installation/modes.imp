@@ -1,0 +1,12 @@
+! One requested connection class. Rights are cumulative.
+%integerfn allowed(%integer file,who,owner,want)
+ %integer rights
+ %result=0 %unless want=8 %or want=4 %or want=2 %or want=1
+ rights=byteinteger(file+9)
+ rights=accessbits(file,who) %if owner#who
+ %result=0 %if (rights!byteinteger(file+10))&want=0
+ %result=1 %if byteinteger(file+12)=0
+ %result=0 %if byteinteger(file+12)=255 %or want<4
+ %result=0 %if byteinteger(file+11)#want
+ %result=1
+%end

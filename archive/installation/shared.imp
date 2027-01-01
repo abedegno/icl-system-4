@@ -1,0 +1,18 @@
+ ! Existing common table keys address frames at 44032+4*k, counts
+ ! 168 bytes later. A stride of four keys keeps both sets disjoint.
+ %integer a,b,k,candidate
+ %if 2560<=n<=3583 %start
+  a=integer(1032192+256*(integer(proc+124)-1)+4*((n-2560)>>4))
+  %result=0 %if a&X'C0000000'=0
+  a=(a&X'7FFFFFFF')+(n&15)
+  candidate=0
+  %cycle k=246016,4,246720
+   b=44032+4*k
+   %result=k %if integer(b+4)=a
+   candidate=k %if candidate=0 %and integer(b)=0
+   %exit %if integer(b+4)=0
+  %repeat
+  %result=0 %if candidate=0
+  integer(44036+4*candidate)=a
+  %result=candidate
+ %finish

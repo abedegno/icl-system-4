@@ -1,0 +1,27 @@
+ ! Local echo service. Source service comes from P2, never from the caller.
+ %if cmd="PARTTEST" %start
+  ptr=data
+  integer(data)=3<<16!7
+  integer(data+4)=19
+  integer(data+8)=0
+  %cycle i=12,4,28
+   integer(data+i)=i*12345
+  %repeat
+  *L_1,PTR
+  *LD_0,0(0,1)
+  *LD_2,8(0,1)
+  *LD_4,16(0,1)
+  *LD_6,24(0,1)
+  *SVC_254
+  *L_1,PTR
+  *STD_0,0(0,1)
+  *STD_2,8(0,1)
+  *STD_4,16(0,1)
+  *STD_6,24(0,1)
+  ->bad %unless integer(data)&65535=19 %and integer(data+4)=196615
+  %cycle i=12,4,28
+   ->bad %unless integer(data+i)=i*12345
+  %repeat
+  say("PART RETURNED")
+  ->next
+ %finish

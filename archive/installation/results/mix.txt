@@ -1,0 +1,14 @@
+Edit, IMP, RUN, FLIST. Commands, processor steps, virtual drum elapsed ns [
+  [ 10, 6932470, 21180000000 ],
+  [ 5, 7949259, 15365000000 ],
+  [ 8, 5149834, 10470000000 ],
+  [ 27, 5813234, 14510000000 ]
+]
+FAST decisions 470 priorities [ 1590, 1557, 1772 ]
+{
+  ns: [ 0, 1297175150, 40647743945, 8763050, 0 ],
+  total: 102181506995,
+  waitAndResidual: 60227824850,
+  faults: 618
+}
+P2 completion counters including login 476 183

@@ -1,0 +1,24 @@
+ ! Retain old extents until both reservations have succeeded.
+ ! The caller supplies the entire replacement file under the index lock.
+ %if left>one %start
+  %if one>0 %and free(x+one,left-one)#0 %then %c
+   bits(x+one,left-one,1) %else x=claim(left)
+  %result=0 %if x=0
+ %finish
+ %if right>two %start
+  %if two>0 %and free(y+two,right-two)#0 %then %c
+   bits(y+two,right-two,1) %else y=claim(right)
+  %if y=0 %start
+   %if left>one %start
+    %if x=integer(file+20)&65535 %then %c
+     bits(x+one,left-one,0) %else bits(x,left,0)
+   %finish
+   %result=0
+  %finish
+ %finish
+ %if x#integer(file+20)&65535 %then bits(integer(file+20)&65535,one,0)
+ bits(x+left,one-left,0) %if left<one
+ %if two>0 %and y#integer(idx+cell)&65535 %then %c
+  bits(integer(idx+cell)&65535,two,0)
+ bits(y+right,two-right,0) %if right<two
+ %if right>0 %start

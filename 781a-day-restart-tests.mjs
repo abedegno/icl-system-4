@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Cold,format} from './docs/781a/cold.js';
+import {Cold,format,pack,recoverFiles} from './archive/installation/test-pack.mjs';
 import {request,panel} from './docs/781a/unit-record.js';
 import {accounts} from './docs/781a/accounts.js';
 import {startBackup,finishBackup} from './docs/781a/online.js';
-import {migrate,mountVolumes,recoverFiles} from './docs/781a/volumes.js';
-const image=readFileSync('build/781a/day.bin');
+import {migrate,mountVolumes} from './docs/781a/volumes.js';
+const image=readFileSync(pack);
 const boot=media=>new Cold(media??format(image),()=>Date.UTC(1974,2,5,10));
 function lines(m,...cmd){return cmd.map(s=>m.lines(s)[0]).join('')}
 const word=(m,n,k=0)=>new DataView(m.media.files.get(n).buffer).getUint32(k);
@@ -23,6 +23,7 @@ test('Power cuts at actual page writes, including a failed submission write',()=
   if(save&&page===300)snap(phase+' before journal');
   io();
   if(!save)return;
+  m.drainOutput?.(); // Snapshot after the final channel word.
   if(page===345)snap(phase+' state '+word(m,page));
   if(page===300)snap(phase+' journal '+word(m,300,24));
   if(phase==='night'&&page>=720&&page<12288)snap('object '+page);

@@ -1,0 +1,16 @@
+{ k: 1000, payload: 4762791, gap: 237209 }
+{ k: 1024, payload: 4651163, gap: 348837 }
+false short control P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 18219689905 P1 / busy % 7.77
+false short overlap P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 17961888960 P1 / busy % 7.87
+false loop control P1 owners 1-6, other P1, P2 ns 1768558420 15366152.5 18350627670 P1 / busy % 8.86
+false loop overlap P1 owners 1-6, other P1, P2 ns 1768558420 17073310 18119261130 P1 / busy % 8.97
+false long control P1 owners 1-6, other P1, P2 ns 9496230100 15365032.5 19852121195 P1 / busy % 32.39
+false long overlap P1 owners 1-6, other P1, P2 ns 9496230100 15365032.5 19587823840 P1 / busy % 32.68
+false resident overlap P1 owners 1-6, other P1, P2 ns 33085263240 14814152.5 7825291605 P1 / busy % 80.87
+true short control P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 16364762165 P1 / busy % 8.57
+true short overlap P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 16104110985 P1 / busy % 8.70
+true loop control P1 owners 1-6, other P1, P2 ns 1768558420 15366152.5 16518971550 P1 / busy % 9.74
+true loop overlap P1 owners 1-6, other P1, P2 ns 1768558420 17073310 16260824430 P1 / busy % 9.89
+true short control P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 14719753290 P1 / busy % 9.44
+true short overlap P1 owners 1-6, other P1, P2 ns 1517786647.5 17004310 14470980260 P1 / busy % 9.59
+Selector completions [ 1, 10, 6, 2 ]

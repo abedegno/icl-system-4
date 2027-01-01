@@ -67,10 +67,10 @@ function dispatch(machine,op,serial,drives){
 
 // One stack of mounted tapes per quadrant, newest first, ending at weekly.
 // Use a private replacement pack. A rejected sequence is never installed.
-export function recoverFiles(blank,stacks,serial,pair=0){
+export function recoverFiles(blank,stacks,serial,pair=0,Machine=Cold){
   if(!Number.isInteger(serial)||serial<1||serial>0x7fffffff)throw Error('Invalid dump number');
   if(!stacks[0]&&!stacks[1])throw Error('Missing tapes');
-  const machine=new Cold(structuredClone(blank));
+  const machine=new Machine(structuredClone(blank));
   selectPair(machine,pair);
   const drives=[0,1].map(q=>{
     if(!stacks[q])return null;

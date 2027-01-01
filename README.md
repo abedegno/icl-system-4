@@ -8,6 +8,14 @@ Choose **Compile IMP with itself**. The emulator runs the compiler over 9,420 li
 
 The editor then switches to the compiler you just built. Select **Sum of squares** and press **Compile & run**. You should see `Sum of squares = 385`. Change the upper bound from 10 to 3 and try again. Use **Compile** and **Step** to follow the generated instructions one at a time.
 
+[Try two independent 4/75 terminals](https://abedegno.github.io/icl-system-4/781a-ipl.html?installation&day&six=1976) on the reconstructed 781A system. Sign on as GUEST1 and GUEST4 with DEMO. The [installation notes](archive/installation/README.md) explain the guest-built replacement disc, shared file pages and interrupt-driven output. The [evidence register](archive/installation/REGISTER.md) records the trials and gaps in the historical record.
+
+[Guest paging and storage](archive/rotating/README.md) follows two terminal users, a batch job and a weekly backup through a reconstructed 4/75 Supervisor. The trial runs drum scheduling in IMP and tests the Director’s original file index layout against the published diagrams.
+
+[System 4/75 trials](archive/native/README.md) run Edinburgh’s 1973 ALGOL-to-IMP converter, rebuild a replacement system disc and run two IMP jobs from separate terminals. The original native ALGOL 60 and FORTRAN IV compilers remain missing.
+
+[Edinburgh’s 1978 ALGOL 60(J) compiler](archive/continuity/README.md) runs on the emulated 4/75 and emits ICL 2900 code. The [100-item audit](archive/continuity/BACKLOG.md) records the benchmark results and remaining gaps in the historical evidence.
+
 The [historical fidelity trials](archive/fidelity/README.md) measure Supervisor overhead, recover an ALGOL-to-IMP converter and test a separate PDP-11 printer. See the [92 investigations](archive/fidelity/BACKLOG.md) for results and missing evidence.
 
 [Run the 781A working day](https://abedegno.github.io/icl-system-4/781a-ipl.html?day&six=1976) with GUEST1 and GUEST4, password DEMO. The [replay](archive/781a/day/README.md) runs a reader job and six overnight compilations, then checks recovery from tape. Run `npm run replay:day` to reproduce it or `npm run backlog` to inspect the [evidence and outstanding work](BACKLOG.md).

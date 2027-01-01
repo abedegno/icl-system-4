@@ -1,0 +1,15 @@
+ok 1 - All 4096 ordered pairs of channel and processor requests
+ok 2 - Two passes follow the sector queues and ignore starting angle
+ok 3 - A newly arriving demand cannot reorder a committed pass
+ok 4 - IPL and two concurrent IMP compilations with each selector
+# Native 1086 14760000000 5829646
+# Trial 1086 15300000000 5830437
+ok 5 - Extend in place, truncate and release
+ok 6 - Buddy search retains the first extent until the new one is reserved
+ok 7 - Failed second reservation rolls back the first
+ok 8 - P2 separates partial transfers, typeahead, EM and ETX at wrap
+ok 9 - Two archive completions through the same cyclic device as normal output
+ok 10 - Login records arrive in one transfer, with independent delimiters
+ok 11 - Cross-account read permission, disconnect and revocation
+# pass 11
+# fail 0

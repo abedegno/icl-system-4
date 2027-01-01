@@ -1,0 +1,4 @@
+Dispatches [ 8, 1, 9, 4, 7, 11 ] tape interrupts 34
+Tape records [ 8, 8 ]
+Terminals 37 and 61, printed 89, both read grants verified
+Weekly tape restored the source and both individual permissions

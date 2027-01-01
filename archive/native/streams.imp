@@ -1,0 +1,57 @@
+! Test devices for the surviving IOCP cases. Fixed 80-column ISO records.
+%routine sserr(%integer code)
+ integer(16012)=code
+ %stop
+%end
+%integermap comreg(%integer n)
+ %result==integer(16200+4*n)
+%end
+%routine signal(%integer a,b,c,%integername flag)
+ integer(16016)=b
+%end
+%routine sim2(%integer ep,p,q,%integername count)
+ %integer i,j
+ %if ep=17 %start
+  integer(16008)=p
+  %return
+ %finish
+ sserr(99) %unless ep=0
+ j=integer(16004)
+ %if j=integer(16000) %then byteinteger(p)=25 %and %return
+ %cycle i=0,1,79
+  byteinteger(p+i)=byteinteger(5800000+j*80+i)
+ %repeat
+ count=81
+ byteinteger(p+80)=10
+ integer(16004)=j+1
+%end
+%systemroutine iocp(%integer ep,n)
+ %integer length,i,flag,flags,k,cursor
+ %byteintegerarray inputbuff(0:81)
+ %switch sw(10:16)
+ ->sw(10) %if ep=10
+ ->sw(16) %if ep=16
+ %if ep=8 %then comreg(22)=n %and %return
+ %if ep=9 %start
+  comreg(23)=n
+  %return
+ %finish
+ k=16400+4*comreg(23)
+ cursor=integer(k)
+ sserr(98) %unless 5000000<=cursor<5700000
+ %if ep=3 %or ep=5 %start
+  byteinteger(cursor)=n
+  integer(k)=cursor+1
+  %return
+ %finish
+ sserr(97) %unless ep=7 %or ep=15
+ %if byteinteger(n)>0 %start
+  %cycle i=1,1,byteinteger(n)
+   byteinteger(cursor)=byteinteger(n+i)
+   cursor=cursor+1
+  %repeat
+ %finish
+ integer(k)=cursor
+ %return
+! INSERT CASES
+%end

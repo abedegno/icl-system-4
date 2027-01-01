@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Cold,format} from './docs/781a/cold.js';
+import {Cold,format,pack,recoverFiles} from './archive/installation/test-pack.mjs';
 import {request,panel} from './docs/781a/unit-record.js';
 import {station} from './docs/781a/station.js';
 import {startBackup,finishBackup} from './docs/781a/online.js';
 import {tapeBytes,tapeRecords} from './docs/tape.js';
-import {migrate,mountVolumes,recoverFiles} from './docs/781a/volumes.js';
-const fresh=()=>format(readFileSync('build/781a/day.bin'));
+import {migrate,mountVolumes} from './docs/781a/volumes.js';
+const fresh=()=>format(readFileSync(pack));
 const desc=n=>65536+(n-1)*2176;
 function pair(m,a,b){
   assert.deepEqual(m.lines('GUEST'+a,'GUEST'+b),['PASSWORD:','PASSWORD:']);

@@ -1,0 +1,6 @@
+! Experimental switch at physical boundaries only.
+%integerfn pressure(%integer occupied,drum,total)
+ %result=3 %if occupied>=total
+ %result=2 %if occupied>=drum
+ %result=1
+%end

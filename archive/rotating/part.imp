@@ -1,0 +1,60 @@
+! Report 1 pp 336-337. Links are one-based pool indexes in this trial.
+! Reserve the last two physical pages. One head per service, side chains
+! in the common pool. Local services 1 and 2, scanner and operator.
+%constinteger pool=1040352,freeq=1046528,mainq=1046532,heads=1046560
+%routine initialise
+ %integer i
+ integer(freeq)=1
+ integer(mainq)=0
+ %cycle i=1,1,192
+  integer(pool+i*32+8)=i+1
+ %repeat
+ integer(pool+192*32+8)=0
+ %cycle i=heads,4,heads+16*90+12
+  integer(i)=0
+ %repeat
+%end
+%routine kick(%integer ds,da,ss,sa,arg)
+ %integer n,p,h,t
+ n=integer(freeq)
+ fail(67) %if n=0
+ p=pool+32*n
+ integer(freeq)=integer(p+8)
+ integer(p)=(ds<<16)!da
+ integer(p+4)=(ss<<16)!sa
+ integer(p+8)=0
+ integer(p+12)=arg
+ %cycle t=p+16,4,p+28
+  integer(t)=0
+ %repeat
+ h=heads+16*ds
+ %if integer(h+8)=0 %start
+  integer(h+8)=n
+  t=mainq
+  t=integer(t) %while integer(t)#0
+  integer(t)=h
+ %finish %else integer(pool+integer(h+4)*32+8)=n
+ integer(h+4)=n
+%end
+%integerfn take
+ %integer t,h,p
+ t=mainq
+ %cycle
+  h=integer(t)
+  %result=0 %if h=0
+  %exit %if integer(h+12)=0
+  t=h
+ %repeat
+ p=pool+32*integer(h+8)
+ integer(h+8)=integer(p+8)
+ %if integer(h+8)=0 %start
+  integer(t)=integer(h)
+  integer(h)=0
+  integer(h+4)=0
+ %finish
+ %result=p
+%end
+%routine give(%integer p)
+ integer(p+8)=integer(freeq)
+ integer(freeq)=(p-pool)>>5
+%end

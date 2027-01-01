@@ -2,7 +2,7 @@ import {station} from './station.js';
 import {accounts} from './accounts.js';
 import {request as unitRequest,panel} from './unit-record.js?v=day1';
 import {printerOutput} from './printer.js';
-import {Cold,format} from './cold.js?v=day1';
+import {Cold as Standard,format} from './cold.js?v=day1';
 
 // Separate from every previous trial, including the two-index 781A console.
 import {startBackup,finishBackup} from './online.js?v=day1';
@@ -14,7 +14,8 @@ const fileRecovery=new URL(location.href).searchParams.has('files');
 const recovery=new URL(location.href).searchParams.get('recover');
 const tariff=Number(new URL(location.href).searchParams.get('six'));
 const day=!!tariff&&new URL(location.href).searchParams.has('day');
-const namespace=day?'icl-781a-day-'+tariff+'-1':tariff?'icl-781a-six-'+tariff+'-1':recovery?'icl-781a-restored-'+recovery:
+const installation=day&&new URL(location.href).searchParams.has('installation');
+const namespace=installation?'icl-781a-installation-'+tariff+'-1':day?'icl-781a-day-'+tariff+'-1':tariff?'icl-781a-six-'+tariff+'-1':recovery?'icl-781a-restored-'+recovery:
   location.search.includes('overnight')?'icl-781a-overnight-1':
   location.search.includes('batch')?'icl-781a-batch-1':
   location.search.includes('operator')?'icl-781a-operator-1':
@@ -42,8 +43,19 @@ function mount(write=false){
     tx.oncomplete=()=>resolve(read.result);
   });
 }
+let ticket=0,commit;
 self.onmessage=async({data})=>{
   try{
+    if(installation&&data?.station!==undefined){
+      if(commit)await commit;
+      const {station,line}=data;
+      ticket=data.ticket;
+      if(running){
+        machine.queueLine(station,line);
+        return;
+      }
+      data=station?[null,line]:[line,null];
+    }
     if(data?.mountReply!==undefined){
       if(!machine?.channel.mount)return self.postMessage({notice:'Mount request expired'});
       const reel=data.mountReply<0?null:archives[data.mountReply];
@@ -71,6 +83,7 @@ self.onmessage=async({data})=>{
     }
     let boot,reply,reel,report,readerError;
     if(!machine){
+      const Cold=installation?(await import('./installation-machine.js?v=1')).Installed:Standard;
       db??=await open();
       const saved=await mount();
       let media=saved?.media;
@@ -92,7 +105,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch(day?'./day.bin?v=day1':tariff?'./six.bin?v=day1':'./system.bin?v=day1');
+        const response=await fetch(installation?'./installation.bin?v=1':day?'./day.bin?v=day1':tariff?'./six.bin?v=day1':'./system.bin?v=day1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -107,7 +120,7 @@ self.onmessage=async({data})=>{
           sets[Number(match[1]==='ENGINR')].push({serial:+match[2],records:tapeRecords(file.bytes)});
         }
         const stacks=sets.map(set=>set.length?set.sort((a,b)=>b.serial-a.serial).map(f=>f.records):null);
-        media=recoverFiles(media,stacks,serial).media;
+        media=recoverFiles(media,stacks,serial,0,Cold).media;
         reply='BACKUP RECOVERY COMPLETE';
       }
       if(tariff)media.tariff=tariff;
@@ -162,11 +175,20 @@ self.onmessage=async({data})=>{
       pending=data.backup;
       running=true;
       for(const progress of machine.slices(200000)){
-        self.postMessage({progress,request:machine.channel.mount,messages:machine.get(55220),
+        self.postMessage({progress,ticket:installation?ticket:0,request:machine.channel.mount,messages:machine.get(55220),
           available:!data.batch&&!pending&&!machine.get(55200)&&machine.media.files.has(91257),
           daily:tapes.length>0&&!machine.media.weeklyRequired});
         await new Promise(resolve=>setTimeout(resolve,0));
       }
+    }
+    if(machine.waitingInput){
+      // P2 reached its wait before a further unmasked P1 instruction.
+      // Submit at the normal wait boundary and retain the first response.
+      const {station,line}=machine.waitingInput;
+      machine.waitingInput=null;
+      const prior=machine.output.slice();
+      machine.lines(...(station?[null,line]:[line,null]));
+      machine.output=prior.map((s,i)=>s+machine.output[i]);
     }
     running=false;
     const mode=pending;
@@ -185,7 +207,8 @@ self.onmessage=async({data})=>{
         reply=mode+' '+serial+' VERIFIED';
       }catch(e){machine.media.weeklyRequired=true;reply=report=e.message;}
     }
-    await mount(true);
+    commit=mount(true);
+    try{await commit}finally{commit=null}
     revision++;
     const m=machine,modern=m.media.files.has(91000);
     const closed=m.get(55204),phase=m.get(55200);
@@ -212,7 +235,7 @@ self.onmessage=async({data})=>{
       batch.dispatches=m.trace.filter(x=>x.domain===2&&x.id===7).length;
     }
     if(batch&&readerError)batch.error=readerError;
-    self.postMessage({batch,pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
+    self.postMessage({ticket:installation?ticket:0,batch,pair,reel,report,tapes:boot||mode||data?.archiveFiles||data?.operator==='MIGRATE'?tapes.concat(archives):undefined,
       manual:m.asyncTape,request:m.channel.mount,interrupts:m.channel.interrupts,
       nextDate:m.asyncTape?archiveDate(m.media):null,
       paper:m.asyncTape?[0,1].flatMap(q=>[printerOutput(m.media,q),printerOutput(m.media,q,true)]):[],

@@ -1,0 +1,28 @@
+   ! Mark cell use in scratch storage, preserving both halfwords.
+   cell=integer(p+20)>>16
+   %while cell#0 %cycle
+    ->fault %unless 3200<=cell<=4092 %and cell&3=0
+    ->fault %if byteinteger(map+cell+2600)#0
+    byteinteger(map+cell+2600)=1
+    cells=cells+1
+    cell=integer(idx+cell)&65535
+   %repeat
+   cell=integer(p+20)&65535
+   %if count<=16 %start
+    reserve(cell,count)
+    ->fault %if cells<0
+   %finish %else %start
+    %while count>0 %cycle
+     ->fault %unless 3200<=cell<=4092 %and cell&3=0
+     ->fault %if byteinteger(map+cell+2600)#0
+     byteinteger(map+cell+2600)=1
+     cells=cells+1
+     part=count
+     part=16 %if part>16
+     reserve(integer(idx+cell)>>16,part)
+     ->fault %if cells<0
+     count=count-part
+     cell=integer(idx+cell)&65535
+    %repeat
+    ->fault %if cell#0
+   %finish

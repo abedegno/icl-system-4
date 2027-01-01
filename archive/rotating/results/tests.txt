@@ -1,0 +1,12 @@
+ok 1 - Report 1 MAIN-Q, side chains, inhibition and recycling
+ok 2 - Guest FAST, four sector queues and a second device
+ok 3 - Channel interrupt during P1 delivers input to the other station
+ok 4 - Director publishes two live shared connections under one name
+ok 5 - Rees Fig 4a, 64 sections, 1025 rejected and old allocation preserved
+ok 6 - Truncate through the list to direct address boundary, return all cells
+ok 7 - No space for the third section, roll back both prior changes
+ok 8 - Track boundary, presence, last cylinder and incompatible media
+ok 9 - Two cold IPLs from track files, preserved directory and permissions
+ok 10 - Boot rejects a cyclic permission list before login
+# pass 10
+# fail 0

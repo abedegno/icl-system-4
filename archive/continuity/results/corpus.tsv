@@ -1,0 +1,34 @@
+member	status	faults	last_request	first_diagnostic
+algolbm_alg54.txt	8	16	12	*   10         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg52.txt	8	22	12	*   59         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg52.txt	8	22	12	*   59         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg50.txt	8	23	12	*    8         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg49.txt	8	23	12	*   10         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg50.txt	8	23	12	*    8         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg48.txt	8	10	12	*    8         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg47.txt	8	21	12	*   23            FAULT 16 (NAME NOT SET)  PRINT
+algolbm_calg49.txt	8	19	12	*   10         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg55.txt	8	107	12	*   16      FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg46.txt	8	6	12	*   65               FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg46.txt	8	6	12	*   65               FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg44.txt	8	21	12	*   16         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_alg45.txt	8	25	12	*    8         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg45.txt	8	25	12	*    8         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg42.txt	8	9	12	*    9            FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg44.txt	8	21	12	*   16         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_alg43.txt	8	391	12	*    9         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_alg40.txt	8	12	12	*    7         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg43.txt	8	389	12	*    9         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_calg40.txt	8	11	12	*    7         FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg19.txt	8	24	12	*   10               FAULT 16 (NAME NOT SET)  NEXTCH
+algolbm_alg18.txt	8	23	12	*   80      FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_alg2.txt	8	18	12	*   45                  FAULT 16 (NAME NOT SET)  PRINT
+algolbm_alg3.txt	8	60	12	*   16         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_alg5.txt	8	72	12	*    8         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_alg13.txt	8	1	12	*   44      FAULT 19 (WRONG NO OF PARAMETERS)  OUTPUT
+algolbm_alg14.txt	8	1	12	*   23      FAULT 19 (WRONG NO OF PARAMETERS)  OUTPUT
+algolbm_alg15.txt	8	1	12	*   23      FAULT 19 (WRONG NO OF PARAMETERS)  OUTPUT
+algolbm_alg16.txt	8	6	12	*   65      FAULT 19 (WRONG NO OF PARAMETERS)  READ
+algolbm_calg5.txt	8	72	12	*    8         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_calg3.txt	8	60	12	*   16         FAULT 16 (NAME NOT SET)  INSYMBOL
+algolbm_calg2.txt	8	17	12	*   45                  FAULT 16 (NAME NOT SET)  PRINT

@@ -1,0 +1,41 @@
+! Report 4 within-sector priority. Two passes follow Adams fig 5.1.
+! Input order is arrival order. Each entry has device, sector and class.
+! Return a vector of one-based indices, with the chain length in its high byte
+! at each chain head. The next drum follows the oldest uncommitted request.
+%routine fast
+ %constinteger q=61000
+ %integer count,done,i,first,sector,pass,best,key,device,k
+ count=integer(q)
+ %return %if count<2
+ fail(65) %if count>181
+ done=0
+ %while done<count %cycle
+  first=done
+  %cycle i=1,1,count
+   device=integer(q+4*i)
+   %exit %if device>=0
+  %repeat
+  device=device&X'FF00'
+  %cycle pass=1,1,2
+   %cycle sector=0,1,3
+    best=0
+    key=3
+    %cycle i=1,1,count
+     k=integer(q+4*i)
+     %if k>>4=(device>>4)+sector %and k&15<key %start
+      best=i
+      key=k&15
+      %exit %if key=0
+     %finish
+    %repeat
+    %if best#0 %start
+     done=done+1
+     integer(q+4*best)=-1
+     integer(q+800+4*done)=best
+    %finish
+   %repeat
+  %repeat
+  fail(66) %if done=first
+  byteinteger(q+804+4*first)=done-first
+ %repeat
+%end

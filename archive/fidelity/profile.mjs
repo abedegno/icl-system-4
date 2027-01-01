@@ -1,15 +1,17 @@
 import {windows} from './windows.mjs';
 // Instrument an isolated copy. No changes to the browser clock.
-import {Cold,format} from '../../docs/781a/cold.js';
+import {Cold as Day,format} from '../../docs/781a/cold.js';
 import {instructionNs} from '../../docs/meter.js';
 import {request,panel} from '../../docs/781a/unit-record.js';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {observe} from './transfers.mjs';
+const rotating=process.argv.includes('--rotating');
+const Cold=rotating?(await import('../rotating/machine.mjs')).Rotating:Day;
 const transfers=process.argv.includes('--transfers');
 const cache=process.argv.includes('--site');
-const bounded=cache||process.argv.includes('--bounded');
-const image=readFileSync(cache?'build/781a/site.bin':bounded?'build/781a/bounded.bin':'docs/781a/day.bin');
+const bounded=rotating||cache||process.argv.includes('--bounded');
+const image=readFileSync(rotating?'build/781a/rotating.bin':cache?'build/781a/site.bin':bounded?'build/781a/bounded.bin':'docs/781a/day.bin');
 const now=()=>Date.UTC(1974,0,15,22);
 const known=new Set([0x18,0x58,0x50,0x90,0x98,0x5a,0x1a,0x1c,0xd2,5,0x47,7,0x2a,0x2c]);
 export function profile(m,mode){
@@ -79,6 +81,6 @@ for(const workload of process.argv.slice(2).filter(x=>!x.startsWith('--'))){
    assert.equal(target.lines('RUN(O)')[0],' '+((workload==='short'?8:reps)+i)+'\nCOMMAND:');
    target.lines('LOGOUT');
   }
-  console.log(JSON.stringify({...(cache?{cache}:{}),bounded,workload,...r}));
+  console.log(JSON.stringify({...(rotating?{rotating}:{}),...(cache?{cache}:{}),bounded,workload,...r}));
  }
 }

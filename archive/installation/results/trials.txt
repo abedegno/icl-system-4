@@ -1,0 +1,118 @@
+day ok 1 - Tariff arithmetic in millipence and September 1976 METER display bounds
+day ok 2 - Connection clock across a tariff boundary, delayed sample and backwards clock
+day ok 3 - Concatenation snapshots input, DELETEJOB checks owner and lists, eight owner slots
+day ok 4 - Failed job, reprint, cards, project changes and wrap beyond 56 records
+day ok 5 - Storage snapshot defers an active edit, counts one day and follows archive state
+day ok 6 - Malformed controls leave directory and queues intact
+day ok 7 - Cards, tape and foreground DETACH deliver the same source. Reader charges once
+day ok 8 - Permanent object waits for owner logout. An occupied name is protected
+day ok 9 - Burns FILE example with substituted local account, alongside two IMP compilations
+day ok 10 - Conditional SIMRUN depends on successful IMP step
+day ok 11 - Owner scheduling, ties, LOW pending and transition across midnight
+day ok 12 - A band change leaves both interactive masters attached. Equal limits use submission order
+day ok 13 - Power cuts at actual page writes, including a failed submission write
+day ok 14 - Reject failed mounts and interrupted chapters while preserving the good weekly copy
+day ok 15 - Writer skipped on the last account remains dirty for the incremental
+day ok 16 - Eleven descriptors, master exhaustion and last-slot retirement
+day ok 17 - Both quadrants keep six private directories across weekly and incremental restores
+day ok 18 - Index contention keeps private writes and explicit read grants separate
+day ok 19 - Reader and six owners use the same machine with separate object lifetimes
+day ok 20 - VOLUMES retrieves two owners from the last pair while both stations operate
+day # pass 20
+day # fail 0
+day # skipped 0
+all ok 1 - Split terminal ring, interrupts and independent completion counters
+all ok 2 - Cut before last DMA word and bad parity preserve previous disc page
+all ok 3 - Pseudo-drum data survives the real P2 transfer gate operation 5
+all ok 4 - IPL media parser rejects short, duplicate and out-of-range extents
+all ok 5 - Cold DEMONS rejects aliased sections before giving a prompt
+all ok 6 - Channel interrupt during P1 delivers input to the other station
+all ok 7 - Director publishes two live shared connections under one name
+all ok 8 - two P1 callers pass all four FP registers across SVC and P2 dispatch
+all ok 9 - all four connection classes and denied write access
+all ok 10 - Rees access matrix for owner and individual plus public
+all ok 11 - PART paged inbox stays off MAIN-Q, inhibition, return routing and FIFO
+all ok 12 - experimental SPAM changes only at saturation boundaries
+all ok 13 - P2 retargets a pseudo-drum slot only after a real site becomes free
+all ok 14 - All 4096 ordered pairs of channel and processor requests
+all ok 15 - Two passes follow the sector queues and ignore starting angle
+all ok 16 - A newly arriving demand cannot reorder a committed pass
+all ok 17 - IPL and two concurrent IMP compilations with each selector
+all ok 18 - Extend in place, truncate and release
+all ok 19 - Buddy search retains the first extent until the new one is reserved
+all ok 20 - Failed second reservation rolls back the first
+all ok 21 - P2 separates partial transfers, typeahead, EM and ETX at wrap
+all ok 22 - Two archive completions through the same cyclic device as normal output
+all ok 23 - Login records arrive in one transfer, with independent delimiters
+all ok 24 - Cross-account read permission, disconnect and revocation
+all ok 25 - Report 1 MAIN-Q, side chains, inhibition and recycling
+all ok 26 - Guest FAST, four sector queues and a second device
+all ok 27 - Channel interrupt during P1 delivers input to the other station
+all ok 28 - Director publishes two live shared connections under one name
+all ok 29 - Rees Fig 4a, 64 sections, 1025 rejected and old allocation preserved
+all ok 30 - Truncate through the list to direct address boundary, return all cells
+all ok 31 - No space for the third section, roll back both prior changes
+all ok 32 - Track boundary, presence, last cylinder and incompatible media
+all ok 33 - Two cold IPLs from track files, preserved directory and permissions
+all ok 34 - Boot rejects a cyclic permission list before login
+all # pass 34
+all # fail 0
+all # skipped 0
+baseline ok 1 - Tariff arithmetic in millipence and September 1976 METER display bounds
+baseline ok 2 - Connection clock across a tariff boundary, delayed sample and backwards clock
+baseline ok 3 - Concatenation snapshots input, DELETEJOB checks owner and lists, eight owner slots
+baseline ok 4 - Failed job, reprint, cards, project changes and wrap beyond 56 records
+baseline ok 5 - Storage snapshot defers an active edit, counts one day and follows archive state
+baseline ok 6 - Malformed controls leave directory and queues intact
+baseline ok 7 - Cards, tape and foreground DETACH deliver the same source. Reader charges once
+baseline ok 8 - Permanent object waits for owner logout. An occupied name is protected
+baseline ok 9 - Burns FILE example with substituted local account, alongside two IMP compilations
+baseline ok 10 - Conditional SIMRUN depends on successful IMP step
+baseline ok 11 - Owner scheduling, ties, LOW pending and transition across midnight
+baseline ok 12 - A band change leaves both interactive masters attached. Equal limits use submission order
+baseline ok 13 - Power cuts at actual page writes, including a failed submission write
+baseline ok 14 - Reject failed mounts and interrupted chapters while preserving the good weekly copy
+baseline ok 15 - Writer skipped on the last account remains dirty for the incremental
+baseline ok 16 - Eleven descriptors, master exhaustion and last-slot retirement
+baseline ok 17 - Both quadrants keep six private directories across weekly and incremental restores
+baseline ok 18 - Index contention keeps private writes and explicit read grants separate
+baseline ok 19 - Reader and six owners use the same machine with separate object lifetimes
+baseline ok 20 - VOLUMES retrieves two owners from the last pair while both stations operate
+baseline ok 21 - Night shift resumes two snapshots after IPL in their own processes
+baseline ok 22 - NOW requires logout, even with both stations on one account. A station disconnect is insufficient
+baseline ok 23 - FINDJOB and DELETEJOB are owner restricted. Shortest jobs precede equal-time arrivals and LOW
+baseline ok 24 - A compiler error ends the job before a stale object can run. A later job can read command data
+baseline ok 25 - LIST copies, SEND relinquishes on acceptance, DELIVER persists, card punch splits records
+baseline ok 26 - A metered CPU limit retires the owner without committing an unfinished object
+baseline ok 27 - the RDU supplies both MAGIPLS and the linked IMP recovery image
+baseline ok 28 - the guest checkpoints attached users and MAGIPLS restores both tape formats to blank discs
+baseline ok 29 - bad page, displaced block and incomplete recording cannot commit a recovery
+baseline ok 30 - linker rejects an unresolved PERM import and keeps the mounted disc
+baseline ok 31 - system keeps the owner when a station moves
+baseline ok 32 - six keeps the owner when a station moves
+baseline ok 33 - guest recovers one quadrant newest first, preserving permissions and the other owner
+baseline ok 34 - four idle periods archive two copies of protected files and destroy unused unprotected files
+baseline ok 35 - an explicit request can archive an unprotected file and the newest matching chapter wins
+baseline ok 36 - second reel readback failure keeps the nominated disc file and catalogue intact
+baseline ok 37 - both guest readers recover a seventeenth page from a noncontiguous extent
+baseline ok 38 - dated copies, RENAME, owner listings and the guest printer
+baseline ok 39 - the operator can mount while IMP runs, or decline, without reserving the file name
+baseline ok 40 - simultaneous transfers on four decks contend for a single path
+baseline ok 41 - P2 admits in printed CHOICE order and preserves the core constraint
+baseline ok 42 - partial prepage permits a short job, holds a long one and completes on release
+baseline ok 43 - NCY1, time expiry, size reduction and sleep use separate columns
+baseline ok 44 - CPU dispatch distinguishes fault return, full slice and penalty
+baseline ok 45 - batch and six-minute penalties yield only to competitors of the same priority
+baseline ok 46 - disc checkpoint and three active sets across four completed periods
+baseline ok 47 - ASPERD recomputation and immediate disconnection
+baseline ok 48 - a full real drum spills onto the pack and reclaims a real site
+baseline ok 49 - all twenty CAT TAB records supply the printed clocks and sleep destinations
+baseline ok 50 - ASMIN reserves the last drum pages for admitted processors
+baseline ok 51 - ASMAX invokes reduction before allocating an 81st active page
+baseline ok 52 - a prepage with no access does not extend the recorded working set
+baseline ok 53 - three returns to the tail, then admission despite ordinary competition
+baseline ok 54 - a low priority cap preserves room for interactive work
+baseline ok 55 - NCY2 applies when the measured set has not fallen below the smaller limit
+baseline # pass 55
+baseline # fail 0
+baseline # skipped 0

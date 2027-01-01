@@ -37,6 +37,8 @@ try{
   console.log(await at('#proof').textContent());
   if(generate){
     await at('#control summary').click();
+    assert.equal(await at('[data-op=CHANGE]').isDisabled(),true);
+    assert.match(await at('#unit').textContent(),/RDU A/);
     await at(full?'[data-op=REBUILD]':'[data-op=BUILD]').click();
     await idle();
     const parts=['SUPERVISOR','DIRECTOR','DEMONS','BASEFILE'];
@@ -52,6 +54,7 @@ try{
       await idle();
       if(part==='IMP 9/18')assert.match(await paper(0),/MESSAGE FROM OPERATOR/);
       assert.ok((await paper(0)).includes(part+'\nVERIFIED'),(await paper(0)).slice(-250));
+      assert.equal(await at('[data-op=CHANGE]').isDisabled(),part!=='BASEFILE');
       console.log(part,'verified by guest');
     }
   }

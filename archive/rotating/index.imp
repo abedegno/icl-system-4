@@ -1,0 +1,133 @@
+! Rees figures 2-4. Both kinds of cell use page-relative links.
+%integerfn newcell(%integer data,next)
+ %integer k
+ k=integer(idx+12)
+ integer(idx+12)=integer(idx+k)
+ integer(idx+8)=integer(idx+8)-1
+ integer(idx+k)=(data<<16)!next
+ %result=k
+%end
+%routine discard(%integer chain)
+ %integer next
+ %while chain#0 %cycle
+  next=integer(idx+chain)&65535
+  integer(idx+chain)=integer(idx+12)
+  integer(idx+12)=chain
+  integer(idx+8)=integer(idx+8)+1
+  chain=next
+ %repeat
+%end
+%integerfn accessbits(%integer file,user)
+ %integer k,w
+ k=integer(file+20)>>16
+ %while k#0 %cycle
+  w=integer(idx+k)
+  %result=w>>28 %if (w>>16)&4095=user
+  k=w&65535
+ %repeat
+ %result=0
+%end
+%integerfn allow(%integer file,user,rights)
+ %integer k,w
+ k=integer(file+20)>>16
+ %while k#0 %cycle
+  w=integer(idx+k)
+  %if (w>>16)&4095=user %start
+   integer(idx+k)=(rights<<28)!(w&X'0FFFFFFF')
+   %result=1
+  %finish
+  k=w&65535
+ %repeat
+ %result=0 %if integer(idx+8)=0
+ w=integer(file+20)
+ k=newcell((rights<<12)!user,w>>16)
+ integer(file+20)=(k<<16)!(w&65535)
+ %result=1
+%end
+%integerfn section(%integer file,number)
+ %integer k
+ k=integer(file+20)&65535
+ %result=k %if integer(file+16)&65535<=16
+ %while number>0 %cycle
+  k=integer(idx+k)&65535
+  number=number-1
+ %repeat
+ %result=integer(idx+k)>>16
+%end
+%integerfn resize(%integer file,want)
+ %integer old,was,need,i,k,z,n,a,b,head,tail,chain,limit
+ %integerarray place,extra(0:63)
+ %result=0 %unless 0<=want<=1024
+ old=integer(file+16)&65535
+ was=(old+15)>>4
+ need=(want+15)>>4
+ head=integer(file+20)&65535
+ chain=0
+ chain=head %if was>1
+ %if need>1 %start
+  n=integer(idx+8)
+  n=n+was %if was>1
+  %result=0 %if n<need
+ %finish
+ ! Retain old reservations until all increments have succeeded.
+ ! The live editor supplies a complete replacement.
+ limit=0
+ %while limit<need %cycle
+  i=limit
+  n=want-16*i
+  n=16 %if n>16
+  a=0
+  b=0
+  %if i<was %start
+   a=section(file,i)
+   b=old-16*i
+   b=16 %if b>16
+  %finish
+  place(i)=a
+  extra(i)=0
+  %if n>b %start
+   %if a#0 %and free(a+b,n-b)#0 %start
+    bits(a+b,n-b,1)
+    extra(i)=n-b
+   %finish %else %start
+    place(i)=claim(n)
+    ->undo %if place(i)=0
+    extra(i)=n
+   %finish
+  %finish
+  limit=limit+1
+ %repeat
+ i=0
+ %while i<was %cycle
+  a=section(file,i)
+  b=old-16*i
+  b=16 %if b>16
+  n=0
+  %if i<need %start
+   n=want-16*i %if place(i)=a
+   n=b %if n>b
+  %finish
+  bits(a+n,b-n,0)
+  i=i+1
+ %repeat
+ discard(chain)
+ tail=0
+ %if need=1 %then tail=place(0)
+ %if need>1 %start
+  %cycle i=need-1,-1,0
+   tail=newcell(place(i),tail)
+  %repeat
+ %finish
+ k=integer(file+20)&X'FFFF0000'
+ %if want=0 %then discard(k>>16) %and k=0
+ integer(file+20)=k!tail
+ integer(file+16)=want
+ %result=1
+undo:
+ %while limit>0 %cycle
+  limit=limit-1
+  z=extra(limit)
+  bits(place(limit)+16-z,z,0)
+ %repeat
+ %result=0
+%end

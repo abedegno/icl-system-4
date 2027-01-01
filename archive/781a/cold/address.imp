@@ -7,6 +7,13 @@
  id=integer(proc+124)
  q=(id-1)*40960
  %result=1000000+n %if 48<=n<=51
+ %if id>=4 %start
+  %result=1000043 %if n=43
+  %result=(id-4)*40960+2 %if n=64
+  integer(s+116)=1000037+id %if n=32
+  integer(s+116)=1000044 %if n=36
+  ->private %unless 2400<=n<=2431
+ %finish
  %if id=3 %start
   %result=(n-64)*40960+2 %if 64<=n<=65
   %result=((n-66)>>1)*40960+((n-66)&1) %if 66<=n<=69
@@ -52,5 +59,6 @@
   integer(s+116)=1000035
   integer(s+116)=1000036 %if id=3
  %finish
+private:
  %result=2000000+id*4096+n
 %end

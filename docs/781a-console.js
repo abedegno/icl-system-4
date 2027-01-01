@@ -8,7 +8,7 @@ if(cold&&query.has('recover')&&!/^[a-f0-9-]{36}$/.test(query.get('recover'))){
   query.set('recover',crypto.randomUUID());
   history.replaceState(null,'','?'+query);
 }
-const coldURL='./781a/cold-worker.js?v=reel1'+(fresh?'&fresh':'')+
+const coldURL='./781a/cold-worker.js?v=online1'+(query.has('executives')?'&executives':'')+(fresh?'&fresh':'')+
   (query.has('recover')?'&recover='+query.get('recover'):'');
 const worker=new Worker(new URL(cold?coldURL:url,import.meta.url),{type:'module'});
 const operators=[...document.querySelectorAll('[data-op]')];
@@ -20,6 +20,17 @@ function lock(){
   status.textContent='P2 running';
 }
 function operate(op){
+  if(op==='WEEKLY'||op==='DAILY'){
+    if(status.textContent==='P2 running'){
+      for(const button of operators)button.disabled=true;
+      worker.postMessage({interruptBackup:op});
+      return;
+    }
+    const together=el('#withUsers').checked;
+    el('#withUsers').checked=false;
+    el('#typewriter').textContent+='> '+op+'\n';
+    return send(together?-1:-2,op);
+  }
   lock();
   el('#typewriter').textContent+='> '+op+'\n';
   worker.postMessage({operator:op});
@@ -35,6 +46,21 @@ if(notice)notice.onsubmit=e=>{
   input.value='';
 };
 let next=0,focus=-1;
+const reelURLs=[];
+function showReels(tapes){
+  for(const url of reelURLs)URL.revokeObjectURL(url);
+  reelURLs.length=0;
+  const list=el('#reels');
+  list.replaceChildren();
+  for(const tape of tapes){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([tape.bytes],{type:'application/octet-stream'}));
+    reelURLs.push(a.href);
+    a.download=tape.name+'-'+tape.serial+'-'+tape.mode+'.tap';
+    a.textContent=tape.name+' · '+tape.serial+' '+tape.mode+' · '+tape.chapters+' files';
+    list.append(a);
+  }
+}
 const panels=[1,2].map(id=>{
   const root=el('template').content.firstElementChild.cloneNode(true);
   el('.pair').append(root);
@@ -46,7 +72,7 @@ const panels=[1,2].map(id=>{
   find('form').onsubmit=e=>{e.preventDefault();send(id-1);};
   return {input,paper,find};
 });
-function send(i){
+function send(i,backup){
   const lines=panels.map(({input},n)=>i===-1||i===n?input.value:null);
   if(lines.some(s=>s!==null&&/[^ -~]/.test(s))){
     status.textContent='Use printable ASCII';
@@ -63,7 +89,7 @@ function send(i){
     find('small').textContent='Running';
   });
   status.textContent='P2 running';
-  worker.postMessage(lines);
+  worker.postMessage(backup?{backup,lines}:lines);
 }
 worker.onerror=e=>{status.textContent=e.message||'Cannot start worker';};
 worker.onmessage=({data})=>{
@@ -93,6 +119,11 @@ worker.onmessage=({data})=>{
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
   if(data.progress){
+    if(cold){
+      el('[data-op=WEEKLY]').disabled=!data.available;
+      el('[data-op=DAILY]').disabled=!data.available||!data.daily;
+      el('#withUsers').disabled=true;
+    }
     status.textContent='P2 running';
     el('#meter').textContent=data.progress.toLocaleString('en-GB')+' instructions · '+data.messages+' operator messages delivered';
     return;
@@ -104,6 +135,11 @@ worker.onmessage=({data})=>{
   if(data.stop){status.textContent=data.stop;if(cold)el('#mount button').disabled=false;return;}
   if(cold){
     modern=data.modern;
+    el("#withUsers").disabled=false;
+    el('#executives').hidden=!data.executives;
+    el('#oldExecutive').hidden=!!data.executives;
+    if(data.tapes)showReels(data.tapes);
+    if(data.report)el('#backupReport').textContent=data.report;
     el('#mount').hidden=true;
     el('#tapeOps').hidden=!data.tapeOps;
     el('#control').hidden=!modern;
@@ -117,7 +153,7 @@ worker.onmessage=({data})=>{
       powerOff(data.closed===2?' · discs exchanged':' · disc saved');
       return;
     }
-    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(button.dataset.op==='DUMP'&&data.phase!==0);
+    for(const button of operators)button.disabled=(button.dataset.op==='CHANGE'&&data.phase!==6)||(['DUMP','WEEKLY','DAILY'].includes(button.dataset.op)&&data.phase!==0)||(button.dataset.op==='DAILY'&&!data.canIncrement);
   }
   data.pair.forEach((s,i)=>{
     const {input,paper,find}=panels[i];
@@ -156,7 +192,7 @@ worker.onmessage=({data})=>{
     el('#proof').textContent='Last shared IMP entry frame '+a.frame+' · key '+a.key+' · private GLA frames '+a.gla+' and '+b.gla;
   }
   status.textContent='P2 idle';
-  if(focus!==-1)panels[focus].input.focus({preventScroll:true});
+  if(focus>=0)panels[focus].input.focus({preventScroll:true});
 };
 step.onclick=()=>{
   const line=examples[next++];

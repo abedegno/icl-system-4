@@ -1,0 +1,8 @@
+  %if r=19 %start
+   fail(48) %unless 4<=integer(proc+124)<=5
+   integer(s+112)=integer(proc+124)-4
+   *BAL_15,2360(12)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

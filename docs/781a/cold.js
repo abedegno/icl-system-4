@@ -25,7 +25,7 @@ export class Cold {
   privatePages=new Map();
   busyFrames=new Set();
   output=['',''];
-  ticks=[0,0,0];
+  ticks=[0,0,0,0,0];
   trace=[];
   reads=new Set();
   loads=[];
@@ -53,7 +53,7 @@ export class Cold {
     if(!write)this.reads.add(address);
     if(address>=2000000){
       const id=Math.floor((address-2000000)/4096);
-      if(id<1||id>3)throw Error('Invalid workspace page');
+      if(id<1||id>5)throw Error('Invalid workspace page');
       if(!this.privatePages.has(address)){
         const source=this.get(s+116);
         if(source>=2000000)throw Error('Recursive template');
@@ -152,6 +152,12 @@ export class Cold {
               this.output[(b-53248)/512]+=String.fromCharCode(cpu.memory[b+144+((this.get(b+12)+j)&127)]);
             break;
           }
+          case 2360:{
+            const drive=this.backupDrives?.[this.get(s+112)];
+            if(!drive)throw Error("Backup drive unavailable");
+            drive.service();
+            break;
+          }
           case 2350:{
             const address=this.get(s+112),write=this.get(s+64)===2;
             let data;
@@ -192,6 +198,7 @@ export class Cold {
     return this.output;
   }
   operator(line){
+    if(line==='WEEKLY'||line==='DAILY')return 'MOUNT BACKUP TAPES';
     if(!/^[A-Z]{1,63}$/.test(line)||this.get(55204))throw Error('Operator unavailable');
     this.cpu.memory.set([line.length,...new TextEncoder().encode(line)],55000);
     this.output=['',''];

@@ -49,3 +49,8 @@ footer{margin-top:24px;font-size:14px;max-width:85ch}
 #typewriter:empty{display:none}
 [hidden]{display:none!important} #tapeOps{flex-wrap:wrap} #mount form{flex-wrap:wrap}
 #mount label{min-width:0;flex:1 1 230px} #mount input{margin-top:6px}
+#executives{margin:16px 0;border-block:1px solid var(--line);padding:10px 0}
+#executives p{font-size:14px;margin:6px 0 10px}
+#executives .actions{flex-wrap:wrap;justify-content:flex-start}
+#withUsers{width:auto}
+#reels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;font:13px var(--mono);margin-bottom:10px}

@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>EMAS 781A · Cold boot</title>
-<link rel="stylesheet" href="781a.css?v=reel1">
-<script type="module" src="781a-console.js?v=reel1"></script>
+<link rel="stylesheet" href="781a.css?v=online1">
+<script type="module" src="781a-console.js?v=online1"></script>
 <header><a href="./">ICL System 4</a><span>EDINBURGH &nbsp; / &nbsp; 1974</span><a href="781a-console.html">Command sessions ↗</a></header>
 <main>
 <div class="top"><h1>EMAS <i>781A</i></h1><span id="status" role="status">Loading RDU…</span></div>
@@ -33,6 +33,16 @@
 <button data-op="RESCUE">Save boot reel</button><button data-op="DUMP">DUMP to tape</button>
 <a id="blank" href="?recover" target="_blank" rel="noopener">Recover on blank discs ↗</a>
 </div>
+<div id="oldExecutive" hidden>This installation predates the backup executives. <a href="?executives">Start a separate installation</a> to keep these files intact.</div>
+<div id="executives" hidden>
+<h3>File backups · MANAGR &amp; ENGINR</h3>
+<p>Protect a file with <b>CHERISH(S)</b>. WEEKLY copies protected files. DAILY copies protected files written since the last backup. HAZARD(S) withdraws protection.</p>
+<div class="actions"><button data-op="WEEKLY">WEEKLY</button><button data-op="DAILY">DAILY</button>
+<label><input type="checkbox" id="withUsers"> Send both terminal lines with this backup</label></div>
+<p id="backupReport"></p>
+<div id="reels"></div>
+<small>Keep each quadrant’s tapes together. A new weekly run replaces the download links. Use DUMP for a complete installation.</small>
+</div>
 <pre id="typewriter" role="log" aria-live="polite"></pre>
 <p>These commands are reconstructed. LINKMAP prints resolved addresses during generation. Save boot reel packages MAGIPLS and the recovery program from the active RDU. DUMP saves the active disc and file store, including both users’ files, to a local .tap file. Use it between builds. For the full build choose <b>REBUILD</b> and enter <b>SYSGEN</b> seven times as GUEST1. Allow several minutes. The Message button sends a notice to GUEST1 during compilation or program execution.</p>
 <p>For a shorter build using the installed compiler, choose <b>BUILD</b>, then enter <b>SYSGEN</b> five times as GUEST1. Wait for each verification. Once the pack is ready, log out both users. Choose <b>CHANGE</b> to close the system and exchange discs, then <b>Cold boot</b>.</p>
@@ -48,7 +58,7 @@
 </form>
 </div>
 <aside>
-<h3>Processor dispatches <small>D = DEMONS · Latest at right</small></h3>
+<h3>Processor dispatches <small>D = DEMONS · M = MANAGR · E = ENGINR · Latest at right</small></h3>
 <div id="trace"></div>
 <div id="meter"></div>
 <div id="proof">Sign on together to observe shared BASEFILE instructions.</div>

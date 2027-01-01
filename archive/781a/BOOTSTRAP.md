@@ -21,7 +21,7 @@ Try sending a short message from the operator during that command.
 | 1 | The mounted compiler compiles its own source. The installation job links and verifies 27 instruction and constant pages and one private data template. |
 | 2 | The guest copies the initial tables and templates to the spare RDU. It leaves the boot and runtime pages for the assembler. |
 | 3 | The new compiler compiles ASSS. The guest assembles the disc IPL, MAGIPLS, MINPERM and the adapted runtime, including the Supervisor device gates. |
-| 4–7 | The new compiler and runtime build the Supervisor, Director, DEMONS, recovery program and BASEFILE. |
+| 4–7 | The new compiler and runtime build the Supervisor, Director, DEMONS, backup executives, recovery program and BASEFILE. |
 
 After `PACK READY`, log out both users. Select **CHANGE**, wait for
 power off and select **Cold boot**. Sign on again and try `RUN(O)` on
@@ -111,8 +111,8 @@ used to identify the exact recording format of a 1974 tape. Restore reads newest
 to a weekly dump and reconstructs descriptors and continuation cells
 in a copy. A file withdrawn since the last dump can reappear. DEMONS
 rebuilds allocation bits on restart. This covers the two user quadrants,
-one owner apiece. The online executive, physical tape drive and archive
-retrieval service remain outside the experiment.
+one owner apiece. The [online trial](ONLINE-BACKUP.md) runs both backup executives
+in the guest and uses this offline recovery procedure.
 
 ## Evidence and repeatability
 

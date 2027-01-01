@@ -1,10 +1,30 @@
 ! Local typewriter protocol. Only P2 decides when power can be removed.
 %routine operator
  %string(63) cmd
- %integer i
+ %integer i,r
  cmd=string(55000)
  string(55000)=""
  string(55100)="UNKNOWN REQUEST"
+ %if cmd="WEEKLY" %or cmd="DAILY" %start
+  string(55100)="BACKUP BUSY"
+  %return %unless integer(55200)=0
+  %cycle i=start+3*stride,stride,top
+   %return %unless integer(i)=0
+  %repeat
+  %cycle i=start+3*stride,stride,top
+   integer(i+12)=now
+   integer(i+4)=1
+   r=94576+8192*(integer(i+124)-4)
+   integer(r+8)=integer(i+124)-4
+   integer(r+12)=0
+   integer(r+12)=1 %if cmd="WEEKLY"
+   integer(r+16)=integer(55232)
+   integer(r+24)=-1
+   queue(i,1)
+  %repeat
+  string(55100)="MANAGR ENGINR ".cmd
+  %return
+ %finish
  %if cmd="LINKMAP" %or cmd="NOMAP" %start
   integer(55228)=0
   integer(55228)=1 %if cmd="LINKMAP"
@@ -40,7 +60,7 @@
   %return %if integer(55416)#0 %or integer(55432)#0
   string(55100)="PACK INCOMPLETE"
   %return %if cmd="CHANGE" %and integer(55200)#6
-  reduce(top,-1)
+  reduce(start+2*stride,-1)
   integer(55204)=1
   integer(55204)=2 %if cmd="CHANGE"
   string(55100)="SYSTEM CLOSED"

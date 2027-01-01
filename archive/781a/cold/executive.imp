@@ -1,0 +1,129 @@
+! Report 5 sections 3 and 5. Private workspace for each executive.
+! One accredited owner per quadrant in this installation.
+%begin
+%constinteger buf=65536,ctl=70000,m=131072,idx=262144
+%constinteger window=9830400
+%integer q,weekly,serial,p,j,n,cell,chapter,failed,mode,check,recorded
+%integer skip
+%integerarray sizes(1:128)
+%routine clear(%integer size)
+ %integer k
+ %cycle k=0,4,size-4
+  integer(buf+k)=0
+ %repeat
+%end
+%routine transfer(%integer length)
+ %integer k
+ %return %if failed#0
+ integer(ctl)=length
+ *SVC_19
+ %if integer(ctl+4)#0 %then failed=1 %and %return
+ %return %if length=0 %or length=-1 %or length=-2
+ length=-length %if length<0
+ %cycle k=0,4,length-4
+  check=(check<<1)!(check>>31)
+  check=check!!integer(buf+k)
+ %repeat
+%end
+%routine block(%integer number)
+ integer(buf)=chapter
+ integer(buf+4)=number
+ transfer(4120)
+%end
+%routine savefile
+ %integer k,source
+ n=integer(p+16)&65535
+ cell=integer(p+20)>>16
+ ->bad %unless 1<=n<=32
+ ->bad %if n>16 %and (cell<3200 %or cell>4092 %or cell&3#0)
+ integer(m+700)=q*40960+(integer(p+20)&65535)
+ integer(m+704)=1
+ integer(m+708)=n
+ integer(m+712)=q*40960+integer(idx+cell) %if n>16
+ chapter=chapter+1
+ sizes(chapter)=n
+ transfer(0)
+ clear(80)
+ integer(buf)=chapter
+ integer(buf+4)=n+1
+ transfer(80)
+ clear(4120)
+ string(buf+24)=string(idx)
+ string(buf+40)=string(p)
+ byteinteger(buf+56)=n
+ byteinteger(buf+57)=byteinteger(p+9)
+ byteinteger(buf+58)=byteinteger(p+10)
+ block(0)
+ transfer(0)
+ %cycle j=1,1,n
+  %exit %if failed#0
+  source=window+(j-1)*4096
+  %cycle k=0,4,4092
+   integer(buf+24+k)=integer(source+k)
+  %repeat
+  block(j)
+ %repeat
+ *SVC_13
+ integer(m+704)=0
+ byteinteger(p+13)=byteinteger(p+13)&253 %if failed=0
+ %return
+bad:
+ failed=1
+%end
+%cycle
+ q=integer(ctl+8)
+ weekly=integer(ctl+12)
+ serial=integer(ctl+16)
+ skip=0
+ chapter=0
+ failed=0
+ check=0
+ clear(80)
+ string(buf)="EMAS-DUMP"
+ byteinteger(buf+12)=q
+ byteinteger(buf+13)=weekly
+ integer(buf+16)=serial
+ transfer(80)
+ integer(m+736)=q+1
+ p=idx+128
+ %while p<idx+3200 %and failed=0 %cycle
+  *SVC_15
+  %if integer(m+748)#0 %then skip=idx+integer(m+748)
+  %while p<idx+3200 %cycle
+   mode=byteinteger(p+13)
+   %if p#skip %and byteinteger(p)#0 %and mode&1#0 %and %c
+    (weekly#0 %or mode&2#0) %and byteinteger(p+11)&2=0 %start
+    savefile
+    p=p+24
+    %exit
+   %finish
+   p=p+24
+  %repeat
+  *SVC_16
+ %repeat
+ transfer(0)
+ transfer(0)
+ ! Rewind and read every record and tape mark in order.
+ recorded=check
+ check=0
+ transfer(-1)
+ transfer(-80)
+ %if chapter>0 %start
+  %cycle n=1,1,chapter
+   transfer(-2)
+   transfer(-80)
+   transfer(-4120)
+   transfer(-2)
+   %cycle j=1,1,sizes(n)
+    transfer(-4120)
+   %repeat
+  %repeat
+ %finish
+ transfer(-2)
+ transfer(-2)
+ failed=1 %if check#recorded
+ integer(ctl+20)=chapter
+ integer(ctl+24)=failed
+ *SVC_1
+%repeat
+%endofprogram

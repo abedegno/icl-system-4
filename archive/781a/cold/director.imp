@@ -94,6 +94,10 @@ integer(master+368)=0
   byteinteger(p+13)=byteinteger(p+13)!2 %if f=3
   byteinteger(p+11)=f
   byteinteger(p+12)=1
+  %if f=3 %start
+   integer(master+748)=p-idx
+   *SVC_20
+  %finish
   n=(owner-1)*40960
   integer(master+700)=n+(integer(p+20)&65535)
   integer(master+704)=f

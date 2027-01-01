@@ -1,6 +1,6 @@
 ! Local physical checkpoint. Only at a P2 wait, no open writers.
 %routine checkpoint
- %constinteger cc=73600,h=77800
+ %constinteger cc=82400,h=77800
  %integer n,seq,i,total
  %routine emit
   integer(h)=X'781A0001'
@@ -22,7 +22,7 @@
  %end
  string(55100)="CHECKPOINT BUSY"
  %return %unless integer(55200)=0
- %return %if integer(55600)#0 %or integer(55608)#0
+ %return %if integer(55608)#0 %or integer(55616)#0
  string(55100)="MOUNT WRITE TAPE"
  seq=0
  %cycle n=0,1,93061

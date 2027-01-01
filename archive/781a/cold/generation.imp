@@ -1,17 +1,17 @@
-  ! Temporary system generation port. Control and DMA pages at 73728,77824.
+  ! Temporary system generation port. Control and DMA pages at 81920,77824.
   %if r=14 %start
    fail(37) %unless proc=start %and integer(proc+120)=0
-   n=integer(73728)
-   f=integer(73732)
-   integer(73736)=-1
+   n=integer(81920)
+   f=integer(81924)
+   integer(81928)=-1
    ->reply %if integer(55200)=0
    %if n=0 %start
-    integer(73736)=integer(55200)
-    integer(73752)=integer(55228)
-    integer(73740)=1-integer(1800)
-    integer(73748)=integer(55208)
-    integer(73744)=integer(1804)
-    integer(73744)=integer(55208) %if integer(55208)#0
+    integer(81928)=integer(55200)
+    integer(81944)=integer(55228)
+    integer(81932)=1-integer(1800)
+    integer(81940)=integer(55208)
+    integer(81936)=integer(1804)
+    integer(81936)=integer(55208) %if integer(55208)#0
     %if integer(55200)=7 %start
      reduce(proc,2500)
      integer(55216)=1
@@ -64,7 +64,7 @@ access:
     integer(s+112)=f
     *BAL_15,2350(12)
    %finish
-   integer(73736)=0
+   integer(81928)=0
 reply:
    integer(proc+96)=0
    charge(proc,used)

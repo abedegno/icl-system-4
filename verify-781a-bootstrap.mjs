@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Cold,format} from './docs/781a/cold.js';
 
 import {checkpoint,recover,rescueReel} from './docs/781a/recovery.js';
+import {startBackup,finishBackup} from './docs/781a/online.js';
 import {recoveryBoot} from './archive/781a/recovery.mjs';
 
 let media=format(readFileSync(new URL('docs/781a/system.bin',import.meta.url)));
@@ -66,6 +67,11 @@ for(const target of [93000,93032]){
   assert.deepEqual(m.lines('RUN(O)','RUN(O)'),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
   run();
   console.log('Fresh IPL and both users compiled and ran again');
+  m.lines('CHERISH(S)','CHERISH(S)');
+  startBackup(m,true,target,['RUN(O)','RUN(O)']);
+  assert.deepEqual(m.run(),[' 42\nCOMMAND:',' 55\nCOMMAND:']);
+  assert.deepEqual(finishBackup(m).map(d=>d.chapters),[1,1]);
+  console.log('Guest-built MANAGR and ENGINR backed up both sources');
   const reel=checkpoint(m);
   const boot=rescueReel(media,target===93032);
   compare(boot,recoveryBoot(target===93032),'rescue reel');

@@ -1,6 +1,6 @@
   ! The master slot is held until termination, including a detached wait.
   %if r=11 %start
-   fail(31) %unless proc=top
+   fail(31) %unless proc=start+2*stride
    f=integer(m+512)-65536
    fail(32) %unless f=0 %or f=512
    slot=integer(m+740)

@@ -6,7 +6,7 @@
   integer(m+912)=integer(proc+120)
   copyregs(m+128,m+384)
   integer(proc+120)=0
-  string(73856)=string(55300)
+  string(82048)=string(55300)
   byteinteger(55300)=0
   integer(55220)=integer(55220)+1
  %finish

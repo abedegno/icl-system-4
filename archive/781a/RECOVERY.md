@@ -125,9 +125,8 @@ as an assumed disc backup would confuse two different operations.
 [Wight, Report 5 §§3 and 5](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%205.ocr.txt)
 describes independent file backups by MANAGR and ENGINR and separate
 arrangements for Supervisor and MANAGR files. The single system dump
-here is an engineering experiment. The [weekly and daily quadrant
-model](BOOTSTRAP.md#independent-file-recovery) remains a separate
-offline trial. No surviving evidence located in this search establishes
+here is an engineering experiment. The [weekly and daily backup executives](ONLINE-BACKUP.md)
+run alongside both users. File recovery from their tapes runs offline. No surviving evidence located in this search establishes
 the production dump syntax or that MAGIPLS was used for this purpose.
 
 ## Repeating the tests
@@ -144,8 +143,8 @@ the production dump syntax or that MAGIPLS was used for this purpose.
   mounts them on a fresh recovery URL, blocks both packaged media
   downloads and runs the two objects before and after a reload.
 
-In the A → B → A trial each recovery restored 421 pages. Both exported
+In the A → B → A trial each recovery restored 424 pages. Both exported
 boot reels matched their independent reference builds byte for byte,
 using the newer loader format for B and the older one for A. The clean
-two-user browser trial restored 277 pages. The difference in counts
+two-user browser trial restored 282 pages. The difference in counts
 reflects the additional pages present after system generation.

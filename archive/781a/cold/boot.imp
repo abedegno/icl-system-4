@@ -1,13 +1,15 @@
-! Local 781A profile. The last descriptor belongs to DEMONS.
+! Local 781A profile. The third descriptor belongs to DEMONS.
 %routine cold
  %integer i,r,b
- %cycle i=0,1,2
+ %cycle i=0,1,4
   r=start+i*stride
   integer(r+4)=1
   integer(r+124)=i+1
  %repeat
- integer(top+120)=1
- queue(top,1)
+ %cycle i=start+2*stride,stride,top
+  integer(i+120)=1
+ %repeat
+ queue(start+2*stride,1)
  %cycle
   runall
   *BAL_15,2330(12)
@@ -15,7 +17,7 @@
   %cycle i=0,1,1
    b=53248+512*i
    %if integer(b)#0 %start
-    r=top
+    r=start+2*stride
     r=start+(integer(b+272)-1)*stride %if integer(b+272)#0
     %if integer(r)=0 %start
      %if r=start %and integer(55200)#0 %then integer(r+4)=17

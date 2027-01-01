@@ -13,16 +13,22 @@ const replace=(text,from,to,value)=>{
 };
 let scheduler=source('../../mps74/scheduler.imp');
 let live=source('../live.imp').replace('common(proc,n)','common(proc,integer(slot))')
- .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('locks.imp')+source('services.imp'))
+ .replace('   r=integer(proc+96)','   r=integer(proc+96)\n'+source('resume.imp')+source('generation.imp')+source('executive-svc.imp')+source('locks.imp')+source('services.imp'))
  .replace(' *BAL_15,2400(12)',` %if proc=start %and integer(proc+120)=0 %start
-  integer(214800)=X'80004012'
+  integer(214800)=X'80004014'
   integer(214804)=X'80005013'
  %finish
+ %if integer(proc+124)>=4 %start
+  f=22+2*(integer(proc+124)-4)
+  integer(204864)=X'80000000'!f
+  integer(204868)=X'80001000'!(f+1)
+ %finish
  *BAL_15,2400(12)
+ integer(204868)=0
  integer(214800)=0
  integer(214804)=0`)
  .replace(' %if integer(proc+120)=1 %start',source('message.imp')+' %if integer(proc+120)=1 %start')
- .replace(' integer(2000)=m',` %if proc#top %start
+ .replace(' integer(2000)=m',` %if proc<start+2*stride %start
   f=55632+4*integer(proc+124)
   %if integer(f)#0 %start
    integer(m+512)=integer(f)
@@ -79,10 +85,13 @@ scheduler=scheduler.replace(common,'').replace('%routine move',source('address.i
  .replace(' %result=n-997',` %result=n-482 %if 512<=n<=515
  %result=0 %if proc=start %and integer(55208)#0
  %result=n-997`)
- .replace('! LIVE ROUTINES',source('../domains.imp')+live+source('dump.imp')+source('operator.imp')+source('boot.imp'));
+ .replace('! LIVE ROUTINES',source('../domains.imp')+
+   live.replace('%routine runall',source('dump.imp')+source('operator.imp')+'%routine runall')
+    .replace('  proc=choose','  operator %if byteinteger(55000)#0\n  proc=choose')+
+   source('boot.imp'));
 scheduler=scheduler.slice(0,scheduler.indexOf('op=integer(s)'))+
 `now=0
-top=start+2*stride
+top=start+4*stride
 integer(s+24)=top
 limit=201
 real=1536
@@ -166,10 +175,11 @@ bci=bci.replace(/\*SVC_[78]\n/g,call=>call+` %if string(7000200)="GUEST1" %start
   %repeat
  %finish
 `);
-const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:20480});
+const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:24576});
 const mem=system.cpu.memory,v=system.view;
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
+put(mem,36864+2360,' BCR 15,15');
 put(mem,36864+2350,' BCR 15,15');
 const boot=assemble(source('ipl.uc')).bytes;
 if(boot.length>1700)throw Error('IPL stub overlaps scratch constants');
@@ -182,7 +192,7 @@ for(let i=0;i<17;i++){
 }
 v.setUint32(1764,0x10000000+2560+17*8);
 v.setUint32(1768,0x48010000);
-[0x9f000000+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,20480,4096,416]
+[0x9f000000+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,24576,4096,416]
  .forEach((n,i)=>v.setUint32(1700+i*4,n));
 v.setUint32(0,1536);
 v.setUint32(8,0xa5000400);
@@ -205,16 +215,21 @@ const rescueSource=source('restore.imp');
 placeIMP(rescue,compile918(rescueSource),12368,16384,24576,20480,4016);
 rdu.set(rescue.subarray(12368,16384),39*B);
 rdu.set(rescue.subarray(16384,20480),40*B);
+const execSource=source('executive.imp');
+const execMem=new Uint8Array(52*B);
+placeIMP(execMem,compile918(execSource),43*B,36*B,37*B,49*B);
+rdu.set(execMem.subarray(43*B,44*B),43*B);
+rdu.set(execMem.subarray(36*B,37*B),44*B);
 const template=install(1);
 const initial=template.pages.get(32);
-for(let i=0;i<3;i++){
+for(let i=0;i<5;i++){
   const page=initial.slice(),w=new DataView(page.buffer);
   w.setUint32(132,0x02000600);
-  w.setUint32(136,i===2?50*B:48*B);
+  w.setUint32(136,i>=3?43*B:i===2?50*B:48*B);
   w.setUint32(512,65536+(i%2)*512);
   page[522]=49+i;
   [w.getUint32(136),151552,(i===2?51:49)*B,147456].forEach((x,k)=>w.setUint32(184+k*4,x));
-  rdu.set(page,(32+i)*B);
+  rdu.set(page,(i>=3?38+i:32+i)*B);
 }
 const user=template.memory;
 user.fill(0,0,4*B);
@@ -235,7 +250,7 @@ stream.set(archived,3000000%B+24);
 for(let i=0;i<97;i++)sparse.push([92000+i,stream.subarray(i*B,(i+1)*B)]);
 const original=file=>readFileSync(new URL('../../../docs/'+file,import.meta.url));
 const gates=[' ORG HIGH+8192','GATES EQU *',' ORG GATES+2300',' BCR 15,15',
- ...[2310,2320,2330,2340,2350].flatMap(n=>[' ORG GATES+'+n,' BCR 15,15']),
+ ...[2310,2320,2330,2340,2350,2360].flatMap(n=>[' ORG GATES+'+n,' BCR 15,15']),
  ' ORG GATES+2400',source('../gate.uc').trimEnd(),
  ' ORG GATES+2500',source('../keys.uc').trimEnd(),' ORG GATES+3000',exportsDeck.trimEnd(),' END'].join('\n');
 const port=original('permrts.txt').toString('ascii').replaceAll("F'8208'","F'12304'")
@@ -259,8 +274,13 @@ const restoreText=Buffer.from(upper(rescueSource),'ascii');
 new DataView(restoreDeck.buffer).setUint32(0,restoreText.length);
 restoreDeck.set(restoreText,4);
 sparse.push([91256,restoreDeck]);
+const execDeck=new Uint8Array(6*B);
+const execText=Buffer.from(upper(execSource),'ascii');
+new DataView(execDeck.buffer).setUint32(0,execText.length);
+execDeck.set(execText,4);
+for(let i=0;i*B<execText.length+4;i++)sparse.push([91257+i,execDeck.subarray(i*B,(i+1)*B)]);
 const kit=new Uint8Array(200*B);
-for(const i of [0,9,10,32,33,34,37,38,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
+for(const i of [0,9,10,32,33,34,37,38,41,42,49,51])kit.set(rdu.subarray(i*B,(i+1)*B),i*B);
 kit.set(user.subarray(12288,16384),55*B);
 const sources=[scheduler,coldDir,source('demons.imp'),bci];
 for(const [i,text] of sources.entries()){

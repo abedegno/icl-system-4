@@ -102,16 +102,22 @@ compiler:
  target=147456
  %if phase=2 %start
   entry=1
-  base=5
-  limit=4
-  target=20480
+  base=6
+  limit=5
+  target=24576
   sp=32768
   r=36864
  %finish
  %if phase=3 %then entry=48 %and base=35 %and r=200704
  %if phase=4 %then entry=50 %and base=36 %and r=208896
  c=entry*4096
- %if rescue#0 %start
+ %if rescue=2 %start
+  entry=43
+  base=44
+  r=200704
+  c=entry*4096
+ %finish
+ %if rescue=1 %start
   entry=39
   base=40
   target=16384
@@ -239,7 +245,7 @@ compiler:
   copy(area+1512,t+544,4)
   copy(area+1848,t+560,152)
   store(area,93029)
-  %cycle i=2300,10,2350
+  %cycle i=2300,10,2360
    byteinteger(p+i)=byteinteger(p+8192+i)
    byteinteger(p+i+1)=byteinteger(p+8193+i)
   %repeat
@@ -270,7 +276,13 @@ compiler:
   t=91256
   ->readunit
  %finish
- say("RECOVERY") %if rescue#0
+ %if rescue=1 %start
+  say("RECOVERY")
+  rescue=2
+  t=91257
+  ->readunit
+ %finish
+ say("MANAGR ENGINR") %if rescue=2
  say("SUPERVISOR") %if phase=2
  say("DIRECTOR") %if phase=3
  say("DEMONS") %if phase=4

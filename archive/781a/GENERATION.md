@@ -40,9 +40,9 @@ each page back and compares all 1,024 words before advancing.
 | Stage | Input | Destination |
 | --- | --- | --- |
 | Runtime | Boot records, device gates, category table, master templates and runtime pages | Initialise all 52 spare pages and the alternate BASEFILE runtime |
-| Supervisor | Composed scheduler and privileged IMP source | RDU pages 1–4 and GLA page 5 |
+| Supervisor | Composed scheduler and privileged IMP source | RDU pages 1–5 and GLA page 6 |
 | Director | File, connection and console service source | RDU code page 48 and GLA page 35 |
-| DEMONS | Sign-on, index recovery and tape recovery sources | RDU code page 50 and GLA page 36, recovery code and GLA on pages 39–40 |
+| DEMONS | Sign-on, index recovery and tape recovery sources | RDU code page 50 and GLA page 36, recovery code and GLA on pages 39–40, [backup executive](ONLINE-BACKUP.md) code and GLA on pages 43–44 |
 | BASEFILE | Interpreter, loader and generation job source | Alternate public code and private GLA template on the file store |
 
 The [initial installation](cold/build.mjs) supplies a kit at logical page

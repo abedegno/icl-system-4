@@ -1,9 +1,13 @@
-import {Cold,format} from './cold.js?v=reel1';
+import {Cold,format} from './cold.js?v=online1';
 
 // Separate from every previous trial, including the two-index 781A console.
-let machine,db,revision=0;
+import {startBackup,finishBackup} from './online.js';
+import {tapeBytes} from '../tape.js';
+let machine,db,revision=0,tapes=[],running=false,pending;
+
 const recovery=new URL(location.href).searchParams.get('recover');
 const namespace=recovery?'icl-781a-restored-'+recovery:
+  location.search.includes('executives')?'icl-781a-executives-1':
   location.search.includes('fresh')?'icl-781a-generation-1':'icl-781a-ipl-1';
 function open(){
   return new Promise((resolve,reject)=>{
@@ -20,7 +24,7 @@ function mount(write=false){
     read.onsuccess=()=>{
       if(!write)return;
       if((read.result?.revision??0)!==revision)return tx.abort();
-      store.put({revision:revision+1,media:machine.media},1);
+      store.put({revision:revision+1,media:machine.media,tapes},1);
     };
     tx.onabort=()=>reject(tx.error??Error('Newer disc in another tab. Reload to remount.'));
     tx.oncomplete=()=>resolve(read.result);
@@ -28,6 +32,17 @@ function mount(write=false){
 }
 self.onmessage=async({data})=>{
   try{
+    if(data?.interruptBackup){
+      if(!running||pending||machine.get(55200)){
+        self.postMessage({notice:'Backup not started. Select the operation again at the prompt.'});
+        return;
+      }
+      startBackup(machine,data.interruptBackup==='WEEKLY',
+        (machine.media.backupSerial??0)+1,null);
+      pending=data.interruptBackup;
+      self.postMessage({notice:pending+' queued for P2'});
+      return;
+    }
     if(data?.notice){
       try{
         machine.message(data.notice);
@@ -35,17 +50,18 @@ self.onmessage=async({data})=>{
       }catch(e){self.postMessage({notice:e.message});}
       return;
     }
-    let boot,reply,reel;
+    let boot,reply,reel,report;
     if(!machine){
       db??=await open();
       const saved=await mount();
       let media=saved?.media;
+      tapes=saved?.tapes??[];
       if(!media&&recovery){
         if(!data?.tape)return self.postMessage({blank:true});
         const {recover}=await import('./recovery.js');
         let reel=data.boot;
         if(!reel){
-          const response=await fetch('./recovery.tap?v=reel1');
+          const response=await fetch('./recovery.tap?v=online1');
           if(!response.ok)throw Error('Boot reel unavailable');
           reel=new Uint8Array(await response.arrayBuffer());
         }
@@ -54,7 +70,7 @@ self.onmessage=async({data})=>{
         reply='MAGIPLS · '+restored.count+' pages restored';
       }
       if(!media){
-        const response=await fetch('./system.bin?v=reel1');
+        const response=await fetch('./system.bin?v=online1');
         if(!response.ok)throw Error('System pack unavailable');
         media=format(new Uint8Array(await response.arrayBuffer()));
       }
@@ -78,11 +94,34 @@ self.onmessage=async({data})=>{
         [d.rdu,d.spare]=[d.spare,d.rdu];
       }
     }else{
-      machine.input(data);
-      for(const progress of machine.slices(500000)){
-        self.postMessage({progress,messages:machine.get(55220)});
+      if(data.backup)startBackup(machine,data.backup==='WEEKLY',
+        (machine.media.backupSerial??0)+1,data.lines);
+      else machine.input(data);
+      pending=data.backup;
+      running=true;
+      for(const progress of machine.slices(200000)){
+        self.postMessage({progress,messages:machine.get(55220),
+          available:!pending&&!machine.get(55200)&&machine.media.files.has(91257),
+          daily:tapes.length>0&&!machine.media.weeklyRequired});
         await new Promise(resolve=>setTimeout(resolve,0));
       }
+    }
+    running=false;
+    const mode=pending;
+    pending=null;
+    if(mode){
+      // A request may arrive after the final dispatch, just before P2 waits.
+      if(machine.cpu.memory[55000])machine.run();
+      try{
+        const results=finishBackup(machine);
+        const serial=machine.media.backupSerial;
+        const fresh=results.map(({name,chapters,records})=>({
+          name,serial,chapters,mode,bytes:tapeBytes(records)
+        }));
+        tapes=mode==='WEEKLY'?fresh:tapes.concat(fresh);
+        report=results.map(d=>d.name+' read back '+d.verified+' records').join(' · ');
+        reply=mode+' '+serial+' VERIFIED';
+      }catch(e){machine.media.weeklyRequired=true;reply=report=e.message;}
     }
     await mount(true);
     revision++;
@@ -99,9 +138,11 @@ self.onmessage=async({data})=>{
     const held=m.trace.filter(x=>x.refs===2&&x.base&&x.gla&&x.domain===0);
     const a=held.find(x=>x.id===1);
     const b=a&&held.find(x=>x.id===2&&x.base===a.base&&x.gla!==a.gla);
-    self.postMessage({pair,reel,rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,
+    self.postMessage({pair,reel,report,tapes:boot||mode?tapes:undefined,
+      executives:m.media.files.has(91257),canIncrement:tapes.length>0&&!m.media.weeklyRequired,
+      rescue:data?.operator==='RESCUE',tapeOps:m.media.files.has(91256),revision,boot,modern,bootstrap:m.media.files.has(92000),reply,closed,pack,phase,
       detached:m.get(65536+96)===17||m.get(67712+96)===17,
       total:m.get(65536+76)+m.get(67712+76),frames:b?[a.base,a.gla,b.gla]:null,
-      trace:m.trace.slice(-60).map(x=>x.id===3?'D':x.id)});
-  }catch(e){self.postMessage({stop:e.message});}
+      trace:m.trace.slice(-60).map(x=>[null,1,2,'D','M','E'][x.id])});
+  }catch(e){running=false;self.postMessage({stop:e.message});}
 };

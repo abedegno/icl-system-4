@@ -91,7 +91,7 @@ March 1974 build of IMP 9/18.
 
 | Local medium | Layout in this trial |
 | --- | --- |
-| RDU | 52 pages of 4,096 bytes. Pages 0–15 hold the load records and resident system, 32–36 master and data templates, 37–40 PERM exports and rescue components, 48–51 Director and DEMONS code and runtime. |
+| RDU | 52 pages of 4,096 bytes. Pages 0–15 hold the load records and resident system, 32–36 master and data templates, 37–40 PERM exports and rescue components, 41–44 executive masters, code and data, 48–51 Director and DEMONS code and runtime. |
 | File store | Sparse records after the RDU, each a big-endian four-byte logical page number and one page. Four quadrants of 40,960 pages. |
 | First two quadrants | One owner each. The first 5,120 bytes hold allocation bits, followed by name data. The index occupies page 2. Allocation starts at page 720 and searches cyclically. |
 | Index | 128-byte header, 128 descriptors of 24 bytes and 224 four-byte cells. The descriptor names the first section. A list cell holds the second section address for files of 17–32 pages. |
@@ -147,8 +147,8 @@ the full permissions lists and the other DEMONS device services remain
 outside this trial.
 
 Use `CHERISH(S)` and `HAZARD(S)` to set and clear protection. The
-[quadrant recovery trial](BOOTSTRAP.md#independent-file-recovery) uses
-these flags in an offline test. For a complete installation use the separate [tape recovery procedure](RECOVERY.md).
+[online backup trial](ONLINE-BACKUP.md) uses
+these flags to select files for weekly and daily tapes. For a complete installation use the separate [tape recovery procedure](RECOVERY.md).
 
 ## Verification
 

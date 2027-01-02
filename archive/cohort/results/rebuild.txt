@@ -1,0 +1,23 @@
+RUNTIME RUNTIME
+VERIFIED
+COMMAND:
+SUPERVISOR SUPERVISOR
+VERIFIED
+COMMAND:
+DIRECTOR DIRECTOR
+VERIFIED
+COMMAND:
+DEMONS RECOVERY
+MANAGR ENGINR
+DEMONS
+VERIFIED
+COMMAND:
+BASEFILE BASEFILE
+VERIFIED
+PACK READY
+COMMAND:
+Dispatches [ 8, 1, 9, 4, 7, 11 ] tape interrupts 34
+Tape records [ 8, 8 ]
+Terminals 37 and 61, printed 89, both read grants verified
+Weekly tape restored the source and both individual permissions
+Fresh IPL from RDU B, both stored objects ran again

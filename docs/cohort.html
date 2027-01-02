@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'">
+<title>EMAS 781A · Six consoles</title>
+<link rel="stylesheet" href="781a.css">
+<link rel="stylesheet" href="cohort.css">
+<script type="module" src="781a/cohort-panel.js"></script>
+<header><a href="./">ICL System 4</a><span>EMAS 781A / 1974</span><a href="admission.html">Admission trials ↗</a></header>
+<main>
+<div class="top"><h1>Six consoles, <i>one 4/75</i></h1><output id="status" aria-live="polite">Loading</output></div>
+<p>One reconstructed 1 MiB machine runs six guest accounts. Start the sessions, then compile six different IMP programs together. Each user has a private file called S and saves the object as O.</p>
+<div class="actions" id="controls">
+<button class="compile" id="login" disabled>Start six sessions</button>
+<button id="demo" disabled>Compile and run six programs</button>
+<button id="send" disabled>Send filled lines</button>
+<button id="boot" disabled>Reboot from disc</button>
+<button id="reset">Reset machine</button>
+</div>
+<div id="numbers">
+<div><span>Occupied frames</span><b id="frames">—</b><meter id="core" max="201" value="0">0</meter></div>
+<div><span>In MPS</span><b id="active">—</b></div>
+<div><span>Waiting</span><b id="waiting">—</b></div>
+<div><span>Peak compiler references</span><b id="refs">—</b></div>
+<div><span>Dispatches</span><b id="dispatch">—</b></div>
+</div>
+<div id="stations"></div>
+<p>Use Enter to send one line. To log in manually, enter GUEST1 to GUEST6 followed by DEMO. Try FLIST, RUN(O) or LOGOUT. Reboot keeps the current disc in this tab. Reset or reload discards it. The demonstration replaces S and O in each account.</p>
+<p>Occupied frames and queue lengths are samples. Compiler references count mappings of the first code page. Peak references and dispatches cover the last action. The 201-frame layout and six packed terminal rings are experimental. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/cohort">Read the evidence</a>.</p>
+</main></html>

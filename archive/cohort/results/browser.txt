@@ -1,0 +1,7 @@
+login P2 idle
+demo Six results verified
+boot P2 idle
+login P2 idle
+send P2 idle
+reset P2 idle
+Six replies, restart, station 6 in isolation, widths and reset verified

@@ -1,0 +1,40 @@
+* P2 at 2560. R1 is the descriptor, R2 a root, R3 a byte index.
+* Keep the last invalid candidate in R4 while looking for a hit.
+ STM 1,4,2048
+ L 1,1988
+ SR 3,3
+ SR 4,4
+* 2572
+ L 2,2664(3,12)
+ C 1,972(2)
+ BC 8,2646(12)
+ CLI 963(2),0
+ BC 7,2594(12)
+ LR 4,2
+* 2594
+ LA 3,4(3)
+ CH 3,2676(12)
+ BC 4,2572(12)
+ LTR 4,4
+ BC 7,2638(12)
+* Round robin only if all three maps are valid.
+ L 4,1968
+ LA 4,4(4)
+ CH 4,2676(12)
+ BC 4,2630(12)
+ SR 4,4
+ ST 4,1968
+ L 4,2664(4,12)
+* 2638
+ LR 2,4
+ XC 960(12,2),960(2)
+* 2646
+ ST 1,972(2)
+ ST 2,1988
+ LM 1,4,2048
+ BCR 15,15
+ DC F'0'
+ DC F'147456'
+ DC F'151552'
+ DC F'155648'
+ DC H'12'

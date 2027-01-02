@@ -5,7 +5,10 @@ export function check(m){
  const read=a=>m.get(a),p=read(41060),id=read(p+124),domain=read(p+120),master=read(p+136);
  const word=m.cpu.scratch[0]>>>0,t=word&0xffffff;
  assert.equal(word>>>24,223);
- if(m.pooled){
+ if(m.cohort){
+  assert.ok([36,37,38].includes(t/4096));
+  assert.equal(read(t+972),p);
+ }else if(m.pooled){
   assert.ok([50,51,52,253].includes(t/4096));
   assert.equal(read(t+972),p);
  }else assert.equal(t,[0,50,51,52,244,245,246,247,248,249,250,253][id]*4096);
@@ -19,7 +22,8 @@ export function check(m){
   if(!frame)continue;
   count++;
   let n=read(a);
-  assert.ok(frame>=75&&frame<=(m.pooled?250:243));
+  if(m.cohort)assert.ok(frame===39||(frame>=50&&frame<=250&&frame!==53));
+  else assert.ok(frame>=75&&frame<=(m.pooled?250:243));
   assert.ok(!m.busyFrames.has(frame<<12));
   if(domain>=2){
    if([512,516,528,529].includes(n))continue;
@@ -31,10 +35,12 @@ export function check(m){
  if(id===1&&domain===0){expected.set(2500,29);expected.set(2501,28)}
  if(id>=8&&id<=10){expected.set(16,22+2*(id-8));expected.set(17,23+2*(id-8))}
  if(id===7){
-  for(let i=0;i<30;i++)expected.set(140+i,(i<10?30:44)+i);
+  if(m.cohort)for(let i=0;i<6;i++)expected.set(140+5*i,30+i);
+  else for(let i=0;i<30;i++)expected.set(140+i,(i<10?30:44)+i);
   for(let i=0;i<5;i++)expected.set(20+i,40+i);
  }
- if((id<=6||id===11)&&domain===0)
+ if(m.cohort&&id<=6&&domain===0)expected.set(2480,29+id);
+ else if((id<=6||id===11)&&domain===0)
   for(let i=0;i<5;i++)expected.set(2480+i,[0,30,35,54,59,64,69,0,0,0,0,40][id]+i);
  const rows=new Set();
  for(let i=0;i<16;i++)assert.equal(read(t+896+4*i),0);

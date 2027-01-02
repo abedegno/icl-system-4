@@ -10,7 +10,9 @@ import {decks} from '../day/profile.mjs';
 const cache=process.argv.includes('--site');
 const bounded=cache||process.argv.includes('--bounded');
 const integerInput=process.argv.includes('--integer-input');
-const pool=process.argv.includes("--pool");
+const stations=process.argv.includes("--six-lines");
+const cohort=stations||process.argv.includes("--cohort");
+const pool=cohort||process.argv.includes("--pool");
 const figure7=pool||process.argv.includes("--figure7");
 if(figure7&&integerInput)throw Error("Select one application PERM");
 const residency=figure7||integerInput||process.argv.includes('--residency');
@@ -46,9 +48,16 @@ if(session)(await import('../../session/profile.mjs')).adapt(combined);
 if(residency)(await import('../../residency/profile.mjs')).adapt(combined);
 if(figure7)(await import('../../figure7/profile.mjs')).adapt(combined);
 if(pool)(await import('../../figure7/profile.mjs')).pool(combined);
+if(stations)(await import('../../cohort/profile.mjs')).stations(combined);
 let scheduler,coldDir,bci;
 if(day){
   ({p2:scheduler,files:coldDir,base:bci}=combined);
+  if(cohort){
+    for(const [a,b] of [['target=31488','target=31744'],['3088)>1280','3088)>1024'],['27392-integer','27648-integer'],['work+27388','work+27644'],['area+2816,area,1280','area+3072,area,1024'],['area,work+24576,2816','area,work+24576,3072']]){
+      if(bci.split(a).length!==2)throw Error(a);
+      bci=bci.replace(a,b);
+    }
+  }
   if(chain)bci=(await import('../../fidelity/chain.mjs')).chain(bci);
   if(bounded)scheduler=(await import('../../fidelity/bounds.mjs')).bounded(scheduler,cache);
 }else{
@@ -324,16 +333,22 @@ if(six)bci=bci.replace('  generate','  ->bad')
    say(string(job+512+128*k))
   %repeat`);
 }
+if(cohort){
+ mkdirSync("build/cohort",{recursive:true});
+ writeFileSync('build/cohort/original.imp',scheduler);
+ scheduler=(await import('../../cohort/profile.mjs')).adapt(scheduler);
+ writeFileSync('build/cohort/p2.imp',scheduler);
+}
 const supervisor=compileArchive(new TextEncoder().encode(scheduler.toUpperCase()));
-const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:session?31488:integrated?30720:28672});
+const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:cohort?31744:session?31488:integrated?30720:28672});
 const mem=system.cpu.memory,v=system.view;
 const gateDeck=residency?source('../gate.uc').replace(' SSP 128(8),2112',' BAL 14,2450(12)\n BCR 0,0').replace(' LSP 96(24),144(1)',' BAL 14,2850(12)\n BCR 0,0'):source('../gate.uc');
 const additions=residency?[[2450,'select'],[2700,'init'],[2800,'row'],[2850,'restore']].map(([at,name])=>[at,source('../../residency/'+name+'.uc')]):[];
-if(pool)additions.splice(1,0,[2560,source('../../figure7/pool.uc')]);
+if(pool)additions.splice(1,0,[2560,source(cohort?'../../cohort/pool.uc':'../../figure7/pool.uc')]);
 
 const keyDeck=source(residency?'../../residency/keys.uc':session?'../../session/keys.uc':'../keys.uc');
 if(session){
- if(supervisor.sizes[0]+supervisor.sizes[3]>27392||supervisor.sizes[1]+supervisor.sizes[4]>1280)throw Error('P2 overlaps global area '+supervisor.sizes);
+ if(supervisor.sizes[0]+supervisor.sizes[3]>(cohort?27648:27392)||supervisor.sizes[1]+supervisor.sizes[4]>(cohort?1024:1280))throw Error('P2 overlaps global area '+supervisor.sizes);
  mem.fill(0,36864+2500,36864+2700);
  const keys=put(mem,36864+2500,keyDeck);
  if(pool&&keys.bytes.length>60)throw Error('Storage key code overlaps selector');
@@ -355,15 +370,17 @@ put(mem,36864+2350,' BCR 15,15');
 const boot=assemble(source('ipl.uc')).bytes;
 if(boot.length>1700)throw Error('IPL stub overlaps scratch constants');
 mem.set(boot.subarray(1536),1536);
+// Discard IPL records in the first disposable frame, clear of the three roots.
+const scratch=cohort?39*B:150000;
 for(let i=0;i<17;i++){
   const at=2560+i*8;
-  const dest=i===0?150000:i===1?150024:(i-1)*B;
+  const dest=i===0?scratch:i===1?scratch+24:(i-1)*B;
   v.setUint32(at,(i===0?0x05000000:0xa5000000)+dest);
   v.setUint32(at+4,(i===16?0:0x40000000)+(i===0?24:i===1?3072:B));
 }
 v.setUint32(1764,0x10000000+2560+17*8);
 v.setUint32(1768,0x48010000);
-[(integrated?0xdf000000:0x9f000000)+60000,0,0,0,1216,0,0,session?0x02000100:0x02000000,4096,0,4096,32768,36864,session?31488:integrated?30720:28672,4096,416]
+[(integrated?0xdf000000:0x9f000000)+60000,0,0,0,1216,0,0,session?0x02000100:0x02000000,4096,0,4096,32768,36864,cohort?31744:session?31488:integrated?30720:28672,4096,416]
  .forEach((n,i)=>v.setUint32(1700+i*4,n));
 v.setUint32(0,1536);
 v.setUint32(8,0xa5000400);
@@ -469,7 +486,7 @@ const ipl=source('ipl.uc').split(' USING ROOT,0')[1].trimEnd()
  .replace('7,FAULT','7,FAULT-PAGE').replace('7,FAULT\n','7,FAULT-PAGE\n')
  .replace('4,KEY','4,KEY-PAGE').replace('SDV 272,0','SDV 272');
 if(integrated&&supervisor.sizes[1]+supervisor.sizes[4]>2048)throw Error('P2 GLA overflow');
-const bootstrap=source('bootpage.uc').replace('02000000',session?'02000100':'02000000').replace("DC F'28672'",session?"DC F'31488'":integrated?"DC F'30720'":"DC F'28672'").replace('* IPL',ipl).replace('9F00EA60',integrated?'DF00EA60':'9F00EA60');
+const bootstrap=source('bootpage.uc').replace('150000',String(scratch)).replace('150024',String(scratch+24)).replace('02000000',session?'02000100':'02000000').replace("DC F'28672'",cohort?"DC F'31744'":session?"DC F'31488'":integrated?"DC F'30720'":"DC F'28672'").replace('* IPL',ipl).replace('9F00EA60',integrated?'DF00EA60':'9F00EA60');
 for(const [i,data] of [original('asss.txt'),original('minperms.txt'),Buffer.from(port),Buffer.from(bootstrap)].entries()){
   const deck=new Uint8Array(16*B);
   new DataView(deck.buffer).setUint32(0,data.length);
@@ -535,7 +552,7 @@ for(const [i,[n,p]] of sparse.entries()){
 }
 if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
 if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
-const path=new URL(pool?'../../../build/781a/pool.bin':figure7?'../../../build/781a/figure7.bin':integerInput?'../../../build/781a/integer-input.bin':residency?'../../../build/781a/residency.bin':session?'../../../build/781a/session.bin':integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(stations?'../../../build/781a/lines.bin':cohort?'../../../build/781a/cohort.bin':pool?'../../../build/781a/pool.bin':figure7?'../../../build/781a/figure7.bin':integerInput?'../../../build/781a/integer-input.bin':residency?'../../../build/781a/residency.bin':session?'../../../build/781a/session.bin':integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

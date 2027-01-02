@@ -1,0 +1,467 @@
+{
+  "rows": [
+    {
+      "label": "EDIT(S)",
+      "steps": 440941,
+      "times": [
+        0,
+        11421690,
+        801231795,
+        282140,
+        0
+      ],
+      "wait": 1788578310,
+      "total": 2601513935,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 44
+    },
+    {
+      "label": "source",
+      "steps": 331835,
+      "times": [
+        0,
+        6418095,
+        606043570,
+        150500,
+        0
+      ],
+      "wait": 1533581905,
+      "total": 2146194070,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 44
+    },
+    {
+      "label": "source",
+      "steps": 333602,
+      "times": [
+        0,
+        9376485,
+        605569210,
+        150500,
+        0
+      ],
+      "wait": 1530623515,
+      "total": 2145719710,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 44
+    },
+    {
+      "label": "source",
+      "steps": 331248,
+      "times": [
+        0,
+        4938900,
+        607057210,
+        150500,
+        0
+      ],
+      "wait": 1535061100,
+      "total": 2147207710,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 44
+    },
+    {
+      "label": "source",
+      "steps": 328307,
+      "times": [
+        0,
+        11348745,
+        593147525,
+        150500,
+        0
+      ],
+      "wait": 1508651255,
+      "total": 2113298025,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 43
+    },
+    {
+      "label": "source",
+      "steps": 328552,
+      "times": [
+        0,
+        32550540,
+        565330700,
+        150500,
+        0
+      ],
+      "wait": 1507449460,
+      "total": 2105481200,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 330033,
+      "times": [
+        0,
+        32550540,
+        567797405,
+        150500,
+        0
+      ],
+      "wait": 1507449460,
+      "total": 2107947905,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 329644,
+      "times": [
+        0,
+        32550540,
+        567142505,
+        150500,
+        0
+      ],
+      "wait": 1507449460,
+      "total": 2107293005,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 328690,
+      "times": [
+        0,
+        32550540,
+        565525335,
+        150500,
+        0
+      ],
+      "wait": 1507449460,
+      "total": 2105675835,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 329890,
+      "times": [
+        0,
+        32550540,
+        567595735,
+        150500,
+        0
+      ],
+      "wait": 1507449460,
+      "total": 2107746235,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 325998,
+      "times": [
+        0,
+        28277310,
+        565980715,
+        150500,
+        0
+      ],
+      "wait": 1511722690,
+      "total": 2106131215,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 320568,
+      "times": [
+        0,
+        24250612.5,
+        561630600,
+        150500,
+        0
+      ],
+      "wait": 1515749387.5,
+      "total": 2101781100,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 318415,
+      "times": [
+        0,
+        20470447.5,
+        562415315,
+        150500,
+        0
+      ],
+      "wait": 1499529552.5,
+      "total": 2082565815,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 257363,
+      "times": [
+        0,
+        15069745,
+        456467885,
+        123410,
+        0
+      ],
+      "wait": 1224930255,
+      "total": 1696591295,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 41
+    },
+    {
+      "label": "source",
+      "steps": 201760,
+      "times": [
+        0,
+        9659287.5,
+        360948105,
+        96320,
+        0
+      ],
+      "wait": 1070340712.5,
+      "total": 1441044425,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 34
+    },
+    {
+      "label": "source",
+      "steps": 147735,
+      "times": [
+        0,
+        4239075,
+        268073465,
+        75250,
+        0
+      ],
+      "wait": 795760925,
+      "total": 1068148715,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 27
+    },
+    {
+      "label": "source",
+      "steps": 98195,
+      "times": [
+        0,
+        3082337.5,
+        177623955,
+        54180,
+        0
+      ],
+      "wait": 516917662.5,
+      "total": 697678135,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 20
+    },
+    {
+      "label": "source",
+      "steps": 47556,
+      "times": [
+        0,
+        1669312.5,
+        86083595,
+        27090,
+        0
+      ],
+      "wait": 318330687.5,
+      "total": 406110685,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 13
+    },
+    {
+      "label": ".",
+      "steps": 1089719,
+      "times": [
+        0,
+        79698915,
+        1912602490,
+        831770,
+        0
+      ],
+      "wait": 2520301085,
+      "total": 4513434260,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 59
+    },
+    {
+      "label": "IMP(S,O)",
+      "steps": 10244475,
+      "times": [
+        0,
+        4811428407.5,
+        13525557880,
+        4444500,
+        0
+      ],
+      "wait": 12588571592.5,
+      "total": 30930002380,
+      "compilerUsers": 6,
+      "refs": 5,
+      "resident": 148
+    },
+    {
+      "label": "RUN(O)",
+      "steps": 2407406,
+      "times": [
+        0,
+        383577985,
+        3894826965,
+        1276660,
+        0
+      ],
+      "wait": 3871422015,
+      "total": 8151103625,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 68
+    },
+    {
+      "label": "FLIST",
+      "steps": 1472044,
+      "times": [
+        0,
+        43942635,
+        2604194745,
+        559460,
+        0
+      ],
+      "wait": 2201057365,
+      "total": 4849754205,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 76
+    },
+    {
+      "label": "LOGOUT",
+      "steps": 2812898,
+      "times": [
+        0,
+        32014287.5,
+        5040627850,
+        505280,
+        0
+      ],
+      "wait": 3907985712.5,
+      "total": 8981133130,
+      "compilerUsers": 0,
+      "refs": 0,
+      "resident": 99
+    }
+  ],
+  "expected": [
+    " 5050\nCOMMAND:",
+    " 6120\nCOMMAND:",
+    " 7210\nCOMMAND:",
+    " 8320\nCOMMAND:",
+    " 9450\nCOMMAND:",
+    " 10600\nCOMMAND:"
+  ],
+  "logout": [
+    "CPU=0.70 SECS CT=0 MINS PT=640 CH=11P\nSYSTEM NAME:",
+    "CPU=0.80 SECS CT=0 MINS PT=501 CH=10P\nSYSTEM NAME:",
+    "CPU=0.89 SECS CT=0 MINS PT=506 CH=10P\nSYSTEM NAME:",
+    "CPU=0.98 SECS CT=0 MINS PT=524 CH=11P\nSYSTEM NAME:",
+    "CPU=1.08 SECS CT=0 MINS PT=549 CH=11P\nSYSTEM NAME:",
+    "CPU=1.17 SECS CT=0 MINS PT=550 CH=12P\nSYSTEM NAME:"
+  ],
+  "observations": {
+    "dispatches": 3194,
+    "maxRows": 17,
+    "entries": 57502,
+    "domains": {
+      "7/1": 132,
+      "1/1": 306,
+      "2/1": 302,
+      "3/1": 306,
+      "4/1": 286,
+      "1/0": 121,
+      "2/0": 130,
+      "3/0": 128,
+      "4/0": 127,
+      "5/1": 279,
+      "6/1": 340,
+      "5/0": 126,
+      "6/0": 137,
+      "1/2": 70,
+      "2/2": 79,
+      "3/2": 69,
+      "4/2": 72,
+      "5/2": 77,
+      "6/2": 84,
+      "2/3": 3,
+      "1/3": 3,
+      "4/3": 5,
+      "3/3": 4,
+      "5/3": 3,
+      "6/3": 5
+    },
+    "cells": 4466,
+    "refresh": 1354,
+    "reuse": 2412,
+    "sameRootRefresh": 1036,
+    "retained": 619,
+    "added": 558,
+    "unchanged": 1282
+  },
+  "afterRestart": {
+    "dispatches": 694,
+    "maxRows": 11,
+    "entries": 12960,
+    "domains": {
+      "7/1": 124,
+      "1/1": 58,
+      "2/1": 57,
+      "3/1": 58,
+      "4/1": 60,
+      "1/0": 34,
+      "2/0": 34,
+      "3/0": 35,
+      "4/0": 40,
+      "5/1": 57,
+      "6/1": 51,
+      "5/0": 30,
+      "6/0": 35,
+      "1/3": 3,
+      "2/3": 3,
+      "3/3": 5,
+      "4/3": 4,
+      "5/3": 3,
+      "6/3": 3
+    },
+    "cells": 1379,
+    "refresh": 242,
+    "reuse": 538,
+    "sameRootRefresh": 171,
+    "retained": 191,
+    "added": 136,
+    "unchanged": 316
+  },
+  "channel": {
+    "reads": 190,
+    "windows": 12905,
+    "fences": 0,
+    "direct": 420,
+    "checks": 0
+  }
+}

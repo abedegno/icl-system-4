@@ -1,0 +1,10 @@
+#stations{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,306px),1fr))}
+#stations section:nth-child(odd){--tone:#155349}
+#stations pre{height:14rem;font-size:14px;padding:14px 20px}
+#stations form{padding:10px}
+#controls{justify-content:flex-start;flex-wrap:wrap}
+#numbers{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:16px;padding:16px 0;margin:15px 0;border-block:1px solid var(--line)}
+#numbers span{display:block;font:12px var(--mono)}
+#numbers b{font:26px var(--mono);font-weight:500}
+meter{display:block;width:100%}
+@media (max-width:700px){#numbers{grid-template-columns:repeat(2,1fr)}#numbers div:first-child{grid-column:span 2}header span{display:none}.top{align-items:start;flex-direction:column}#status{max-width:100%}}

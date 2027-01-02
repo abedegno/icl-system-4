@@ -1,0 +1,47 @@
+{
+  "compile": {
+    "users": 5,
+    "peak": 4,
+    "waiting": 1,
+    "frames": 168,
+    "roots": 4,
+    "dispatches": 395,
+    "entries": 7635,
+    "turns": 390,
+    "refills": 8089,
+    "instructions": 367775,
+    "p1Ns": 602988717.5,
+    "p2p3Ns": 4917813475,
+    "translationNs": 39402070,
+    "deviceNs": 10609278665,
+    "drum": 695,
+    "fences": 248,
+    "overlap": 11
+  },
+  "run": {
+    "users": 5,
+    "peak": 4,
+    "waiting": 1,
+    "frames": 23,
+    "roots": 4,
+    "dispatches": 45,
+    "entries": 145,
+    "turns": 30,
+    "refills": 90,
+    "instructions": 500470,
+    "p1Ns": 685856875,
+    "p2p3Ns": 254138405,
+    "translationNs": 566700,
+    "deviceNs": 1836706785,
+    "drum": 80,
+    "fences": 53,
+    "overlap": 3
+  },
+  "results": [
+    50001,
+    50002,
+    50003,
+    50004,
+    50005
+  ]
+}

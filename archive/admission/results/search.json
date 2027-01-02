@@ -1,0 +1,45 @@
+{
+  "files": 251,
+  "distinct": 248,
+  "tests": 81,
+  "hits": {
+    "S#READ counted ascii": [
+      [
+        "gt-objects/GT_VIEW_ANALYSE.obj",
+        892,
+        1,
+        "0000036402000038065323524541440000000374020000"
+      ],
+      [
+        "os_emas_emas2_boottape_boottape.bin",
+        1514464,
+        4,
+        "00036ba402001160065323524541440000036bb8020011"
+      ]
+    ],
+    "PART counted ascii": [
+      [
+        "os_emas_emas2_boottape_boottape.bin",
+        2351632,
+        1,
+        "034953410510001804504152540000000510001404"
+      ]
+    ],
+    "FORTE counted ascii": [
+      [
+        "os_emas_emas2_boottape_boottape.bin",
+        1568725,
+        6,
+        "000000000000000005464f5254458181818181b10000"
+      ]
+    ],
+    "S#FRACPT counted ascii": [
+      [
+        "os_emas_emas2_boottape_boottape.bin",
+        1514444,
+        4,
+        "00036b940200117008532346524143505400000000036ba402"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{"x":204,"users":29,"free":97,"unallocated":77,"occupied":104,"granted":124,"unused":20}
+{"x":240,"users":16,"free":144,"unallocated":137,"occupied":57,"granted":64,"unused":7}
+{"x":278,"users":44,"free":51,"unallocated":23,"occupied":150,"granted":178,"unused":28}
+{"x":315,"users":19,"free":114,"unallocated":100,"occupied":87,"granted":101,"unused":14}
+{"x":353,"users":11,"free":128,"unallocated":110,"occupied":73,"granted":91,"unused":18}
+{"terminals":[{"second":10,"lagNs":4684975,"free":141,"unallocated":9,"active":12,"pending":1}]}
+{"compilers":[{"second":10,"lagNs":3764480,"free":156,"unallocated":33,"active":4,"pending":1},{"second":20,"lagNs":3319790,"free":172,"unallocated":23,"active":4,"pending":1},{"second":30,"lagNs":5952975,"free":148,"unallocated":13,"active":4,"pending":0},{"second":40,"lagNs":10000000,"free":193,"unallocated":97,"active":2,"pending":0}]}

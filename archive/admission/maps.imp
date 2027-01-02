@@ -1,0 +1,40 @@
+! Reconstructed P2 owners. Preserve the table across page turns and clocks.
+%integerfn pointer(%integer proc)
+ %result=60000+4*((proc-start)//stride)
+%end
+%routine claim(%integer proc)
+ %integer a,b
+ a=pointer(proc)
+ fail(70) %unless integer(a)=0
+ %cycle b=188416,2048,215040
+  %if integer(b+708)=0 %start
+   integer(a)=b
+   integer(b+708)=proc
+   integer(1988)=b
+   *BAL_15,2700(12)
+   %return
+  %finish
+ %repeat
+ fail(71)
+%end
+%routine drop(%integer proc)
+ %integer a,b
+ a=pointer(proc)
+ b=integer(a)
+ fail(72) %unless b#0 %and integer(b+708)=proc
+ integer(b+708)=0
+ integer(a)=0
+%end
+%routine unmap(%integer proc,n)
+ %integer t
+ %return %if n=32
+ t=integer(pointer(proc))
+ integer(integer(t+4*(n>>4))+4*(n&15))=0
+%end
+! Keep a high water mark even across withdrawals and holes in the list.
+%integerfn lastslot(%integer proc)
+ %integer a
+ a=integer(pointer(proc)+256)
+ a=proc+144 %if a=0
+ %result=a
+%end

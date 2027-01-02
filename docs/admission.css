@@ -1,0 +1,10 @@
+form {flex-wrap:wrap;justify-content:flex-start}
+select {font:inherit;max-width:100%;padding:.5em;color:inherit;background:white;border:1px solid var(--line);border-radius:4px}
+#stop {background:white;color:inherit;border:1px solid var(--line)}
+#status {margin-left:auto}
+#summary {margin:1.4rem 0;display:grid;gap:.5rem}
+meter {width:100%;height:1.4rem}
+#summary strong {font-family:var(--mono)}
+.note {margin:0 0 4px}
+section pre {height:15rem;font-size:14px;padding:16px}
+@media(max-width:650px){.pair{grid-template-columns:1fr}header span{display:none}#status{max-width:100%}}

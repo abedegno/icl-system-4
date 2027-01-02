@@ -1,0 +1,30 @@
+201 distinct frames 55..255, partial 9, suspended and short paths, writeback, readmission, release
+category 1 grant 42 admitted 4
+category 2 grant 16 admitted 12
+category 3 grant 24 admitted 8
+category 4 grant 42 admitted 4
+category 5 grant 16 admitted 12
+category 6 grant 16 admitted 12
+category 7 grant 16 admitted 12
+category 8 grant 24 admitted 8
+category 9 grant 24 admitted 8
+category 10 grant 24 admitted 8
+category 11 grant 32 admitted 6
+category 12 grant 32 admitted 6
+category 13 grant 32 admitted 6
+category 14 grant 42 admitted 4
+category 15 grant 42 admitted 4
+category 16 grant 42 admitted 4
+category 17 grant 52 admitted 3
+category 18 grant 52 admitted 3
+category 19 grant 52 admitted 3
+category 20 grant 52 admitted 3
+core 16 admitted 0
+core 17 admitted 1
+core 32 admitted 1
+core 33 admitted 2
+core 176 admitted 10
+core 201 admitted 12
+eight master periods, four history origins
+Last segment, 20 rows, 21st refused, adjacent owner intact, range and corruption caught
+Free threshold, fault return, slice retention, FIFO and six-minute penalty

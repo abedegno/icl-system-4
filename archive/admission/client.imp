@@ -1,0 +1,14 @@
+%begin
+ %integer x,total,count
+ total=0
+ count=0
+ %cycle
+  readsymbol(x)
+  %exit %if x=10
+  total=total+x*(count+1)
+  count=count+1
+ %repeat
+ write(count,1)
+ write(total,1)
+ newline
+%endofprogram

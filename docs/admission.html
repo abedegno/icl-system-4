@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self'">
+<title>EMAS 781A · Who gets into memory?</title>
+<link rel="stylesheet" href="781a.css">
+<link rel="stylesheet" href="admission.css">
+<script type="module" src="781a/panel.js"></script>
+<header><a href="./">ICL System 4</a><span>EDINBURGH / 1974</span><a href="781a-ipl.html?day&amp;six=1976">Cold boot ↗</a></header>
+<main>
+<div class="top"><h1>Who gets into memory?</h1></div>
+<p>Try Edinburgh’s multiprogramming set on a reconstructed 4/75. The IMP scheduler in P2 admits processors, grants space and releases their translation tables when they leave. A grant reserves room for pages the processor may need later.</p>
+<section>
+<h2>Machine A experiment <small>1 MiB</small></h2>
+<form>
+<label>Workload
+<select id="mode">
+<option value="5c">5 IMP compilations</option>
+<option value="25c">25 IMP compilations</option>
+<option value="2">2 terminals</option>
+<option value="25">25 terminals</option>
+<option value="30">30 terminals</option>
+<option value="45">45 terminals</option>
+<option value="55">55 terminals</option>
+<option value="136">136 sessions in five groups</option>
+</select></label>
+<button>Run trial</button><button type="button" id="stop" disabled>Stop</button>
+<output id="status" aria-live="polite">Ready</output>
+</form>
+<p class="note" id="description"></p>
+</section>
+<div id="summary" aria-live="polite"></div>
+<div class="pair">
+<section><h2>Scheduler log</h2><pre id="log">Select a workload and run the trial.</pre></section>
+<section><h2>Verified guest output</h2><pre id="answers">Waiting for a run.</pre></section>
+</div>
+<p>Each bar shows the peak number of frames held at a sampled dispatch out of 201 available. The 55 reserved frames include the Supervisor, descriptors, translation tables and transfer buffers. This is a separate scheduling experiment. The full cold-boot system has a different layout.</p>
+<p><a href="https://github.com/abedegno/icl-system-4/tree/main/archive/admission">Source and limitations</a> · <a href="https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.pdf#page=18">Edinburgh’s category table</a></p>
+</main></html>

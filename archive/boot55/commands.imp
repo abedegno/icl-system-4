@@ -1,16 +1,13 @@
  ->bad %unless 1<=length(a)<=15 %and length(b)<=8
- %if cmd="CHERISH" %or cmd="HAZARD" %start
+ %if cmd="CHERISH" %or cmd="HAZARD" %or cmd="ARCHIVE" %or %c
+  cmd="FINDFILE" %or cmd="RESTORE" %or cmd="CONNECT" %or %c
+  cmd="DESTROY" %start
   string(box+16)=a
-  integer(box+8)=4
-  integer(box+8)=68 %if cmd="CHERISH"
-  service(25)
+  string(box+32)=cmd
+  string(box+64)=""
+  service(30)
   ->missing %if integer(box+4)#0
-  ->next
- %finish
- %if cmd="CONNECT" %or cmd="DESTROY" %start
-  string(box+16)=a
-  %if cmd="CONNECT" %then service(20) %else service(22)
-  ->missing %if integer(box+4)#0
+  say(string(box+64)) %if byteinteger(box+64)#0
   ->next
  %finish
  %if cmd="PERMIT" %or cmd="REVOKE" %start

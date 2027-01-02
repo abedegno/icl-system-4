@@ -1,0 +1,15 @@
+{
+  "seconds": 27.86,
+  "steps": 9743021,
+  "user": 0.986293345,
+  "supervisor": 15.51851967,
+  "idle": 11.355186985,
+  "virtualPercent": 3.5401771177315147,
+  "busyPercent": 59.24197062096195,
+  "jobsPerSecond": 0.21536252692031588,
+  "drumTransfers": 1596,
+  "dispatch": 1033,
+  "peak": 6,
+  "frames": 138,
+  "sites": 385
+}

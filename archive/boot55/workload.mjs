@@ -8,7 +8,7 @@ const m=new Boot55(format(readFileSync('build/boot55/system.bin')));
 const stations=32,second=1e9,settle=480,finish=settle+31*60;
 const epoch=m.drums.now,clock=()=>(m.drums.now-epoch)/second;
 function idle(t){
- m.drums.advance(Math.max(0,Math.ceil(epoch+t*second)+1-m.drums.now));
+ m.waitUntil(Math.ceil(epoch+t*second)+1);
  m.set(2016,Math.floor(m.drums.now/second));
 }
 const records=Array.from({length:stations},(_,i)=>{
@@ -74,7 +74,7 @@ console.log(JSON.stringify({stations,settle,finish,commands,arrivals,turns,steps
  peak:m.peak,shared:m.shared,maxResponse:Math.max(...log.map(r=>r[3]-r[2])),log}));
 
 // Local operating orders. The published observation periods do not fix
-// shift times. Jump the idle device clock only after P2 returns to wait.
+// shift times. Deliver each idle second to the waiting Supervisor.
 if(process.argv.includes('--day')){
  const {start,finish:close}=await import('../../docs/781a/boot55-backup.js');
  m.pollStations=null;

@@ -11,3 +11,5 @@ absent:
   say("NO JOB")
   ->next
  %finish
+ %if cmd="SPACE" %then service(32) %and %c
+  say(string(box+64)) %and ->next

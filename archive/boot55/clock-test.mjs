@@ -1,0 +1,17 @@
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const m=new Boot55(format(readFileSync('build/boot55/system.bin')));
+assert.equal(m.operator('CLOSE'),'SYSTEM CLOSED');
+assert.equal(m.lines('USER01')[0],'SYSTEM CLOSED');
+assert.equal(m.operator('OPEN'),'SYSTEM OPEN');
+m.lines('USER01');m.lines('DEMO');
+assert.equal(m.operator('CLOSE'),'USERS STILL PRESENT');
+const due=m.get(65536+48)+120;
+m.waitUntil((due-1)*1e9);
+assert.equal(m.get(65536+52),0);
+m.waitUntil(due*1e9);
+assert.equal(m.get(65536+52),1);
+assert.equal(m.lines('SPACE')[0],'1024 FREE PAGES\nCOMMAND:');
+console.log('Idle expiry',due,'s',m.cpu.steps,'instructions');

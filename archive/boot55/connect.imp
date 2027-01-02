@@ -1,8 +1,3 @@
-%if op=25 %start
- ->bad %unless p#0 %and owner=who
- byteinteger(p+13)=integer(box+8)
- ->done
-%finish
 %if op=16 %start
  ->bad %if p=0 %or owner#who
  j=account(string(box+32))
@@ -32,12 +27,14 @@ rights=byteinteger(p+10)!accessbits(p,who) %unless owner=who
 first=999+1024*(owner-128)
 f=1048576
 %if op=11 %or op=20 %start
- ->bad %if rights&1=0
+ ->bad %if rights&1=0 %or readers<0
+ byteinteger(p+13)=byteinteger(p+13)!4
  ->bad %if attached#0 %and integer(b+24)#p
  pages=integer(p+16)&65535
- ->bad %unless 1<=pages<=32
+ ->bad %unless 1<=pages<=48
  integer(master+1024)=first+section(p,0)
  integer(master+1028)=first+section(p,1) %if pages>16
+ integer(master+1032)=first+section(p,2) %if pages>32
  %if op=20 %start
   integer(b+24)=p
   attached=pages
@@ -61,7 +58,7 @@ f=1048576
  ->bad %if rights&2=0 %or attached#0
  ->bad %if readers#0
  n=integer(box+8)
- ->bad %unless 1<=n<=131056
+ ->bad %unless 1<=n<=196592
  pages=(n+4095)>>12
  pages=(n+4111)>>12 %if integer(box+12)=1
  i=resize(p,pages)
@@ -69,6 +66,7 @@ f=1048576
  ->bad %if i=0
  integer(master+1024)=first+section(p,0)
  integer(master+1028)=first+section(p,1) %if pages>16
+ integer(master+1032)=first+section(p,2) %if pages>32
  byteinteger(p+11)=3
  byteinteger(p+12)=1
  %if integer(box+12)=1 %start
@@ -85,7 +83,7 @@ f=1048576
  integer(idx+16)=integer(idx+16)+1 %if byteinteger(p)=0
  string(p)=string(box+16)
  byteinteger(p+9)=3
- byteinteger(p+13)=byteinteger(p+13)!4
+ byteinteger(p+13)=byteinteger(p+13)!6
  integer(p+16)=pages
 
 %finish

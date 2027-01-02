@@ -12,7 +12,7 @@
 <div class="bar">
 <label>Stations <select id="size"><option>55</option></select></label>
 <button id="login" disabled>Log in all</button><button id="compile" disabled>Compile and run</button>
-<button id="reboot" disabled>Reboot from disc</button><button id="reset">Reset</button>
+<button id="reboot" disabled>Reboot from disc</button><button id="cut">Power cut and restart</button><button id="reset">New installation</button>
 </div>
 <p id="phase" role="status">Preparing the guest…</p>
 <section id="stats">
@@ -32,7 +32,9 @@
 <form><input id="line" maxlength="126" aria-label="Command or source line" autocomplete="off" disabled><button id="send" disabled>Send</button></form></section>
 </div>
 <details><summary>Operator controls</summary>
-<p>FAST chains <b id="fast">0</b></p>
+<p>Supervisor clock <b id="clock">0</b> s · <span id="tools">Mounted tools</span></p>
+<div class="bar"><button id="status" disabled>Status</button><button id="close" disabled>Close</button><button id="open" disabled>Open</button></div>
+<p>Saved revision <b id="revision">0</b> · FAST chains <b id="fast">0</b></p>
 <div class="bar">
 <button id="night" disabled>Night</button>
 <button id="spare" disabled>Boot replacement</button>
@@ -42,13 +44,16 @@
 <button id="dump"  disabled>Dump to tape</button>
 <button id="restore" disabled>Restore tape on blank discs</button>
 </div>
+<p>Archive pairs <b id="pairs">0</b> · <span id="mount">No outstanding mount</span></p>
+<div class="bar"><button id="migrate" disabled>Migrate one period</button><button id="mountA" disabled>Mount A</button><button id="mountB" disabled>Mount B</button></div>
+<p>Enter ARCHIVE(S) then Migrate one period. Use FINDFILE(S) and RESTORE(S), mount the requested copy, then LIST(S). After four inactive periods migration deletes unprotected files. CHERISH(S) protects a file.</p>
 <p>Mark files with CHERISH(S) before Weekly backup. Use Daily backup after changes. You can send commands while the drives run. Recover protected files starts a fresh installation with only the files on those tapes. Other files and active sessions are lost.</p>
-<p>Enter SYSGEN five times as USER01. Wait for each verification. After PACK READY, Boot replacement starts the rebuilt system. Dump saves the disc in this tab. Restore replaces the running discs and loses later changes. Reboot and restore end all sessions.</p>
+<p>To rebuild the tools as well, start a fresh USER01 session with REBUILD then RUNTIME. Wait for COMPILER READY and TOOLS READY respectively. Enter SYSGEN five times as USER01. Wait for each verification. After PACK READY, Boot replacement starts the rebuilt system. Dump saves a tape in this browser. Restore replaces the running discs and loses later changes. Reboot and restore end all sessions.</p>
 </details>
 <details open><summary>How to use the trial</summary>
 <p>Log in all uses USER01 through USER55 and password DEMO. Compile and run replaces S and O in each account. The 55 compilations can take several minutes. Select any station to see its result.</p>
-<p>For a single user, enter the station name and password. Try EDIT(S), then %BEGIN, WRITE(37,1), %ENDOFPROGRAM and a full stop on separate lines. Enter IMP(S,O) and RUN(O). Try FLIST, LIST(S) or LOGOUT.</p>
+<p>For a single user, enter the station name and password. Try EDIT(S), then %BEGIN, WRITE(37,1), %ENDOFPROGRAM and a full stop on separate lines. Enter IMP(S,O) and RUN(O). Try FLIST, SPACE, LIST(S) or LOGOUT.</p>
 <p>PERMIT(S,USER02) lets USER02 enter LIST(USER01.S). REVOKE(S,USER02) withdraws that grant. To run a command file J in the background, enter DETACH(J,NOW) or DETACH(J) followed by LOGOUT and Night. Before logout, FINDJOB shows the name for DELETEJOB. Sign back in and enter LIST(JOBOUT) and ACCOUNT.</p>
-<p>Reboot keeps the disc in this tab. Sign in and enter RUN(O) again. Reset or reloading this page discards all changes.</p>
+<p>Discs and tapes are saved in this browser when the machine returns to Ready. A power cut discards unfinished work and starts from the last saved revision. New installation erases the saved media.</p>
 <p>This panel samples a reconstruction. DEMONS counts towards the multiprogramming set. Peak IMP refs counts mappings of one shared compiler page. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/boot55">Evidence and limitations</a></p></details>
 </main></body></html>

@@ -1,0 +1,150 @@
+! Local catalogue per owner. One chapter on each of two fresh reels.
+%constinteger catalog=1015808
+%routine erase(%integer desc)
+ %integer k
+ failed=1 %and %return %if resize(desc,0)=0
+ %cycle k=0,4,20
+  integer(desc+k)=0
+ %repeat
+ integer(idx+16)=integer(idx+16)-1
+ release(247)
+%end
+%routine archive(%integer desc)
+ %integer a,t,z,block,total,which
+ total=integer(desc+16)
+ ->bad %unless 1<=total<=48 %and integer(catalog)<169
+ integer(m+772)=seq
+ io(-6)
+ ->bad %if failed#0
+ %cycle which=0,1,1
+  integer(m+760)=which
+  count=0
+  hash=0
+  %cycle a=0,4,4092
+   integer(shadow+a)=0
+  %repeat
+  %cycle a=0,4,76
+   integer(b+a)=0
+  %repeat
+  integer(b)=1
+  integer(b+4)=total+1
+  io(80)
+  string(shadow)=string(idx)
+  string(shadow+16)=string(desc)
+  byteinteger(shadow+32)=total
+  byteinteger(shadow+33)=byteinteger(desc+9)
+  byteinteger(shadow+34)=byteinteger(desc+10)
+  record(shadow,owner)
+  io(0)
+  %cycle a=0,1,total-1
+   block=section(desc,a>>4)+(a&15)
+   integer(m+1024)=block+999+1024*(owner-128)
+   record(1048576,owner)
+   release(256)
+   ->bad %if failed#0
+  %repeat
+  expected=hash
+  io(0)
+  io(-1)
+  hash=0
+  io(-80)
+  ->bad %unless integer(b)=1 %and integer(b+4)=total+1
+  %cycle a=0,1,total
+   io(-4120)
+   ->bad %if failed#0
+   actual=integer(b+20)
+   integer(b+20)=0
+   digest
+   ->bad %unless hash=actual
+   io(-2) %if a=0
+  %repeat
+  io(-2)
+  ->bad %unless expected=hash %and failed=0
+ %repeat
+ t=integer(catalog)+1
+ z=catalog+24*t
+ string(z)=string(desc)
+ integer(z+12)=seq
+ integer(z+16)=total
+ integer(z+20)=hash
+ integer(catalog)=t
+ release(248)
+ erase(desc)
+ seq=seq+1
+ %return
+bad:
+ failed=1
+%end
+%routine period
+ %integer desc,flags
+ %cycle desc=idx+128,24,idx+3176
+  ->skip %if byteinteger(desc)=0
+  integer(m+716)=desc
+  *SVC_19
+  ->skip %unless integer(m+720)=0
+  flags=byteinteger(desc+13)
+  %if flags&64#0 %or flags&60=0 %start
+   %if flags&65#0 %then archive(desc) %else erase(desc)
+   %return %if failed#0
+  %finish %else byteinteger(desc+13)=(flags&3)!((flags&28)<<1)
+skip:
+ %repeat
+%end
+%routine retrieve
+ %integer desc,slot,z,a,k,total
+ failed=1
+ z=catalog+24*integer(catalog)
+ %while z>catalog %cycle
+  ->found %if integer(z+12)=seq
+  z=z-24
+ %repeat
+ %return
+found:
+ total=integer(z+16)
+ %return %unless 1<=total<=48
+ slot=0
+ %cycle desc=idx+128,24,idx+3176
+  %return %if string(desc)=string(z)
+  slot=desc %if byteinteger(desc)=0
+ %repeat
+ %return %if slot=0
+ %return %if resize(slot,total)=0
+ failed=0
+ io(-80)
+ ->bad %unless integer(b)=1 %and integer(b+4)=total+1
+ %cycle a=0,1,total
+  io(-4120)
+  ->bad %if failed#0
+  ->bad %unless integer(b)=a+1 %and integer(b+4)=owner
+  ->bad %unless integer(b+8)=seq %and integer(b+16)=tag
+  actual=integer(b+20)
+  integer(b+20)=0
+  digest
+  ->bad %unless hash=actual
+  %if a=0 %start
+   ->bad %unless string(b+24)=string(idx)
+   ->bad %unless string(b+40)=string(z) %and byteinteger(b+56)=total
+   io(-2)
+   ->skip
+  %finish
+  k=section(slot,(a-1)>>4)+((a-1)&15)
+  integer(m+1024)=999+1024*(owner-128)+k
+  %cycle k=0,4,4092
+   integer(1048576+k)=integer(b+24+k)
+  %repeat
+  release(256)
+skip:
+ %repeat
+ io(-2)
+ ->bad %unless failed=0 %and hash=integer(z+20)
+ string(slot)=string(z)
+ byteinteger(slot+9)=3
+ byteinteger(slot+13)=7
+ integer(idx+16)=integer(idx+16)+1
+ release(247)
+ %return
+bad:
+ k=resize(slot,0)
+ release(247)
+ failed=1
+%end

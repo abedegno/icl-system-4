@@ -14,9 +14,9 @@ for(let i=0;i<5;i++){
  assert.match(other,/COMMAND:/);
  assert.equal(msg,(i===4?'PACK READY':'VERIFIED')+'\nCOMMAND:');
 }
-for(let i=0;i<55;i++){
+for(let i=0;i<57;i++){
  const rebuilt=media.files.get(66000+i);
- const ref=i<52?media.rdu.subarray(i*4096,(i+1)*4096):media.files.get(84272+i-52)??new Uint8Array(4096);
+ const ref=i<52?media.rdu.subarray(i*4096,(i+1)*4096):media.files.get(84270+i-52)??new Uint8Array(4096);
  assert.equal(rebuilt.findIndex((x,j)=>x!==ref[j]),-1,'Generated page '+i);
 }
 const guest=new Boot55(replacement(media));

@@ -1,0 +1,8 @@
+1 [ 58, 56 ] 9307597
+2 [ 58, 55 ] 18684642
+3 [ 58, 55 ] 27805011
+4 [ 58, 55 ] 36926517
+5 [ 58, 55 ] 46047813
+6 [ 58, 55 ] 55169113
+7 [ 58, 55 ] 64290409
+Seven days, full and six daily pairs, new IPL and restored compile verified

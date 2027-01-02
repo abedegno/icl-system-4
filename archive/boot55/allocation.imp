@@ -15,6 +15,7 @@
 %end
 %routine disconnect
  %integer k
+ integer(b+24)=0 %if attached=0
  %return %if attached=0
  %cycle k=256,1,255+attached
   flush(k)

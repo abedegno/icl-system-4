@@ -1,9 +1,9 @@
 %if op=17 %start
  ->bad %unless integer(b+16)=128
  j=integer(box+8)
- ->bad %unless -1<=j<=54
+ ->bad %unless -1<=j<=92
  n=j
- n=54 %if j=-1
+ n=56 %if j=-1
  j=0 %if j=-1
  %while j<=n %cycle
   f=(400+j)<<12

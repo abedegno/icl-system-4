@@ -16,7 +16,8 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
  browser=await chromium.launch({channel:'chrome',headless:true});
- const page=await browser.newPage();
+ const context=await browser.newContext();
+ const page=await context.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.setDefaultTimeout(360000);
@@ -37,6 +38,10 @@ try{
   assert.match(output,/ 55\nCOMMAND:$/);
  };
  await check();
+ if(process.argv.includes('--cuts')){
+  const {cuts}=await import('./browser-cuts.mjs');
+  await cuts(page,wait,type,check);
+ }else{
  await page.click('#reboot');await wait();
  for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
  await check();
@@ -65,6 +70,7 @@ try{
  assert.match(await page.textContent('#screen'),/WRITE\(55,1\)\n%ENDOFPROGRAM\nCOMMAND:$/);
  await type('RUN(O)');
  assert.match(await page.textContent('#screen'),/NOT FOUND OR WRONG TYPE\nCOMMAND:$/);
+ }
  for(const width of [390,1280]){
   await page.setViewportSize({width,height:870});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

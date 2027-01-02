@@ -1,0 +1,9 @@
+  %if integer(proc+96)=25 %and integer(proc+120)=1 %start
+   %if integer(55060)=0 %start
+    integer(55060)=integer(m+764)
+    integer(55064)=128+number(proc)
+   %finish %else integer(m+764)=0
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

@@ -1,6 +1,8 @@
 # Cold boot with 55 stations
 
-Serve `docs` over HTTP and open [boot55.html](../../docs/boot55.html). Choose **Log in all** and **Compile and run**. Each account replaces S and O. After several minutes, station 1 should print 1, station 55 should print 55 and each should return to COMMAND. Choose **Reboot from disc**, sign in again and enter `RUN(O)`. The disc survives this reboot in the worker. Reset, reloading or closing the tab discards it.
+Serve `docs` over HTTP and open [boot55.html](../../docs/boot55.html). Choose **Log in all** and **Compile and run**. Each account replaces S and O. After several minutes, station 1 should print 1, station 55 should print 55 and each should return to COMMAND. Choose **Reboot from disc**, sign in again and enter `RUN(O)`. The worker saves the discs and tape collection together in IndexedDB when work settles. Wait for Ready or a completed operation before closing the page. Reloading starts a fresh IPL with the last saved media. Sign in again. A second tab with an older revision must reload before it can write.
+
+**Power cut and restart** abandons work since the last completed save, including work at other stations. **New installation** clears the saved media after confirmation. Browser storage can also be cleared outside the emulator. These [recovery boundaries](EVIDENCE.md#where-recovery-stops) matter when testing a failure.
 
 During a long command you can switch stations and continue working, mount a pair of tapes or start the night shift. The bulk login and compile buttons run scripted trials with manual input disabled.
 
@@ -24,11 +26,14 @@ P2 starts a [small reconstructed DEMONS](demons.imp) in P1. It reads a trial acc
 
 ## Using the operator controls
 
+* **Status**, **Close** and **Open** ask P2 about admissions or change them. Log out first to close. An active user or outstanding device request can prevent closure.
 * Enter `PERMIT(S,USER02)` as USER01. As USER02, enter `LIST(USER01.S)`. For a longer read connection use `CONNECT(USER01.S)` and `DISCONNECT`. The owner cannot destroy or overwrite S while it is connected. USER01 can withdraw the grant with `REVOKE(S,USER02)`.
 * Use `EDIT(J)` to save two lines, `IMP(S,O)` and `RUN(O)`. End with a full stop. Enter `DETACH(J,NOW)` for an immediate job or use `DETACH(J)` to hold a copy until logout. Check with `FINDJOB`. To cancel before logout, use the exact receipt, for example `DELETEJOB(USER0101)`. Otherwise enter `LOGOUT` and select **Night**. Log in again and enter `LIST(JOBOUT)` and `ACCOUNT`. Use short programs that need no interactive input.
+* To rebuild the translator too, sign in as USER01 on a fresh boot before using IMP there. Enter `REBUILD` and wait for COMPILER READY. Enter `RUNTIME` and wait for TOOLS READY. This can take several minutes. The running installation supplies the seed compiler.
 * As USER01 enter `SYSGEN` five times. Wait for VERIFIED after each of the first four commands and PACK READY after the fifth. **Boot replacement** mounts the guest-built RDU and BCI. Log in and run a saved object.
 * Enter `CHERISH(S)` to protect S. Select **Weekly backup**. Change S, then select **Daily backup**. **Recover protected files** discards the current installation and replays the verified tape pairs onto a fresh one. Sign on again and check `LIST(S)`. An unprotected object O will be absent. `HAZARD(S)` removes protection for future passes.
-* **Dump to tape** creates an in-memory reel. **Restore tape on blank discs** replaces both discs from this reel and ends all sessions. Changes since the dump are lost. Reset or closing the page also loses the reel.
+* **Migrate one period can delete unprotected files after four idle periods.** Use a test installation. Enter `ARCHIVE(S)`, choose **Migrate one period**, then check `SPACE` and `FINDFILE(S)`. Enter `RESTORE(S)` and select **Mount A** or **Mount B** for the requested volume. Check `LIST(S)`. Another station can work while the request waits. Reissue any individual permissions after archive retrieval.
+* **Dump to tape** saves a physical dump in the browser. **Restore tape on blank discs** replaces both discs from this reel and ends all sessions. Changes since the dump are lost.
 
 The file layout changed with section allocation. Use the matching disc and worker. Older fixed-extent images have no conversion path here.
 
@@ -36,7 +41,7 @@ The file layout changed with section allocation. Use the matching disc and worke
 
 The [fidelity register](FIDELITY.md) records the eight areas under investigation, the period evidence and the assumptions behind each experiment.
 
-The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. During compilation up to four processes mapped the same compiler frame. The later RUN phase reached five references to a retained frame. The [day trial](EVIDENCE.md#one-simulated-day-on-the-revised-installation) continued across a weekly backup, seven overnight jobs and a daily backup on one boot. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
+The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. During compilation up to four processes mapped the same compiler frame. The later RUN phase reached five references to a retained frame. The [day trial](EVIDENCE.md#one-simulated-day-on-the-revised-installation) continued across a weekly backup, seven overnight jobs and a daily backup on one boot. The separate [week trial](week.mjs) recovered two accounts from seven tape pairs after the machine was lost during compilation. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
 
 The Supervisor, Director and DEMONS are reconstructions. The original 781A system decks, exact page-table allocator and workload scripts remain missing. The six-console day system, EMAS 729 and the 1969 reconstruction retain their own builds.
 
@@ -51,10 +56,18 @@ The Supervisor, Director and DEMONS are reconstructions. The original 781A syste
     node archive/boot55/jobs-test.mjs
     node archive/boot55/gen-test.mjs
     node archive/boot55/recovery-test.mjs
+    node archive/boot55/clock-test.mjs
+    node archive/boot55/writers-test.mjs
+    node archive/boot55/archive-test.mjs
+    node archive/boot55/cuts.mjs
+    node archive/boot55/rebuild-test.mjs
+    node archive/boot55/measure.mjs
+    node archive/boot55/week.mjs
     node archive/boot55/trace.mjs
     node archive/boot55/trace.mjs 5 docs/781a/boot55.bin --serial
     node archive/boot55/workload.mjs --day
     node --test --test-name-pattern='4/75|storage key|parity|arbitration|selector|clock flag|interrupt priority' test.mjs
     node archive/boot55/browser.mjs
+    node archive/boot55/browser.mjs --cuts
 
 The builder writes the expanded P2, Director and BCI to build/boot55. Omit `--all` for a five-user check across the four station groups. The full log columns after each input are cumulative instruction count, peak MPS, peak compiler references, current drum sites, pressure withdrawals and cumulative FAST chains. IPL restarts these counts. The browser test uses Chrome and playwright-core.

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+import {mountArchive} from '../../docs/781a/boot55-backup.js';
+const media=format(readFileSync('build/boot55/system.bin')),shelf=new Map();
+let m;
+function boot(){
+ m=new Boot55(media);
+ m.lines('USER01','USER02');m.lines('DEMO','DEMO');
+}
+function operate(copy){
+ const close=mountArchive(m,shelf,copy);
+ let ran=false;
+ m.observe=p=>{if(p===65536+128*(copy==null?56:58))ran=true};
+ m.run();
+ assert.ok(ran);
+ m.observe=null;
+ const text=close();
+ console.log(text);
+ return text;
+}
+boot();
+for(const line of ['EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','ARCHIVE(S)'])console.log(line,m.lines(line,line)[0]);
+assert.match(operate(),/2 pairs/);
+assert.equal(m.lines('SPACE')[0],'1024 FREE PAGES\nCOMMAND:');
+boot();
+assert.match(m.lines('FINDFILE(S)')[0],/TAPE 1 PAGES 1/);
+assert.match(m.lines('LIST(S)')[0],/NOT FOUND/);
+assert.match(m.lines('RESTORE(S)')[0],/TAPE 1/);
+assert.equal(m.get(55060),1);
+assert.match(m.lines(null,'FINDFILE(S)')[1],/TAPE 2/);
+assert.deepEqual(shelf.get(1)[0].map(record=>record?.length??0),[80,4120,0,4120,0]);
+shelf.get(1)[0][3][56]^=1;
+assert.match(operate(0),/failed/);
+assert.match(m.lines('LIST(S)')[0],/NOT FOUND/);
+assert.match(operate(1),/Restored/);
+assert.equal(m.get(55060),0);
+assert.match(m.lines('LIST(S)')[0],/WRITE\(42,1\)/);
+assert.match(m.lines(null,'RESTORE(S)')[1],/TAPE 2/);
+const done=mountArchive(m,shelf,0);
+assert.match(m.lines('IMP(S,O)')[0],/SAVED/);
+assert.match(done(),/Restored/);
+assert.match(m.lines(null,'LIST(S)')[1],/WRITE\(42,1\)/);
+console.log('Two owners, damaged A, B retry and online restore passed');
+for(let i=0;i<4;i++)assert.match(operate(),/0 pairs/);
+assert.match(operate(),/2 pairs/);
+assert.match(m.lines('LIST(S)')[0],/NOT FOUND/);
+assert.match(m.lines('FINDFILE(S)')[0],/TAPE 3/);
+assert.match(m.lines('RUN(O)')[0],/NOT FOUND/);
+console.log('Protected files migrated after four idle periods, unprotected object expired');

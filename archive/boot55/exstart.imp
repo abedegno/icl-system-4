@@ -10,9 +10,10 @@
    integer(55028)=integer(55024)
    integer(55024)=0
    integer(55044)=0
-   %if integer(55028)=3 %start
+   %if integer(55028)>=3 %start
     integer(55048)=1
-    queue(top,1)
+    %if integer(55028)=4 %then queue(daemon+stride,1) %else %c
+     queue(top,1)
    %finish %else %start
     integer(55048)=2
     queue(daemon+stride,1)

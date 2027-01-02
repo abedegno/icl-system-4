@@ -21,3 +21,26 @@
  %repeat
  ->done
 %finish
+%if op=32 %start
+ claimindex(integer(b+16))
+ lock=1
+ n=0
+ %cycle i=1,1,1024
+  n=n+free(i,1)
+ %repeat
+ flush(247)
+ string(box+64)=digits(n)." FREE PAGES"
+ ->done
+%finish
+%if op=18 %start
+ ->bad %unless integer(b+16)=128
+ j=integer(box+8)
+ ->bad %unless j=91037 %or 91200<=j<=91254
+ n=320+j-91200
+ n=375 %if j=91037
+ %cycle i=0,4,4092
+  integer(box+256+i)=integer((n<<12)+i)
+ %repeat
+ flush(n)
+ ->done
+%finish

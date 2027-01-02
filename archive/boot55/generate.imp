@@ -49,7 +49,7 @@ unit:
  %if phase=4 %then entry=52 %and target=7217152 %and %c
   sp=7221248 %and r=7225344
  c=entry*4096
- c=7208960 %if phase=4
+ c=7200768 %and limit=4 %if phase=4
 ! LINK
  %cycle i=0,1,limit-1
   store(work+i*4096,entry+i)
@@ -59,7 +59,7 @@ unit:
  i=36 %if phase=2
  i=35 %if phase=3
  i=40 %if phase=5
- i=54 %if phase=4
+ i=56 %if phase=4
  store(area,i)
  ->badgen %if integer(box+4)#0
  %if phase=3 %then phase=5 %and ->unit

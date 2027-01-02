@@ -30,6 +30,11 @@ first=1
   integer(b+4)=(integer(b+4)+n)&127
   integer(b)=0
   a=262144+32*i
+  %if integer(131844)#0 %start
+   integer(b+20)=0
+   prompt("SYSTEM CLOSED")
+   ->next
+  %finish
   %if integer(b+20)=0 %start
    %if line=string(a) %start
     integer(b+20)=1

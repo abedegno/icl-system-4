@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+export async function cuts(page,wait,type,check){
+ const revision=()=>page.textContent('#revision');
+ const open=async()=>{
+  await page.locator('#stations button').last().click();
+  for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
+  await check();
+ };
+ const cut=async()=>{
+  const before=await revision();
+  await page.click('#cut');await wait();
+  assert.equal(await revision(),before);
+  await open();
+ };
+ await page.click('details:first-of-type summary');
+ await page.click('#close');await wait();
+ assert.match(await page.textContent('#phase'),/USERS STILL PRESENT/);
+ await page.fill('#line','IMP(S,O)');
+ await page.click('#send');
+ await page.waitForFunction(()=>document.querySelector('#phase').textContent.includes('instructions'));
+ await cut();
+ await type('EDIT(S)');
+ await type('UNFINISHED');
+ await cut();
+ await type('CHERISH(S)');
+ await page.click('#weekly');await wait();
+ await page.click('#daily');
+ await page.waitForFunction(()=>document.querySelector('#phase').textContent.includes('instructions'));
+ await cut();
+ await type('ARCHIVE(S)');
+ page.once('dialog',d=>d.accept());
+ await page.click('#migrate');await wait();
+ await page.reload();await wait();
+ await page.click('details:first-of-type summary');
+ await page.locator('#stations button').last().click();
+ for(const line of ['USER55','DEMO','FINDFILE(S)','RESTORE(S)'])await type(line);
+ assert.match(await page.textContent('#mount'),/Mount tape 1 for USER55/);
+ await page.click('#mountB');await wait();
+ await type('LIST(S)');
+ assert.match(await page.textContent('#screen'),/WRITE\(55,1\)\n%ENDOFPROGRAM\nCOMMAND:$/);
+ await page.click('#replay');await wait();
+ for(const line of ['USER55','DEMO','LIST(S)'])await type(line);
+ assert.match(await page.textContent('#screen'),/WRITE\(55,1\)\n%ENDOFPROGRAM\nCOMMAND:$/);
+ const stale=await page.context().newPage();
+ await stale.goto(page.url());
+ await stale.waitForFunction(()=>!document.querySelector('#reboot').disabled);
+ await type('SPACE');
+ await stale.fill('#line','USER01');
+ await stale.click('#send');
+ await stale.waitForFunction(()=>document.querySelector('#phase').textContent.includes('another tab'));
+ await stale.close();
+ console.log('Concurrent stale revision rejected');
+ console.log('Power cuts during compile, editor and daily backup, archive B and weekly replay passed');
+}

@@ -5,8 +5,23 @@ import {instructionNs} from '../meter.js';
 const start=65536,stride=128,count=55,perm=36864;
 export class Boot55 extends Cold {
   port(i){return this.get(63400+4*i)}
+  // Advance the clock at the P2 wait gate. Every crossed second enters
+  // guest code, including during long periods with no station input.
+  waitUntil(ns){
+    if(this.cpu.pc!==perm+2330)throw Error('CPU active');
+    const d=this.drums;
+    while(d.now<ns){
+      const next=(Math.floor(d.now/1e9)+1)*1e9;
+      d.advance(Math.min(ns,next)-d.now);
+      if(d.now<next)break;
+      this.set(2016,next/1e9);
+      this.set(55080,1);
+      this.run();
+      if(this.get(55080))throw Error('Missing guest clock service');
+    }
+  }
   operator(text){
-    if(!['DUMP','NIGHT'].includes(text)||this.cpu.pc!==perm+2330)throw Error('Operator unavailable');
+    if(!['DUMP','NIGHT','STATUS','OPEN','CLOSE'].includes(text)||this.cpu.pc!==perm+2330)throw Error('Operator unavailable');
     this.cpu.memory[55100]=0;
     this.set(55000,Number(text==='NIGHT'));
     this.cpu.memory.set([text.length,...new TextEncoder().encode(text)],55004);
@@ -26,6 +41,7 @@ export class Boot55 extends Cold {
     if(this.ticks.length!==count+4){
       this.ticks=Array(count+4).fill(0);
       this.peak=0;
+      this.cost={virtual:0,supervisor:0};
       if(this.media.rdu[41087]===1)this.drums=new Channel(this);
       this.shared=0;
     }
@@ -35,6 +51,7 @@ export class Boot55 extends Cold {
     cpu.timerTicks=(op,x)=>{
       const ns=instructionNs(op,x),i=(this.get(41060)-start)/stride;
       elapsed+=ns;
+      this.cost.virtual+=ns;
       this.ticks[i]+=ns*131072;
       const ticks=Math.floor(this.ticks[i]/1e9);
       this.ticks[i]-=ticks*1e9;
@@ -88,7 +105,11 @@ export class Boot55 extends Cold {
         }
       }
       if(--remaining===0){remaining=interval;yield cpu.steps-initial}
-      if(cpu.state!==1)elapsed+=instructionNs(cpu.memory[cpu.pc],cpu.memory[cpu.pc+1]);
+      if(cpu.state!==1){
+        const ns=instructionNs(cpu.memory[cpu.pc],cpu.memory[cpu.pc+1]);
+        elapsed+=ns;
+        this.cost.supervisor+=ns;
+      }
       try{cpu.step()}catch(error){
         throw Error(error.message+' at PC '+cpu.pc+' in P'+cpu.state+
           ' process '+this.get(41060)+' after '+cpu.steps+' steps',{cause:error});

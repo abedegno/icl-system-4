@@ -1,0 +1,41 @@
+%if op=31 %start
+ ->bad %if attached#0 %or owner#who
+ ->bad %if p#0 %and readers#0
+ integer(b+24)=-p
+ ->done
+%finish
+%if op=30 %start
+ %if string(box+32)="CONNECT" %then op=20 %and ->ordinary
+ ->bad %if owner#who
+ %if string(box+32)="DESTROY" %then op=22 %and ->ordinary
+ %if string(box+32)="FINDFILE" %or string(box+32)="RESTORE" %start
+  j=integer(catalog)
+  %while j>0 %cycle
+   q=catalog+24*j
+   %if string(q)=string(box+16) %start
+    string(box+64)="TAPE ".digits(integer(q+12))." PAGES ".%c
+     digits(integer(q+16))
+    %if string(box+32)="RESTORE" %start
+     ->noseek %if p#0
+     integer(master+764)=integer(q+12)
+     *SVC_25
+     ->noseek %if integer(master+764)=0
+    %finish
+    flush(248)
+    ->done
+   %finish
+   j=j-1
+  %repeat
+noseek:
+  flush(248)
+  ->bad
+ %finish
+ ->bad %if p=0
+ j=byteinteger(p+13)
+ j=j!64 %if string(box+32)="ARCHIVE"
+ j=j!3 %if string(box+32)="CHERISH"
+ j=j&254 %if string(box+32)="HAZARD"
+ byteinteger(p+13)=j
+ ->done
+%finish
+ordinary:

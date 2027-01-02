@@ -1,0 +1,11 @@
+%constinteger catalog=1015808
+%string(12)%fn digits(%integer value)
+ %string(12) result
+ result=""
+ %cycle
+  result=tostring(48+value-10*(value//10)).result
+  value=value//10
+  %exit %if value=0
+ %repeat
+ %result=result
+%end

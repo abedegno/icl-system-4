@@ -1,0 +1,24 @@
+! Local typewriter orders. P2 owns the close interlock.
+%routine console
+ %integer p
+ %string(16) cmd
+ cmd=string(55004)
+ string(55004)=""
+ string(55100)="UNKNOWN REQUEST"
+ %if cmd="DUMP" %then checkpoint %and %return
+ %if cmd="NIGHT" %then string(55100)="NIGHT" %and %return
+ %if cmd="OPEN" %then integer(55072)=0
+ %if cmd="CLOSE" %start
+  string(55100)="USERS STILL PRESENT"
+  %cycle p=start,stride,daemon-stride
+   %return %if integer(integer(63400+4*number(p))+20)#0
+  %repeat
+  string(55100)="DEVICE BUSY"
+  %return %if integer(55028)#0 %or integer(55060)#0
+  integer(55072)=1
+ %finish
+ %if cmd="OPEN" %or cmd="CLOSE" %or cmd="STATUS" %start
+  string(55100)="SYSTEM OPEN"
+  string(55100)="SYSTEM CLOSED" %if integer(55072)#0
+ %finish
+%end

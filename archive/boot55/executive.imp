@@ -1,6 +1,7 @@
 ! Backup executives and VOLUMES recovery reader. Local page address headers.
 %begin
-%constinteger b=65536,ctl=70000,m=131072,shadow=155648,map=159744
+%constinteger b=65536,ctl=70000,m=131072,shadow=155648
+%constinteger map=1011712,temp=159744
 %integer i,j,k,p,q,n,id,owner,idx,part,first,count,mode,disk,seq,tag
 %integer seen,actual,failed,limit,hash,expected,active,drive
 ! CELLS
@@ -40,13 +41,19 @@
  %integer a,z,off,desc,block,flags
  %cycle a=0,4,4092
   integer(shadow+a)=integer(idx+a)
-  integer(map+a)=0
+  integer(temp+a)=0
  %repeat
  %cycle off=128,24,3176
   desc=idx+off
   ->next %if byteinteger(desc)=0
   flags=byteinteger(desc+13)
-  %if flags&64=0 %start
+  integer(m+716)=desc
+  *SVC_19
+  %if integer(m+720)<0 %start
+   byteinteger(desc+13)=flags!2
+   flags=0
+  %finish
+  %if flags&1=0 %start
    idx=shadow
    discard(integer(shadow+off+20)>>16)
    discard(integer(shadow+off+20)&65535) %if integer(shadow+off+16)>16
@@ -59,22 +66,23 @@
   %finish
   %cycle a=0,1,(integer(desc+16)&65535)-1
    block=section(desc,a>>4)+(a&15)
-   z=map+(block>>3)
+   z=temp+(block>>3)
    byteinteger(z)=byteinteger(z)!(128>>(block&7))
-   %if mode=1 %or flags&4#0 %start
+   %if mode=1 %or flags&2#0 %start
     block=block+999+1024*(owner-128)
     integer(m+1024)=block
     record(1048576,block)
     release(256)
    %finish
   %repeat
-  byteinteger(shadow+off+13)=flags&251
-  byteinteger(desc+13)=flags&251 %if failed=0
+  byteinteger(shadow+off+13)=flags&253
+  byteinteger(desc+13)=flags&253 %if failed=0
 next:
  %repeat
- record(map,300+owner-128)
+ record(temp,300+owner-128)
  record(shadow,64+owner)
 %end
+! ARCHIVE
 mode=integer(m+732)
 drive=integer(m+736)
 seq=integer(m+748)
@@ -83,7 +91,22 @@ failed=0
 count=0
 hash=0
 ->restore %if mode=3
-%cycle owner=128+drive,2,182
+%if mode>=4 %start
+ tag=X'781A0007'
+ %cycle owner=128,1,182
+  ->skip %if mode=5 %and integer(m+768)#owner
+  integer(m+708)=owner
+  *SVC_11
+  idx=262144+4096*owner
+  %if mode=4 %then period %else retrieve
+  release(248)
+  *SVC_12
+  ->finish %if failed#0
+skip:
+ %repeat
+ ->finish
+%finish
+%cycle owner=128+drive,2,182-drive
  integer(m+708)=owner
  *SVC_11
  idx=262144+4096*owner

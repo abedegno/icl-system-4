@@ -20,9 +20,18 @@ queue(daemon,1)
 %cycle
  runall
  %if integer(63360)=0 %start
+wait:
   *BAL_15,2330(12)
-  checkpoint %if string(55004)="DUMP"
-  string(55004)=""
+  %if integer(55080)#0 %start
+   integer(55080)=0
+   now=integer(2016)
+   %if integer(55088)#0 %and now>=integer(55088) %start
+    integer(s+20)=now
+    expire
+   %finish
+   ->wait
+  %finish
+  console %if string(55004)#""
  %finish
  %if integer(63360)#0 %start
   integer(63360)=0

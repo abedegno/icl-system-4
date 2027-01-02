@@ -17,6 +17,7 @@
     %repeat
     integer(s+40)=integer(s+40)-4
     integer(63340)=integer(63340)-4
+    %if integer(55028)=5 %and integer(55044)=0 %then integer(55060)=0
     integer(55028)=0
    %finish
    %return

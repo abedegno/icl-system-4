@@ -1,10 +1,12 @@
+import {format} from '../../docs/781a/cold.js';
+import {rebuild} from './rebuild.mjs';
 import {transfer} from './reel.mjs';
 import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs';
 import {Scale,index} from '../../docs/781a/scale.js';
 import deck from '../../docs/781a/scale-deck.js';
 import {put} from '../../docs/resident.js';
 import {install} from '../781a/installation.mjs';
-import {compile918,sourceBytes} from '../../docs/imp-self.js';
+import {compile918,compileArchive,sourceBytes} from '../../docs/imp-self.js';
 import {placeIMP} from '../../docs/resident.js';
 const source=name=>read(new URL(name+'.imp',import.meta.url),'utf8');
 const dir='build/boot55/';
@@ -28,7 +30,7 @@ function splice(a,b,code){
  p=p.slice(0,from)+code+p.slice(to);
 }
 splice('%routine move(', ' integer(s+64)=action',source('move'));
-splice('\nop=integer(s)\n',null,'\n'+source('../781a/cold/dump').replace('cc=82400,h=114664','cc=184384,h=180224')+source('start'));
+splice('\nop=integer(s)\n',null,'\n'+source('../781a/cold/dump').replace('cc=82400,h=114664','cc=184384,h=180224')+source('operator')+source('start'));
 p=edit(p).replace('start=65536','daemon=72576,start=65536')
  .replace('188416,2048,215040','188416,768,198400')
  .replace('%routine drop(%integer proc)\n %integer a,b','%routine drop(%integer proc)\n %integer a,b,k,t')
@@ -50,14 +52,34 @@ p=edit(p).replace('start=65536','daemon=72576,start=65536')
  .replace('integer(m+192)=200704','integer(m+192)=204800')
  .replace(' fail(74) %unless integer(proc+124)=0','')
  .replace('integer(slot)=512','integer(slot)=integer(m+712)')
- .replace('  integer(proc+104)=integer(m+1024) %if integer(proc+116)=0',`  %if 256<=n<288 %start
+ .replace('  integer(proc+104)=integer(m+1024) %if integer(proc+116)=0',`  %if 256<=n<304 %start
    integer(proc+104)=integer(m+1024)
    integer(proc+108)=integer(m+1028)
+   integer(56000+4*number(proc))=integer(m+1032)
   %finish`).text;
 splice(' %if integer(proc+116)=0 %start',' integer(2000)=m',source('map'));
 splice('  %if integer(proc+96)=9 %start','  %if integer(proc+124)#0','');
 splice('  %if integer(proc+96)=1 %and',' %finish\n charge(proc,used)',source('stop'));
-p=p.replace('  %if 11<=integer(proc+96)',source('exsvc')+source('pin')+source('detach')+source('login')+'  %if 11<=integer(proc+96)');
+p=p.replace('  %if 11<=integer(proc+96)',source('exsvc')+source('seek')+source('pin')+source('detach')+source('login')+'  %if 11<=integer(proc+96)');
+p=p.replace(/^ *!.*$/gm,'')
+ .replace(' integer(proc+48)=now',` integer(proc+48)=now
+ %if integer(55088)=0 %or now+120<integer(55088) %then %c
+  integer(55088)=now+120`)
+ .replace('%routine expire\n %integer i','%routine expire\n %integer i\n integer(55088)=0')
+ .replace('   integer(i+52)=1',`   integer(i+52)=1
+  %finish
+  %if integer(i)=0 %and integer(i+24)>0 %and integer(i+52)=0 %start
+   %if integer(55088)=0 %or integer(i+48)+120<integer(55088) %then %c
+    integer(55088)=integer(i+48)+120`)
+ .replace(' %if integer(proc+24)>=integer(c+16) %start\n  reduce(proc,-1)',` %if integer(proc+24)>=integer(c+16) %or %c
+  (empty=0 %and lastslot(proc)>=slots(proc)+1776) %start
+  reduce(proc,-1)
+  %if integer(proc+24)>=integer(c+16) %or integer(proc+24)>=112 %start
+   %cycle r=slots(proc)+16,16,lastslot(proc)
+    %if integer(r+8)=0 %and integer(r+4)#0 %then release(proc,r)
+   %repeat
+   integer(55092)=integer(55092)+1
+  %finish`);
 write(dir+'p2.imp',p);
 const linker=new Scale(1,{trialP2:p});
 const B=4096,rdu=new Uint8Array(52*B),v=new DataView(rdu.buffer);
@@ -95,13 +117,16 @@ const bci=edit(source('../781a/bci'))
  .replace('%integer i,n,j','%constinteger job=7352320\n%integer batch,pos,total,printed,i,n,j')
  .replace(' string(box+64)=t',source('spool')+' string(box+64)=t')
  .replace('%integer batch,pos','%integer dirty,phase,batch,pos')
- .replace('say("EMAS',gen+'dirty=0\ntotal=0\nphase=0\nbatch=0\nsay("EMAS')
+ .replace('say("EMAS',gen+rebuild(source).replaceAll('phase','step')+'dirty=0\ntotal=0\nphase=0\nbatch=0\nsay("EMAS')
  .replace(' output("COMMAND:")\n input',source('reader'))
- .replace(' %if cmd="EDIT" %start',source('batch')+' %if cmd="EDIT" %start\n  ->bad %if batch#0')
+ .replace(' %if cmd="EDIT" %start',source('batch')+' %if cmd="EDIT" %start\n  ->bad %if batch#0\n  string(box+16)=a\n  service(31)\n  ->missing %if integer(box+4)#0')
+ .replace('  save(a,n,1) %if n>0','  save(a,n,1) %if n>0\n  service(21)')
+ .replace('->bad %if n+length(line)>4063','%if n+length(line)>4063 %then service(21) %and ->bad')
+ .replace(' cmd=""',' %if line="REBUILD" %and batch=0 %then rebuild(7) %and ->next\n %if line="RUNTIME" %and batch=0 %then rebuild(8) %and ->next\n cmd=""')
  .replace(' cmd=""',' %if line="DISCONNECT" %then service(21) %and ->next\n cmd=""')
  .replace(' cmd=""',' %if line="SYSGEN" %and batch=0 %then generate %and ->next\n cmd=""')
  .replace('    service(5)','    output(string(box+64))')
- .replace('>4063','>131056').replace('! LOADER',()=>source('../781a/loader')
+ .replace('>4063','>196592').replace('! LOADER',()=>source('../781a/loader')
  .replace('%routine compile',source('workspace')+'%routine compile')
  .replace(' %integer k,d,p,x,y',' %integer k,d,p,x,y\n prepare')
  .replace(' *SVC_8',' dirty=1\n *SVC_8')
@@ -110,16 +135,16 @@ const bci=edit(source('../781a/bci'))
 const allocator=source('../781a/day/files').split('%routine bits')[1].split('%integerfn claim')[0];
 const indexCode=source('../rotating/index').replace('%integerfn section',
  '%routine bits'+allocator.replace('>12288','>1025')+source('allocation')+'%integerfn section')
- .replace('0<=want<=1024','0<=want<=32').replaceAll('0:63','0:1');
+ .replace('0<=want<=1024','0<=want<=48').replaceAll('0:63','0:2');
 const director=edit(source('../781a/director'))
  .replace(',idx=262144','').replace('%integer op','%integer idx,lock,op')
  .replace('%cycle\nop=',source('../scale/index').split('%integerfn find')[0]+'lock=0\n%cycle\nop=')
  .replace('b+16+j','b+32+j').replace('b+144','b+160')
  .replace('%integer idx,lock,op','%constinteger map=1011712\n%integer attached,who,owner,first,rights,pages\n%integer idx,lock,op')
- .replace('lock=0\n%cycle',source('account')+indexCode+'attached=0\nlock=0\n%cycle')
+ .replace('lock=0\n%cycle',source('account')+indexCode+source('numbers')+'attached=0\nlock=0\n%cycle')
  .replace('op=integer(box)','op=integer(box)\np=0\npages=0')
  .replace(/%if op=14[\s\S]*?spare=0/,source('jobcontrol')+source('store')+source('files')+'spare=0')
- .replace(/%if op=11[\s\S]*?bad:/,source('connect')+'bad:')
+ .replace(/%if op=11[\s\S]*?bad:/,source('directory')+source('connect')+'bad:')
  .replace('done:\n*SVC_6',`done:
 %if lock=1 %start
  %if p#0 %and pages>0 %and attached=0 %start
@@ -136,13 +161,15 @@ const director=edit(source('../781a/director'))
 *SVC_6`).text;
 write(dir+'director.imp',director);
 write(dir+'bci.imp',bci);
-task.memory.fill(0,7208960,7208960+20480);
-placeIMP(task.memory,compile918(bci),7208960,7217152,7221248,7225344,8192);
+const bciDeck=Buffer.from(bci.replace(/'[^']*'|"[^"]*"|[a-z]+/g,s=>/^[a-z]/.test(s)?s.toUpperCase():s));
+task.memory.fill(0,7200768,7208960+20480);
+placeIMP(task.memory,compileArchive(bciDeck),7200768,7217152,7221248,7225344,16384);
 rdu.set(task.pages.get(32),32*B);
+for(const off of [136,184])v.setUint32(32*B+off,7200768);
 rdu.fill(0,32*B+512,32*B+524);
 // Separate master and private GLA templates for the login process.
 rdu.copyWithin(34*B,32*B,33*B);
-const executive=source('executive').replace('! CELLS',source('../rotating/index').split('%integerfn resize')[0]);
+const executive=source('executive').replace('! ARCHIVE',source('archive')).replace('! CELLS',indexCode.replace(/%routine flush[\s\S]*?%integerfn section/,'%integerfn section'));
 write(dir+'executive.imp',executive);
 for(const [off,x] of [[132,0x02000600],[136,42*B],[184,42*B],[188,37*B],[192,44*B],[196,36*B]])v.setUint32(34*B+off,x);
 placeIMP(rdu,compile918(executive),42*B,36*B,37*B,44*B,8192);
@@ -169,11 +196,14 @@ file(64,names);
 // Installation kit carries static pages and the five source decks.
 const kit=rdu.slice();
 for(const n of [1,2,3,4,5,6,35,36,39,40,42,43,48,49])kit.fill(0,n*B,(n+1)*B);
-for(let i=0;i<55;i++)file(65000+i,i<52?kit.subarray(i*B,(i+1)*B):new Uint8Array(B));
-for(const [i,bytes] of [Buffer.from(p.toUpperCase()),sourceBytes(director),sourceBytes(source('demons')),sourceBytes(bci),sourceBytes(executive)].entries()){
+for(let i=0;i<57;i++)file(65000+i,i<52?kit.subarray(i*B,(i+1)*B):new Uint8Array(B));
+for(const [i,bytes] of [Buffer.from(p.toUpperCase()),sourceBytes(director),sourceBytes(source('demons')),bciDeck,sourceBytes(executive)].entries()){
  const data=Buffer.alloc(8*B);
  data.writeUInt32BE(bytes.length);
  data.set(bytes,4);
  for(let j=0;j<8;j++)file(82000+512+1844+8*i+j,data.subarray(j*B,(j+1)*B));
 }
+const recovery=format(read('docs/781a/system.bin'));
+for(const [n,page] of recovery.files)
+ if(n===91037||n>=91200&&n<=91254||n>=92000&&n<=92096)file(n,page);
 write(dir+'system.bin',Buffer.concat(parts));

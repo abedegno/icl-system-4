@@ -1,0 +1,16 @@
+! Experimental local operations. Report 2, file operation 3.
+%if op=34 %start
+ ->bad %unless owner=who %and p#0
+ ->bad %if readers#0
+ ->bad %if byteinteger(p+12)#0
+ ->bad %unless 1<=byteinteger(box+32)<=8
+ %cycle q=idx+128,24,idx+3176
+  ->bad %if string(q)=string(box+32)
+ %repeat
+ string(p)=string(box+32)
+ ->done
+%finish
+%if op=33 %start
+ ->bad %if p#0 %or owner#who
+ op=12
+%finish

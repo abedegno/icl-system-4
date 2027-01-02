@@ -1,0 +1,15 @@
+ %if cmd="COPYFILE" %or cmd="RENAME" %start
+  ->bad %if b=""
+  string(box+16)=a
+  %if cmd="RENAME" %start
+   string(box+32)=b
+   service(34)
+  %finish %else %start
+   service(11)
+   ->missing %if integer(box+4)#0
+   string(box+16)=b
+   service(33)
+  %finish
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish

@@ -15,12 +15,14 @@ import {placeIMP} from '../../docs/resident.js';
 const source=name=>read(new URL(name+'.imp',import.meta.url),'utf8');
 const executives=process.argv.includes('--executives');
 const extra=executives||process.argv.includes('--extra');
-const withdrawal=extra||process.argv.includes('--withdrawal');
+const filesTrial=process.argv.includes('--files');
+if(filesTrial&&extra)throw Error('Select one experimental pack');
+const withdrawal=filesTrial||extra||process.argv.includes('--withdrawal');
 const demonsTrial=withdrawal||process.argv.includes('--demons');
 const inputTrial=process.argv.includes('--april-read');
 const april=demonsTrial||inputTrial||process.argv.includes('--april');
 if(demonsTrial&&inputTrial)throw Error('Select one experimental pack');
-const trial=executives?'executives':extra?'extra':withdrawal?'withdrawal':
+const trial=filesTrial?'files':executives?'executives':extra?'extra':withdrawal?'withdrawal':
  demonsTrial?'demons':inputTrial?'april-read':april?'april':'';
 const dir='build/boot55/'+(trial?trial+'/':'');
 mkdirSync(dir,{recursive:true});
@@ -151,8 +153,10 @@ if(inputTrial){
 ${test}
      %finish`).text;
 }
+const commands=filesTrial?edit(source('commands'))
+ .replace(' %if cmd="CHERISH"',source('copyfile')+' %if cmd="CHERISH"').text:source('commands');
 const bci=edit(source('../781a/bci'))
- .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',source('queue')+source('commands'))
+ .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',source('queue')+commands)
  .replace(/login:[\s\S]*?%cycle\n output/,'%cycle\n output')
  .replace('%integer i,n,j','%constinteger job=7352320\n%integer batch,pos,total,printed,i,n,j')
  .replace(' string(box+64)=t',source('spool')+' string(box+64)=t')
@@ -184,7 +188,7 @@ const director=edit(source('../781a/director'))
  .replace('lock=0\n%cycle',source('account')+indexCode+source('numbers')+'attached=0\nlock=0\n%cycle')
  .replace('op=integer(box)','op=integer(box)\np=0\npages=0')
  .replace(/%if op=14[\s\S]*?spare=0/,source('jobcontrol')+source('store')+source('files')+'spare=0')
- .replace(/%if op=11[\s\S]*?bad:/,source('directory')+source('connect')+'bad:')
+ .replace(/%if op=11[\s\S]*?bad:/,(filesTrial?source('management'):'')+source('directory')+source('connect')+'bad:')
  .replace('done:\n*SVC_6',`done:
 %if lock=1 %start
  %if p#0 %and pages>0 %and attached=0 %start

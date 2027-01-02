@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 import {gate} from '../scale/gate.mjs';
 import {grants,queues} from './report7.mjs';
 import {createHash} from 'node:crypto';
-const recursive=process.argv.includes('--recursive');
+const runC=process.argv.includes('--run-c');
+const adams=runC||process.argv.includes('--adams');
+const acceptance=process.argv.includes('--acceptance');
+const protocol=adams||acceptance;
+if((adams&&acceptance)||(protocol&&['--grants','--fast-print'].some(k=>process.argv.includes(k))))throw Error('Select one configuration');
+const recursive=protocol||process.argv.includes('--recursive');
 let fn;
 if(recursive){
  const listing=readFileSync('build/boot55/ack.lis');
@@ -14,15 +19,23 @@ if(recursive){
  fn=listing.toString('latin1').split('\n').filter(s=>/^ *[0-9]+[ ']   /.test(s)).slice(2,7).map(s=>s.slice(10).trim());
  assert.equal(fn.length,5);
 }
-const withdrawal=process.argv.includes('--withdrawal');
+const withdrawal=protocol||process.argv.includes('--withdrawal');
 const demons=withdrawal||process.argv.includes('--demons');
 const pack=withdrawal?'withdrawal':demons?'demons':'april';
 const media=format(readFileSync('build/boot55/'+pack+'/system.bin'));
 const variant=process.argv.includes('--grants');
 if(variant)grants(media);
+if(acceptance||runC){
+ const v=new DataView(media.rdu.buffer,media.rdu.byteOffset);
+ const limits=runC?[[52,201,169]]:[[52,201,137],[56,1536,1024],[60,2048,1024]];
+ for(const [offset,prior,limit] of limits){
+  assert.equal(v.getUint32(40960+offset),prior);
+  v.setUint32(40960+offset,limit);
+ }
+}
 const m=new Boot55(media);
 if(demons)assert.ok([2,3,4].includes(m.get(72576+4)));
-const N=process.argv.includes('--scripts')?32:28,login='EMAS 781A   RECONSTRUCTION\nCOMMAND:',saved='SAVED\nCOMMAND:';
+const N=protocol||process.argv.includes('--scripts')?32:28,login='EMAS 781A   RECONSTRUCTION\nCOMMAND:',saved='SAVED\nCOMMAND:';
 const users=Array.from({length:N},(_,station)=>{
  // In the 32-script trial the last four streams each take over two
  // complete sessions from one of the four longest printing stations.
@@ -85,7 +98,7 @@ for(const u of users){
   add('LOGOUT','SYSTEM NAME:');
   if(N===32&&i>=24&&(j>=2)!==(u.i>=28))u.q.length=offset;
  }
- u.due=u.i*7;
+ u.due=u.i*(protocol?10:7);
 }
 const jobs=users.flatMap(u=>u.q);
 const totals=[0,1,2,3].map(k=>jobs.filter(a=>a.last&&a.type===k).length);
@@ -94,7 +107,15 @@ const start=m.drums.now,baseline={...m.cost},steps=m.cpu.steps;
 const clock=()=>(m.drums.now-start)/1e9;
 const matrix=()=>Array.from({length:400},(_,i)=>m.get(58368+4*i));
 const prior=matrix(),requests=m.drums.counts.slice();
-const log=[],samples=[];
+const log=[],samples=[],loginTimes=[];
+const boundaries=[];
+let lastSample=[0,0,0,0,0,0,0];
+function boundary(time){
+ const row=[time,m.cost.virtual-baseline.virtual,m.cost.supervisor-baseline.supervisor,
+  ...m.drums.counts.map((v,i)=>v-requests[i]),log.length];
+ for(const t of [480,2340])if(lastSample[0]<t&&time>=t)boundaries.push([t,lastSample,row]);
+ lastSample=row;
+}
 const roles=[0,0,0,0,0],byCommand=[0,0,0,0,0];
 let stamp=m.cost.virtual,role=0,command=0;
 function account(p){
@@ -121,6 +142,7 @@ function exchange(expected,actual,line){
 }
 function poll(active=false){
  const now=clock(),batch=[];
+ if(adams)boundary(now);
  while(next<=now){
   samples.push([next,now,m.get(41000),m.get(40996),m.cost.virtual-baseline.virtual,m.cost.supervisor-baseline.supervisor,...queues(m)]);
   next+=10;
@@ -142,12 +164,13 @@ function poll(active=false){
     if(log.length%50===0)console.error(log.length,now,m.cpu.steps);
    }
    u.sent=null;pending--;
-   u.due=printed+(last?5:2)+(u.q[0]?.line.length??0)/2.5;
+   u.due=printed+(last?5:2)/(adams?2:1)+(u.q[0]?.line.length??0)/2.5;
    u.finish=printed;
    if(last)u.begin=null;
   }
-  if(!u.sent&&u.q.length&&now>=u.due){
+  if(!u.sent&&u.q.length&&now>=u.due&&(!adams||now<2340)){
    const a=u.q.shift();
+   if(protocol&&a.line===u.name&&loginTimes[i]===undefined)loginTimes[i]=now;
    u.begin??=now;
    const expected=a.line===u.name?'SYSTEM NAME:':a.line==='DEMO'?'PASSWORD:':a.type===0&&a.line!=='EDIT(D)'?'>':'COMMAND:';
    batch[i]=exchange(expected,u.prior,a.line);
@@ -169,21 +192,28 @@ while(true){
    console.error('Waiting',clock(),stuck);
    throw Error('No terminal progress');
   }
+  if(adams&&clock()>=2340)break;
   const due=Math.min(...users.filter(u=>u.q.length).map(u=>u.due));
-  const target=due===Infinity?Math.max(7200,...users.map(u=>u.finish)):due;
+  const target=adams?Math.min(2340,due):due===Infinity?Math.max(7200,...users.map(u=>u.finish)):due;
   if(clock()>=target)break;
   m.waitUntil(Math.ceil(start+target*1e9)+1);
   m.set(2016,Math.floor(m.drums.now/1e9));
  }
 }
-assert.equal(logins,136);
-assert.equal(programBytes,280*1233);
-assert.deepEqual([0,1,2,3].map(k=>log.filter(r=>r[1]===k).length),totals);
-const seconds=clock(),virtual=(m.cost.virtual-baseline.virtual)/1e9,supervisor=(m.cost.supervisor-baseline.supervisor)/1e9;
-if(recursive){
- account(0);
- for(const counts of [roles,byCommand])assert.equal(counts.reduce((x,y)=>x+y),m.cost.virtual-baseline.virtual);
+if(adams){
+ assert.equal(boundaries.length,2);
+ assert.equal(loginTimes.length,32);
+ console.log(JSON.stringify({adams,...(runC?{runC}:{}),loginTimes,boundaries,samples,log,logins,lines,drain:clock()}));
+}else{
+ assert.equal(logins,136);
+ assert.equal(programBytes,280*1233);
+ assert.deepEqual([0,1,2,3].map(k=>log.filter(r=>r[1]===k).length),totals);
+ const seconds=clock(),virtual=(m.cost.virtual-baseline.virtual)/1e9,supervisor=(m.cost.supervisor-baseline.supervisor)/1e9;
+ if(recursive){
+  account(0);
+  for(const counts of [roles,byCommand])assert.equal(counts.reduce((x,y)=>x+y),m.cost.virtual-baseline.virtual);
+ }
+ console.log(JSON.stringify({...(acceptance?{acceptance,loginTimes}:{}),...(recursive?{recursive,roles,byCommand}:{}),...(demons?{demons}:{}),...(withdrawal?{withdrawal}:{}),stations:N,variant,exchanges:cache.size,paced,seconds,virtual,supervisor,steps:m.cpu.steps-steps,logins,lines,out,programBytes,totals,
+  lastPrint:Math.max(...users.map(u=>u.finish)),requests:m.drums.counts.map((v,i)=>v-requests[i]),
+  transitions:matrix().map((v,i)=>v-prior[i]),samples,log}));
 }
-console.log(JSON.stringify({...(recursive?{recursive,roles,byCommand}:{}),...(demons?{demons}:{}),...(withdrawal?{withdrawal}:{}),stations:N,variant,exchanges:cache.size,paced,seconds,virtual,supervisor,steps:m.cpu.steps-steps,logins,lines,out,programBytes,totals,
- lastPrint:Math.max(...users.map(u=>u.finish)),requests:m.drums.counts.map((v,i)=>v-requests[i]),
- transitions:matrix().map((v,i)=>v-prior[i]),samples,log}));

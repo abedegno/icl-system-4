@@ -1,0 +1,1 @@
+{"task":{"statements":199,"faults":110},"subset":{"assemblyBytes":6787,"tapeBytes":1185,"records":4,"sha256":"5a4f372752b3f079f3b854e51e4e1fa12be306337a9eedf2535af2c8c4aacf6f"},"data":"0 1 25 10\nEXAMPL 0 1 10 2 3 4\n","reply":" 0 1 25 10 10 69 88 65 77 80 76 0 1 10 2 3 4\nCOMMAND:"}

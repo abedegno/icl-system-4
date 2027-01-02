@@ -1,0 +1,122 @@
+{
+  "files": 251,
+  "distinct": 248,
+  "total": 20671575,
+  "patterns": 54,
+  "hits": {
+    "archweb/ecsc98/impil": {
+      "R#READ ascii": [
+        2,
+        568227
+      ]
+    },
+    "archweb/ecsc98/impis": {
+      "R#READ ascii": [
+        2,
+        384734
+      ]
+    },
+    "archweb/ecsc98/impis2": {
+      "R#READ ascii": [
+        2,
+        102272
+      ]
+    },
+    "archweb/ecsc98/pubimpil": {
+      "R#READ ascii": [
+        2,
+        58301
+      ]
+    },
+    "archweb/ecsc98/pubimpil.txt": {
+      "R#READ ascii": [
+        2,
+        54173
+      ]
+    },
+    "archweb/ecslib/emas-2900/intsyss.txt": {
+      "R#READ ascii": [
+        2,
+        3973
+      ]
+    },
+    "archweb/ercc07/emas-2900/jalg01s.txt": {
+      "S#INT ascii": [
+        1,
+        236930
+      ]
+    },
+    "archweb/ercs07/emas-2900/fs2.txt": {
+      "FORTE ascii": [
+        1,
+        158727
+      ]
+    },
+    "gt-objects/GT_VIEW_ANALYSE.obj": {
+      "S#READ ascii": [
+        1,
+        893
+      ],
+      "S#READ counted ascii": [
+        1,
+        892
+      ]
+    },
+    "os_emas_emas2_boottape_boottape.bin": {
+      "FORTE ascii": [
+        6,
+        1568726
+      ],
+      "FORTE counted ascii": [
+        6,
+        1568725
+      ],
+      "F1SCRIPT ascii": [
+        1,
+        1520546
+      ],
+      "S#READ ascii": [
+        4,
+        1514465
+      ],
+      "S#READ counted ascii": [
+        4,
+        1514464
+      ],
+      "S#INT ascii": [
+        8,
+        1514341
+      ],
+      "S#INT counted ascii": [
+        4,
+        1514356
+      ],
+      "S#FRACPT ascii": [
+        4,
+        1514445
+      ],
+      "S#FRACPT counted ascii": [
+        4,
+        1514444
+      ]
+    },
+    "raw-objects/ecsc03_impil": {
+      "R#READ ascii": [
+        2,
+        155751
+      ]
+    },
+    "raw-objects/ecsc03_impis": {
+      "R#READ ascii": [
+        2,
+        384734
+      ]
+    },
+    "raw-objects/ecsc03_impis2": {
+      "R#READ ascii": [
+        2,
+        102272
+      ]
+    }
+  }
+}

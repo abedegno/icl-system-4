@@ -1,0 +1,210 @@
+{
+  "histograms": [
+    {
+      "name": "editMinutes",
+      "n": 329,
+      "bins": [
+        {
+          "through": 1,
+          "percent": 31.8,
+          "count": 105
+        },
+        {
+          "through": 2,
+          "percent": 57.7,
+          "count": 85
+        },
+        {
+          "through": 5,
+          "percent": 81.7,
+          "count": 79
+        },
+        {
+          "through": 10,
+          "percent": 91.5,
+          "count": 32
+        }
+      ],
+      "aboveLast": 28
+    },
+    {
+      "name": "compileMinutes",
+      "n": 153,
+      "bins": [
+        {
+          "through": 0.5,
+          "percent": 20.9,
+          "count": 32
+        },
+        {
+          "through": 1,
+          "percent": 56,
+          "count": 54
+        },
+        {
+          "through": 2,
+          "percent": 83.7,
+          "count": 42
+        },
+        {
+          "through": 3,
+          "percent": 93.9,
+          "count": 16
+        },
+        {
+          "through": 5,
+          "percent": 100,
+          "count": 9
+        }
+      ],
+      "aboveLast": 0
+    },
+    {
+      "name": "statements",
+      "n": 153,
+      "bins": [
+        {
+          "through": 50,
+          "percent": 27,
+          "count": 41
+        },
+        {
+          "through": 100,
+          "percent": 53.8,
+          "count": 41
+        },
+        {
+          "through": 200,
+          "percent": 78.9,
+          "count": 39
+        },
+        {
+          "through": 500,
+          "percent": 88.7,
+          "count": 15
+        },
+        {
+          "through": 1000,
+          "percent": 93.9,
+          "count": 8
+        },
+        {
+          "through": 2500,
+          "percent": 100,
+          "count": 9
+        }
+      ],
+      "aboveLast": 0
+    },
+    {
+      "name": "runMinutes",
+      "n": 280,
+      "bins": [
+        {
+          "through": 0.5,
+          "percent": 17,
+          "count": 48
+        },
+        {
+          "through": 1,
+          "percent": 34.3,
+          "count": 48
+        },
+        {
+          "through": 2,
+          "percent": 54.1,
+          "count": 56
+        },
+        {
+          "through": 5,
+          "percent": 84.1,
+          "count": 83
+        },
+        {
+          "through": 10,
+          "percent": 96.3,
+          "count": 35
+        },
+        {
+          "through": 16,
+          "percent": 100,
+          "count": 10
+        }
+      ],
+      "aboveLast": 0
+    },
+    {
+      "name": "runCPUSeconds",
+      "n": 280,
+      "bins": [
+        {
+          "through": 1,
+          "percent": 36,
+          "count": 101
+        },
+        {
+          "through": 2,
+          "percent": 50.2,
+          "count": 40
+        },
+        {
+          "through": 5,
+          "percent": 64,
+          "count": 38
+        },
+        {
+          "through": 10,
+          "percent": 86,
+          "count": 62
+        },
+        {
+          "through": 20,
+          "percent": 91.9,
+          "count": 16
+        },
+        {
+          "through": 120,
+          "percent": 100,
+          "count": 23
+        }
+      ],
+      "aboveLast": 0
+    }
+  ],
+  "classes": [
+    {
+      "name": "edit",
+      "count": 329,
+      "estimate": 244.8,
+      "perCommand": 0.7440729483282675,
+      "actual": 5.79478532,
+      "ratio": 42.24487819334781
+    },
+    {
+      "name": "compile",
+      "count": 153,
+      "estimate": 734.4,
+      "perCommand": 4.8,
+      "actual": 20.086020775,
+      "ratio": 36.56274222886738
+    },
+    {
+      "name": "run",
+      "count": 280,
+      "estimate": 1866.6,
+      "perCommand": 6.666428571428571,
+      "actual": 9.3869685,
+      "ratio": 198.85013995732487
+    },
+    {
+      "name": "other",
+      "count": 890,
+      "estimate": 214.2,
+      "perCommand": 0.24067415730337077,
+      "actual": 6.467142725,
+      "ratio": 33.12127304257074
+    }
+  ],
+  "seconds": 3060,
+  "ratio": 73.31990085274715
+}

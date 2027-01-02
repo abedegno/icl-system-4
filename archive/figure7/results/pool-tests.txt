@@ -1,0 +1,11 @@
+ok 1 - RDU contains the assembled pool selector and four frame constants
+ok 2 - Displace all four valid owners twice, clearing the old pending fault and cursor
+ok 3 - An invalid table preempts round robin
+ok 4 - Guest harvest preserves key and captures either half of every block
+ok 5 - All eight block markers survive pairwise OR, individual positions do not
+ok 6 - Grouped physical marker cannot attribute a shared read to a particular user
+ok 7 - The same physical root needs a flush after an ownership change
+# tests 7
+# pass 7
+# fail 0
+# skipped 0

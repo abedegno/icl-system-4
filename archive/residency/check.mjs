@@ -5,7 +5,10 @@ export function check(m){
  const read=a=>m.get(a),p=read(41060),id=read(p+124),domain=read(p+120),master=read(p+136);
  const word=m.cpu.scratch[0]>>>0,t=word&0xffffff;
  assert.equal(word>>>24,223);
- assert.equal(t,[0,50,51,52,244,245,246,247,248,249,250,253][id]*4096);
+ if(m.pooled){
+  assert.ok([50,51,52,253].includes(t/4096));
+  assert.equal(read(t+972),p);
+ }else assert.equal(t,[0,50,51,52,244,245,246,247,248,249,250,253][id]*4096);
  assert.equal(read(t+960),domain+1);
  assert.equal(read(t+968),0);
  const expected=new Map();
@@ -16,7 +19,7 @@ export function check(m){
   if(!frame)continue;
   count++;
   let n=read(a);
-  assert.ok(frame>=75&&frame<=243);
+  assert.ok(frame>=75&&frame<=(m.pooled?250:243));
   assert.ok(!m.busyFrames.has(frame<<12));
   if(domain>=2){
    if([512,516,528,529].includes(n))continue;

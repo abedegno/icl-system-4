@@ -14,6 +14,8 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 [Retaining 4/75 page tables across dispatches](archive/residency/README.md) measures EXECUTE, checks the guest mappings and runs Rees’s HANOI alongside two terminal users. The table layout remains experimental.
 
+[Reconstructing the Figure 7 workload](archive/figure7/README.md) compares Edinburgh’s 1974 observations with two-terminal IMP runs, including a 2,500-statement compiler test and a four-table Supervisor experiment.
+
 [Guest paging and storage](archive/rotating/README.md) follows two terminal users, a batch job and a weekly backup through a reconstructed 4/75 Supervisor. The trial runs drum scheduling in IMP and tests the Director’s original file index layout against the published diagrams.
 
 [System 4/75 trials](archive/native/README.md) run Edinburgh’s 1973 ALGOL-to-IMP converter, rebuild a replacement system disc and run two IMP jobs from separate terminals. The original native ALGOL 60 and FORTRAN IV compilers remain missing.

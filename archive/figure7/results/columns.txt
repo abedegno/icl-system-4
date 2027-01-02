@@ -1,0 +1,10 @@
+64 bytes preserved
+72 bytes preserved
+73 bytes preserved
+80 bytes preserved
+95 bytes preserved
+120 bytes preserved
+72 columns printed 2
+75 columns printed 1
+76 columns printed 1
+94 columns printed 1

@@ -10,7 +10,10 @@ import {decks} from '../day/profile.mjs';
 const cache=process.argv.includes('--site');
 const bounded=cache||process.argv.includes('--bounded');
 const integerInput=process.argv.includes('--integer-input');
-const residency=integerInput||process.argv.includes('--residency');
+const pool=process.argv.includes("--pool");
+const figure7=pool||process.argv.includes("--figure7");
+if(figure7&&integerInput)throw Error("Select one application PERM");
+const residency=figure7||integerInput||process.argv.includes('--residency');
 const session=residency||process.argv.includes('--session');
 const integrated=session||process.argv.includes('--installation');
 const rotating=integrated||process.argv.includes('--rotating');
@@ -41,6 +44,8 @@ if(rotating)(await import('../../rotating/profile.mjs')).adapt(combined);
 if(integrated)(await import('../../installation/profile.mjs')).adapt(combined);
 if(session)(await import('../../session/profile.mjs')).adapt(combined);
 if(residency)(await import('../../residency/profile.mjs')).adapt(combined);
+if(figure7)(await import('../../figure7/profile.mjs')).adapt(combined);
+if(pool)(await import('../../figure7/profile.mjs')).pool(combined);
 let scheduler,coldDir,bci;
 if(day){
   ({p2:scheduler,files:coldDir,base:bci}=combined);
@@ -324,15 +329,22 @@ const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:ses
 const mem=system.cpu.memory,v=system.view;
 const gateDeck=residency?source('../gate.uc').replace(' SSP 128(8),2112',' BAL 14,2450(12)\n BCR 0,0').replace(' LSP 96(24),144(1)',' BAL 14,2850(12)\n BCR 0,0'):source('../gate.uc');
 const additions=residency?[[2450,'select'],[2700,'init'],[2800,'row'],[2850,'restore']].map(([at,name])=>[at,source('../../residency/'+name+'.uc')]):[];
-if(residency){
- put(mem,36864+2400,gateDeck);
- for(const [at,deck] of additions)put(mem,36864+at,deck);
-}
+if(pool)additions.splice(1,0,[2560,source('../../figure7/pool.uc')]);
+
 const keyDeck=source(residency?'../../residency/keys.uc':session?'../../session/keys.uc':'../keys.uc');
 if(session){
  if(supervisor.sizes[0]+supervisor.sizes[3]>27392||supervisor.sizes[1]+supervisor.sizes[4]>1280)throw Error('P2 overlaps global area '+supervisor.sizes);
  mem.fill(0,36864+2500,36864+2700);
- put(mem,36864+2500,keyDeck);
+ const keys=put(mem,36864+2500,keyDeck);
+ if(pool&&keys.bytes.length>60)throw Error('Storage key code overlaps selector');
+}
+if(residency){
+ put(mem,36864+2400,gateDeck);
+ for(const [i,[at,deck]] of additions.entries()){
+  const obj=put(mem,36864+at,deck);
+  const limit=at===2450?2500:additions[i+1]?.[0]??3000;
+  if(at+obj.bytes.length>limit)throw Error('P2 gate overlap at '+at);
+ }
 }
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
@@ -523,7 +535,7 @@ for(const [i,[n,p]] of sparse.entries()){
 }
 if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
 if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
-const path=new URL(integerInput?'../../../build/781a/integer-input.bin':residency?'../../../build/781a/residency.bin':session?'../../../build/781a/session.bin':integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(pool?'../../../build/781a/pool.bin':figure7?'../../../build/781a/figure7.bin':integerInput?'../../../build/781a/integer-input.bin':residency?'../../../build/781a/residency.bin':session?'../../../build/781a/session.bin':integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

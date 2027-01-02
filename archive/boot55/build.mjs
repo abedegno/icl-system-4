@@ -1,5 +1,6 @@
 import {assemble} from '../../docs/usercode.js';
 import {adapt} from '../figure7/profile.mjs';
+import {extraStrobe} from './extra.mjs';
 import {scheduling} from './scheduling.mjs';
 import {format} from '../../docs/781a/cold.js';
 import {rebuild} from './rebuild.mjs';
@@ -12,12 +13,16 @@ import {install} from '../781a/installation.mjs';
 import {compile918,compileArchive,sourceBytes} from '../../docs/imp-self.js';
 import {placeIMP} from '../../docs/resident.js';
 const source=name=>read(new URL(name+'.imp',import.meta.url),'utf8');
-const withdrawal=process.argv.includes('--withdrawal');
+const executives=process.argv.includes('--executives');
+const extra=executives||process.argv.includes('--extra');
+const withdrawal=extra||process.argv.includes('--withdrawal');
 const demonsTrial=withdrawal||process.argv.includes('--demons');
 const inputTrial=process.argv.includes('--april-read');
 const april=demonsTrial||inputTrial||process.argv.includes('--april');
 if(demonsTrial&&inputTrial)throw Error('Select one experimental pack');
-const dir=withdrawal?'build/boot55/withdrawal/':demonsTrial?'build/boot55/demons/':inputTrial?'build/boot55/april-read/':april?'build/boot55/april/':'build/boot55/';
+const trial=executives?'executives':extra?'extra':withdrawal?'withdrawal':
+ demonsTrial?'demons':inputTrial?'april-read':april?'april':'';
+const dir='build/boot55/'+(trial?trial+'/':'');
 mkdirSync(dir,{recursive:true});
 // Match each edit once. A changed upstream deck needs a fresh comparison.
 function edit(text){
@@ -99,6 +104,12 @@ if(withdrawal)p=edit(p)
           'integer(slot+12)=integer(slot+12)&6\nk=common')
  .replace('integer(slot+12)=integer(slot+12)!8 %unless reason=1',
           'integer(slot+12)=integer(slot+12)!8 %if reason#1 %and %c\ninteger(slot+12)&4#0\ninteger(slot+12)=integer(slot+12)&10').text;
+if(extra)p=extraStrobe(p,edit);
+// Adams describes a later group of executive processes. Test this
+// assignment separately from the single DEMONS assumption for 781A.
+if(executives)p=edit(p).replace('integer(p+4)=1\ninteger(p+124)',`integer(p+4)=1
+integer(p+4)=2 %if p>daemon
+integer(p+124)`).text;
 write(dir+'p2.imp',p);
 const linker=new Scale(1,{trialP2:p});
 const B=4096,rdu=new Uint8Array(52*B),v=new DataView(rdu.buffer);

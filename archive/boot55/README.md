@@ -18,7 +18,7 @@ For a single session, choose a station and enter its name (USER01 to USER55) and
     FLIST
     LOGOUT
 
-[Reconstructing the April 1974 workload](APRIL.md) compares the published command mix with trials on 28, 45 and 50 stations. The [full afternoon experiment](AFTERNOON.md) uses separate experimental discs and the 11/45 script task. [Tracing category changes](CATEGORIES.md) follows DEMONS and an IMP program from login to logout.
+[Reconstructing the April 1974 workload](APRIL.md) compares the published command mix with trials on 28, 45 and 50 stations. The [full afternoon experiment](AFTERNOON.md) uses separate experimental discs and the 11/45 script task. [Tracing category changes](CATEGORIES.md) follows DEMONS and an IMP program from login to logout. [Compiler and workload measurements](WORKLOAD.md) compare the five SKIMP modules with controlled programs, test EXTRA-STROBE and repeat the afternoon with recursive computation.
 
 ## What boots
 

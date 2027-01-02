@@ -1,0 +1,27 @@
+// Later ERTE numerical utility. The external procedure becomes local.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+const original=readFileSync('build/boot55/bench/erte/erteicl_sqrts.txt');
+assert.equal(createHash('sha256').update(original).digest('hex'),'217e04f362179b7aaeb34d65fb7f24aa1facac49b83531d28e9fc3e225d29402');
+const lines=original.toString('ascii').trimEnd().split('\n');
+const body=lines.slice(lines.findIndex(s=>s.startsWith('%EXTERNALROUTINE')),-1);
+body[0]=body[0].replace('%EXTERNALROUTINE','%ROUTINE');
+const cases=[0,1,2,999,1000,1024,9999,10000,10001,1000000,32767999];
+const src=['%BEGIN',...body.filter(Boolean),'%INTEGER A,B'];
+for(const x of cases)src.push('A='+Math.floor(x/1000),'B='+x%1000,'SQRT(A,B)','WRITE(A*1000+B,1)');
+src.push('%ENDOFPROGRAM');
+const m=new Boot55(format(readFileSync('build/boot55/extra/system.bin')));
+const send=line=>m.lines(line)[0];
+send('USER01');send('DEMO');
+for(const line of ['EDIT(S)',...src])assert.equal(send(line),'>');
+assert.match(send('.'),/SAVED/);
+const before=m.cost.virtual;
+assert.equal(send('IMP(S,O)'),'SAVED\nCOMMAND:');
+const start=m.cost.virtual;
+const reply=send('RUN(O)');
+const roots=cases.map(n=>Math.floor(Math.sqrt(n)));
+assert.equal(reply,' '+roots.join(' ')+'\nCOMMAND:');
+console.log(JSON.stringify({cases,roots,compileNs:start-before,runNs:m.cost.virtual-start}));

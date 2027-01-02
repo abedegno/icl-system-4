@@ -5,6 +5,15 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {gate} from '../scale/gate.mjs';
 import {grants,queues} from './report7.mjs';
+import {createHash} from 'node:crypto';
+const recursive=process.argv.includes('--recursive');
+let fn;
+if(recursive){
+ const listing=readFileSync('build/boot55/ack.lis');
+ assert.equal(createHash('sha256').update(listing).digest('hex'),'4a952c1b77f74fd0d7356771b502528d84c0abf6bfc28d7d760b1ada1da767cb');
+ fn=listing.toString('latin1').split('\n').filter(s=>/^ *[0-9]+[ ']   /.test(s)).slice(2,7).map(s=>s.slice(10).trim());
+ assert.equal(fn.length,5);
+}
 const withdrawal=process.argv.includes('--withdrawal');
 const demons=withdrawal||process.argv.includes('--demons');
 const pack=withdrawal?'withdrawal':demons?'demons':'april';
@@ -28,6 +37,11 @@ const users=Array.from({length:N},(_,station)=>{
  const source=['%BEGIN','%INTEGER I,X','X=0'];
  const end=['%CYCLE I=1,1,'+lines,'PRINTSTRING("'+text+'")','NEWLINE','%REPEAT','%ENDOFPROGRAM'];
  for(let k=0;k<extra;k+=32)end.splice(-1,0,'PRINTSTRING("'+'X'.repeat(Math.min(32,extra-k))+'")');
+ if(recursive){
+  const n=1+i%6;
+  source.splice(1,0,...fn);
+  end.unshift('X=ACKERMANN(3,'+n+')','%IF X#'+(8*2**n-3)+' %THEN %STOP');
+ }
  const count=size-source.length-end.length;
  for(let j=0;j<count;j+=12)source.push(Array(Math.min(12,count-j)).fill('X=X+1').join(';'));
  source.push(...end);
@@ -81,6 +95,20 @@ const clock=()=>(m.drums.now-start)/1e9;
 const matrix=()=>Array.from({length:400},(_,i)=>m.get(58368+4*i));
 const prior=matrix(),requests=m.drums.counts.slice();
 const log=[],samples=[];
+const roles=[0,0,0,0,0],byCommand=[0,0,0,0,0];
+let stamp=m.cost.virtual,role=0,command=0;
+function account(p){
+ const elapsed=m.cost.virtual-stamp;
+ roles[role]+=elapsed;
+ byCommand[command]+=elapsed;
+ stamp=m.cost.virtual;
+ if(p){
+  role=p===72576?4:m.get(p+120);
+  const type=users[(p-65536)/128]?.sent?.type;
+  command=type>=0?type:4;
+ }
+}
+if(recursive)m.observe=account;
 let next=10,lines=0,out=0,programBytes=0,logins=0,pending=0;
 const paced=!process.argv.includes('--fast-print');
 // Script task has no retained state. Reuse only byte-identical exchanges,
@@ -152,6 +180,10 @@ assert.equal(logins,136);
 assert.equal(programBytes,280*1233);
 assert.deepEqual([0,1,2,3].map(k=>log.filter(r=>r[1]===k).length),totals);
 const seconds=clock(),virtual=(m.cost.virtual-baseline.virtual)/1e9,supervisor=(m.cost.supervisor-baseline.supervisor)/1e9;
-console.log(JSON.stringify({...(demons?{demons}:{}),...(withdrawal?{withdrawal}:{}),stations:N,variant,exchanges:cache.size,paced,seconds,virtual,supervisor,steps:m.cpu.steps-steps,logins,lines,out,programBytes,totals,
+if(recursive){
+ account(0);
+ for(const counts of [roles,byCommand])assert.equal(counts.reduce((x,y)=>x+y),m.cost.virtual-baseline.virtual);
+}
+console.log(JSON.stringify({...(recursive?{recursive,roles,byCommand}:{}),...(demons?{demons}:{}),...(withdrawal?{withdrawal}:{}),stations:N,variant,exchanges:cache.size,paced,seconds,virtual,supervisor,steps:m.cpu.steps-steps,logins,lines,out,programBytes,totals,
  lastPrint:Math.max(...users.map(u=>u.finish)),requests:m.drums.counts.map((v,i)=>v-requests[i]),
  transitions:matrix().map((v,i)=>v-prior[i]),samples,log}));

@@ -55,5 +55,20 @@ for(const file of process.argv.slice(2)){
   transitions:total,diagonalPercent:round(100*sum(matrix.map((row,i)=>row[i]))/total),
   byCategory:matrix.map((r,i)=>[i+1,round(sum(r)*100/total),transitions[i]])};
  if(a.samples[0]?.length===11)result.meanWaiting=Array.from({length:5},(_,k)=>round(mean(a.samples.map(row=>row[6+k]))));
+ if(a.recursive){
+  for(const counters of [a.roles,a.byCommand]){
+   assert.equal(counters.length,5);
+   assert.ok(counters.every(t=>Number.isFinite(t)&&t>0));
+   assert.equal(sum(counters)/1e9,a.virtual);
+  }
+  result.roleSeconds=a.roles.map(t=>round(t/1e9));
+  result.commandSeconds=a.byCommand.map(t=>round(t/1e9));
+  result.commandMeans=rows.map((r,i)=>round(a.byCommand[i]/1e9/r.length));
+  result.calls=sum(a.log.filter(r=>r[1]===2).map(([station])=>{
+   const n=1+(station>=28?station-4:station)%6;
+   return (128*4**n-120*2**n+9*n+37)/3;
+  }));
+  assert.ok(Number.isInteger(result.calls));
+ }
  console.log(JSON.stringify(result));
 }

@@ -1,3 +1,5 @@
+import {assemble} from '../../docs/usercode.js';
+import {scheduling} from './scheduling.mjs';
 import {format} from '../../docs/781a/cold.js';
 import {rebuild} from './rebuild.mjs';
 import {transfer} from './reel.mjs';
@@ -80,6 +82,7 @@ p=p.replace(/^ *!.*$/gm,'')
    %repeat
    integer(55092)=integer(55092)+1
   %finish`);
+p=scheduling(p,source).replace(/^ *!.*$/gm,'').replace(/^ +/gm,'');
 write(dir+'p2.imp',p);
 const linker=new Scale(1,{trialP2:p});
 const B=4096,rdu=new Uint8Array(52*B),v=new DataView(rdu.buffer);
@@ -182,6 +185,22 @@ rdu.copyWithin(35*B,36*B,37*B);
 rdu.fill(0,36*B,37*B);
 placeIMP(rdu,compile918(director),48*B,36*B,37*B,50*B,8192);
 transfer(rdu,task.pages);
+// Keep IOCP(1) at 1900 and the compiler's own listing routine untouched.
+const app=task.pages.get(2322);
+const dispatch=put(app,1850,` LA 2,7
+ CR 0,2
+ BC 8,1976(12)
+ LA 2,1
+ CR 0,2
+ BC 8,1900(12)
+ LA 2,3
+ CR 0,2
+ BC 7,1512(12)
+ LA 0,5
+ BC 15,1512(12)`);
+const print=assemble(read(new URL('string.uc',import.meta.url),'utf8')).bytes.subarray(1976);
+if(dispatch.bytes.length>50||!print.length||print.length>72)throw Error('Station IOCP overlap');
+app.set(print,1976);
 for(const [n,page] of task.pages)if(n>=512&&page.some(Boolean))file(82000+n,page);
 const names=new Uint8Array(B);
 for(let j=0;j<55;j++){

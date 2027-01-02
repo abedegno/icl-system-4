@@ -3,9 +3,23 @@ import assert from 'node:assert/strict';
 // Reconcile the control records with the live System 4 tables at dispatch.
 export function inspect(m,p){
  const roots=new Set(),rows=new Set(),code=new Map();
+ const queued=new Set();
+ for(let priority=1;priority<=5;priority++){
+  let last=0;
+  for(let r=m.get(64720+4*priority);r;r=m.get(64800+4*((r-65536)/128))){
+   assert.ok(r>=65536&&r<=72960&&r%128===0&&!queued.has(r));
+   queued.add(r);
+   assert.equal(m.get(r),1);
+   assert.equal(m.get(41216+48*m.get(r+4)+4),priority);
+   if(last)assert.ok(m.get(last+16)<m.get(r+16));
+   last=r;
+  }
+  assert.equal(m.get(64740+4*priority),last);
+ }
  let peak=0;
  for(let i=0;i<59;i++){
   const proc=65536+128*i,t=m.get(60000+4*i);
+  assert.equal(queued.has(proc),m.get(proc)===1);
   assert.equal(!!t,m.get(proc)>=2);
   if(!t)continue;
   assert.ok(t>=188416&&t<199168&&(t-188416)%768===0);

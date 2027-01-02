@@ -1,5 +1,7 @@
 # What limited the 55-station machine?
 
+This record covers earlier installations through ac1f23d. See [the revised Supervisor and new trials](SCHEDULING.md) for the current results.
+
 ## Admission and execution
 
 The controls in this section are from the preceding installation at a39dc2c and its predecessor. See the [fidelity register](FIDELITY.md) for the current installation.
@@ -69,6 +71,44 @@ The [week run](results/week.txt) used two users for 604,800 model seconds, with 
 
 ## Six overnight streams
 
+These profiles use the ac1f23d pack. Rebuilding from the current tree gives the revised timings.
+
 The [measurement](measure.mjs) runs from NIGHT to return to wait. Six owners each compile and run a short IMP program. [The result](results/six.json) is 27.86 model seconds, including 0.986 seconds in virtual processors, 15.519 in the Supervisor and 11.355 residual seconds. The peak is six streams. The instruction estimates and residual include modelling uncertainty. The residual is elapsed time less charged instructions.
 
 [Report 4](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.pdf) describes sustained overnight work with effectively 100% CPU utilisation and 85% in virtual processors. Here the figures are 59.24% and 3.54%. [Report 7, table 2](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%207.pdf) records 50.90% virtual, 30.07% Supervisor and 19.01% idle over 30,001 seconds in a different session. Its drum overhead is in seconds. Our 1,596 is a transfer count. Short jobs include cold starts and queue drain. A sustained queue with the original job mix would be needed to judge how much of the gap arises from scheduling, paging or instruction costs.
+
+## Why did the six jobs spend only 3.54% in virtual processors?
+
+The original six streams each ran a single command file. They compiled a program that printed 75, ran it once and stopped. The clock covers NIGHT through the final return to wait. It includes admission, loading, page transfers and withdrawal. In [Report 4, System Performance](https://gtoal.com/history.dcs.ed.ac.uk/archive/docs/EMAS_Reports/EMAS%20Report%204.pdf), Edinburgh gives an overnight aggregate with six streams. The report does not supply those jobs or their individual runtimes.
+
+The [profiler](profile.mjs) observes the same guest and timing model as the [original measurement](measure.mjs). It counts P1 entries to the instruction step, samples cumulative charges on each dispatch, times explicit waits on the single selector and attributes Supervisor charges to the program counter. It recompiles the expanded P2 source for its line markers and requires byte equality with the resident code first. Routine times are exclusive estimates. A branch or a compiler-generated sequence can inherit the preceding line marker. OTHER covers code outside the IMP body.
+
+The [original profile](results/profile-0.json) reproduces the previous figures. All 652,815 P1 steps began with a nonzero timer. The run charged 0.986 seconds to virtual processors and 15.519 seconds to the Supervisor. Directly observed drum waits took 11.357 seconds. Completed transfers include work overlapped with execution. Multiplying the transfer count by an average latency would count some time twice.
+
+The CPU and waits sum to 1.951 ms more than the device clock shows. The [execution loop](../../docs/781a/boot55.js) exits on arrival at the final wait gate before flushing the last instruction interval. The published numbers retain the earlier denominator for comparison. Even excluding all idle time gives only 5.98% of busy time in P1.
+
+The two most expensive routines in the short test were EXECUTE (2.939 seconds) and ADMIT (2.694 seconds). EXECUTE walks mapped slots on both sides of a dispatch and calls the key routine. ADMIT repeatedly scans the process table for grants, occupied roots and eligible candidates. RUNALL and CHOOSE together took another 1.662 seconds. Report 4 describes priority queues and a circular selection table. Repeatedly scanning the 59 possible process descriptors to implement the choice is a reconstruction decision. The measured costs belong to this IMP implementation.
+
+### Varying useful work
+
+Run from the repository root after building the pack. The default measurement still prints the original fields. Each profiled run checks all six job outputs. A zero argument selects the original program. Positive arguments select the same counted loop with a different upper bound. The one-iteration control includes the cost of compiling the loop.
+
+    node archive/boot55/measure.mjs --profile 0
+    node archive/boot55/measure.mjs --profile 1
+    node archive/boot55/measure.mjs --profile 500000
+    node archive/boot55/measure.mjs --profile 10000000
+
+The middle measurement takes the first and last dispatches within the central half of the elapsed span between first and last dispatch. This fixed rule applies to every run. An active batch stream can be waiting or outside the multiprogramming set.
+
+| Iterations per owner | Elapsed seconds | P1 seconds | Supervisor seconds | Drum wait seconds | P1 share | Middle P1 share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Original print](results/profile-0.json) | 27.86 | 0.99 | 15.52 | 11.36 | 3.54% | 3.85% |
+| [1](results/profile-1.json) | 28.86 | 1.29 | 16.09 | 11.48 | 4.47% | 5.53% |
+| [500,000](results/profile-500000.json) | 38.02 | 9.52 | 17.08 | 11.43 | 25.03% | 25.42% |
+| [10,000,000](results/profile-10000000.json) | 213.08 | 165.70 | 35.19 | 12.19 | 77.76% | 88.64% |
+
+In the longest run all six owners received dispatches during the central 106.38 seconds and the stream count stayed at six at every sample. Only 42 of 1,802 drum transfers completed in that interval. The processor spent 0.343 seconds waiting and 11.738 seconds in the Supervisor. Busy time was about 99.68%. The six streams share one CPU.
+
+A second comparison avoids the window choice. Extending the one-iteration loop to ten million added 184.22 seconds. P1 accounted for 164.41 of those seconds (89.24%), the Supervisor for 19.11 and drum waits for 0.71. This explains why the short test gave such a low figure. Lengthening computation greatly increased P1 time while drum waits changed little. Merely trimming the short run to its middle still gave only 3.85%.
+
+The CPU-bound trial establishes that a high virtual share is possible with the existing timings. Its small working set and lack of data I/O make it a poor substitute for a historical job mix.

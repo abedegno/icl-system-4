@@ -1,0 +1,9 @@
+{"day":1,"stations":55,"jobs":7,"peak":6,"elapsed":28.96,"steps":35471194,"pairs":1,"archives":0}
+{"day":2,"stations":55,"jobs":7,"peak":6,"elapsed":28.72,"steps":62506840,"pairs":2,"archives":0}
+{"day":3,"stations":55,"jobs":7,"peak":6,"elapsed":28.72,"steps":89493086,"pairs":3,"archives":0}
+{"day":4,"stations":55,"jobs":7,"peak":6,"elapsed":28.26,"steps":116448517,"pairs":4,"archives":0}
+{"day":5,"stations":55,"jobs":7,"peak":6,"elapsed":28.18,"steps":143190962,"pairs":5,"archives":0}
+{"day":6,"stations":55,"jobs":7,"peak":6,"elapsed":28.18,"steps":169933407,"pairs":6,"archives":0}
+Migration complete · 1 pairs
+{"day":7,"stations":55,"jobs":7,"peak":6,"elapsed":28.18,"steps":198080538,"pairs":7,"archives":1}
+Seven days and 49 job outputs checked. Seven tape pairs restored on a fresh installation.

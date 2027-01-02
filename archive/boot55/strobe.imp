@@ -1,0 +1,15 @@
+! Physical markers accumulate until a strobe or removal. One user's
+! strobe can clear another user's marker on a shared page (Adams, p102).
+%routine sample(%integer proc,slot)
+ %integer r
+ integer(2020)=integer(slot+8)
+ integer(2028)=32
+ integer(2028)=48 %if integer(slot+12)&32#0
+ *BAL_15,2500(12)
+ r=integer(2024)&12
+ r=7 %if r&8#0
+ %if r#0 %start
+  mark(proc,integer(slot))
+  integer(slot+12)=integer(slot+12)!r
+ %finish
+%end

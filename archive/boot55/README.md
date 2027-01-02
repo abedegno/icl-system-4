@@ -41,7 +41,9 @@ The file layout changed with section allocation. Use the matching disc and worke
 
 The [fidelity register](FIDELITY.md) records the eight areas under investigation, the period evidence and the assumptions behind each experiment.
 
-The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. During compilation up to four processes mapped the same compiler frame. The later RUN phase reached five references to a retained frame. The [day trial](EVIDENCE.md#one-simulated-day-on-the-revised-installation) continued across a weekly backup, seven overnight jobs and a daily backup on one boot. The separate [week trial](week.mjs) recovered two accounts from seven tape pairs after the machine was lost during compilation. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
+[Scheduling and performance](SCHEDULING.md) compares the revised P2 with the preceding installation. The [55-station trial](results/scheduling/full.txt) reached five simultaneous mappings of a compiler frame. The [seven-day trial](results/scheduling/week.txt) combined all stations with six night streams and a recovery from seven pairs of tapes.
+
+On the preceding installation, the [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. During compilation up to four processes mapped the same compiler frame. The later RUN phase reached five references to a retained frame. The [day trial](EVIDENCE.md#one-simulated-day-on-the-revised-installation) continued across a weekly backup, seven overnight jobs and a daily backup on one boot. The separate [week trial](week.mjs) recovered two accounts from seven tape pairs after the machine was lost during compilation. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
 
 The Supervisor, Director and DEMONS are reconstructions. The original 781A system decks, exact page-table allocator and workload scripts remain missing. The six-console day system, EMAS 729 and the 1969 reconstruction retain their own builds.
 
@@ -61,7 +63,17 @@ The Supervisor, Director and DEMONS are reconstructions. The original 781A syste
     node archive/boot55/archive-test.mjs
     node archive/boot55/cuts.mjs
     node archive/boot55/rebuild-test.mjs
-    node archive/boot55/measure.mjs
+    node archive/boot55/policy-test.mjs
+    node archive/boot55/checkpoint-test.mjs
+    node archive/boot55/markers.mjs
+    node archive/boot55/measure.mjs --profile 0
+    node archive/boot55/measure.mjs --profile 10000000
+    node archive/boot55/measure.mjs --chain 0
+    node archive/boot55/primes.mjs
+    curl -L --fail https://gtoal.com/imp-experiments-sparc/imp-tests/ack.lis -o build/boot55/ack.lis
+    node archive/boot55/ackermann.mjs
+    node archive/boot55/installation-week.mjs
+    for n in 25 32 45 50 55; do node archive/boot55/workload.mjs --stations=$n; done
     node archive/boot55/week.mjs
     node archive/boot55/trace.mjs
     node archive/boot55/trace.mjs 5 docs/781a/boot55.bin --serial

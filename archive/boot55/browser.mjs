@@ -70,6 +70,8 @@ try{
  assert.match(await page.textContent('#screen'),/WRITE\(55,1\)\n%ENDOFPROGRAM\nCOMMAND:$/);
  await type('RUN(O)');
  assert.match(await page.textContent('#screen'),/NOT FOUND OR WRONG TYPE\nCOMMAND:$/);
+ for(const line of ['EDIT(T)','%BEGIN','PRINTSTRING("EDINBURGH")','%ENDOFPROGRAM','.','IMP(T,TO)','RUN(TO)'])await type(line);
+ assert.match(await page.textContent('#screen'),/EDINBURGH\nCOMMAND:$/);
  }
  for(const width of [390,1280]){
   await page.setViewportSize({width,height:870});

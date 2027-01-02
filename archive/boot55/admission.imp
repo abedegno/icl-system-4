@@ -1,0 +1,26 @@
+! Five FIFO heads at 64724, tails at 64744 and one link per processor.
+%integerfn link(%integer proc)
+ %result=64800+4*number(proc)
+%end
+%routine unhead(%integer proc)
+ %integer a
+ a=64720+4*integer(cat(proc)+4)
+ fail(61) %unless integer(a)=proc
+ integer(a)=integer(link(proc))
+ integer(a+20)=0 %if integer(a)=0
+ integer(link(proc))=0
+%end
+%routine queue(%integer proc,state)
+ %integer a,t
+ unhead(proc) %if integer(proc)=1
+ %if state=1 %start
+  a=64720+4*integer(cat(proc)+4)
+  t=integer(a+20)
+  %if t=0 %then integer(a)=proc %else integer(link(t))=proc
+  integer(a+20)=proc
+ %finish
+ integer(s+32)=integer(s+32)+1
+ integer(proc+16)=integer(s+32)
+ state=4 %if state>=2 %and penalty(proc)#0
+ integer(proc)=state
+%end

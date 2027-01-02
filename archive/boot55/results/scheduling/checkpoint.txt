@@ -1,0 +1,3 @@
+{ mode: 3, checkpoints: 2, out: ' 128\nCOMMAND:' }
+{ mode: 1, checkpoints: 3, out: ' 128\nCOMMAND:' }
+{ mode: 2, checkpoints: 2, out: ' 128\nCOMMAND:' }

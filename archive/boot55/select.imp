@@ -1,0 +1,9 @@
+  first=integer(64720+4*q)
+  ->skip %if first=0
+  %if penalty(first)=1 %start
+   r=integer(link(first))
+   %while r#0 %cycle
+    %exit %if penalty(r)=0
+    r=integer(link(r))
+   %repeat
+   ->selected %if r=0

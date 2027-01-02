@@ -1,0 +1,6 @@
+FAST order and chain lengths checked 10
+FAST order and chain lengths checked 181
+Three methods, four rotations, 16 histories and eight bit positions checked 1536
+Policy, sites before and after expiry 1 68 67
+Policy, sites before and after expiry 2 68 28
+Policy, sites before and after expiry 3 68 0

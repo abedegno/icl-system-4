@@ -1,0 +1,41 @@
+! Rebuild sector queues on publication. Insert backwards to preserve FIFO.
+! q contains drum, sector and operation packed by the channel interface.
+%routine fast
+ %constinteger q=61000,heads=56800,links=57000
+ %integer count,i,d,done,first,pass,a,b,j,k
+ count=integer(q)
+ %return %if count<2
+ fail(65) %if count>181
+ %cycle i=heads,4,heads+140
+  integer(i)=0
+ %repeat
+ %cycle i=count,-1,1
+  k=integer(q+4*i)
+  a=heads+48*(k>>8)+12*((k>>4)&3)+4*(k&3)
+  integer(links+4*i)=integer(a)
+  integer(a)=i
+ %repeat
+ done=0
+ j=1
+ %while done<count %cycle
+  first=done
+  j=j+1 %while integer(q+4*j)<0
+  d=heads+48*(integer(q+4*j)>>8)
+  %cycle pass=1,1,2
+   %cycle a=d,12,d+36
+    %cycle b=a,4,a+8
+     i=integer(b)
+     %if i#0 %start
+      integer(b)=integer(links+4*i)
+      integer(q+4*i)=-1
+      done=done+1
+      integer(q+800+4*done)=i
+      %exit
+     %finish
+    %repeat
+   %repeat
+  %repeat
+  fail(66) %if first=done
+  byteinteger(q+804+4*first)=done-first
+ %repeat
+%end

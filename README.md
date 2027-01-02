@@ -16,7 +16,7 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 [Reconstructing the Figure 7 workload](archive/figure7/README.md) compares Edinburgh’s 1974 observations with two-terminal IMP runs, including a 2,500-statement compiler test and a four-table Supervisor experiment.
 
-[Cold-boot EMAS 781A with 55 stations](docs/boot55.html). Rebuild IMP 9/18 and the system disc, queue overnight jobs or retrieve an archived file while another station compiles. The browser saves discs and tapes between visits. [Build, tests and historical limits](archive/boot55/README.md).
+[Cold-boot EMAS 781A with 55 stations](docs/boot55.html). Rebuild IMP 9/18 and the system disc, queue overnight jobs or retrieve an archived file while another station compiles. The browser saves discs and tapes between visits. [Build, tests and historical limits](archive/boot55/README.md). See [4/75 scheduling, workload measurements and seven-day recovery](archive/boot55/SCHEDULING.md).
 
 [Follow up to 55 stations on the 4/75 operator panel](https://abedegno.github.io/icl-system-4/scale.html). Watch the Supervisor lock console pages and admit users to the multiprogramming set. This [separate experiment](archive/scale/README.md) runs a small reconstructed Director and shared IMP 9/18 on preloaded media.
 

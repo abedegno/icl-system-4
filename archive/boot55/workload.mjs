@@ -5,7 +5,9 @@ import {Boot55} from '../../docs/781a/boot55.js';
 import {format} from '../../docs/781a/cold.js';
 
 const m=new Boot55(format(readFileSync('build/boot55/system.bin')));
-const stations=32,second=1e9,settle=480,finish=settle+31*60;
+const stations=Number(process.argv.find(x=>x.startsWith('--stations='))?.split('=')[1]??32);
+assert.ok(Number.isInteger(stations)&&stations>=2&&stations<=55);
+const second=1e9,settle=Math.max(480,10*stations),finish=settle+31*60;
 const epoch=m.drums.now,clock=()=>(m.drums.now-epoch)/second;
 function idle(t){
  m.waitUntil(Math.ceil(epoch+t*second)+1);
@@ -28,7 +30,15 @@ for(const {i} of records){
  assert.match(m.lines(...input)[i],/COMMAND:$/);
 }
 idle(settle);
-const initial=m.cpu.steps,log=[];
+const initial=m.cpu.steps,log=[],cost={...m.cost};
+let inputs=0,outputs=0;
+const io=m.io.bind(m);
+m.io=()=>{
+ const op=m.get(41024);
+ if(op===1)inputs++;
+ if(op===4)outputs++;
+ io();
+};
 let arrivals=0,commands=0,turns=0;
 function poll(running=false){
  const now=clock();
@@ -70,7 +80,11 @@ while(clock()<finish){
 }
 assert.equal(log.length,stations*10);
 assert.ok(arrivals>0);
-console.log(JSON.stringify({stations,settle,finish,commands,arrivals,turns,steps:m.cpu.steps-initial,
+const user=(m.cost.virtual-cost.virtual)/second,supervisor=(m.cost.supervisor-cost.supervisor)/second;
+const duration=clock()-settle;
+const responses=log.map(r=>r[3]-r[2]).sort((a,b)=>a-b);
+console.log(JSON.stringify({stations,settle,finish,commands,arrivals,turns,inputs,outputs,user,supervisor,duration,
+ p95:responses[Math.ceil(.95*responses.length)-1],steps:m.cpu.steps-initial,
  peak:m.peak,shared:m.shared,maxResponse:Math.max(...log.map(r=>r[3]-r[2])),log}));
 
 // Local operating orders. The published observation periods do not fix

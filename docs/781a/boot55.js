@@ -23,8 +23,8 @@ export class Boot55 extends Cold {
   *slices(interval=Infinity){
     const {cpu}=this;
     if(!this.loads.length)throw Error('IPL required');
-    if(this.ticks.length!==count+1){
-      this.ticks=Array(count+1).fill(0);
+    if(this.ticks.length!==count+4){
+      this.ticks=Array(count+4).fill(0);
       this.peak=0;
       if(this.media.rdu[41087]===1)this.drums=new Channel(this);
       this.shared=0;
@@ -69,10 +69,15 @@ export class Boot55 extends Cold {
               if(Math.floor((key-2000000)/4096)===id)this.privatePages.delete(key);
             break;
           }
+          case 2360:{
+            const q=this.get(this.get(2000)+736);
+            this.drives[q].service();
+            break;
+          }
           case 2400:{
             this.observe?.(this.get(41060));
             let active=0;
-            for(let a=60000;a<60224;a+=4)if(this.get(a))active++;
+            for(let a=60000;a<60236;a+=4)if(this.get(a))active++;
             this.peak=Math.max(this.peak,active);
             for(let k=1;k<=27;k++)this.shared=Math.max(this.shared,this.get(44200+4*k));
             break;

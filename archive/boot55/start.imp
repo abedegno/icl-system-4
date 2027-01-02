@@ -3,7 +3,7 @@
  integer(63356)=i
 %repeat
 now=0
-top=daemon
+top=daemon+3*stride
 integer(s+24)=top
 limit=integer(s+52)
 real=integer(s+56)
@@ -12,6 +12,7 @@ mode=integer(s+80)
 %cycle p=start,stride,top
  integer(p+4)=1
  integer(p+124)=number(p)+1 %unless p=daemon
+ integer(p+120)=1 %if p>daemon
  attach(p)
 %repeat
 integer(daemon+120)=1
@@ -27,7 +28,7 @@ queue(daemon,1)
   integer(63360)=0
   queue(daemon,1)
  %finish
- %cycle p=start,stride,top-stride
+ %cycle p=start,stride,daemon-stride
   i=integer(63400+4*number(p))
   %if integer(i+20)=4 %and integer(55000)=1 %start
    integer(i+20)=3

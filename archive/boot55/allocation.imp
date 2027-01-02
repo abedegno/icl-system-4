@@ -1,0 +1,29 @@
+! Private map per trial owner. Page zero is the null link.
+%integerfn claim(%integer count)
+ %integer z
+ %cycle z=1,1,1025-count
+  %if free(z,count)#0 %start
+   bits(z,count,1)
+   %result=z
+  %finish
+ %repeat
+ %result=0
+%end
+%routine flush(%integer page)
+ integer(master+712)=page
+ *SVC_13
+%end
+%routine disconnect
+ %integer k
+ %return %if attached=0
+ %cycle k=256,1,255+attached
+  flush(k)
+ %repeat
+ attached=0
+ integer(b+24)=0
+%end
+%integerfn readers
+ integer(master+716)=p
+ *SVC_19
+ %result=integer(master+720)
+%end

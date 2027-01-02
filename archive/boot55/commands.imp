@@ -1,4 +1,18 @@
  ->bad %unless 1<=length(a)<=15 %and length(b)<=8
+ %if cmd="CHERISH" %or cmd="HAZARD" %start
+  string(box+16)=a
+  integer(box+8)=4
+  integer(box+8)=68 %if cmd="CHERISH"
+  service(25)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
+ %if cmd="CONNECT" %or cmd="DESTROY" %start
+  string(box+16)=a
+  %if cmd="CONNECT" %then service(20) %else service(22)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
  %if cmd="PERMIT" %or cmd="REVOKE" %start
   ->bad %unless length(a)<=8 %and length(b)=6
   string(box+16)=a

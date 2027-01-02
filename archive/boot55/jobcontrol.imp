@@ -1,0 +1,23 @@
+%if op=26 %start
+ i=integer(b+16)-127
+ string(box+64)="USER".tostring(48+i//10).tostring(48+i-10*(i//10)).%c
+  "01"
+ ->done
+%finish
+%if op=27 %start
+ i=integer(b+28)
+ string(box+64)=" CPU TICKS"
+ %cycle
+  string(box+64)=tostring(48+i-10*(i//10)).string(box+64)
+  i=i//10
+  %exit %if i=0
+ %repeat
+ ->done
+%finish
+%if op=28 %start
+ ->bad %unless integer(b+16)=128
+ %cycle i=2356,1,2395
+  flush(i)
+ %repeat
+ ->done
+%finish

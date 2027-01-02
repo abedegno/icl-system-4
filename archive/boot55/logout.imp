@@ -1,0 +1,17 @@
+ %if line="LOGOUT" %and batch=0 %start
+  %if total=0 %start
+   output("SYSTEM NAME:")
+   *SVC_3
+  %finish
+  b=""
+submit:
+  service(21)
+  say("DETACHED")
+  batch=1
+  %if b="NOW" %start
+   *SVC_17
+  %finish %else %start
+   *SVC_18
+  %finish
+  ->next
+ %finish

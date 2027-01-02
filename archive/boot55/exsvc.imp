@@ -1,0 +1,23 @@
+  %if proc>daemon %and integer(proc+96)=23 %start
+   *BAL_15,2360(12)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish
+  %if proc>daemon %and integer(proc+96)=24 %start
+   integer(55044)=1 %if integer(m+756)#0
+   leave(proc,4)
+   reduce(proc,-1)
+   retire(proc)
+   *BAL_15,2350(12)
+   integer(55048)=integer(55048)-1
+   %if integer(55048)=0 %start
+    %cycle r=198,1,201
+     integer(frames+4*r)=0
+    %repeat
+    integer(s+40)=integer(s+40)-4
+    integer(63340)=integer(63340)-4
+    integer(55028)=0
+   %finish
+   %return
+  %finish

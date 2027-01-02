@@ -1,0 +1,15 @@
+! A fresh process already has cleared workspace. Later entries share
+! stack pages with earlier runs and LPUT appends to partial words.
+%routine prepare
+ %integer i
+ %if dirty=0 %then dirty=1 %and %return
+ %cycle i=4194304,4,4214780
+  integer(i)=0
+ %repeat
+ %cycle i=4980736,4,4984828
+  integer(i)=0
+ %repeat
+ %cycle i=32768,4,110588
+  integer(i)=0
+ %repeat
+%end

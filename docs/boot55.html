@@ -25,7 +25,7 @@
 </section>
 <h2>Physical store <small>256 frames × 4 KiB</small></h2>
 <div id="map" aria-label="Physical frame allocation"></div>
-<p class="legend"><span>Fixed</span><span>Free</span><span>In use</span><span>Console</span></p>
+<p class="legend"><span>Fixed</span><span>Free</span><span>In use</span><span>Locked I/O</span></p>
 <div class="columns">
 <section><h2>Stations <small id="peak"></small></h2><div id="stations"></div></section>
 <section><h2 id="name">USER01</h2><pre id="screen" tabindex="0"></pre>
@@ -36,15 +36,19 @@
 <div class="bar">
 <button id="night" disabled>Night</button>
 <button id="spare" disabled>Boot replacement</button>
-<button id="dump" disabled>Dump to tape</button>
+<button id="weekly" disabled>Weekly backup</button>
+<button id="daily" disabled>Daily backup</button>
+<button id="replay" disabled>Recover protected files</button>
+<button id="dump"  disabled>Dump to tape</button>
 <button id="restore" disabled>Restore tape on blank discs</button>
 </div>
+<p>Mark files with CHERISH(S) before Weekly backup. Use Daily backup after changes. You can send commands while the drives run. Recover protected files starts a fresh installation with only the files on those tapes. Other files and active sessions are lost.</p>
 <p>Enter SYSGEN five times as USER01. Wait for each verification. After PACK READY, Boot replacement starts the rebuilt system. Dump saves the disc in this tab. Restore replaces the running discs and loses later changes. Reboot and restore end all sessions.</p>
 </details>
 <details open><summary>How to use the trial</summary>
 <p>Log in all uses USER01 through USER55 and password DEMO. Compile and run replaces S and O in each account. The 55 compilations can take several minutes. Select any station to see its result.</p>
 <p>For a single user, enter the station name and password. Try EDIT(S), then %BEGIN, WRITE(37,1), %ENDOFPROGRAM and a full stop on separate lines. Enter IMP(S,O) and RUN(O). Try FLIST, LIST(S) or LOGOUT.</p>
-<p>PERMIT(S,USER02) lets USER02 enter LIST(USER01.S). REVOKE(S,USER02) withdraws that grant. To run a command file J in the background, enter DETACH(J,NOW) or DETACH(J) and select Night. Sign back in and enter LIST(JOBOUT).</p>
+<p>PERMIT(S,USER02) lets USER02 enter LIST(USER01.S). REVOKE(S,USER02) withdraws that grant. To run a command file J in the background, enter DETACH(J,NOW) or DETACH(J) followed by LOGOUT and Night. Before logout, FINDJOB shows the name for DELETEJOB. Sign back in and enter LIST(JOBOUT) and ACCOUNT.</p>
 <p>Reboot keeps the disc in this tab. Sign in and enter RUN(O) again. Reset or reloading this page discards all changes.</p>
 <p>This panel samples a reconstruction. DEMONS counts towards the multiprogramming set. Peak IMP refs counts mappings of one shared compiler page. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/boot55">Evidence and limitations</a></p></details>
 </main></body></html>

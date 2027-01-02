@@ -1,4 +1,4 @@
-! One direct section per descriptor, up to eight pages in this pack.
+%if op=21 %then disconnect %and ->done
 who=integer(b+16)
 owner=who
 %if op#13 %and byteinteger(box+16)>7 %start

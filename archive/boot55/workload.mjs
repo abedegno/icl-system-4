@@ -72,3 +72,44 @@ assert.equal(log.length,stations*10);
 assert.ok(arrivals>0);
 console.log(JSON.stringify({stations,settle,finish,commands,arrivals,turns,steps:m.cpu.steps-initial,
  peak:m.peak,shared:m.shared,maxResponse:Math.max(...log.map(r=>r[3]-r[2])),log}));
+
+// Local operating orders. The published observation periods do not fix
+// shift times. Jump the idle device clock only after P2 returns to wait.
+if(process.argv.includes('--day')){
+ const {start,finish:close}=await import('../../docs/781a/boot55-backup.js');
+ m.pollStations=null;
+ const event=name=>console.log(name,clock(),m.cpu.steps,m.get(63368),m.get(63340));
+ event('Day');
+ const send=(n,s)=>m.lines(...Array(n).fill(s)).slice(0,n);
+ const shift=t=>{
+  assert.ok(clock()<t);
+  idle(t);
+  assert.ok(Math.abs(clock()-t)<1e-6);
+ };
+ shift(9*3600);
+ assert.ok(send(7,'CHERISH(S)').every(s=>s==='COMMAND:'));
+ start(m,true);
+ assert.ok(send(7,'IMP(S,O)').every(s=>s==='SAVED\nCOMMAND:'));
+ close(m);
+ event('Evening weekly');
+ for(const cmd of ['EDIT(J)','IMP(S,O)','RUN(O)','.','DETACH(J)','FINDJOB','LOGOUT']){
+  const replies=send(7,cmd);
+  if(cmd==='LOGOUT')assert.ok(replies.every(s=>s==='DETACHED\n'));
+ }
+ shift(15*3600);
+ m.operator('NIGHT');
+ assert.equal(m.get(63368),6);
+ assert.equal(m.get(63364),0);
+ event('Night');
+ shift(18*3600);
+ start(m,false);
+ assert.equal(m.lines(...Array(31),'RUN(O)')[31],' 32\nCOMMAND:');
+ assert.equal(close(m).length,2);
+ event('Daily');
+ shift(23*3600);
+ m.lines(...Array.from({length:7},(_,i)=>'USER0'+(i+1)));
+ send(7,'DEMO');
+ send(7,'LIST(JOBOUT)').forEach((out,i)=>assert.ok(out.endsWith(' '+(i+1)+'\nCOMMAND:')));
+ shift(86400);
+ event('Next day');
+}

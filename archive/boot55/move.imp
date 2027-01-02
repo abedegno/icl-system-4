@@ -5,13 +5,21 @@
  %result=65000+n-128 %if 128<=n<183
  %result=66000+n-400 %if 400<=n<455
  %result=n %if 192<=n<247
- %if 256<=n<264 %start
+ %result=300+id %if n=247
+ %if 272<=n<288 %start
+  fail(97) %unless 1000<=integer(proc+108)<57320
+  %result=integer(proc+108)+n-272
+ %finish
+ %if 256<=n<272 %start
+  %result=integer(proc+104) %if proc>daemon
   fail(95) %unless 1000<=integer(proc+104)<57320
   %result=integer(proc+104)+n-256
  %finish
  %result=64 %if n=64 %and proc=daemon
  %if n<64 %start
   integer(s+116)=1000000+n
+  integer(s+116)=1000034 %if n=32 %and proc>daemon
+  integer(s+116)=1000040 %if n=36 %and proc>daemon
   integer(s+116)=1000033 %if n=32 %and proc=daemon
   integer(s+116)=1000035 %if n=36 %and proc=daemon
  %finish %else integer(s+116)=82000+n

@@ -1,0 +1,10 @@
+  %if integer(proc+96)=19 %and integer(proc+120)=1 %start
+   integer(m+720)=0
+   %cycle r=0,1,54
+    %if integer(integer(63400+4*r)+24)=integer(m+716) %then %c
+     integer(m+720)=integer(m+720)+1
+   %repeat
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

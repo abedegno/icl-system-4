@@ -1,4 +1,4 @@
-import {inspect} from "./audit.mjs";
+import {inspect,checkSelector} from "./audit.mjs";
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Boot55} from '../../docs/781a/boot55.js';
@@ -29,6 +29,7 @@ function send(input,expected){
   reply[i]=typeof expected==='function'?expected(i):expected;
  }
  const result=m.lines(...lines);
+ checkSelector(m);
  console.log(lines[0],m.cpu.steps,m.peak,m.shared,m.get(40996),m.get(63352),m.drums.decisions);
  assert.deepEqual(result,reply);
 }

@@ -1,0 +1,13 @@
+ %if cmd="ACCOUNT" %then service(27) %and %c
+  say(string(box+64)) %and ->next
+ %if cmd="FINDJOB" %or cmd="DELETEJOB" %start
+  service(26)
+  ->absent %if total=0 %or batch#0
+  ->absent %unless a=string(box+64) %or (a="" %and cmd="FINDJOB")
+  say(string(box+64))
+  total=0 %if cmd="DELETEJOB"
+  ->next
+absent:
+  say("NO JOB")
+  ->next
+ %finish

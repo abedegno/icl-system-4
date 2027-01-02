@@ -2,6 +2,8 @@
 
 Serve `docs` over HTTP and open [boot55.html](../../docs/boot55.html). Choose **Log in all** and **Compile and run**. Each account replaces S and O. After several minutes, station 1 should print 1, station 55 should print 55 and each should return to COMMAND. Choose **Reboot from disc**, sign in again and enter `RUN(O)`. The disc survives this reboot in the worker. Reset, reloading or closing the tab discards it.
 
+During a long command you can switch stations and continue working, mount a pair of tapes or start the night shift. The bulk login and compile buttons run scripted trials with manual input disabled.
+
 For a single session, choose a station and enter its name (USER01 to USER55) and DEMO. Try these lines.
 
     EDIT(S)
@@ -16,20 +18,25 @@ For a single session, choose a station and enter its name (USER01 to USER55) and
 
 ## What boots
 
-The [build](build.mjs) links a separate 52-page RDU and sparse file store. It takes the IPL record from the [six-console pack](../cohort/README.md), changes the saved P2 root and global area and moves the channel scratch space clear of the page records. The [browser machine](../../docs/781a/boot55.js) uses the same initial load, selector chain and page devices as Cold. Its runtime import graph needs no IMP compiler written in JavaScript, host object reader or second execution machine.
+The [build](build.mjs) links a separate 52-page RDU and sparse file store. The [maintenance build](FIDELITY.md) supplies the translator, runtime and IPL. The target uses the station register settings from the [six-console pack](../cohort/README.md) with its own P2 root, global area and channel scratch space. The [browser machine](../../docs/781a/boot55.js) uses the same initial load, selector chain and page devices as Cold. Its runtime import graph needs no IMP compiler written in JavaScript, host object reader or second execution machine.
 
 P2 starts a [small reconstructed DEMONS](demons.imp) in P1. It reads a trial account table, scans the four groups of station rings and asks P2 to admit a user. The [command interpreter](../781a/bci.imp) calls the [Director](../781a/director.imp) for lines and files. The guest [loader](../781a/loader.imp) enters IMP 9/18, saves the object, resolves its links for RUN and returns to the same command interpreter. P2 handles admission, page faults and register changes. The host delivers lines and collects output at device boundaries.
 
 ## Using the operator controls
 
-* Enter `PERMIT(S,USER02)` as USER01. As USER02, enter `LIST(USER01.S)`. USER01 can withdraw access with `REVOKE(S,USER02)`.
-* Use `EDIT(J)` to save two lines, `IMP(S,O)` and `RUN(O)`. End with a full stop. Enter `DETACH(J,NOW)` for an immediate job or `DETACH(J)` and select **Night**. Log in again and enter `LIST(JOBOUT)`. Use short programs that need no interactive input.
+* Enter `PERMIT(S,USER02)` as USER01. As USER02, enter `LIST(USER01.S)`. For a longer read connection use `CONNECT(USER01.S)` and `DISCONNECT`. The owner cannot destroy or overwrite S while it is connected. USER01 can withdraw the grant with `REVOKE(S,USER02)`.
+* Use `EDIT(J)` to save two lines, `IMP(S,O)` and `RUN(O)`. End with a full stop. Enter `DETACH(J,NOW)` for an immediate job or use `DETACH(J)` to hold a copy until logout. Check with `FINDJOB`. To cancel before logout, use the exact receipt, for example `DELETEJOB(USER0101)`. Otherwise enter `LOGOUT` and select **Night**. Log in again and enter `LIST(JOBOUT)` and `ACCOUNT`. Use short programs that need no interactive input.
 * As USER01 enter `SYSGEN` five times. Wait for VERIFIED after each of the first four commands and PACK READY after the fifth. **Boot replacement** mounts the guest-built RDU and BCI. Log in and run a saved object.
+* Enter `CHERISH(S)` to protect S. Select **Weekly backup**. Change S, then select **Daily backup**. **Recover protected files** discards the current installation and replays the verified tape pairs onto a fresh one. Sign on again and check `LIST(S)`. An unprotected object O will be absent. `HAZARD(S)` removes protection for future passes.
 * **Dump to tape** creates an in-memory reel. **Restore tape on blank discs** replaces both discs from this reel and ends all sessions. Changes since the dump are lost. Reset or closing the page also loses the reel.
+
+The file layout changed with section allocation. Use the matching disc and worker. Older fixed-extent images have no conversion path here.
 
 ## Findings
 
-The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. Up to four processes mapped the same compiler frame. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
+The [fidelity register](FIDELITY.md) records the eight areas under investigation, the period evidence and the assumptions behind each experiment.
+
+The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. During compilation up to four processes mapped the same compiler frame. The later RUN phase reached five references to a retained frame. The [day trial](EVIDENCE.md#one-simulated-day-on-the-revised-installation) continued across a weekly backup, seven overnight jobs and a daily backup on one boot. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
 
 The Supervisor, Director and DEMONS are reconstructions. The original 781A system decks, exact page-table allocator and workload scripts remain missing. The six-console day system, EMAS 729 and the 1969 reconstruction retain their own builds.
 
@@ -38,13 +45,16 @@ The Supervisor, Director and DEMONS are reconstructions. The original 781A syste
     node archive/boot55/build.mjs
     cmp build/boot55/system.bin docs/781a/boot55.bin
     node archive/boot55/test.mjs --all
+    node archive/boot55/live-test.mjs
+    node archive/boot55/online-test.mjs
     node archive/boot55/files-test.mjs
     node archive/boot55/jobs-test.mjs
     node archive/boot55/gen-test.mjs
     node archive/boot55/recovery-test.mjs
     node archive/boot55/trace.mjs
     node archive/boot55/trace.mjs 5 docs/781a/boot55.bin --serial
-    node archive/boot55/workload.mjs
+    node archive/boot55/workload.mjs --day
+    node --test --test-name-pattern='4/75|storage key|parity|arbitration|selector|clock flag|interrupt priority' test.mjs
     node archive/boot55/browser.mjs
 
 The builder writes the expanded P2, Director and BCI to build/boot55. Omit `--all` for a five-user check across the four station groups. The full log columns after each input are cumulative instruction count, peak MPS, peak compiler references, current drum sites, pressure withdrawals and cumulative FAST chains. IPL restarts these counts. The browser test uses Chrome and playwright-core.

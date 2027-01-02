@@ -1,5 +1,15 @@
  %if integer(proc+120)=1 %start
   install(integer(pointer(proc)),32,m>>12)
+  %if proc>daemon %start
+   n=number(proc)-56
+   n=integer(55032) %if proc=top
+   integer(m+732)=integer(55028)
+   integer(m+736)=n
+   integer(m+748)=integer(55036)
+   integer(m+752)=integer(55040)
+   install(integer(pointer(proc)),16,252+2*n)
+   install(integer(pointer(proc)),17,253+2*n)
+  %finish %else %start
   %if proc=daemon %start
    integer(m+744)=integer(63364)
    %cycle n=0,1,3
@@ -9,5 +19,6 @@
    n=number(proc)//14
    install(integer(pointer(proc)),16+n,integer(63300+8*n))
    integer(m+512)=65536+4096*n+288*(number(proc)-14*n)
+  %finish
   %finish
  %finish

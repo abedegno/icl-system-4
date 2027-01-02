@@ -1,12 +1,26 @@
-  ! The line device sets a pending indication. Only P2 queues a reader.
+  ! A terminal or operator indication is sampled on the next P2 turn.
   %if integer(55020)#0 %start
    integer(55020)=0
-   %cycle r=start,stride,top-stride
+   %cycle r=start,stride,daemon-stride
     waiting=integer(63400+4*number(r))
-    %if integer(waiting)>0 %and integer(waiting+20)=2 %and %c
-      integer(r)=0 %and integer(r+96)=1 %start
-     integer(r+12)=now
-     queue(r,1)
+    %if integer(waiting+20)=4 %and integer(55000)=1 %start
+     integer(waiting+20)=3
+     integer(63360)=1
+    %finish
+    %if integer(waiting)>0 %start
+     %if integer(waiting+20)<2 %start
+      integer(63360)=1
+     %finish %else %start
+      %if integer(r)=0 %and integer(r+96)=1 %start
+       integer(r+12)=now
+       queue(r,1)
+      %finish
+     %finish
     %finish
    %repeat
+   integer(55000)=0
+  %finish
+  %if integer(63360)#0 %and integer(daemon)=0 %start
+   integer(63360)=0
+   queue(daemon,1)
   %finish

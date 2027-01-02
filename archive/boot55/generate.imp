@@ -14,24 +14,19 @@
   ->badgen %if integer(box+4)#0
   ->ok
  %finish
+unit:
  src=7553024+(phase-1)*32768
  n=integer(src)
  ->badgen %unless 0<n<=32764
- %cycle i=4194304,4,4214780
-  integer(i)=0
- %repeat
- %cycle i=4980736,4,4984828
-  integer(i)=0
- %repeat
- %cycle i=32768,4,110588
-  integer(i)=0
- %repeat
+ dirty=1
+ prepare
  copy(0,7417856,4096)
  copy(gla,7405568,4096)
  copy(perm,7409664,4096)
  integer(file)=24+n
  integer(file+4)=24
  copy(file+24,src+4,n)
+ service(28)
  *SVC_7
  %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
   say("COMPILATION FAILED")
@@ -50,6 +45,7 @@
  %finish
  %if phase=2 %then entry=48 %and r=204800
  %if phase=3 %then entry=39 %and r=208896 %and limit=1
+ %if phase=5 %then entry=42 %and r=180224
  %if phase=4 %then entry=52 %and target=7217152 %and %c
   sp=7221248 %and r=7225344
  c=entry*4096
@@ -62,9 +58,12 @@
  i=6
  i=36 %if phase=2
  i=35 %if phase=3
+ i=40 %if phase=5
  i=54 %if phase=4
  store(area,i)
  ->badgen %if integer(box+4)#0
+ %if phase=3 %then phase=5 %and ->unit
+ phase=3 %if phase=5
 ok:
  phase=phase+1
  %if phase=5 %then say("PACK READY") %else say("VERIFIED")

@@ -52,6 +52,19 @@ try{
  await page.locator('#stations button').last().click();
  for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
  await check();
+ await type('CHERISH(S)');
+ await page.fill('#line','IMP(S,O)');await page.click('#send');
+ await page.click('#weekly');
+ await page.locator('#stations button').first().click();
+ await type('USER01');
+ assert.match(await page.textContent('#screen'),/PASSWORD:$/);
+ await page.click('#daily');await wait();
+ await page.click('#replay');await wait();
+ await page.locator('#stations button').last().click();
+ for(const line of ['USER55','DEMO','LIST(S)'])await type(line);
+ assert.match(await page.textContent('#screen'),/WRITE\(55,1\)\n%ENDOFPROGRAM\nCOMMAND:$/);
+ await type('RUN(O)');
+ assert.match(await page.textContent('#screen'),/NOT FOUND OR WRONG TYPE\nCOMMAND:$/);
  for(const width of [390,1280]){
   await page.setViewportSize({width,height:870});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -1,0 +1,135 @@
+! Backup executives and VOLUMES recovery reader. Local page address headers.
+%begin
+%constinteger b=65536,ctl=70000,m=131072,shadow=155648,map=159744
+%integer i,j,k,p,q,n,id,owner,idx,part,first,count,mode,disk,seq,tag
+%integer seen,actual,failed,limit,hash,expected,active,drive
+! CELLS
+%routine io(%integer size)
+ integer(ctl)=size
+ *SVC_23
+ failed=1 %if integer(ctl+4)#0
+%end
+%routine release(%integer v)
+ integer(m+712)=v
+ *SVC_13
+%end
+%routine digest
+ %integer a
+ %cycle a=b,4,b+4116
+  hash=((hash<<1)!(hash>>31))!!integer(a)
+ %repeat
+%end
+%routine record(%integer at,destination)
+ %integer a
+ %return %if failed#0
+ count=count+1
+ integer(b)=count
+ integer(b+4)=destination
+ integer(b+8)=seq
+ integer(b+12)=drive
+ integer(b+16)=tag
+ integer(b+20)=0
+ %cycle a=0,4,4092
+  integer(b+24+a)=integer(at+a)
+ %repeat
+ digest
+ integer(b+20)=hash
+ io(4120)
+%end
+%routine save
+ %integer a,z,off,desc,block,flags
+ %cycle a=0,4,4092
+  integer(shadow+a)=integer(idx+a)
+  integer(map+a)=0
+ %repeat
+ %cycle off=128,24,3176
+  desc=idx+off
+  ->next %if byteinteger(desc)=0
+  flags=byteinteger(desc+13)
+  %if flags&64=0 %start
+   idx=shadow
+   discard(integer(shadow+off+20)>>16)
+   discard(integer(shadow+off+20)&65535) %if integer(shadow+off+16)>16
+   integer(shadow+16)=integer(shadow+16)-1
+   %cycle a=0,4,20
+    integer(shadow+off+a)=0
+   %repeat
+   idx=262144+4096*owner
+   ->next
+  %finish
+  %cycle a=0,1,(integer(desc+16)&65535)-1
+   block=section(desc,a>>4)+(a&15)
+   z=map+(block>>3)
+   byteinteger(z)=byteinteger(z)!(128>>(block&7))
+   %if mode=1 %or flags&4#0 %start
+    block=block+999+1024*(owner-128)
+    integer(m+1024)=block
+    record(1048576,block)
+    release(256)
+   %finish
+  %repeat
+  byteinteger(shadow+off+13)=flags&251
+  byteinteger(desc+13)=flags&251 %if failed=0
+next:
+ %repeat
+ record(map,300+owner-128)
+ record(shadow,64+owner)
+%end
+mode=integer(m+732)
+drive=integer(m+736)
+seq=integer(m+748)
+tag=X'781A0006'
+failed=0
+count=0
+hash=0
+->restore %if mode=3
+%cycle owner=128+drive,2,182
+ integer(m+708)=owner
+ *SVC_11
+ idx=262144+4096*owner
+ save
+ *SVC_12
+ ->finish %if failed#0
+%repeat
+expected=hash
+io(0)
+io(-1)
+hash=0
+%cycle i=1,1,count
+ io(-4120)
+ ->finish %if failed#0
+ actual=integer(b+20)
+ integer(b+20)=0
+ digest
+ ->bad %unless actual=hash
+%repeat
+failed=1 %if expected#hash
+io(-2)
+->finish
+restore:
+limit=integer(m+752)
+%cycle i=1,1,limit
+ io(-4120)
+ ->finish %if failed#0
+ ->bad %unless integer(b)=i %and integer(b+8)=seq
+ ->bad %unless integer(b+12)=drive %and integer(b+16)=tag
+ actual=integer(b+20)
+ integer(b+20)=0
+ digest
+ ->bad %unless actual=hash
+ disk=integer(b+4)
+ ->bad %unless 192<=disk<247 %or 300<=disk<355 %or 1000<=disk<57320
+ integer(m+1024)=disk
+ %cycle j=0,4,4092
+  integer(1048576+j)=integer(b+24+j)
+ %repeat
+ release(256)
+%repeat
+io(-2)
+->finish
+bad:
+failed=1
+finish:
+integer(m+756)=failed
+*SVC_24
+%endofprogram

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+import {start,finish,replay} from '../../docs/781a/boot55-backup.js';
+const newMachine=()=>new Boot55(format(readFileSync('build/boot55/system.bin')));
+const m=newMachine();
+m.lines('USER01','USER02');
+m.lines('DEMO','DEMO');
+for(const line of ['EDIT(S)','%BEGIN','WRITE(42,1)','%ENDOFPROGRAM','.','CHERISH(S)'])
+ assert.ok(m.lines(line,line.replace('42','55'))[0]);
+const seen=new Set();
+let overlap=0;
+m.observe=p=>{
+ seen.add((p-65536)/128);
+ if(m.get(55028)&&m.get(p+120)===2)overlap++;
+};
+function backup(full){
+ start(m,full);
+ assert.deepEqual(m.lines('IMP(S,O)','IMP(S,O)').slice(0,2),Array(2).fill('SAVED\nCOMMAND:'));
+ const series=finish(m);
+ console.log('Tape lengths',series.at(-1).map(t=>t.length),'compiler dispatches during backup',overlap);
+ return series;
+}
+backup(true);
+for(const line of ['EDIT(S)','%BEGIN','WRITE(77,1)','%ENDOFPROGRAM','.'])m.lines(line);
+const tapes=backup(false);
+assert.ok(seen.has(56)&&seen.has(57)&&overlap>0);
+const fresh=newMachine();
+replay(fresh,tapes);
+fresh.lines('USER01','USER02');fresh.lines('DEMO','DEMO');
+assert.deepEqual(fresh.lines('LIST(S)','LIST(S)').slice(0,2),[77,55].map(x=>'%BEGIN\nWRITE('+x+',1)\n%ENDOFPROGRAM\nCOMMAND:'));
+assert.match(fresh.lines('RUN(O)')[0],/NOT FOUND/);
+console.log('Protected files recovered after loss of both owner areas');
+const damaged=structuredClone(tapes);
+damaged[1][0][0][50]^=1;
+assert.throws(()=>replay(newMachine(),damaged),/Recovery failed/);
+start(m,false);
+m.drives[0].writeRing=false;
+m.run();
+assert.throws(()=>finish(m),/Backup incomplete/);
+assert.equal(m.series,tapes);
+assert.throws(()=>start(m,false),/Weekly required/);
+assert.equal(m.get(63340),4);
+assert.equal(m.lines('RUN(O)')[0],' 77\nCOMMAND:');
+console.log('Damaged daily and write-inhibited drive detected, terminal still active');
+start(m,true);
+m.run();
+assert.equal(finish(m).length,1);
+assert.equal(m.weeklyRequired,false);
+assert.equal(tapes.length,2);
+console.log('New weekly verified, prior two tape pairs retained');

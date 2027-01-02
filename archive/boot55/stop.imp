@@ -5,12 +5,15 @@
    retire(proc)
    *BAL_15,2350(12)
    %if integer(proc+8)=1 %start
+    n=integer(63400+4*number(proc))
+    integer(n+28)=integer(proc+76)-integer(n+28)
     integer(63364)=integer(63364)-1
     integer(63360)=1
     integer(proc+8)=0
    %finish
    integer(proc+4)=1
    integer(proc+120)=0
+   integer(integer(63400+4*number(proc))+24)=0
    integer(integer(63400+4*number(proc))+20)=0
   %finish
   %return

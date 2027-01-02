@@ -1,3 +1,8 @@
+%if op=25 %start
+ ->bad %unless p#0 %and owner=who
+ byteinteger(p+13)=integer(box+8)
+ ->done
+%finish
 %if op=16 %start
  ->bad %if p=0 %or owner#who
  j=account(string(box+32))
@@ -5,7 +10,18 @@
  ->bad %if allow(p,j,integer(box+8))=0
  ->done
 %finish
-->bad %unless op=11 %or op=12
+%if op=22 %start
+ ->bad %unless owner=who %and p#0
+ ->bad %if readers#0
+ ->bad %if resize(p,0)=0
+ flush(247)
+ %cycle i=0,4,20
+  integer(p+i)=0
+ %repeat
+ integer(idx+16)=integer(idx+16)-1
+ ->done
+%finish
+->bad %unless op=11 %or op=12 %or op=20
 %if p=0 %start
  ->bad %unless op=12 %and owner=who %and spare#0
  p=spare
@@ -13,16 +29,22 @@
 rights=3
 rights=byteinteger(p+10)!accessbits(p,who) %unless owner=who
 ->bad %if byteinteger(p+12)#0
-first=1000+1024*(owner-128)+8*((p-idx-128)//24)
-integer(master+1024)=first
+first=999+1024*(owner-128)
 f=1048576
-%if op=11 %start
+%if op=11 %or op=20 %start
  ->bad %if rights&1=0
- ->bad %unless integer(p+20)&65535=first
+ ->bad %if attached#0 %and integer(b+24)#p
  pages=integer(p+16)&65535
- ->bad %unless 1<=pages<=8
- byteinteger(p+11)=1
- byteinteger(p+12)=1
+ ->bad %unless 1<=pages<=32
+ integer(master+1024)=first+section(p,0)
+ integer(master+1028)=first+section(p,1) %if pages>16
+ %if op=20 %start
+  integer(b+24)=p
+  attached=pages
+  i=integer(f)
+  ->done
+ %finish
+
  n=integer(f)
  ->bad %unless 16<n<=pages<<12
  integer(box+12)=2
@@ -36,10 +58,17 @@ f=1048576
   integer(box+256+i)=integer(f+i)
  %repeat
 %finish %else %start
- ->bad %if rights&2=0
+ ->bad %if rights&2=0 %or attached#0
+ ->bad %if readers#0
  n=integer(box+8)
- ->bad %unless 1<=n<=32752
+ ->bad %unless 1<=n<=131056
  pages=(n+4095)>>12
+ pages=(n+4111)>>12 %if integer(box+12)=1
+ i=resize(p,pages)
+ flush(247)
+ ->bad %if i=0
+ integer(master+1024)=first+section(p,0)
+ integer(master+1028)=first+section(p,1) %if pages>16
  byteinteger(p+11)=3
  byteinteger(p+12)=1
  %if integer(box+12)=1 %start
@@ -56,7 +85,8 @@ f=1048576
  integer(idx+16)=integer(idx+16)+1 %if byteinteger(p)=0
  string(p)=string(box+16)
  byteinteger(p+9)=3
+ byteinteger(p+13)=byteinteger(p+13)!4
  integer(p+16)=pages
- integer(p+20)=(integer(p+20)&X'FFFF0000')!first
+
 %finish
 ->done

@@ -1,0 +1,17 @@
+ %if cmd="DETACH" %start
+  ->bad %if batch#0 %or length(a)>8
+  ->bad %unless b="" %or b="NOW"
+  total=load(1)
+  ->missing %unless 0<total<=4096
+  copy(job,data,total)
+  pos=0
+  printed=0
+  say("DETACHED")
+  batch=1
+  %if b="NOW" %start
+   *SVC_17
+  %finish %else %start
+   *SVC_18
+  %finish
+  ->next
+ %finish

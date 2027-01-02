@@ -1,0 +1,12 @@
+ ->bad %unless 1<=length(a)<=15 %and length(b)<=8
+ %if cmd="PERMIT" %or cmd="REVOKE" %start
+  ->bad %unless length(a)<=8 %and length(b)=6
+  string(box+16)=a
+  string(box+32)=b
+  integer(box+8)=0
+  integer(box+8)=1 %if cmd="PERMIT"
+  service(16)
+  ->missing %if integer(box+4)#0
+  ->next
+ %finish
+ ->bad %if length(a)>8 %and cmd#"LIST" %and cmd#"RUN"

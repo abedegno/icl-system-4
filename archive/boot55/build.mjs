@@ -3,7 +3,7 @@ import {Scale,index} from '../../docs/781a/scale.js';
 import deck from '../../docs/781a/scale-deck.js';
 import {put} from '../../docs/resident.js';
 import {install} from '../781a/installation.mjs';
-import {compile918} from '../../docs/imp-self.js';
+import {compile918,sourceBytes} from '../../docs/imp-self.js';
 import {placeIMP} from '../../docs/resident.js';
 const source=name=>read(new URL(name+'.imp',import.meta.url),'utf8');
 const dir='build/boot55/';
@@ -27,25 +27,33 @@ function splice(a,b,code){
  p=p.slice(0,from)+code+p.slice(to);
 }
 splice('%routine move(', ' integer(s+64)=action',source('move'));
-splice('\nop=integer(s)\n',null,'\n'+source('start'));
+splice('\nop=integer(s)\n',null,'\n'+source('../781a/cold/dump').replace('cc=82400,h=114664','cc=184384,h=180224')+source('start'));
 p=edit(p).replace('start=65536','daemon=72576,start=65536')
- .replace('188416,2048,215040','188416,4096,212992').replace('b>=t+2048','b>=t+4096')
+ .replace('188416,2048,215040','188416,768,198400')
+ .replace('%routine drop(%integer proc)\n %integer a,b','%routine drop(%integer proc)\n %integer a,b,k,t')
+ .replace(' integer(b+708)=0\n',source('rows')+' integer(b+708)=0\n')
+ .replace('  b=integer(t+704)\n  fail(73) %if b>=t+2048\n  integer(t+704)=b+64',
+          '  b=integer(63356)\n  fail(73) %if b=0\n  integer(63356)=integer(b)')
+ .replace('  %return %if reserve(first)>active %or integer(s+40)>=limit',source('pressure'))
  .replace(' first=integer(s+88)',` n=0
  %cycle r=start,stride,top
   n=n+1 %if integer(pointer(r))#0
  %repeat
- %return %if n>=7
+ %return %if n>=14
  first=integer(s+88)`)
+ .replace('  %cycle\n   waiting=0',source('arrivals')+'  %cycle\n   waiting=0')
  .replace('j<55','j<56').replace('j>=55','j>=56')
  .replace(' g=id//14',' %return %if proc=daemon\n g=id//14')
  .replace('n-551 %if 552<=n<=578','n-999 %if 1000<=n<=1026')
+ .replace('n-20 %if 48<=n<=49','n-20 %if 48<=n<=50')
+ .replace('integer(m+192)=200704','integer(m+192)=204800')
  .replace(' fail(74) %unless integer(proc+124)=0','')
  .replace('integer(slot)=512','integer(slot)=integer(m+712)')
- .replace('  integer(proc+104)=integer(m+1024) %if integer(proc+116)=0','').text;
+ .replace('  integer(proc+104)=integer(m+1024) %if integer(proc+116)=0','  integer(proc+104)=integer(m+1024) %if 256<=n<264').text;
 splice(' %if integer(proc+116)=0 %start',' integer(2000)=m',source('map'));
 splice('  %if integer(proc+96)=9 %start','  %if integer(proc+124)#0','');
 splice('  %if integer(proc+96)=1 %and',' %finish\n charge(proc,used)',source('stop'));
-p=p.replace('  %if 11<=integer(proc+96)',source('login')+'  %if 11<=integer(proc+96)');
+p=p.replace('  %if 11<=integer(proc+96)',source('detach')+source('login')+'  %if 11<=integer(proc+96)');
 write(dir+'p2.imp',p);
 const linker=new Scale(1,{trialP2:p});
 const B=4096,rdu=new Uint8Array(52*B),v=new DataView(rdu.buffer);
@@ -53,6 +61,7 @@ rdu.set(linker.cpu.memory.subarray(0,16*B));
 rdu.set(read('docs/781a/cohort.bin').subarray(0,B));
 // P2 translation root and GLA in the IPL register image. Move the
 // two initial reads clear of the station page records to frame 44.
+v.setUint32(41084,1);
 v.setUint32(1700,0x9f000000+60000);
 v.setUint32(1752,24576);
 v.setUint32(2560,0x05000000+180224);
@@ -65,18 +74,52 @@ function file(n,data){
  parts.push(tag,data);
 }
 const task=install(1);
-const bci=edit(source('../781a/bci')).replace('! LOADER',()=>source('../781a/loader'))
+// Reuse the six-console relocation loop with the smaller resident link set.
+const job=source('../781a/day/base');
+const link=job.slice(job.indexOf(' body=integer(perm+3072)'),job.indexOf(' %if phase=8 %start\n  copy(org,work'))
+ .replace('-l-integer','-integer').replace(' %if phase=5 %then integer(work)=24576 %and integer(work+4)=16','')
+ .replaceAll('work+l','work')
+ .replace(/ %if phase>=7 %then transfer[\s\S]*? p=integer\(perm\+3116\)/,' p=integer(perm+3116)')
+ .replace('   bind\n   ->badgen %if err#0',`   ->badgen %unless string(p+12)="I#PERM"
+   integer(q)=r
+   integer(q+4)=target
+   integer(q+8)=r`);
+const gen=source('generate').replace('! LINK',link);
+const bci=edit(source('../781a/bci'))
+ .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',source('commands'))
  .replace(/login:[\s\S]*?%cycle\n output/,'%cycle\n output')
+ .replace('%integer i,n,j','%constinteger job=7352320\n%integer batch,pos,total,printed,i,n,j')
+ .replace(' string(box+64)=t',source('spool')+' string(box+64)=t')
+ .replace('%integer batch,pos','%integer phase,batch,pos')
+ .replace('say("EMAS',gen+'phase=0\nbatch=0\nsay("EMAS')
+ .replace(' output("COMMAND:")\n input',source('reader'))
+ .replace(' %if cmd="EDIT" %start',source('batch')+' %if cmd="EDIT" %start\n  ->bad %if batch#0')
+ .replace(' cmd=""',' %if line="SYSGEN" %and batch=0 %then generate %and ->next\n cmd=""')
+ .replace('>4063','>32752').replace('! LOADER',()=>source('../781a/loader').replace('    service(5)','    output(string(box+64))').replace('  service(5)','  output(string(box+64))'))
  .replace(' ->login %if line="LOGOUT"',' %if line="LOGOUT" %start\n  output("SYSTEM NAME:")\n  *SVC_3\n %finish').text;
 const director=edit(source('../781a/director'))
  .replace(',idx=262144','').replace('%integer op','%integer idx,lock,op')
  .replace('%cycle\nop=',source('../scale/index').split('%integerfn find')[0]+'lock=0\n%cycle\nop=')
  .replace('b+16+j','b+32+j').replace('b+144','b+160')
- .replace(/%if op=14[\s\S]*?spare=0/,'claimindex(integer(b+16))\nlock=1\nspare=0')
- .replace(' f=(integer(p+20)&65535)<<12',' f=((integer(p+20)&65535)-1000-128*(integer(b+16)-128)+256)<<12')
- .replace(' f=j<<12',' f=j<<12\n integer(master+712)=j')
- .replace(' integer(p+20)=j',' integer(p+20)=1000+128*(integer(b+16)-128)+j-256\n *SVC_13')
- .replace('done:\n*SVC_6','done:\n%if lock=1 %start\n unlock\n lock=0\n%finish\n*SVC_6').text;
+ .replace('%integer idx,lock,op','%integer who,owner,first,rights,pages,idx,lock,op')
+ .replace('lock=0\n%cycle',source('account')+source('../rotating/index').split('%integerfn section')[0]+'lock=0\n%cycle')
+ .replace('op=integer(box)','op=integer(box)\np=0\npages=0')
+ .replace(/%if op=14[\s\S]*?spare=0/,source('store')+source('files')+'spare=0')
+ .replace(/%if op=11[\s\S]*?bad:/,source('connect')+'bad:')
+ .replace('done:\n*SVC_6',`done:
+%if lock=1 %start
+ %if p#0 %and pages>0 %start
+  %cycle i=256,1,255+pages
+   integer(master+712)=i
+   *SVC_13
+  %repeat
+  byteinteger(p+11)=0
+  byteinteger(p+12)=0
+ %finish
+ unlock
+ lock=0
+%finish
+*SVC_6`).text;
 write(dir+'director.imp',director);
 write(dir+'bci.imp',bci);
 task.memory.fill(0,7208960,7208960+20480);
@@ -89,7 +132,7 @@ for(const [off,x] of [[132,0x02000600],[136,39*B],[184,39*B],[188,37*B],[192,51*
 placeIMP(rdu,compile918(source('demons')),39*B,36*B,37*B,51*B);
 rdu.copyWithin(35*B,36*B,37*B);
 rdu.fill(0,36*B,37*B);
-placeIMP(rdu,compile918(director),48*B,36*B,37*B,49*B);
+placeIMP(rdu,compile918(director),48*B,36*B,37*B,50*B,8192);
 for(const [n,page] of task.pages)if(n>=512&&page.some(Boolean))file(82000+n,page);
 const names=new Uint8Array(B);
 for(let j=0;j<55;j++){
@@ -101,4 +144,14 @@ for(let j=0;j<55;j++){
  file(192+j,page);
 }
 file(64,names);
+// Installation kit carries static pages and the four source decks.
+const kit=rdu.slice();
+for(const n of [1,2,3,4,5,6,35,36,39,48,49])kit.fill(0,n*B,(n+1)*B);
+for(let i=0;i<55;i++)file(65000+i,i<52?kit.subarray(i*B,(i+1)*B):new Uint8Array(B));
+for(const [i,bytes] of [Buffer.from(p.toUpperCase()),sourceBytes(director),sourceBytes(source('demons')),sourceBytes(bci)].entries()){
+ const data=Buffer.alloc(8*B);
+ data.writeUInt32BE(bytes.length);
+ data.set(bytes,4);
+ for(let j=0;j<8;j++)file(82000+512+1844+8*i+j,data.subarray(j*B,(j+1)*B));
+}
 write(dir+'system.bin',Buffer.concat(parts));

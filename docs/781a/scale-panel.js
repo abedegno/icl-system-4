@@ -1,6 +1,6 @@
 const el=id=>document.getElementById(id);
 const reboot=el("reboot");
-let worker,selected,logs,buttons,busy,mode;
+let ready=false,tape=false,worker,selected,logs,buttons,busy,mode;
 const map=Array.from({length:256},(_,i)=>{
  const node=document.createElement('i');node.title='Frame '+i;el('map').append(node);return node;
 });
@@ -12,7 +12,11 @@ function render(){
  const input=el('line');
  input.type=mode[selected]==='password'?'password':'text';
  input.disabled=el('send').disabled=busy||['object','off'].includes(mode[selected]);
- if(reboot)reboot.disabled=busy;
+ if(reboot){
+  reboot.disabled=el('night').disabled=el('dump').disabled=busy;
+  el('spare').disabled=busy||!ready;
+  el('restore').disabled=busy||!tape;
+ }
  el('login').disabled=busy||!mode.every(x=>x==='name');
  el('compile').disabled=busy||!mode.every(x=>x==='ready');
  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===selected));
@@ -37,6 +41,10 @@ function start(){
   if(d.error)return fail(d.error);
   el('phase').textContent=d.phase;mode=d.mode;
   if(d.done)busy=false;
+  if(reboot){
+   ready=d.ready;tape=d.tape;
+   el('fast').textContent=d.fast;
+  }
   for(const key of ['locked','turns','chains'])el(key).textContent=d[key];
   el('frames').textContent=d.used+' / 201';
   el('active').textContent=d.states.filter(s=>s>=2).length;
@@ -52,7 +60,9 @@ function start(){
  };
  send({count});
 }
-if(reboot)reboot.onclick=()=>send({reboot:true});
+if(reboot)for(const id of ['reboot','night','dump','spare','restore']){
+ el(id).onclick=()=>send({[id]:true});
+}
 el('reset').onclick=el('size').onchange=start;
 el('login').onclick=()=>send({login:true});
 el('compile').onclick=()=>send({demo:true});

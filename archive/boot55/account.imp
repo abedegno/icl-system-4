@@ -1,0 +1,10 @@
+%integerfn account(%string(6) text)
+ %integer a,d
+ %result=0 %unless length(text)=6
+ a=charno(text,5)-48
+ d=charno(text,6)-48
+ %result=0 %unless 0<=a<=5 %and 0<=d<=9
+ %result=0 %unless text="USER".tostring(a+48).tostring(d+48)
+ %result=0 %unless 1<=10*a+d<=55
+ %result=127+10*a+d
+%end

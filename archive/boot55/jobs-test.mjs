@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+const m=new Boot55(format(readFileSync('build/boot55/system.bin')));
+const names=Array.from({length:7},(_,i)=>'USER0'+(i+1));
+const all=line=>m.lines(...names.map(()=>line)).slice(0,7);
+m.lines(...names);
+for(const line of ['DEMO','EDIT(S)','%BEGIN','WRITE(55,1)','%ENDOFPROGRAM','.','EDIT(J)','IMP(S,O)','RUN(O)','.'])all(line);
+assert.deepEqual(all('DETACH(J)'),names.map(()=>'DETACHED\n'));
+m.operator("NIGHT");
+assert.equal(m.get(63368),6);
+assert.equal(m.get(63364),0);
+m.lines(...names);
+all('DEMO');
+for(const result of all('LIST(JOBOUT)'))assert.match(result,/ 55\nCOMMAND:$/);
+console.log('Seven owner jobs, six streams, output verified');
+// An immediate request must also run without a NIGHT order.
+const immediate=m.lines('DETACH(J,NOW)','FLIST');
+assert.match(immediate[0],/DETACHED\nSAVED\nSYSTEM NAME:$/);
+assert.match(immediate[1],/JOBOUT/);
+m.lines('USER01');
+m.lines('DEMO');
+assert.match(m.lines('LIST(JOBOUT)')[0],/ 55\nCOMMAND:$/);

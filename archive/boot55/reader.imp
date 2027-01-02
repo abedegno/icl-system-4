@@ -1,0 +1,22 @@
+ %if batch=0 %start
+  output("COMMAND:")
+  input
+ %finish %else %start
+  %if pos>=total %start
+   batch=0
+   copy(data,job+4096,printed)
+   save("JOBOUT",printed,1) %if printed#0
+   output("SYSTEM NAME:")
+   *SVC_3
+  %finish
+  line=""
+  %while pos<total %cycle
+   j=byteinteger(job+pos)
+   pos=pos+1
+   %exit %if j=10
+   line=line.tostring(j) %if length(line)<126
+  %repeat
+  say(line)
+  ->next %unless length(line)>3
+  ->next %if charno(line,1)='/' %or charno(line,1)='!'
+ %finish

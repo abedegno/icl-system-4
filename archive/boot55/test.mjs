@@ -1,3 +1,4 @@
+import {inspect} from "./audit.mjs";
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Boot55} from '../../docs/781a/boot55.js';
@@ -6,8 +7,10 @@ import {format} from '../../docs/781a/cold.js';
 const media=format(readFileSync('build/boot55/system.bin'));
 const users=process.argv.includes('--all')?Array.from({length:55},(_,i)=>i):[0,14,28,42,54];
 let m;
+let verified=0;
 function boot(){
  m=new Boot55(media);
+ m.observe=p=>{verified=Math.max(verified,inspect(m,p))};
  assert.equal(m.cpu.memory.length,1048576);
  assert.equal(m.get(63340),4);
  assert.deepEqual(m.output,Array(55).fill('SYSTEM NAME:'));
@@ -26,7 +29,7 @@ function send(input,expected){
   reply[i]=typeof expected==='function'?expected(i):expected;
  }
  const result=m.lines(...lines);
- console.log(lines[0],m.cpu.steps,m.peak,m.shared,m.get(40996));
+ console.log(lines[0],m.cpu.steps,m.peak,m.shared,m.get(40996),m.get(63352),m.drums.decisions);
  assert.deepEqual(result,reply);
 }
 boot();
@@ -36,7 +39,9 @@ send(i=>'WRITE('+(i+1)+',1)','>');
 send('%ENDOFPROGRAM','>');
 send('.','SAVED\nCOMMAND:');
 send('IMP(S,O)','SAVED\nCOMMAND:');
-assert.ok(m.shared>=1);
+assert.ok(verified>=2);
+assert.ok(m.drums.decisions>0);
+if(users.length===55)assert.ok(m.get(63352)>0);
 const answer=i=>' '+(i+1)+'\nCOMMAND:';
 send('RUN(O)',answer);
 // Power off without LOGOUT. Only RDU and file-store pages survive.

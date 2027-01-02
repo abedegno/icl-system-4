@@ -2,8 +2,13 @@
 %integerfn backing(%integer proc,n)
  %integer id
  id=number(proc)
+ %result=65000+n-128 %if 128<=n<183
+ %result=66000+n-400 %if 400<=n<455
  %result=n %if 192<=n<247
- %result=1000+128*id+n-256 %if 256<=n<384
+ %if 256<=n<264 %start
+  fail(95) %unless 1000<=integer(proc+104)<57320
+  %result=integer(proc+104)+n-256
+ %finish
  %result=64 %if n=64 %and proc=daemon
  %if n<64 %start
   integer(s+116)=1000000+n
@@ -15,5 +20,10 @@
 %routine move(%integer action,proc,slot,address)
  integer(s+116)=0
  integer(s+112)=0
- integer(s+120)=1
+ integer(s+120)=0
+ integer(s+120)=1 %if action>=4 %or integer(slot)=32
+ %if action=2 %or action=3 %start
+  integer(s+120)=1 %if 48<=integer(slot)<=50
+  integer(s+120)=1 %if 1000<=integer(slot)<=1026
+ %finish
  integer(s+112)=backing(proc,integer(slot)) %if action=1 %or action=4

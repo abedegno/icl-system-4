@@ -1,0 +1,74 @@
+! Adapted from the six-console generation job. Link resident sections.
+%routine generate
+ %constinteger work=7053312,area=7118848
+ %integer entry,target,limit,sp,r,c,src,n,i,body,width,k,p,q,x
+ %routine store(%integer from,page)
+  copy(data,from,4096)
+  integer(box+8)=page
+  service(17)
+ %end
+ ->badgen %unless 0<=phase<=4
+ %if phase=0 %start
+  integer(box+8)=-1
+  service(17)
+  ->badgen %if integer(box+4)#0
+  ->ok
+ %finish
+ src=7553024+(phase-1)*32768
+ n=integer(src)
+ ->badgen %unless 0<n<=32764
+ %cycle i=4194304,4,4214780
+  integer(i)=0
+ %repeat
+ %cycle i=4980736,4,4984828
+  integer(i)=0
+ %repeat
+ %cycle i=32768,4,110588
+  integer(i)=0
+ %repeat
+ copy(0,7417856,4096)
+ copy(gla,7405568,4096)
+ copy(perm,7409664,4096)
+ integer(file)=24+n
+ integer(file+4)=24
+ copy(file+24,src+4,n)
+ *SVC_7
+ %if integer(gla+3168)#0 %or byteinteger(perm+3000)#2 %start
+  say("COMPILATION FAILED")
+  display(listing,integer(3400))
+  %return
+ %finish
+ sp=151552
+ target=147456
+ limit=2
+ %if phase=1 %start
+  entry=1
+  target=24576
+  limit=5
+  sp=32768
+  r=36864
+ %finish
+ %if phase=2 %then entry=48 %and r=204800
+ %if phase=3 %then entry=39 %and r=208896 %and limit=1
+ %if phase=4 %then entry=52 %and target=7217152 %and %c
+  sp=7221248 %and r=7225344
+ c=entry*4096
+ c=7208960 %if phase=4
+! LINK
+ %cycle i=0,1,limit-1
+  store(work+i*4096,entry+i)
+  ->badgen %if integer(box+4)#0
+ %repeat
+ i=6
+ i=36 %if phase=2
+ i=35 %if phase=3
+ i=54 %if phase=4
+ store(area,i)
+ ->badgen %if integer(box+4)#0
+ok:
+ phase=phase+1
+ %if phase=5 %then say("PACK READY") %else say("VERIFIED")
+ %return
+badgen:
+ say("GENERATION FAILED")
+%end

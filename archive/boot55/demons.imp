@@ -15,7 +15,11 @@ first=1
  %cycle i=0,1,54
   g=i//14
   b=65536+4096*g+288*(i-14*g)
-  ->next %if integer(b+20)=2
+  %if integer(b+20)=3 %and integer(131816)<6 %start
+   integer(131812)=i
+   *SVC_11
+  %finish
+  ->next %if integer(b+20)>=2
   %if first=1 %then prompt("SYSTEM NAME:") %and ->next
   n=integer(b)
   ->next %if n=0

@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 const {chromium}=createRequire(import.meta.url)('playwright-core');
 const server=createServer((req,res)=>{
  const name=new URL(req.url,'http://localhost').pathname.slice(1);
- if(!/^(781a\/)?[\w-]+\.(html|js|css|bin)$/.test(name)){res.writeHead(404);return res.end()}
+ if(!/^(781a\/)?[\w-]+\.(html|js|css|bin|tap)$/.test(name)){res.writeHead(404);return res.end()}
  try{
   const body=readFileSync(new URL('../../docs/'+name,import.meta.url));
   res.setHeader('Content-Type',name.endsWith('.bin')?'application/octet-stream':name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
@@ -38,6 +38,18 @@ try{
  };
  await check();
  await page.click('#reboot');await wait();
+ for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
+ await check();
+ await page.click('details:first-of-type summary');
+ await page.click('#dump');await wait();
+ await page.click('#restore');await wait();
+ for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
+ await check();
+ await page.locator('#stations button').first().click();
+ for(const line of ['USER01','DEMO','SYSGEN','SYSGEN','SYSGEN','SYSGEN','SYSGEN'])await type(line);
+ assert.match(await page.textContent('#screen'),/PACK READY/);
+ await page.click('#spare');await wait();
+ await page.locator('#stations button').last().click();
  for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
  await check();
  for(const width of [390,1280]){

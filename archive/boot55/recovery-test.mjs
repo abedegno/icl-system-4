@@ -1,0 +1,17 @@
+import {Boot55} from '../../docs/781a/boot55.js';
+import {format} from '../../docs/781a/cold.js';
+import {checkpoint,recover} from '../../docs/781a/recovery.js';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const media=format(readFileSync('build/boot55/system.bin'));
+const m=new Boot55(media);
+const send=(cpu,line)=>cpu.lines(...Array(54),line)[54];
+for(const line of ['USER55','DEMO','EDIT(S)','%BEGIN','WRITE(55,1)','%ENDOFPROGRAM','.','IMP(S,O)'])send(m,line);
+const tape=checkpoint(m);
+const restored=recover(readFileSync('docs/781a/recovery.tap'),tape);
+assert.deepEqual(restored.media.rdu,media.rdu);
+assert.deepEqual(restored.media.files,media.files);
+const second=new Boot55(restored.media);
+for(const line of ['USER55','DEMO'])send(second,line);
+assert.equal(send(second,'RUN(O)'),' 55\nCOMMAND:');
+console.log('MAGIPLS recovery',restored.count,'pages, station 55 verified');

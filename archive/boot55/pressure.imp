@@ -1,0 +1,20 @@
+  ! The published pressure thresholds and victim order are unknown.
+  ! Only reclaim when the selected ASMIN reservation actually fails.
+  %while reserve(first)>active %cycle
+   n=0
+   %cycle r=start,stride,top
+    %if integer(r)<=1 %and r#first %and %c
+     integer(r+24)>0 %and integer(r+92)=0 %start
+     n=r %if n=0 %or integer(r)<integer(n) %or %c
+      (integer(r)=integer(n) %and integer(r+48)<integer(n+48))
+    %finish
+   %repeat
+   %return %if n=0
+   active=active+integer(n+24)
+   q=mode
+   mode=3
+   reduce(n,-1)
+   mode=q
+   integer(63352)=integer(63352)+1
+  %repeat
+  %return %if integer(s+40)>=limit

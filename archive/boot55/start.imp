@@ -1,3 +1,7 @@
+%cycle i=199168,64,217024
+ integer(i)=integer(63356)
+ integer(63356)=i
+%repeat
 now=0
 top=daemon
 integer(s+24)=top
@@ -14,9 +18,21 @@ integer(daemon+120)=1
 queue(daemon,1)
 %cycle
  runall
- *BAL_15,2330(12)
+ %if integer(63360)=0 %start
+  *BAL_15,2330(12)
+  checkpoint %if string(55004)="DUMP"
+  string(55004)=""
+ %finish
+ %if integer(63360)#0 %start
+  integer(63360)=0
+  queue(daemon,1)
+ %finish
  %cycle p=start,stride,top-stride
   i=integer(63400+4*number(p))
+  %if integer(i+20)=4 %and integer(55000)=1 %start
+   integer(i+20)=3
+   queue(daemon,1) %if integer(daemon)=0
+  %finish
   %if integer(i)>0 %start
    t=p
    t=daemon %unless integer(i+20)=2
@@ -26,5 +42,6 @@ queue(daemon,1)
    %finish
   %finish
  %repeat
+ integer(55000)=0
 %repeat
 %endofprogram

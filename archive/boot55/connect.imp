@@ -1,0 +1,62 @@
+%if op=16 %start
+ ->bad %if p=0 %or owner#who
+ j=account(string(box+32))
+ ->bad %if j=0
+ ->bad %if allow(p,j,integer(box+8))=0
+ ->done
+%finish
+->bad %unless op=11 %or op=12
+%if p=0 %start
+ ->bad %unless op=12 %and owner=who %and spare#0
+ p=spare
+%finish
+rights=3
+rights=byteinteger(p+10)!accessbits(p,who) %unless owner=who
+->bad %if byteinteger(p+12)#0
+first=1000+1024*(owner-128)+8*((p-idx-128)//24)
+integer(master+1024)=first
+f=1048576
+%if op=11 %start
+ ->bad %if rights&1=0
+ ->bad %unless integer(p+20)&65535=first
+ pages=integer(p+16)&65535
+ ->bad %unless 1<=pages<=8
+ byteinteger(p+11)=1
+ byteinteger(p+12)=1
+ n=integer(f)
+ ->bad %unless 16<n<=pages<<12
+ integer(box+12)=2
+ %if integer(f+12)=1 %start
+  integer(box+12)=1
+  f=f+16
+  n=n-16
+ %finish
+ integer(box+8)=n
+ %cycle i=0,4,(n-1)&(-4)
+  integer(box+256+i)=integer(f+i)
+ %repeat
+%finish %else %start
+ ->bad %if rights&2=0
+ n=integer(box+8)
+ ->bad %unless 1<=n<=32752
+ pages=(n+4095)>>12
+ byteinteger(p+11)=3
+ byteinteger(p+12)=1
+ %if integer(box+12)=1 %start
+  pages=(n+4111)>>12
+  integer(f)=n+16
+  integer(f+4)=16
+  integer(f+8)=pages<<12
+  integer(f+12)=1
+  f=f+16
+ %finish
+ %cycle i=0,4,(n-1)&(-4)
+  integer(f+i)=integer(box+256+i)
+ %repeat
+ integer(idx+16)=integer(idx+16)+1 %if byteinteger(p)=0
+ string(p)=string(box+16)
+ byteinteger(p+9)=3
+ integer(p+16)=pages
+ integer(p+20)=(integer(p+20)&X'FFFF0000')!first
+%finish
+->done

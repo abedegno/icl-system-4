@@ -1,0 +1,10 @@
+ %integer k
+ %if batch#0 %start
+  %return %if length(t)=0
+  %cycle k=1,1,length(t)
+   %return %if printed>=4096
+   byteinteger(job+4096+printed)=charno(t,k)
+   printed=printed+1
+  %repeat
+  %return
+ %finish

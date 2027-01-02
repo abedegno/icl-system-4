@@ -1,0 +1,12 @@
+  ! The line device sets a pending indication. Only P2 queues a reader.
+  %if integer(55020)#0 %start
+   integer(55020)=0
+   %cycle r=start,stride,top-stride
+    waiting=integer(63400+4*number(r))
+    %if integer(waiting)>0 %and integer(waiting+20)=2 %and %c
+      integer(r)=0 %and integer(r+96)=1 %start
+     integer(r+12)=now
+     queue(r,1)
+    %finish
+   %repeat
+  %finish

@@ -1,0 +1,10 @@
+! The 160 segment entries and the absent row stay with the root.
+! Recycle allocated rows at withdrawal.
+ %cycle k=b,4,b+636
+  t=integer(k)
+  %if t#b+640 %start
+   fail(94) %unless 199168<=t<217088
+   integer(t)=integer(63356)
+   integer(63356)=t
+  %finish
+ %repeat

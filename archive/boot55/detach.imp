@@ -1,0 +1,11 @@
+  %if 17<=integer(proc+96)<=18 %and proc#daemon %start
+   fail(96) %unless integer(proc+120)=0 %and integer(proc+8)=0
+   n=integer(63400+4*number(proc))
+   integer(n+20)=integer(proc+96)-14
+   integer(proc+8)=1
+   leave(proc,4)
+   integer(proc+4)=5
+   integer(proc+4)=6 %if integer(n+20)=4
+   integer(63360)=1
+   %return
+  %finish

@@ -4,6 +4,12 @@
    r=start+stride*n
    fail(93) %unless integer(r)=0
    integer(integer(63400+4*n)+20)=2
+   %if integer(r+8)=1 %start
+    integer(integer(63400+4*n)+20)=5
+    integer(63364)=integer(63364)+1
+    integer(63368)=integer(63364) %if integer(63364)>integer(63368)
+    integer(r+96)=0
+   %finish
    integer(r+12)=now
    queue(r,1)
    integer(proc+96)=0

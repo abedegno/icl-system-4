@@ -1,6 +1,7 @@
  %if integer(proc+120)=1 %start
   install(integer(pointer(proc)),32,m>>12)
   %if proc=daemon %start
+   integer(m+744)=integer(63364)
    %cycle n=0,1,3
     install(integer(pointer(proc)),16+n,integer(63300+8*n))
    %repeat

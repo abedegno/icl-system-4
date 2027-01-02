@@ -1,0 +1,28 @@
+%if op=17 %start
+ ->bad %unless integer(b+16)=128
+ j=integer(box+8)
+ ->bad %unless -1<=j<=54
+ n=j
+ n=54 %if j=-1
+ j=0 %if j=-1
+ %while j<=n %cycle
+  f=(400+j)<<12
+  q=box+256
+  q=(128+j)<<12 %if integer(box+8)=-1
+  %cycle i=0,4,4092
+   integer(f+i)=integer(q+i)
+  %repeat
+  integer(master+712)=400+j
+  *SVC_13
+  %cycle i=0,4,4092
+   ->bad %unless integer(f+i)=integer(q+i)
+  %repeat
+  *SVC_13
+  %if integer(box+8)=-1 %start
+   integer(master+712)=128+j
+   *SVC_13
+  %finish
+  j=j+1
+ %repeat
+ ->done
+%finish

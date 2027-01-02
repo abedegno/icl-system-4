@@ -1,14 +1,14 @@
   fail(13) %unless integer(proc+96)=1 %or integer(proc+96)=3
   leave(proc,4)
-  %if integer(proc+96)=1 %and integer(proc+24)>24 %start
-   reduce(proc,-1)
-   retire(proc)
-   integer(proc+96)=1
-  %finish
   %if integer(proc+96)=3 %start
    reduce(proc,-1)
    retire(proc)
    *BAL_15,2350(12)
+   %if integer(proc+8)=1 %start
+    integer(63364)=integer(63364)-1
+    integer(63360)=1
+    integer(proc+8)=0
+   %finish
    integer(proc+4)=1
    integer(proc+120)=0
    integer(integer(63400+4*number(proc))+20)=0

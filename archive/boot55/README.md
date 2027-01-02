@@ -20,21 +20,31 @@ The [build](build.mjs) links a separate 52-page RDU and sparse file store. It ta
 
 P2 starts a [small reconstructed DEMONS](demons.imp) in P1. It reads a trial account table, scans the four groups of station rings and asks P2 to admit a user. The [command interpreter](../781a/bci.imp) calls the [Director](../781a/director.imp) for lines and files. The guest [loader](../781a/loader.imp) enters IMP 9/18, saves the object, resolves its links for RUN and returns to the same command interpreter. P2 handles admission, page faults and register changes. The host delivers lines and collects output at device boundaries.
 
-## Evidence and limits
+## Using the operator controls
 
-The [source notes on Reports 1, 2 and 4](../scale/ARCHIVE.md) explain the segment assignments, index fields and frame budget. The Supervisor and Director are reconstructions. The station count is an experiment with 55 signed-in accounts. It does not establish the load or performance of Edinburgh's installation.
+* Enter `PERMIT(S,USER02)` as USER01. As USER02, enter `LIST(USER01.S)`. USER01 can withdraw access with `REVOKE(S,USER02)`.
+* Use `EDIT(J)` to save two lines, `IMP(S,O)` and `RUN(O)`. End with a full stop. Enter `DETACH(J,NOW)` for an immediate job or `DETACH(J)` and select **Night**. Log in again and enter `LIST(JOBOUT)`. Use short programs that need no interactive input.
+* As USER01 enter `SYSGEN` five times. Wait for VERIFIED after each of the first four commands and PACK READY after the fifth. **Boot replacement** mounts the guest-built RDU and BCI. Log in and run a saved object.
+* **Dump to tape** creates an in-memory reel. **Restore tape on blank discs** replaces both discs from this reel and ends all sessions. Changes since the dump are lost. Reset or closing the page also loses the reel.
 
-* Frames 0–15 contain the fixed startup area. Frames 16–42 hold process and page records, 44 is IPL scratch, 46–52 hold seven translation roots, 53 is disc transfer scratch and 54 is the master buffer. Four of the 201 allocatable frames hold station rings. The wider roots accommodate the segments touched by the interpreter, compiler and running program.
-* The fixed station identities, DEMO password, prompts, service numbers, ring packing and disc addresses are local choices. The Director uses accounts 128–182, an index semaphore and one page per file. It writes the data before releasing the index. Cross-account permissions, multi-page files and crash recovery during a transfer remain outside this trial.
-* Drum transfers run synchronously. On an input wait with more than 24 sites, P2 checkpoints and releases that working set. This local space policy and the seven-root cap should not be used as historical timing evidence. The six-console tape, operator, batch and regeneration services remain on their own pack.
-* The panel samples P2 at dispatch. The 55-program trial peaked at four admitted computations including any active DEMONS. The maximum observed reference count for any of the 27 shared compiler pages was **one**. The run demonstrates queued compilation and independent results. Simultaneous use of the same compiler frame remains unverified.
+## Findings
+
+The [full trial](results/full.txt) compiled 55 programs, returned to the prompt, ran each object, rebooted and checked every saved source and object. Five computations were admitted at the busiest sampled dispatch. Up to four processes mapped the same compiler frame. The [comparisons and historical limits](EVIDENCE.md) cover the asynchronous selector, memory pressure, command files, physical recovery and the separate 32-station timing experiment.
+
+The Supervisor, Director and DEMONS are reconstructions. The original 781A system decks, exact page-table allocator and workload scripts remain missing. The six-console day system, EMAS 729 and the 1969 reconstruction retain their own builds.
 
 ## Reproduce from the repository root
 
     node archive/boot55/build.mjs
     cmp build/boot55/system.bin docs/781a/boot55.bin
-    node archive/boot55/test.mjs
     node archive/boot55/test.mjs --all
+    node archive/boot55/files-test.mjs
+    node archive/boot55/jobs-test.mjs
+    node archive/boot55/gen-test.mjs
+    node archive/boot55/recovery-test.mjs
+    node archive/boot55/trace.mjs
+    node archive/boot55/trace.mjs 5 docs/781a/boot55.bin --serial
+    node archive/boot55/workload.mjs
     node archive/boot55/browser.mjs
 
-The builder also writes the expanded P2, Director and BCI to build/boot55. The default trial covers five stations across all four groups. The full trial checks all source listings and results across a fresh CPU with the original disc, then logout and reuse. The browser test requires Chrome and playwright-core and exercises station 55.
+The builder writes the expanded P2, Director and BCI to build/boot55. Omit `--all` for a five-user check across the four station groups. The full log columns after each input are cumulative instruction count, peak MPS, peak compiler references, current drum sites, pressure withdrawals and cumulative FAST chains. IPL restarts these counts. The browser test uses Chrome and playwright-core.

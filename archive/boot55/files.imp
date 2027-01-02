@@ -1,0 +1,15 @@
+! One direct section per descriptor, up to eight pages in this pack.
+who=integer(b+16)
+owner=who
+%if op#13 %and byteinteger(box+16)>7 %start
+ %if byteinteger(box+23)='.' %start
+  n=byteinteger(box+16)
+  byteinteger(box+16)=6
+  owner=account(string(box+16))
+  ->bad %if owner=0
+  byteinteger(box+23)=n-7
+  string(box+16)=string(box+23)
+ %finish
+%finish
+claimindex(owner)
+lock=1

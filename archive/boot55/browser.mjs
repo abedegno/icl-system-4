@@ -1,0 +1,49 @@
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+const {chromium}=createRequire(import.meta.url)('playwright-core');
+const server=createServer((req,res)=>{
+ const name=new URL(req.url,'http://localhost').pathname.slice(1);
+ if(!/^(781a\/)?[\w-]+\.(html|js|css|bin)$/.test(name)){res.writeHead(404);return res.end()}
+ try{
+  const body=readFileSync(new URL('../../docs/'+name,import.meta.url));
+  res.setHeader('Content-Type',name.endsWith('.bin')?'application/octet-stream':name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':'text/html');
+  res.end(body);
+ }catch{res.writeHead(404);res.end()}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ browser=await chromium.launch({channel:'chrome',headless:true});
+ const page=await browser.newPage();
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(360000);
+ await page.goto('http://127.0.0.1:'+server.address().port+'/boot55.html');
+ const wait=async()=>page.waitForFunction(()=>!document.querySelector('#reboot').disabled);
+ await wait();
+ assert.equal(await page.locator('#stations button').count(),55);
+ await page.locator('#stations button').last().click();
+ async function type(line){
+  await page.fill('#line',line);
+  await page.click('#send');
+  await wait();
+ }
+ for(const line of ['USER55','DEMO','EDIT(S)','%BEGIN','WRITE(55,1)','%ENDOFPROGRAM','.','IMP(S,O)','RUN(O)'])await type(line);
+ const check=async()=>{
+  const output=await page.textContent('#screen');
+  assert.doesNotMatch(output,/DEMO/);
+  assert.match(output,/ 55\nCOMMAND:$/);
+ };
+ await check();
+ await page.click('#reboot');await wait();
+ for(const line of ['USER55','DEMO','RUN(O)'])await type(line);
+ await check();
+ for(const width of [390,1280]){
+  await page.setViewportSize({width,height:870});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ assert.deepEqual(errors,[]);
+ console.log('Station 55 compiled, ran and reloaded after IPL');
+}finally{await browser?.close();server.close()}

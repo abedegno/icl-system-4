@@ -1,0 +1,30 @@
+now=0
+top=daemon
+integer(s+24)=top
+limit=integer(s+52)
+real=integer(s+56)
+end=integer(s+60)
+mode=integer(s+80)
+%cycle p=start,stride,top
+ integer(p+4)=1
+ integer(p+124)=number(p)+1 %unless p=daemon
+ attach(p)
+%repeat
+integer(daemon+120)=1
+queue(daemon,1)
+%cycle
+ runall
+ *BAL_15,2330(12)
+ %cycle p=start,stride,top-stride
+  i=integer(63400+4*number(p))
+  %if integer(i)>0 %start
+   t=p
+   t=daemon %unless integer(i+20)=2
+   %if integer(t)=0 %and integer(t+96)=1 %start
+    integer(t+12)=now
+    queue(t,1)
+   %finish
+  %finish
+ %repeat
+%repeat
+%endofprogram

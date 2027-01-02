@@ -1,4 +1,5 @@
 const el=id=>document.getElementById(id);
+const reboot=el("reboot");
 let worker,selected,logs,buttons,busy,mode;
 const map=Array.from({length:256},(_,i)=>{
  const node=document.createElement('i');node.title='Frame '+i;el('map').append(node);return node;
@@ -11,6 +12,7 @@ function render(){
  const input=el('line');
  input.type=mode[selected]==='password'?'password':'text';
  input.disabled=el('send').disabled=busy||['object','off'].includes(mode[selected]);
+ if(reboot)reboot.disabled=busy;
  el('login').disabled=busy||!mode.every(x=>x==='name');
  el('compile').disabled=busy||!mode.every(x=>x==='ready');
  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===selected));
@@ -29,7 +31,7 @@ function start(){
   button.title=label(i);button.onclick=()=>{selected=i;el('line').value='';render()};
   el('stations').append(button);return button;
  });
- worker=new Worker(new URL('./scale-worker.js',import.meta.url),{type:'module'});
+ worker=new Worker(new URL(reboot?'./boot55-worker.js':'./scale-worker.js',import.meta.url),{type:'module'});
  worker.onerror=e=>fail(e.message||'Worker failed');
  worker.onmessage=({data:d})=>{
   if(d.error)return fail(d.error);
@@ -50,14 +52,15 @@ function start(){
  };
  send({count});
 }
+if(reboot)reboot.onclick=()=>send({reboot:true});
 el('reset').onclick=el('size').onchange=start;
 el('login').onclick=()=>send({login:true});
 el('compile').onclick=()=>send({demo:true});
 document.querySelector('form').onsubmit=e=>{
  e.preventDefault();
  const text=el('line').value;
- if(busy||!text)return;
- if(!/^[ -~]{1,127}$/.test(text)){el('phase').textContent='Use printable ASCII';return}
+ if(busy||(!text&&!reboot))return;
+ if(!/^[ -~]*$/.test(text)||text.length>el('line').maxLength){el('phase').textContent='Use printable ASCII';return}
  el('line').value='';send({id:selected,text});
 };
 start();

@@ -1,0 +1,12 @@
+  %if proc=daemon %and integer(proc+96)=11 %start
+   n=integer(m+740)
+   fail(92) %unless 0<=n<55
+   r=start+stride*n
+   fail(93) %unless integer(r)=0
+   integer(integer(63400+4*n)+20)=2
+   integer(r+12)=now
+   queue(r,1)
+   integer(proc+96)=0
+   charge(proc,used)
+   %return
+  %finish

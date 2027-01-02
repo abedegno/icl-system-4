@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4/75 · 781A cold boot</title>
+<link rel="stylesheet" href="scale.css"><script type="module" src="781a/scale-panel.js"></script>
+</head><body>
+<header><a href="./">ICL System 4/75</a><a href="scale.html">Preloaded experiment ↗</a></header>
+<main>
+<div class="kicker">EDINBURGH · EMAS 781A · COLD BOOT</div>
+<h1>One RDU, <em>55 stations</em></h1>
+<p>Follow the guest Supervisor as it shares 1 MiB among interactive users. Select a station to inspect its transcript or send a command.</p>
+<div class="bar">
+<label>Stations <select id="size"><option>55</option></select></label>
+<button id="login" disabled>Log in all</button><button id="compile" disabled>Compile and run</button>
+<button id="reboot" disabled>Reboot from disc</button><button id="reset">Reset</button>
+</div>
+<p id="phase" role="status">Preparing the guest…</p>
+<section id="stats">
+<div>Frames in use<b id="frames">—</b></div>
+<div>Locked for I/O<b id="locked">—</b></div>
+<div>In MPS<b id="active">—</b></div>
+<div>Queued<b id="waiting">—</b></div>
+<div>Page turns<b id="turns">—</b></div>
+<div>Peak IMP refs<b id="chains">—</b></div>
+</section>
+<h2>Physical store <small>256 frames × 4 KiB</small></h2>
+<div id="map" aria-label="Physical frame allocation"></div>
+<p class="legend"><span>Fixed</span><span>Free</span><span>In use</span><span>Console</span></p>
+<div class="columns">
+<section><h2>Stations <small id="peak"></small></h2><div id="stations"></div></section>
+<section><h2 id="name">USER01</h2><pre id="screen" tabindex="0"></pre>
+<form><input id="line" maxlength="126" aria-label="Command or source line" autocomplete="off" disabled><button id="send" disabled>Send</button></form></section>
+</div>
+<details open><summary>How to use the trial</summary>
+<p>Log in all uses USER01 through USER55 and password DEMO. Compile and run replaces S and O in each account. The 55 compilations can take several minutes. Select any station to see its result.</p>
+<p>For a single user, enter the station name and password. Try EDIT(S), then %BEGIN, WRITE(37,1), %ENDOFPROGRAM and a full stop on separate lines. Enter IMP(S,O) and RUN(O). Try FLIST, LIST(S) or LOGOUT.</p>
+<p>Reboot keeps the disc in this tab. Sign in and enter RUN(O) again. Reset or reloading this page discards all changes.</p>
+<p>This panel samples a reconstruction. DEMONS counts towards the multiprogramming set. Peak IMP refs counts mappings of one shared compiler page. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/boot55">Evidence and limitations</a></p></details>
+</main></body></html>

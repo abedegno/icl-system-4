@@ -1,0 +1,49 @@
+! Local station scan for the reconstructed login service.
+%begin
+%integer i,g,b,a,j,n,first
+%string(127) line
+%routine prompt(%string(32) t)
+ %integer k
+ integer(b+8)=length(t)
+ %cycle k=1,1,length(t)
+  byteinteger(b+159+k)=charno(t,k)
+ %repeat
+ integer(b+12)=length(t)
+%end
+first=1
+%cycle
+ %cycle i=0,1,54
+  g=i//14
+  b=65536+4096*g+288*(i-14*g)
+  ->next %if integer(b+20)=2
+  %if first=1 %then prompt("SYSTEM NAME:") %and ->next
+  n=integer(b)
+  ->next %if n=0
+  length(line)=n-1
+  %cycle j=1,1,n-1
+   charno(line,j)=byteinteger(b+32+((integer(b+4)+j-1)&127))
+  %repeat
+  integer(b+4)=(integer(b+4)+n)&127
+  integer(b)=0
+  a=262144+32*i
+  %if integer(b+20)=0 %start
+   %if line=string(a) %start
+    integer(b+20)=1
+    prompt("PASSWORD:")
+    ->next
+   %finish
+  %finish %else %start
+   %if line=string(a+8) %start
+    integer(131812)=i
+    *SVC_11
+    ->next
+   %finish
+  %finish
+  integer(b+20)=0
+  prompt("SYSTEM NAME:")
+next:
+ %repeat
+ first=0
+ *SVC_1
+%repeat
+%endofprogram

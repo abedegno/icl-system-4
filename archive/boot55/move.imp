@@ -1,0 +1,19 @@
+! RDU templates, catalogue, connected extent or private work disc.
+%integerfn backing(%integer proc,n)
+ %integer id
+ id=number(proc)
+ %result=n %if 192<=n<247
+ %result=1000+128*id+n-256 %if 256<=n<384
+ %result=64 %if n=64 %and proc=daemon
+ %if n<64 %start
+  integer(s+116)=1000000+n
+  integer(s+116)=1000033 %if n=32 %and proc=daemon
+  integer(s+116)=1000035 %if n=36 %and proc=daemon
+ %finish %else integer(s+116)=82000+n
+ %result=2000000+4096*(id+1)+n
+%end
+%routine move(%integer action,proc,slot,address)
+ integer(s+116)=0
+ integer(s+112)=0
+ integer(s+120)=1
+ integer(s+112)=backing(proc,integer(slot)) %if action=1 %or action=4

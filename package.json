@@ -5,6 +5,9 @@
   "scripts": {
     "verify:fidelity": "node archive/fidelity/verify.mjs",
     "replay:fidelity": "node archive/fidelity/verify.mjs --replay",
+    "build:scale": "node archive/scale/build.mjs",
+    "verify:scale": "sh archive/scale/verify.sh",
+    "replay:scale": "sh archive/scale/verify.sh --full",
     "build:cohort": "node archive/781a/cold/build.mjs --cohort && node archive/781a/cold/build.mjs --six-lines && node archive/cohort/site.mjs",
     "verify:cohort": "sh archive/cohort/verify.sh",
     "replay:cohort": "sh archive/cohort/verify.sh --full",

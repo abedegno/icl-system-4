@@ -1,0 +1,323 @@
+{
+  "group": true,
+  "overlap": false,
+  "login": {
+    "steps": 216064,
+    "users": 6,
+    "peak": 4,
+    "waiting": 2,
+    "frames": 18,
+    "roots": 4,
+    "dispatches": 60,
+    "entries": 186,
+    "turns": 30,
+    "refills": 174,
+    "instructions": 3954,
+    "p1Ns": 6261480,
+    "p2p3Ns": 412271890,
+    "translationNs": 955620,
+    "deviceNs": 1445000000,
+    "drum": 112,
+    "fences": 105,
+    "overlap": 13,
+    "chains": 25,
+    "pseudo": 0,
+    "migrations": 0,
+    "locked": 1,
+    "refs": [
+      4,
+      0
+    ],
+    "requests": [
+      16,
+      24,
+      72
+    ]
+  },
+  "source": {
+    "steps": 591350,
+    "users": 6,
+    "peak": 4,
+    "waiting": 2,
+    "frames": 19,
+    "roots": 4,
+    "dispatches": 132,
+    "entries": 510,
+    "turns": 48,
+    "refills": 504,
+    "instructions": 21798,
+    "p1Ns": 35168130,
+    "p2p3Ns": 1099093975,
+    "translationNs": 2573520,
+    "deviceNs": 4220000000,
+    "drum": 344,
+    "fences": 320,
+    "overlap": 47,
+    "chains": 93,
+    "pseudo": 0,
+    "migrations": 0,
+    "locked": 1,
+    "refs": [
+      4,
+      0
+    ],
+    "requests": [
+      62,
+      102,
+      180
+    ]
+  },
+  "compile": {
+    "steps": 4145074,
+    "users": 6,
+    "peak": 6,
+    "waiting": 2,
+    "frames": 134,
+    "roots": 6,
+    "dispatches": 540,
+    "entries": 7608,
+    "turns": 426,
+    "refills": 7254,
+    "instructions": 290382,
+    "p1Ns": 458517645,
+    "p2p3Ns": 7183364615,
+    "translationNs": 35716020,
+    "deviceNs": 13280000000,
+    "drum": 1098,
+    "fences": 960,
+    "overlap": 90,
+    "chains": 207,
+    "pseudo": 0,
+    "migrations": 0,
+    "locked": 0,
+    "refs": [
+      6,
+      5
+    ],
+    "requests": [
+      312,
+      120,
+      666
+    ]
+  },
+  "answers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "profile": [
+    {
+      "routine": "FAST",
+      "steps": 1241680,
+      "ns": 2219529360
+    },
+    {
+      "routine": "EXECUTE",
+      "steps": 599514,
+      "ns": 1066011840
+    },
+    {
+      "routine": "FETCH",
+      "steps": 219864,
+      "ns": 415250935
+    },
+    {
+      "routine": "ADMIT",
+      "steps": 190749,
+      "ns": 338840540
+    },
+    {
+      "routine": "PAGE",
+      "steps": 182716,
+      "ns": 320262700
+    },
+    {
+      "routine": "SLOTS",
+      "steps": 125502,
+      "ns": 312789600
+    },
+    {
+      "routine": "COMMON",
+      "steps": 133356,
+      "ns": 261901920
+    },
+    {
+      "routine": "MARK",
+      "steps": 121296,
+      "ns": 254019360
+    },
+    {
+      "routine": "KEYS",
+      "steps": 136944,
+      "ns": 234326400
+    },
+    {
+      "routine": "CAT",
+      "steps": 105776,
+      "ns": 222706560
+    },
+    {
+      "routine": "NUMBER",
+      "steps": 101520,
+      "ns": 215526960
+    },
+    {
+      "routine": "POINTER",
+      "steps": 76020,
+      "ns": 148021800
+    },
+    {
+      "routine": "RESERVE",
+      "steps": 62288,
+      "ns": 138407600
+    },
+    {
+      "routine": "RUNALL",
+      "steps": 77366,
+      "ns": 114751655
+    },
+    {
+      "routine": "LASTSLOT",
+      "steps": 45984,
+      "ns": 103823250
+    },
+    {
+      "routine": "CHOOSE",
+      "steps": 67104,
+      "ns": 95167380
+    },
+    {
+      "routine": "MOVE",
+      "steps": 39741,
+      "ns": 84964955
+    },
+    {
+      "routine": "OUT",
+      "steps": 41793,
+      "ns": 79762395
+    },
+    {
+      "routine": "BIT",
+      "steps": 38280,
+      "ns": 79622400
+    },
+    {
+      "routine": "ENTER",
+      "steps": 40422,
+      "ns": 66133200
+    },
+    {
+      "routine": "INSTALL",
+      "steps": 33156,
+      "ns": 61149990
+    },
+    {
+      "routine": "UNMAP",
+      "steps": 17874,
+      "ns": 34613730
+    },
+    {
+      "routine": "KEEP",
+      "steps": 21312,
+      "ns": 34243200
+    },
+    {
+      "routine": "SITE",
+      "steps": 17094,
+      "ns": 31814325
+    },
+    {
+      "routine": "LEAVE",
+      "steps": 15564,
+      "ns": 30690330
+    },
+    {
+      "routine": "PERM",
+      "steps": 3513,
+      "ns": 30560430
+    },
+    {
+      "routine": "QUEUE",
+      "steps": 12600,
+      "ns": 26720100
+    },
+    {
+      "routine": "REDUCE",
+      "steps": 12738,
+      "ns": 22899510
+    },
+    {
+      "routine": "GATE",
+      "steps": 8207,
+      "ns": 22512370
+    },
+    {
+      "routine": "PENALTY",
+      "steps": 11792,
+      "ns": 22191070
+    },
+    {
+      "routine": "CHARGE",
+      "steps": 12636,
+      "ns": 22183470
+    },
+    {
+      "routine": "MAIN",
+      "steps": 10827,
+      "ns": 17643015
+    },
+    {
+      "routine": "RELEASE",
+      "steps": 9262,
+      "ns": 17114540
+    },
+    {
+      "routine": "SEMAPHORE",
+      "steps": 4716,
+      "ns": 8926080
+    },
+    {
+      "routine": "RETIRE",
+      "steps": 4218,
+      "ns": 8398320
+    },
+    {
+      "routine": "ATTACH",
+      "steps": 2855,
+      "ns": 5314670
+    },
+    {
+      "routine": "CLAIM",
+      "steps": 2750,
+      "ns": 5115355
+    },
+    {
+      "routine": "DROP",
+      "steps": 1560,
+      "ns": 3049200
+    },
+    {
+      "routine": "P3",
+      "steps": 1569,
+      "ns": 2555790
+    },
+    {
+      "routine": "COPYREGS",
+      "steps": 1398,
+      "ns": 2051220
+    },
+    {
+      "routine": "EXPIRE",
+      "steps": 773,
+      "ns": 1109895
+    },
+    {
+      "routine": "DETACH",
+      "steps": 363,
+      "ns": 687195
+    }
+  ]
+}

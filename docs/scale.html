@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4/75 · Multiprogramming trial</title>
+<link rel="stylesheet" href="scale.css"><script type="module" src="781a/scale-panel.js"></script>
+</head><body>
+<header><a href="./">ICL System 4/75</a><a href="cohort.html">Cold-boot consoles ↗</a></header>
+<main>
+<div class="kicker">EDINBURGH · MULTIPROGRAMMING TRIAL</div>
+<h1>One machine, <em>55 stations</em></h1>
+<p>Follow the guest Supervisor as it shares 1 MiB among interactive users. Select a station to inspect its transcript or send a command.</p>
+<div class="bar">
+<label>Stations <select id="size"><option>6</option><option>25</option><option>55</option></select></label>
+<button id="login" disabled>Log in all</button><button id="compile" disabled>Compile and run</button>
+<button id="reset">Reset</button>
+</div>
+<p id="phase" role="status">Preparing the guest…</p>
+<section id="stats">
+<div>Frames in use<b id="frames">—</b></div>
+<div>Locked for I/O<b id="locked">—</b></div>
+<div>In MPS<b id="active">—</b></div>
+<div>Queued<b id="waiting">—</b></div>
+<div>Page turns<b id="turns">—</b></div>
+<div>FAST chains<b id="chains">—</b></div>
+</section>
+<h2>Physical store <small>256 frames × 4 KiB</small></h2>
+<div id="map" aria-label="Physical frame allocation"></div>
+<p class="legend"><span>Fixed</span><span>Free</span><span>In use</span><span>Console</span></p>
+<div class="columns">
+<section><h2>Stations <small id="peak"></small></h2><div id="stations"></div></section>
+<section><h2 id="name">USER01</h2><pre id="screen" tabindex="0"></pre>
+<form><input id="line" maxlength="127" aria-label="Command or source line" autocomplete="off" disabled><button id="send" disabled>Send</button></form></section>
+</div>
+<details open><summary>How to use the trial</summary>
+<p>Log in all stations. Compile and run replaces each file S with a short program and ends those sessions. A second emulated machine runs the resulting objects. The 55-station trial can take several minutes.</p>
+<p>Try FLIST, OWN, TYPE, CLOSE or LOGOUT. Use EDIT followed by uppercase IMP lines and a full stop on its own to save S. IMP(S) submits it. To share USER01’s S, enter GRANT on USER01 and READ then TYPE on USER02. Reset discards this trial.</p>
+<p>This is a separate experiment with a reconstructed Director, local commands, preloaded images and a simulated disc. The display samples guest state at dispatch. It is a modern instrument panel. <a href="https://github.com/abedegno/icl-system-4/tree/main/archive/scale">Evidence and limitations</a></p></details>
+</main></body></html>

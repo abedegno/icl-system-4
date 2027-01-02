@@ -1,0 +1,57 @@
+! Experimental storage allocation, independent of the cold-boot image.
+! One 128-byte control record, page records acquired on first activation.
+%integerfn number(%integer proc)
+ %result=(proc-start)>>7
+%end
+%integerfn slots(%integer proc)
+ %result=integer(60512+4*number(proc))
+%end
+%routine attach(%integer proc)
+ %integer id,g,j,port,a
+ id=number(proc)
+ %return %if slots(proc)#0
+ j=0
+ j=j+1 %while j<55 %and integer(63000+4*j)#0
+ fail(80) %if j>=55
+ integer(63000+4*j)=proc
+ integer(60512+4*id)=73728+1792*j
+ integer(60256+4*id)=slots(proc)+16
+ g=id//14
+ a=63300+8*g
+ %if integer(a)=0 %start
+  j=1
+  j=j+1 %while j<=limit %and integer(frames+4*j)#0
+  fail(81) %if j>limit
+  integer(a)=(buffer>>12)+j
+  integer(frames+4*j)=a
+  integer(s+40)=integer(s+40)+1
+  integer(63340)=integer(63340)+1
+ %finish
+ integer(a+4)=integer(a+4)+1
+ port=(integer(a)<<12)+(id-14*g)*288
+ %cycle j=port,4,port+284
+  integer(j)=0
+ %repeat
+ integer(port+16)=128+id
+ integer(63400+4*id)=port
+%end
+%routine detach(%integer proc)
+ %integer id,a,j
+ id=number(proc)
+ a=63300+8*(id//14)
+ fail(82) %unless integer(a+4)>0
+ integer(a+4)=integer(a+4)-1
+ %if integer(a+4)=0 %start
+  j=integer(a)-(buffer>>12)
+  fail(83) %unless integer(frames+4*j)=a
+  integer(frames+4*j)=0
+  integer(a)=0
+  integer(s+40)=integer(s+40)-1
+  integer(63340)=integer(63340)-1
+ %finish
+ j=(slots(proc)-73728)//1792
+ fail(84) %unless integer(63000+4*j)=proc
+ integer(63000+4*j)=0
+ integer(60512+4*id)=0
+ integer(63400+4*id)=0
+%end

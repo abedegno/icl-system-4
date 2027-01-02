@@ -1,0 +1,74 @@
+{
+  "core": 201,
+  "real": 1536,
+  "pseudo": 0,
+  "peak": 6,
+  "log": [
+    {
+      "prompt": "SYSTEM NAME:",
+      "characters": 112,
+      "delay": 14.8,
+      "responseNs": 1300000000
+    },
+    {
+      "prompt": "PASSWORD:",
+      "characters": 80,
+      "delay": 14,
+      "responseNs": 1140000000
+    },
+    {
+      "prompt": "COMMAND:",
+      "characters": 96,
+      "delay": 14.4,
+      "responseNs": 1320000000
+    },
+    {
+      "prompt": "S COMMAND:",
+      "characters": 64,
+      "delay": 13.6,
+      "responseNs": 2045000000
+    },
+    {
+      "prompt": ">",
+      "characters": 112,
+      "delay": 14.8,
+      "responseNs": 1280000000
+    },
+    {
+      "prompt": ">",
+      "characters": 183,
+      "delay": 16.8,
+      "responseNs": 1280000000
+    },
+    {
+      "prompt": ">",
+      "characters": 224,
+      "delay": 17.6,
+      "responseNs": 1280000000
+    },
+    {
+      "prompt": ">",
+      "characters": 32,
+      "delay": 12.8,
+      "responseNs": 32368420855
+    }
+  ],
+  "answers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ]
+}

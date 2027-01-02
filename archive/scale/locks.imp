@@ -1,0 +1,46 @@
+! Rees, one index semaphore at a time. Local P/V service numbers.
+! Release the index translation and checkpoint its changes before V.
+%routine semaphore(%integer proc,m,r)
+ %integer a,b,h,t,n,slot,id
+ id=number(proc)
+ n=integer(m+708)
+ fail(87) %unless 128<=n<=128+number(top)
+ a=64000+12*(n-128)
+ b=63700+4*id
+ integer(proc+96)=0
+ %if r=11 %start
+  fail(88) %unless integer(proc+100)=0
+  integer(proc+100)=n
+  %if integer(a)=0 %start
+   integer(a)=proc
+   %return
+  %finish
+  t=integer(a+8)
+  %if t=0 %then integer(a+4)=proc %else %c
+   integer(63700+4*number(t))=proc
+  integer(a+8)=proc
+  integer(b)=0
+  integer(63348)=integer(63348)+1
+  integer(proc+96)=11
+  leave(proc,4)
+  %return
+ %finish
+ fail(89) %unless integer(a)=proc %and integer(proc+100)=n
+ %cycle slot=slots(proc)+16,16,lastslot(proc)
+  %if integer(slot+4)#0 %and integer(slot)=64+n %start
+   out(proc,slot)
+   move(4,proc,slot,0) %if integer(slot+12)&2#0
+   release(proc,slot)
+   %exit
+  %finish
+ %repeat
+ integer(proc+100)=0
+ h=integer(a+4)
+ integer(a)=h
+ %if h#0 %start
+  integer(a+4)=integer(63700+4*number(h))
+  integer(a+8)=0 %if integer(a+4)=0
+  integer(h+96)=0
+  queue(h,1)
+ %finish
+%end

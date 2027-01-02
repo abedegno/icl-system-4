@@ -1,0 +1,63 @@
+const el=id=>document.getElementById(id);
+let worker,selected,logs,buttons,busy,mode;
+const map=Array.from({length:256},(_,i)=>{
+ const node=document.createElement('i');node.title='Frame '+i;el('map').append(node);return node;
+});
+const label=i=>'USER'+String(i+1).padStart(2,'0');
+function render(){
+ el('name').textContent=label(selected);
+ const screen=el('screen');
+ screen.textContent=logs[selected];screen.scrollTop=screen.scrollHeight;
+ const input=el('line');
+ input.type=mode[selected]==='password'?'password':'text';
+ input.disabled=el('send').disabled=busy||['object','off'].includes(mode[selected]);
+ el('login').disabled=busy||!mode.every(x=>x==='name');
+ el('compile').disabled=busy||!mode.every(x=>x==='ready');
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===selected));
+}
+function send(data){busy=true;el('phase').textContent='Running…';render();worker.postMessage(data)}
+function fail(text){busy=true;el('phase').textContent=text+' · Reset to restart';render()}
+function start(){
+ worker?.terminate();
+ const count=Number(el('size').value);
+ selected=0;logs=Array(count).fill('');mode=Array(count).fill('name');
+ el('phase').textContent='Preparing the guest…';el('line').value='';
+ el('stations').replaceChildren();
+ buttons=logs.map((_,i)=>{
+  const button=document.createElement('button');
+  button.append(String(i+1).padStart(2,'0'),document.createElement('small'));
+  button.title=label(i);button.onclick=()=>{selected=i;el('line').value='';render()};
+  el('stations').append(button);return button;
+ });
+ worker=new Worker(new URL('./scale-worker.js',import.meta.url),{type:'module'});
+ worker.onerror=e=>fail(e.message||'Worker failed');
+ worker.onmessage=({data:d})=>{
+  if(d.error)return fail(d.error);
+  el('phase').textContent=d.phase;mode=d.mode;
+  if(d.done)busy=false;
+  for(const key of ['locked','turns','chains'])el(key).textContent=d[key];
+  el('frames').textContent=d.used+' / 201';
+  el('active').textContent=d.states.filter(s=>s>=2).length;
+  el('waiting').textContent=d.states.filter(s=>s===1).length;
+  el('peak').textContent='Peak MPS '+d.peak;
+  d.frames.forEach((value,j)=>map[55+j].className=value);
+  buttons.forEach((b,j)=>{
+   if(d.lines?.[j])logs[j]=(logs[j]+d.lines[j]).slice(-10000);
+   b.classList.toggle('live',d.states[j]>=2);
+   b.lastChild.textContent=['','queue','fault','run','penalty','held'][d.states[j]]||mode[j];
+  });
+  render();
+ };
+ send({count});
+}
+el('reset').onclick=el('size').onchange=start;
+el('login').onclick=()=>send({login:true});
+el('compile').onclick=()=>send({demo:true});
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault();
+ const text=el('line').value;
+ if(busy||!text)return;
+ if(!/^[ -~]{1,127}$/.test(text)){el('phase').textContent='Use printable ASCII';return}
+ el('line').value='';send({id:selected,text});
+};
+start();

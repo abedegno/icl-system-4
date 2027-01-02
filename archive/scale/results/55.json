@@ -1,0 +1,377 @@
+{
+  "group": true,
+  "overlap": true,
+  "login": {
+    "steps": 3925730,
+    "users": 55,
+    "peak": 4,
+    "waiting": 51,
+    "frames": 21,
+    "roots": 4,
+    "dispatches": 550,
+    "entries": 1705,
+    "turns": 275,
+    "refills": 1595,
+    "instructions": 36245,
+    "p1Ns": 57396900,
+    "p2p3Ns": 6738511635,
+    "translationNs": 8759850,
+    "deviceNs": 15631805595,
+    "drum": 994,
+    "fences": 828,
+    "overlap": 22,
+    "chains": 78,
+    "pseudo": 0,
+    "migrations": 0,
+    "locked": 4,
+    "refs": [
+      4,
+      0
+    ],
+    "requests": [
+      114,
+      220,
+      660
+    ]
+  },
+  "source": {
+    "steps": 9990174,
+    "users": 55,
+    "peak": 4,
+    "waiting": 51,
+    "frames": 22,
+    "roots": 4,
+    "dispatches": 1210,
+    "entries": 4675,
+    "turns": 440,
+    "refills": 4620,
+    "instructions": 200827,
+    "p1Ns": 323849285,
+    "p2p3Ns": 17106438495,
+    "translationNs": 23590600,
+    "deviceNs": 42431805595,
+    "drum": 3039,
+    "fences": 2444,
+    "overlap": 228,
+    "chains": 578,
+    "pseudo": 0,
+    "migrations": 0,
+    "locked": 4,
+    "refs": [
+      4,
+      0
+    ],
+    "requests": [
+      454,
+      935,
+      1650
+    ]
+  },
+  "compile": {
+    "steps": 45424951,
+    "users": 55,
+    "peak": 6,
+    "waiting": 51,
+    "frames": 120,
+    "roots": 6,
+    "dispatches": 4950,
+    "entries": 69740,
+    "turns": 3905,
+    "refills": 66495,
+    "instructions": 2664595,
+    "p1Ns": 4207273152.5,
+    "p2p3Ns": 74489692440,
+    "translationNs": 327396850,
+    "deviceNs": 167875226450,
+    "drum": 9602,
+    "fences": 6951,
+    "overlap": 328,
+    "chains": 1361,
+    "pseudo": 1336,
+    "migrations": 465,
+    "locked": 0,
+    "refs": [
+      6,
+      4
+    ],
+    "requests": [
+      2731,
+      1100,
+      5771
+    ]
+  },
+  "answers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55
+  ],
+  "profile": [
+    {
+      "routine": "ADMIT",
+      "steps": 8827656,
+      "ns": 13688465165
+    },
+    {
+      "routine": "EXECUTE",
+      "steps": 5495765,
+      "ns": 9772301550
+    },
+    {
+      "routine": "FAST",
+      "steps": 4581187,
+      "ns": 8139799925
+    },
+    {
+      "routine": "PAGE",
+      "steps": 3242241,
+      "ns": 5075158165
+    },
+    {
+      "routine": "FETCH",
+      "steps": 2027062,
+      "ns": 3827061705
+    },
+    {
+      "routine": "RUNALL",
+      "steps": 2909969,
+      "ns": 3779968095
+    },
+    {
+      "routine": "CAT",
+      "steps": 1674167,
+      "ns": 3524882520
+    },
+    {
+      "routine": "CHOOSE",
+      "steps": 2260529,
+      "ns": 2936979540
+    },
+    {
+      "routine": "SLOTS",
+      "steps": 1150435,
+      "ns": 2867238000
+    },
+    {
+      "routine": "COMMON",
+      "steps": 1222430,
+      "ns": 2400767600
+    },
+    {
+      "routine": "MARK",
+      "steps": 1111880,
+      "ns": 2328510800
+    },
+    {
+      "routine": "KEYS",
+      "steps": 1255320,
+      "ns": 2147992000
+    },
+    {
+      "routine": "NUMBER",
+      "steps": 930600,
+      "ns": 1975663800
+    },
+    {
+      "routine": "SITE",
+      "steps": 756593,
+      "ns": 1363198670
+    },
+    {
+      "routine": "POINTER",
+      "steps": 696850,
+      "ns": 1356866500
+    },
+    {
+      "routine": "RESERVE",
+      "steps": 602667,
+      "ns": 1339161525
+    },
+    {
+      "routine": "LASTSLOT",
+      "steps": 421520,
+      "ns": 951713125
+    },
+    {
+      "routine": "MOVE",
+      "steps": 370771,
+      "ns": 788683915
+    },
+    {
+      "routine": "OUT",
+      "steps": 383108,
+      "ns": 731163840
+    },
+    {
+      "routine": "BIT",
+      "steps": 350900,
+      "ns": 729872000
+    },
+    {
+      "routine": "ENTER",
+      "steps": 370535,
+      "ns": 606221000
+    },
+    {
+      "routine": "PENALTY",
+      "steps": 320240,
+      "ns": 602651650
+    },
+    {
+      "routine": "INSTALL",
+      "steps": 303930,
+      "ns": 560541575
+    },
+    {
+      "routine": "UNMAP",
+      "steps": 163845,
+      "ns": 317292525
+    },
+    {
+      "routine": "KEEP",
+      "steps": 195360,
+      "ns": 313896000
+    },
+    {
+      "routine": "LEAVE",
+      "steps": 142670,
+      "ns": 281328025
+    },
+    {
+      "routine": "PERM",
+      "steps": 32129,
+      "ns": 280040990
+    },
+    {
+      "routine": "QUEUE",
+      "steps": 115500,
+      "ns": 244934250
+    },
+    {
+      "routine": "REDUCE",
+      "steps": 116765,
+      "ns": 209912175
+    },
+    {
+      "routine": "GATE",
+      "steps": 74950,
+      "ns": 205995500
+    },
+    {
+      "routine": "CHARGE",
+      "steps": 115830,
+      "ns": 203348475
+    },
+    {
+      "routine": "MIGRATE",
+      "steps": 83240,
+      "ns": 165333455
+    },
+    {
+      "routine": "RELEASE",
+      "steps": 85255,
+      "ns": 157396960
+    },
+    {
+      "routine": "MAIN",
+      "steps": 87120,
+      "ns": 142377660
+    },
+    {
+      "routine": "EXPIRE",
+      "steps": 88845,
+      "ns": 116692710
+    },
+    {
+      "routine": "SEMAPHORE",
+      "steps": 43230,
+      "ns": 81822400
+    },
+    {
+      "routine": "RETIRE",
+      "steps": 38665,
+      "ns": 76984600
+    },
+    {
+      "routine": "ATTACH",
+      "steps": 39525,
+      "ns": 72474100
+    },
+    {
+      "routine": "CLAIM",
+      "steps": 26460,
+      "ns": 48870265
+    },
+    {
+      "routine": "DROP",
+      "steps": 14300,
+      "ns": 27951000
+    },
+    {
+      "routine": "P3",
+      "steps": 14309,
+      "ns": 23306800
+    },
+    {
+      "routine": "COPYREGS",
+      "steps": 12815,
+      "ns": 18802850
+    },
+    {
+      "routine": "DETACH",
+      "steps": 3188,
+      "ns": 6069035
+    }
+  ]
+}

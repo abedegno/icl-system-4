@@ -1,0 +1,145 @@
+! Report 2 experiment. One station per calculation. All offsets local
+! except the segment boundaries and Figure 3 descriptor fields.
+%begin
+%integer b,u,idx,n,i,d,a,connected
+%string(127) line
+%routine reply(%string(127) text)
+ %integer j
+ %cycle j=1,1,length(text)
+  byteinteger(b+160+integer(b+12))=charno(text,j)
+  integer(b+12)=(integer(b+12)+1)&127
+ %repeat
+ integer(b+8)=length(text)
+%end
+%routine read
+ %integer j
+ *SVC_1
+ length(line)=integer(b)
+ %cycle j=1,1,length(line)
+  charno(line,j)=byteinteger(b+32+integer(b+4))
+  integer(b+4)=(integer(b+4)+1)&127
+ %repeat
+ integer(b)=0
+%end
+! INDEX
+connected=0
+b=integer(131072+704)
+u=integer(b+16)
+
+reply("SYSTEM NAME:")
+read
+claimindex(u)
+i=0
+i=1 %if line=string(idx)
+unlock
+->bad %if i=0
+reply("PASSWORD:")
+read
+->bad %unless line="DEMO"
+integer(b+20)=u
+reply("COMMAND:")
+%cycle
+ read
+ ->done %if line="LOGOUT"
+ %if line="GRANT" %start
+  claimindex(u)
+  d=find("S")
+  i=0
+  i=allow(d,129,1) %if d#0
+  unlock
+  %if i#0 %then reply("GRANTED") %else reply("NO CELL")
+  ->again
+ %finish
+ %if line="CLOSE" %start
+  close
+  reply("CLOSED")
+  ->again
+ %finish
+ %if line="READ" %or line="UPDATE" %or line="OWN" %start
+  %if connected=0 %start
+   connect(128,1) %if line="READ"
+   connect(128,2) %if line="UPDATE"
+   connect(u,1) %if line="OWN"
+  %finish %else reply("BUSY")
+  ->again
+ %finish
+ %if line="TYPE" %start
+  %if connected=0 %start
+   reply("DISCONNECTED")
+   ->again
+  %finish
+  a=2097152
+  n=integer(a)
+  line=""
+  i=24
+  %while i<n %and length(line)<127 %cycle
+   %exit %if byteinteger(a+i)=10
+   line=line.tostring(byteinteger(a+i))
+   i=i+1
+  %repeat
+  %if length(line)=0 %then reply("EMPTY") %else reply(line)
+  ->again
+ %finish
+ %if line="FLIST" %start
+  claimindex(u)
+  line=""
+  %cycle i=0,1,127
+   d=idx+128+24*i
+   line=line.string(d)." " %if byteinteger(d)#0 %and length(line)<110
+  %repeat
+  unlock
+  reply(line."COMMAND:")
+ %finish %else %start
+  %if line="IMP" %or line="EDIT" %or line="IMP(S)" %start
+  d=0
+  d=1 %if line="EDIT"
+  d=2 %if line="IMP(S)"
+  close
+  a=2097152
+  %if d=2 %then connect(u,1) %else connect(u,2)
+  ->again %if connected=0
+  ->stored %if d=2
+  n=24
+  integer(a+4)=24
+  %cycle
+   reply(">")
+   read
+   %exit %if line="."
+   ->bad %if n+length(line)>=4000
+   %cycle i=1,1,length(line)
+    byteinteger(a+n)=charno(line,i)
+    n=n+1
+   %repeat
+   byteinteger(a+n)=10
+   n=n+1
+  %repeat
+  integer(a)=n
+  %if d=1 %start
+   close
+   reply("SAVED")
+   ->again
+  %finish
+stored:
+  n=integer(a)
+  %unless 24<n<=4000 %start
+   close
+   reply("EMPTY")
+   ->again
+  %finish
+  i=0
+  %while i<n %cycle
+   integer(3262144+i)=integer(a+i)
+   i=i+4
+  %repeat
+  close
+  *SVC_9
+  %finish %else reply("UNKNOWN")
+ %finish
+again:
+%repeat
+bad:
+reply("REJECTED")
+done:
+close
+*SVC_3
+%endofprogram

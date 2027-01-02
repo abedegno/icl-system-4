@@ -1,0 +1,56 @@
+%routine claimindex(%integer owner)
+ integer(131780)=owner
+ *SVC_11
+ idx=262144+4096*owner
+%end
+%routine unlock
+ *SVC_12
+%end
+%integerfn find(%string(8) text)
+ %integer h,j,f
+ h=0
+ %cycle j=1,1,length(text)
+  h=(33*h+charno(text,j))&127
+ %repeat
+ %cycle j=0,1,127
+  f=idx+128+24*((h+j)&127)
+  %result=f %if string(f)=text
+ %repeat
+ %result=0
+%end
+%routine connect(%integer owner,mode)
+ %integer f,rights
+ claimindex(owner)
+ f=find("S")
+ line="MISSING"
+ ->exit %if f=0
+ rights=byteinteger(f+9)
+ %if owner#u %start
+  rights=byteinteger(f+10)!accessbits(f,u)
+ %finish
+ line="DENIED"
+ ->exit %if rights&mode=0
+ line="BUSY"
+ ->exit %if byteinteger(f+12)#0 %and %c
+  (mode#1 %or byteinteger(f+11)#1)
+ byteinteger(f+11)=mode
+ byteinteger(f+12)=byteinteger(f+12)+1
+ connected=owner
+ integer(132096)=integer(f+20)&65535
+ line="CONNECTED"
+exit:
+ unlock
+ reply(line)
+%end
+%routine close
+ %integer f
+ %return %if connected=0
+ *SVC_13
+ claimindex(connected)
+ f=find("S")
+ byteinteger(f+12)=byteinteger(f+12)-1
+ byteinteger(f+11)=0 %if byteinteger(f+12)=0
+ integer(132096)=0
+ connected=0
+ unlock
+%end

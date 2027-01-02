@@ -16,6 +16,8 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 [Reconstructing the Figure 7 workload](archive/figure7/README.md) compares Edinburgh’s 1974 observations with two-terminal IMP runs, including a 2,500-statement compiler test and a four-table Supervisor experiment.
 
+[Follow up to 55 stations on the 4/75 operator panel](https://abedegno.github.io/icl-system-4/scale.html). Watch the Supervisor lock console pages and admit users to the multiprogramming set. This [separate experiment](archive/scale/README.md) runs a small reconstructed Director and shared IMP 9/18 on preloaded media.
+
 [Run six EMAS consoles on one System 4/75](https://abedegno.github.io/icl-system-4/cohort.html). Compile a different IMP program in each account, reboot from the same disc and run the saved objects. The [memory map and trials](archive/cohort/README.md) explain how the guest manages 201 pageable frames.
 
 [Try MPS admission on a 1 MiB 4/75](https://abedegno.github.io/icl-system-4/admission.html) with up to 55 terminals or 25 IMP compilers. The [experiment](archive/admission/README.md) separates grants from physical occupancy.

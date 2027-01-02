@@ -1,0 +1,12 @@
+Queued 6
+[
+  [ 'GUEST101', 0, 3 ],
+  [ 'GUEST202', 0, 3 ],
+  [ 'GUEST303', 0, 3 ],
+  [ 'GUEST404', 0, 3 ],
+  [ 'GUEST505', 0, 3 ],
+  [ 'GUEST606', 0, 3 ]
+] { reads: 149, windows: 11628, fences: 0, direct: 384, checks: 0 }
+[ ' 41\nCOMMAND:', ' 42\nCOMMAND:' ]
+[ ' 43\nCOMMAND:', ' 44\nCOMMAND:' ]
+[ ' 45\nCOMMAND:', ' 46\nCOMMAND:' ]

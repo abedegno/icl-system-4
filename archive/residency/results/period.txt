@@ -1,0 +1,12 @@
+Cards [ 7, 11 ] 12 2342815 instructions
+Control reported UNRESOLVED S#READ
+Cards [ 1, 4, 7, 11 ] 0 4178432 instructions
+Rees TEST on two terminals, HANOI 3 discs, 7 moves verified 1120 maps checked
+Paper tape [ 1, 4, 7, 11 ] 0 4204270 instructions
+Rees TEST on two terminals, HANOI 6 discs, 63 moves verified 1120 maps checked
+Paper tape [ 1, 4, 7, 11 ] 0 4236260 instructions
+Rees TEST on two terminals, HANOI 7 discs, 127 moves verified 1121 maps checked
+Cards [ 7, 11 ] 0 2281801 instructions
+Signed input -19
+
+RETURN CODE 0

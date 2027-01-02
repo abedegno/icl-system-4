@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {Session,clock} from './target.mjs';
+import {fixture} from './fixture.mjs';
+const {disc,blocks,expected}=fixture(1024);
+const m=new Session(disc,clock),io=m.io.bind(m),pages=new Set(blocks),seen=new Set();
+m.lines('GUEST1','GUEST4');m.lines('DEMO','DEMO');
+m.io=()=>{if(m.get(41024)===1&&pages.has(m.get(41072)))seen.add(m.get(41072));io()};
+const r=m.lines('PAGECHECK(F)','PAGECHECK(GUEST1.F)');
+console.log(r,seen.size,m.get(62904));
+assert.deepEqual(r,[expected,expected]);
+assert.equal(seen.size,1024);
+assert.ok(m.get(62904)>0);
+assert.equal(m.get(1046532),0);

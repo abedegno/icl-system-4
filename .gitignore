@@ -18,3 +18,5 @@ __pycache__/
 
 /build/rotating/
 /build/installation/
+/build/session/
+/build/residency/

@@ -1,0 +1,38 @@
+ok 1 - masked clock waits, machine check enters P4 and the pending flag survives
+ok 2 - P1 privilege check suppresses a device operation and delivers weight 84
+ok 3 - one saved process resumes after SVC
+ok 4 - one saved process resumes after SVC with a simultaneous clock interrupt
+ok 5 - eight associative cells promote a hit and evict the least recent translation
+ok 6 - page turning rolls back a straddling MVC and restarts it across non-adjacent frames
+ok 7 - LSP and SSP use word counts and transfer a range through a base register
+ok 8 - 4/75 associative cell sampling preserves invalid words and rotates LRU first
+ok 9 - 4/75 scratchpad crosses 127, wraps 255, skips holes and aliases FPRs
+ok 10 - 4/75 low operands bypass paging through byte 71, including when EX fetches low code
+ok 11 - 4/75 P2 relocation precedes paging, LA and saved counter stay relative
+ok 12 - 4/75 Program Test defers pending clock for one instruction, then yields to it
+ok 13 - 4/75 invalid page number terminates a four-byte load with address weight 92
+ok 14 - 4/75 EX of MVC can take eight page turns before its ninth attempt succeeds
+ok 15 - 4/75 CLC checks both pages even on a first-byte mismatch
+ok 16 - 4/75 exponent overflow terminates before writing the floating result
+ok 17 - 4/75 fixed overflow completes before interrupt and uses two independent masks
+ok 18 - 4/75 direct PC bank selection, paging eligibility and interrupted state codes
+ok 19 - 4/75 all 32 raw flag weights and priority destinations
+ok 20 - 4/75 time sharing keeps low process operands clear of the physical channel area
+ok 21 - 4/75 SSK and ISK preserve CC, address individual blocks and expose read/write markers
+ok 22 - 4/75 RKC groups eight consecutive keys from a non-page boundary and ISK ORs them
+ok 23 - 4/75 SSK and ISK trap before accessing keys in nonprivileged mode
+ok 24 - 4/75 protection checks physical frames after translation, even on cached hits
+ok 25 - 4/75 reserved areas block CPU and channel writes independently of key zero
+ok 26 - 4/75 masked main and scratch parity faults accumulate until machine check enters P4
+ok 27 - 4/75 parity on table walk takes machine check instead of page turn
+ok 28 - 4/75 channel takes CAW key once, stops at first blocked block and reports residual
+ok 29 - 4/75 CAW and CCW parity cause control check, data parity substitutes FF and inhibits chaining
+ok 30 - 4/75 arbitration separates wiring priority, channel number and CPU conflicts
+ok 31 - 4/75 same-channel completions follow trunk priority and reassert the flag
+ok 32 - 4/75 panel exercises real P1 protection, P4 parity and reversed interrupt order
+ok 33 - 4/75 scratchpad parity covers both halves of an FP register and a load repairs them
+ok 34 - 4/75 four accesses need two modules and opposite words on each side
+# tests 34
+# pass 34
+# fail 0
+# skipped 0

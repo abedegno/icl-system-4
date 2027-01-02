@@ -10,6 +10,10 @@ The editor then switches to the compiler you just built. Select **Sum of squares
 
 [Try two independent 4/75 terminals](https://abedegno.github.io/icl-system-4/781a-ipl.html?installation&day&six=1976) on the reconstructed 781A system. Sign on as GUEST1 and GUEST4 with DEMO. The [installation notes](archive/installation/README.md) explain the guest-built replacement disc, shared file pages and interrupt-driven output. The [evidence register](archive/installation/REGISTER.md) records the trials and gaps in the historical record.
 
+[Measuring a reconstructed 4/75 session](archive/session/README.md) compares the published installation with a separate experimental build. The guest schedules two terminals, compiles overnight jobs and builds a replacement system pack. The [100-task register](archive/session/REGISTER.md) records the evidence and gaps.
+
+[Retaining 4/75 page tables across dispatches](archive/residency/README.md) measures EXECUTE, checks the guest mappings and runs Rees’s HANOI alongside two terminal users. The table layout remains experimental.
+
 [Guest paging and storage](archive/rotating/README.md) follows two terminal users, a batch job and a weekly backup through a reconstructed 4/75 Supervisor. The trial runs drum scheduling in IMP and tests the Director’s original file index layout against the published diagrams.
 
 [System 4/75 trials](archive/native/README.md) run Edinburgh’s 1973 ALGOL-to-IMP converter, rebuild a replacement system disc and run two IMP jobs from separate terminals. The original native ALGOL 60 and FORTRAN IV compilers remain missing.

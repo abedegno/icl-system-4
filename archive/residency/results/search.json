@@ -1,0 +1,74 @@
+{
+  "files": 251,
+  "distinct": 248,
+  "counts": {
+    "bytes": 20671575,
+    "root": 190,
+    "cells": 0,
+    "regs": 0,
+    "paired": 63,
+    "nearPC": 3,
+    "triple": 0,
+    "unaligned": 20
+  },
+  "candidates": [
+    {
+      "path": "build/fep78/os_deimos_disk-images_rx02b.bin",
+      "i": 88035,
+      "operand": 256,
+      "impossible": false,
+      "kind": "root",
+      "pc": true,
+      "other": false,
+      "boundary": [
+        {
+          "start": 88020,
+          "end": 88034,
+          "address": 17246,
+          "bytes": 8
+        },
+        {
+          "start": 88039,
+          "end": 88055,
+          "address": 17254,
+          "bytes": 10
+        }
+      ],
+      "context": "0001000e005e43e6150100f7097408d8d8000000010010006643e61513010e61f709e008e0da"
+    },
+    {
+      "path": "build/fep78/os_deimos_disk-images_rx02c.bin",
+      "i": 134627,
+      "operand": 256,
+      "impossible": false,
+      "kind": "root",
+      "pc": true,
+      "other": false,
+      "boundary": [
+        {
+          "start": 134612,
+          "end": 134626,
+          "address": 17246,
+          "bytes": 8
+        },
+        {
+          "start": 134631,
+          "end": 134647,
+          "address": 17254,
+          "bytes": 10
+        }
+      ],
+      "context": "0001000e005e43e6150100f7097408d8d8000000010010006643e61513010e61f709e008e0da"
+    },
+    {
+      "path": "build/fep78/raw-objects/ecsc02_utils2",
+      "i": 2847,
+      "operand": 6,
+      "impossible": true,
+      "kind": "root",
+      "pc": true,
+      "other": false,
+      "context": "19020802081882003818000008000000d802000000060100000000000030213000007b004700"
+    }
+  ]
+}

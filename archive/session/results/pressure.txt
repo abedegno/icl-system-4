@@ -1,0 +1,2 @@
+{ peak: 69, moves: 17, strict: true, held: 1435, remaining: 39 }
+{ peak: 69, moves: 56, strict: true, remaining: 0 }

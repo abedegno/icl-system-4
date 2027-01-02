@@ -9,7 +9,10 @@ import {firstPage,nightSupervisor,nightDemons} from '../six/profile.mjs';
 import {decks} from '../day/profile.mjs';
 const cache=process.argv.includes('--site');
 const bounded=cache||process.argv.includes('--bounded');
-const integrated=process.argv.includes('--installation');
+const integerInput=process.argv.includes('--integer-input');
+const residency=integerInput||process.argv.includes('--residency');
+const session=residency||process.argv.includes('--session');
+const integrated=session||process.argv.includes('--installation');
 const rotating=integrated||process.argv.includes('--rotating');
 const native=rotating||process.argv.includes('--native');
 const chain=process.argv.includes('--chain');
@@ -36,6 +39,8 @@ const combined=day?decks(read):null;
 if(native)(await import('../../native/profile.mjs')).adapt(combined);
 if(rotating)(await import('../../rotating/profile.mjs')).adapt(combined);
 if(integrated)(await import('../../installation/profile.mjs')).adapt(combined);
+if(session)(await import('../../session/profile.mjs')).adapt(combined);
+if(residency)(await import('../../residency/profile.mjs')).adapt(combined);
 let scheduler,coldDir,bci;
 if(day){
   ({p2:scheduler,files:coldDir,base:bci}=combined);
@@ -315,8 +320,20 @@ if(six)bci=bci.replace('  generate','  ->bad')
   %repeat`);
 }
 const supervisor=compileArchive(new TextEncoder().encode(scheduler.toUpperCase()));
-const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:integrated?30720:28672});
+const B=4096,system=new System781A([{}, {}, {}],{program:supervisor,globalAt:session?31488:integrated?30720:28672});
 const mem=system.cpu.memory,v=system.view;
+const gateDeck=residency?source('../gate.uc').replace(' SSP 128(8),2112',' BAL 14,2450(12)\n BCR 0,0').replace(' LSP 96(24),144(1)',' BAL 14,2850(12)\n BCR 0,0'):source('../gate.uc');
+const additions=residency?[[2450,'select'],[2700,'init'],[2800,'row'],[2850,'restore']].map(([at,name])=>[at,source('../../residency/'+name+'.uc')]):[];
+if(residency){
+ put(mem,36864+2400,gateDeck);
+ for(const [at,deck] of additions)put(mem,36864+at,deck);
+}
+const keyDeck=source(residency?'../../residency/keys.uc':session?'../../session/keys.uc':'../keys.uc');
+if(session){
+ if(supervisor.sizes[0]+supervisor.sizes[3]>27392||supervisor.sizes[1]+supervisor.sizes[4]>1280)throw Error('P2 overlaps global area '+supervisor.sizes);
+ mem.fill(0,36864+2500,36864+2700);
+ put(mem,36864+2500,keyDeck);
+}
 put(mem,36864+2330,' BCR 15,15');
 put(mem,36864+2340,' BCR 15,15');
 put(mem,36864+2380,' BCR 15,15');
@@ -334,7 +351,7 @@ for(let i=0;i<17;i++){
 }
 v.setUint32(1764,0x10000000+2560+17*8);
 v.setUint32(1768,0x48010000);
-[(integrated?0xdf000000:0x9f000000)+60000,0,0,0,1216,0,0,0x02000000,4096,0,4096,32768,36864,integrated?30720:28672,4096,416]
+[(integrated?0xdf000000:0x9f000000)+60000,0,0,0,1216,0,0,session?0x02000100:0x02000000,4096,0,4096,32768,36864,session?31488:integrated?30720:28672,4096,416]
  .forEach((n,i)=>v.setUint32(1700+i*4,n));
 v.setUint32(0,1536);
 v.setUint32(8,0xa5000400);
@@ -398,6 +415,19 @@ if(six)bw.setUint32(524,6);
 if(day)bw.setUint32(528,11);
 rdu.set(batch,31*B);
 const user=template.memory;
+if(integerInput){
+ const deck=assemble(source('../../residency/integer.uc')).bytes;
+ if(deck.length>3000||user.subarray(7413760+2500,7413760+deck.length).some(Boolean))
+  throw Error('Read entry overlaps application PERM');
+ user.set(deck.subarray(2500),7413760+2500);
+ const test='     ->unresolved %unless string(p+12)="I#PERM"';
+ if(!bci.includes(test))throw Error('Missing PERM link');
+ bci=bci.replace(test,`     %if string(p+12)="S#READ" %start
+      t=perm+2500
+     %finish %else %start
+${test}
+     %finish`);
+}
 user.fill(0,0,6*B);
 const interp=compileArchive(new TextEncoder().encode(upper(bci)));
 console.log('BCI',interp.sizes);
@@ -417,15 +447,17 @@ for(let i=0;i<97;i++)sparse.push([92000+i,stream.subarray(i*B,(i+1)*B)]);
 const original=file=>readFileSync(new URL('../../../docs/'+file,import.meta.url));
 const gates=[' ORG HIGH+8192','GATES EQU *',' ORG GATES+2300',' BCR 15,15',
  ...[2310,2320,2330,2340,2350,2360,2370,2380].flatMap(n=>[' ORG GATES+'+n,' BCR 15,15']),
- ' ORG GATES+2400',source('../gate.uc').trimEnd(),
- ' ORG GATES+2500',source('../keys.uc').trimEnd(),' ORG GATES+3000',exportsDeck.trimEnd(),' END'].join('\n');
+ ' ORG GATES+2400',gateDeck.trimEnd(),
+ ...additions.filter(([at])=>at<2500).flatMap(([at,deck])=>[' ORG GATES+'+at,deck.trimEnd()]),
+ ' ORG GATES+2500',keyDeck.trimEnd(),
+ ...additions.filter(([at])=>at>2500).flatMap(([at,deck])=>[' ORG GATES+'+at,deck.trimEnd()]),' ORG GATES+3000',exportsDeck.trimEnd(),' END'].join('\n');
 const port=original('permrts.txt').toString('ascii').replaceAll("F'8208'","F'12304'")
  .replace(/ END\s*$/,gates+'\n');
 const ipl=source('ipl.uc').split(' USING ROOT,0')[1].trimEnd()
  .replace('7,FAULT','7,FAULT-PAGE').replace('7,FAULT\n','7,FAULT-PAGE\n')
  .replace('4,KEY','4,KEY-PAGE').replace('SDV 272,0','SDV 272');
 if(integrated&&supervisor.sizes[1]+supervisor.sizes[4]>2048)throw Error('P2 GLA overflow');
-const bootstrap=source('bootpage.uc').replace("DC F'28672'",integrated?"DC F'30720'":"DC F'28672'").replace('* IPL',ipl).replace('9F00EA60',integrated?'DF00EA60':'9F00EA60');
+const bootstrap=source('bootpage.uc').replace('02000000',session?'02000100':'02000000').replace("DC F'28672'",session?"DC F'31488'":integrated?"DC F'30720'":"DC F'28672'").replace('* IPL',ipl).replace('9F00EA60',integrated?'DF00EA60':'9F00EA60');
 for(const [i,data] of [original('asss.txt'),original('minperms.txt'),Buffer.from(port),Buffer.from(bootstrap)].entries()){
   const deck=new Uint8Array(16*B);
   new DataView(deck.buffer).setUint32(0,data.length);
@@ -491,7 +523,7 @@ for(const [i,[n,p]] of sparse.entries()){
 }
 if(day&&process.argv.includes('--browser'))writeFileSync(new URL('../../../docs/781a/day.bin',import.meta.url),out);
 if(day)mkdirSync(new URL('../../../build/781a/',import.meta.url),{recursive:true});
-const path=new URL(integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
+const path=new URL(integerInput?'../../../build/781a/integer-input.bin':residency?'../../../build/781a/residency.bin':session?'../../../build/781a/session.bin':integrated?'../../../build/781a/installation.bin':rotating?'../../../build/781a/rotating.bin':native?'../../../build/781a/native.bin':chain?'../../../build/781a/chain.bin':cache?'../../../build/781a/site.bin':bounded?'../../../build/781a/bounded.bin':day?'../../../build/781a/day.bin':six?'../../../docs/781a/six.bin':'../../../docs/781a/system.bin',import.meta.url);
 if(process.argv.includes('--check')){
   if(!readFileSync(path).equals(out))throw Error('Stale system.bin. Run npm run build:781a');
 }else writeFileSync(path,out);

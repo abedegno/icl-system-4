@@ -1,0 +1,26 @@
+! Report 7 Q sampling. Observations use simulated active clock seconds.
+! Each row stores minimum, sum and maximum, with sample count at q.
+%routine observe
+ %constinteger q=1035328
+ %integer a,i,v,r,live,asleep
+ %return %if integer(2016)<integer(q+4)
+ integer(q+4)=integer(2016)+10
+ live=0
+ asleep=0
+ %cycle r=start,stride,top
+  live=live+1 %if integer(r)>=2
+  asleep=asleep+1 %if integer(r)=0
+ %repeat
+ %cycle i=1,1,5
+  a=q+12*i
+  v=live
+  v=asleep %if i=2
+  v=limit-integer(s+40) %if i=3
+  v=integer(s+36) %if i=4
+  v=integer(s+108) %if i=5
+  integer(a)=v %if integer(q)=0 %or integer(a)>v
+  integer(a+4)=integer(a+4)+v
+  integer(a+8)=v %if integer(a+8)<v
+ %repeat
+ integer(q)=integer(q)+1
+%end

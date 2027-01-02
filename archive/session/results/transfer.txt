@@ -1,0 +1,3 @@
+[ 'PAGE CHECK 9DBC8AF1\nCOMMAND:', 'PAGE CHECK 9DBC8AF1\nCOMMAND:' ] 31
+[ 40, 3 ]
+Restored 33 pages and cross-account read grant { reads: 116, windows: 9081, fences: 0, direct: 61, checks: 0 }

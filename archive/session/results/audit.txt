@@ -1,0 +1,12 @@
+Run 79
+Review 11
+Blocked 10
+control 50 25844797 102.182 1.269% P1 20.67% of P1 in RUN
+group 50 22221703 97.566 1.330% P1 20.67% of P1 in RUN
+overlap 50 24082773 97.193 1.335% P1 20.67% of P1 in RUN
+final 50 24784331 89.494 1.450% P1 20.67% of P1 in RUN
+stripe 50 25760067 99.109 1.309% P1 20.67% of P1 in RUN
+loop 50 26858448 105.941 1.954% P1 34.28% of P1 in RUN
+full 1652 813048401 2930.579 1.424% P1 (aggregate)
+Full run P1 share excluding all waits 3.03%
+Reduction 12.42%

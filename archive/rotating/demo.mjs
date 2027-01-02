@@ -5,13 +5,13 @@ import {clock} from './machine.mjs';
 import {live} from './live.mjs';
 import {tapeBytes} from '../../docs/tape.js';
 
-export async function demonstrate(replacement,{Machine=DiscMachine,media}={}){
+export async function demonstrate(replacement,{Machine=DiscMachine,media,Rotating}={}){
  mkdirSync('build/rotating',{recursive:true});
  const dir=mkdtempSync('build/rotating/system-');
  console.log('Pack',dir);
  const m=new Machine(dir,clock,replacement);
  assert.match(m.operator('STATUS'),/RDU B/);
- const drives=await live(m,media,Machine!==DiscMachine);
+ const drives=await live(m,media,Rotating);
  for(const drive of drives)writeFileSync(dir+'/'+drive.name+'.tap',tapeBytes(drive.records),{flag:'wx'});
  m.lines('LOGOUT','LOGOUT');
  assert.equal(m.operator('CLOSE'),'SYSTEM CLOSED');

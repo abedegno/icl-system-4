@@ -1,0 +1,5 @@
+IMP(S,O) [ 'SAVED\nCOMMAND:', 'SAVED\nCOMMAND:' ]
+RUN(O) [ '\nCOMMAND:', '\nCOMMAND:' ]
+shared frames 6
+Peak connections 2
+Both updates preserved on all 33 pages

@@ -1,0 +1,58 @@
+ t=root(proc)
+ integer(1996)=X'DF000000'!t
+ %if integer(t+960)#integer(proc+120)+1 %start
+  integer(1992)=0
+  integer(1988)=t
+  *BAL_15,2700(12)
+  integer(t+960)=integer(proc+120)+1
+  %if integer(proc+120)=1 %start
+   install(t,16,13)
+   install(t,32,m>>12)
+  %finish
+  left=integer(proc+20)-1
+  %cycle slot=proc+144,16,lastslot(proc)
+   %exit %if left=0
+   f=integer(slot+8)
+   %if f#0 %start
+    left=left-1
+    bindpage(proc,t,integer(slot),f)
+   %finish
+  %repeat
+  r=0
+  n=40
+  %if proc=start %and integer(proc+120)=0 %start
+   install(t,2500,29)
+   install(t,2501,28)
+  %finish
+  %if 8<=integer(proc+124)<=10 %start
+   f=22+2*(integer(proc+124)-8)
+   install(t,16,f)
+   install(t,17,f+1)
+  %finish
+  %if proc=daemon %start
+   r=20
+   %cycle f=0,1,29
+    kport=30+f
+    kport=54+f-10 %if f>=10
+    install(t,140+f,kport)
+   %repeat
+  %finish
+  %if proc<daemon %start
+   byteinteger(m+522)=48+integer(proc+124)
+   %if integer(proc+120)=0 %start
+    r=2480
+    n=portof(integer(proc+124))>>12
+   %finish
+  %finish
+  r=2480 %if proc=top %and integer(proc+120)=0
+  %if r#0 %start
+   %cycle f=0,1,4
+    install(t,r+f,n+f)
+   %repeat
+  %finish
+ %finish %else %start
+  slot=integer(t+968)
+  bindpage(proc,t,integer(slot),integer(slot+8)) %if slot#0
+ %finish
+ integer(t+968)=0
+ *BAL_15,2400(12)

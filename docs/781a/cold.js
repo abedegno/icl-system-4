@@ -205,11 +205,12 @@ export class Cold {
             break;
           }
           case 2400:{
-            const compiler=this.get(204800+4000)&4095;
+            const frame=n=>this.traceFrame?this.traceFrame(n):this.get(204800+4*n)&4095;
+            const compiler=frame(1000);
             this.trace.push({resident:this.get(s+40),step:cpu.steps,category:this.get(p+4),reason:this.get(p+44),
               held:this.get(p+20),grant:this.get(p+68),admissions:this.get(p+40),id:this.get(p+124),domain:this.get(p+120),pc:this.get(this.get(2000)+136)&0xffffff,
               ownerJob:this.get(p+124)<=(this.six?6:2)&&this.get(p+8)===1,compiler,compilerRefs:this.get(44212),compilerKey:compiler?cpu.store.storageKey(compiler*B)>>>4:0,
-              archive:this.get(204800+2470*4)&4095,volume:this.get(204800+68*4)&4095,refs:this.get(44200+30*4),base:this.get(204800+512*4)&4095,gla:this.get(204800+528*4)&4095});
+              archive:frame(2470),volume:frame(68),refs:this.get(44200+30*4),base:frame(512),gla:frame(528)});
             break;
           }
           case 2430:this.drums.advance(elapsed);elapsed=0;this.set(2016,Math.floor(this.drums.now/1e9));break;

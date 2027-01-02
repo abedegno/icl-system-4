@@ -1,0 +1,41 @@
+ok 1 - All 4096 ordered pairs of channel and processor requests
+ok 2 - Two passes follow the sector queues and ignore starting angle
+ok 3 - A newly arriving demand cannot reorder a committed pass
+ok 4 - IPL and two concurrent IMP compilations with each selector
+ok 5 - Report 1 MAIN-Q, side chains, inhibition and recycling
+ok 6 - Guest FAST, four sector queues and a second device
+ok 7 - Channel interrupt during P1 delivers input to the other station
+ok 8 - Director publishes two live shared connections under one name
+ok 9 - Group key covers both words of eight blocks and stays inside the frame
+ok 10 - File input makes partial progress then fences before a second order
+ok 11 - Short block, key mismatch and bad input stop before P1
+ok 12 - Resident frame write commits only on the final good word
+ok 13 - Delayed write persists on a store that only returns copies
+ok 14 - Read grant does not confer update or unshared read
+ok 15 - UR excludes a second reader. Both can reconnect after release
+ok 16 - Bad segment syntax, lower limit and file overrun leave no live grant
+ok 17 - Two wrapped console transfers and PART service accounting
+ok 18 - Incomplete block holds output at one station only
+ok 19 - Overflow rejects entire paired transfer, ETX restarts after full ring
+ok 20 - Second station arrives by interrupt while IMP executes on the first
+ok 21 - Invalid operator service vector is rejected in P2
+ok 22 - Slot 2048 never aliases the first station length word
+ok 23 - P2 admits in printed CHOICE order and preserves the core constraint
+ok 24 - partial prepage permits a short job, holds a long one and completes on release
+ok 25 - NCY1, time expiry, size reduction and sleep use separate columns
+ok 26 - CPU dispatch distinguishes fault return, full slice and penalty
+ok 27 - batch and six-minute penalties yield only to competitors of the same priority
+ok 28 - disc checkpoint and three active sets across four completed periods
+ok 29 - ASPERD recomputation and immediate disconnection
+ok 30 - a full real drum spills onto the pack and reclaims a real site
+ok 31 - all twenty CAT TAB records supply the printed clocks and sleep destinations
+ok 32 - ASMIN reserves the last drum pages for admitted processors
+ok 33 - ASMAX invokes reduction before allocating an 81st active page
+ok 34 - a prepage with no access does not extend the recorded working set
+ok 35 - three returns to the tail, then admission despite ordinary competition
+ok 36 - a low priority cap preserves room for interactive work
+ok 37 - NCY2 applies when the measured set has not fallen below the smaller limit
+# tests 37
+# pass 37
+# fail 0
+# skipped 0

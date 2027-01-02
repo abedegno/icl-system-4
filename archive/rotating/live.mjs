@@ -4,7 +4,7 @@ import {request,panel} from '../../docs/781a/unit-record.js';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 if(import.meta.url===pathToFileURL(process.argv[1]).href)await live(new Rotating(media(),clock));
-export async function live(m,blank=media,installed=false){
+export async function live(m,blank=media,Target=Rotating){
  m.lines('GUEST1','GUEST4');
  m.lines('DEMO','DEMO');
  for(const line of ['EDIT(S)','%BEGIN','WRITE(37,1)','%ENDOFPROGRAM','.','CHERISH(S)'])
@@ -37,7 +37,6 @@ export async function live(m,blank=media,installed=false){
  console.log('Terminals 37 and 61, printed 89, both read grants verified');
  // Recover the real weekly records on blank indexes and check both grantees.
  const {recoverFiles}=await import('../../docs/781a/volumes.js');
- const Target=installed?(await import('../installation/machine.mjs')).Rotating:Rotating;
  const recovered=recoverFiles(blank(),drives.map(d=>[d.records]),1,0,Target);
  recovered.lines('GUEST4','GUEST6');
  recovered.lines('DEMO','DEMO');

@@ -1,5 +1,6 @@
 import {Native} from './machine.mjs';
-const installed=process.argv.includes('--installation')?await import('../installation/machine.mjs'):null;
+const session=process.argv.includes('--residency')?await import('../residency/machine.mjs'):process.argv.includes('--session')?await import("../session/machine.mjs"):null;
+const installed=session?{Rotating:session.Session,Machine:session.Tracks,media:session.media}:process.argv.includes('--installation')?await import('../installation/machine.mjs'):null;
 const trial=installed||process.argv.includes('--rotating');
 const Cold=installed?installed.Rotating:trial?(await import('../rotating/machine.mjs')).Rotating:Native;
 import {format} from '../../docs/781a/cold.js';

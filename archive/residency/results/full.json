@@ -1,0 +1,546 @@
+{
+  "resident": true,
+  "profile": {
+    "rebuilds": 33402,
+    "flushes": 49882,
+    "preempted": 35949,
+    "empty": 37030,
+    "returns": 95678,
+    "causes": {
+      "0": 17821,
+      "12": 30159,
+      "20": 5790,
+      "72": 151,
+      "80": 41757
+    },
+    "bytes": 42862288,
+    "hits": 286734925,
+    "misses": 469492
+  },
+  "trial": true,
+  "heavy": false,
+  "stripe": false,
+  "traffic": {
+    "requests": [
+      29601,
+      49850,
+      51071
+    ],
+    "sectors": [
+      27779,
+      36138,
+      33310,
+      33295
+    ],
+    "byDevice": [
+      130522,
+      0,
+      0
+    ],
+    "incoming": [
+      20624,
+      49850
+    ],
+    "file": [
+      5236,
+      14562
+    ],
+    "maxQueue": 22
+  },
+  "mix": [
+    329,
+    153,
+    280,
+    890
+  ],
+  "byCommand": [
+    [
+      0,
+      5794785320,
+      330925291835,
+      75453460,
+      0
+    ],
+    [
+      0,
+      20086020775,
+      227200974865,
+      105879640,
+      0
+    ],
+    [
+      0,
+      9386968500,
+      186812908405,
+      56133230,
+      0
+    ],
+    [
+      0,
+      6467142725,
+      265570906495,
+      85097190,
+      0
+    ]
+  ],
+  "transitions": [
+    [
+      14,
+      14,
+      10
+    ],
+    [
+      14,
+      17,
+      2
+    ],
+    [
+      17,
+      17,
+      2805
+    ],
+    [
+      17,
+      20,
+      153
+    ],
+    [
+      20,
+      17,
+      153
+    ]
+  ],
+  "sample": {
+    "count": 160,
+    "rows": [
+      [
+        1,
+        279,
+        2
+      ],
+      [
+        9,
+        1481,
+        10
+      ],
+      [
+        90,
+        20825,
+        156
+      ],
+      [
+        68,
+        17199,
+        168
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "services": [
+      2972,
+      1,
+      0,
+      30223,
+      5798
+    ]
+  },
+  "channel": {
+    "reads": 5273,
+    "windows": 411776,
+    "fences": 0,
+    "direct": 18993,
+    "checks": 0
+  },
+  "total": 2608512645120,
+  "ns": [
+    0,
+    41734917320,
+    1010510081600,
+    322563520,
+    0
+  ],
+  "domains": [
+    19415710152.5,
+    11562779680,
+    10718382487.5,
+    38045000
+  ],
+  "blocked": 121576921597.5,
+  "barriers": 1434368161082.5,
+  "residual": 0,
+  "steps": 591673370,
+  "groups": [
+    187068548,
+    142584704,
+    110827614,
+    151192504
+  ],
+  "faults": 17821,
+  "opcounts": [
+    0,
+    10663,
+    59811,
+    51071,
+    38627,
+    0
+  ],
+  "routines": [
+    {
+      "name": "FAST",
+      "ns": 189317489645,
+      "steps": 106007732,
+      "entries": 40570
+    },
+    {
+      "name": "EXECUTE",
+      "ns": 160376037570,
+      "steps": 95047146,
+      "entries": 95678
+    },
+    {
+      "name": "BINDPAGE",
+      "ns": 83154387570,
+      "steps": 41703241,
+      "entries": 801317
+    },
+    {
+      "name": "COMMON",
+      "ns": 74080879430,
+      "steps": 42980981,
+      "entries": 1134313
+    },
+    {
+      "name": "RUNALL",
+      "ns": 59079615420,
+      "steps": 37610858,
+      "entries": 1487
+    },
+    {
+      "name": "INSTALL",
+      "ns": 54381459310,
+      "steps": 29463058,
+      "entries": 849817
+    },
+    {
+      "name": "KEYS",
+      "ns": 45403963960,
+      "steps": 28412320,
+      "entries": 0
+    },
+    {
+      "name": "FETCH",
+      "ns": 44010361970,
+      "steps": 24081604,
+      "entries": 87327
+    },
+    {
+      "name": "KEEP",
+      "ns": 26451771885,
+      "steps": 15735951,
+      "entries": 180873
+    },
+    {
+      "name": "MOVE",
+      "ns": 23779317150,
+      "steps": 11834806,
+      "entries": 160172
+    },
+    {
+      "name": "PERM",
+      "ns": 23245672650,
+      "steps": 2295755,
+      "entries": 0
+    },
+    {
+      "name": "PORTOF",
+      "ns": 23124209945,
+      "steps": 11499657,
+      "entries": 884589
+    },
+    {
+      "name": "MARK",
+      "ns": 19891974240,
+      "steps": 10671660,
+      "entries": 355722
+    },
+    {
+      "name": "REDUCE",
+      "ns": 18799799510,
+      "steps": 10785372,
+      "entries": 6122
+    },
+    {
+      "name": "COPYREGS",
+      "ns": 18251071820,
+      "steps": 12438938,
+      "entries": 53386
+    },
+    {
+      "name": "PAGE",
+      "ns": 16605099575,
+      "steps": 9876202,
+      "entries": 17821
+    },
+    {
+      "name": "CHOOSE",
+      "ns": 16501322820,
+      "steps": 12070418,
+      "entries": 108798
+    },
+    {
+      "name": "BIT",
+      "ns": 12277293600,
+      "steps": 5902545,
+      "entries": 536595
+    },
+    {
+      "name": "ADMIT",
+      "ns": 11506515765,
+      "steps": 7752065,
+      "entries": 3123
+    },
+    {
+      "name": "OUT",
+      "ns": 11044013190,
+      "steps": 5941008,
+      "entries": 96096
+    },
+    {
+      "name": "BACKING",
+      "ns": 8269219430,
+      "steps": 4854903,
+      "entries": 49290
+    },
+    {
+      "name": "ENTER",
+      "ns": 6938653510,
+      "steps": 4143308,
+      "entries": 3123
+    },
+    {
+      "name": "EVENTS",
+      "ns": 6715779550,
+      "steps": 3844938,
+      "entries": 38923
+    },
+    {
+      "name": "ROOT",
+      "ns": 5886251205,
+      "steps": 3009482,
+      "entries": 200671
+    },
+    {
+      "name": "LASTSLOT",
+      "ns": 5562073090,
+      "steps": 2541466,
+      "entries": 149498
+    },
+    {
+      "name": "KICK",
+      "ns": 5046390420,
+      "steps": 2897839,
+      "entries": 41885
+    },
+    {
+      "name": "PRESSURE",
+      "ns": 4556190870,
+      "steps": 2170476,
+      "entries": 180873
+    },
+    {
+      "name": "GATES",
+      "ns": 4548182640,
+      "steps": 1718102,
+      "entries": 0
+    },
+    {
+      "name": "HIGH",
+      "ns": 4304911320,
+      "steps": 2044647,
+      "entries": 185877
+    },
+    {
+      "name": "CHARGE",
+      "ns": 4234369310,
+      "steps": 2411366,
+      "entries": 92710
+    },
+    {
+      "name": "LEAVE",
+      "ns": 3341907415,
+      "steps": 1732727,
+      "entries": 3123
+    },
+    {
+      "name": "TAKE",
+      "ns": 3203391360,
+      "steps": 1860701,
+      "entries": 77840
+    },
+    {
+      "name": "COLLECT",
+      "ns": 2707209010,
+      "steps": 1339492,
+      "entries": 95678
+    },
+    {
+      "name": "CAT",
+      "ns": 2677643400,
+      "steps": 1271765,
+      "entries": 115615
+    },
+    {
+      "name": "CHANGE",
+      "ns": 2364049105,
+      "steps": 1129626,
+      "entries": 27126
+    },
+    {
+      "name": "BASEOF",
+      "ns": 1236000990,
+      "steps": 615256,
+      "entries": 49290
+    },
+    {
+      "name": "QUEUE",
+      "ns": 1184618085,
+      "steps": 558774,
+      "entries": 24063
+    },
+    {
+      "name": "GIVE",
+      "ns": 1107858250,
+      "steps": 544505,
+      "entries": 41885
+    },
+    {
+      "name": "RELEASE",
+      "ns": 1008191855,
+      "steps": 541082,
+      "entries": 12424
+    },
+    {
+      "name": "SCAN",
+      "ns": 972497360,
+      "steps": 624944,
+      "entries": 2968
+    },
+    {
+      "name": "SITE",
+      "ns": 966380945,
+      "steps": 482854,
+      "entries": 12426
+    },
+    {
+      "name": "PENALTY",
+      "ns": 863163370,
+      "steps": 458672,
+      "entries": 28667
+    },
+    {
+      "name": "RESERVE",
+      "ns": 646368025,
+      "steps": 290887,
+      "entries": 17111
+    },
+    {
+      "name": "EXPIRE",
+      "ns": 384404415,
+      "steps": 276368,
+      "entries": 1598
+    },
+    {
+      "name": "RECEIVE",
+      "ns": 185514840,
+      "steps": 100912,
+      "entries": 2968
+    },
+    {
+      "name": "REPLY",
+      "ns": 163136120,
+      "steps": 83104,
+      "entries": 2968
+    },
+    {
+      "name": "OBSERVE",
+      "ns": 83103845,
+      "steps": 50887,
+      "entries": 160
+    },
+    {
+      "name": "COLD",
+      "ns": 70364840,
+      "steps": 35688,
+      "entries": 0
+    },
+    {
+      "name": "MAIN",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "FAIL",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "MIGRATE",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "RETIRE",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "SAMPLE",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "INITIALISE",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "SUBMIT",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "ECHO",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "CHECKPOINT",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "EMIT",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    },
+    {
+      "name": "OPERATOR",
+      "ns": 0,
+      "steps": 0,
+      "entries": 0
+    }
+  ]
+}

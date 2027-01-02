@@ -1,0 +1,43 @@
+! Physical layout for this experiment. No table occupies an allocatable frame.
+%integerfn root(%integer proc)
+ %integer i
+ i=integer(proc+124)
+ %result=(49+i)<<12 %if i<=3
+ %result=253<<12 %if i=11
+ %result=(240+i)<<12
+%end
+%routine install(%integer t,n,f)
+ %integer a,b
+ a=t+4*(n>>4)
+ b=integer(a)
+ %if b=t+896 %start
+  b=integer(t+964)
+  fail(73) %if b>=t+4032
+  integer(t+964)=b+64
+  integer(1984)=b
+  *BAL_15,2800(12)
+  integer(a)=b
+ %finish
+ integer(b+4*(n&15))=X'80000000'!((n&15)<<12)!f
+%end
+%routine bindpage(%integer proc,t,n,f)
+ %integer k
+ k=integer(proc+120)
+ integer(2028)=32
+ %if n=2470 %and integer(proc+124)<=6 %then integer(2028)=48
+ %if (2400<=n<=2431 %or n>=2560) %and %c
+  integer(integer(proc+136)+704)=1 %then integer(2028)=48
+ fail(12) %unless 36<=n<3584
+ %if n<2560 %start
+  integer(2028)=48 %if common(proc,n)#0
+ %finish
+ integer(2020)=f
+ *BAL_15,2500(12)
+ %if k>=2 %start
+  %return %if n=512 %or n=516 %or n=528 %or n=529
+  n=516 %if n=2347
+  n=512 %if n=2344
+  n=n-1817 %if 2345<=n<=2346
+ %finish
+ install(t,n,f>>12) %if n>=512 %or k=1
+%end

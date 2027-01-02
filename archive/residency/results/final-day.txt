@@ -1,0 +1,24 @@
+ok 1 - Tariff arithmetic in millipence and September 1976 METER display bounds
+ok 2 - Connection clock across a tariff boundary, delayed sample and backwards clock
+ok 3 - Concatenation snapshots input, DELETEJOB checks owner and lists, eight owner slots
+ok 4 - Failed job, reprint, cards, project changes and wrap beyond 56 records
+ok 5 - Storage snapshot defers an active edit, counts one day and follows archive state
+ok 6 - Malformed controls leave directory and queues intact
+ok 7 - Cards, tape and foreground DETACH deliver the same source. Reader charges once
+ok 8 - Permanent object waits for owner logout. An occupied name is protected
+ok 9 - Burns FILE example with substituted local account, alongside two IMP compilations
+ok 10 - Conditional SIMRUN depends on successful IMP step
+ok 11 - Owner scheduling, ties, LOW pending and transition across midnight
+ok 12 - A band change leaves both interactive masters attached. Equal limits use submission order
+ok 13 - Power cuts at actual page writes, including a failed submission write
+ok 14 - Reject failed mounts and interrupted chapters while preserving the good weekly copy
+ok 15 - Writer skipped on the last account remains dirty for the incremental
+ok 16 - Eleven descriptors, master exhaustion and last-slot retirement
+ok 17 - Both quadrants keep six private directories across weekly and incremental restores
+ok 18 - Index contention keeps private writes and explicit read grants separate
+ok 19 - Reader and six owners use the same machine with separate object lifetimes
+ok 20 - VOLUMES retrieves two owners from the last pair while both stations operate
+# tests 20
+# pass 20
+# fail 0
+# skipped 0

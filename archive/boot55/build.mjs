@@ -1,4 +1,5 @@
 import {assemble} from '../../docs/usercode.js';
+import {adapt} from '../figure7/profile.mjs';
 import {scheduling} from './scheduling.mjs';
 import {format} from '../../docs/781a/cold.js';
 import {rebuild} from './rebuild.mjs';
@@ -11,7 +12,12 @@ import {install} from '../781a/installation.mjs';
 import {compile918,compileArchive,sourceBytes} from '../../docs/imp-self.js';
 import {placeIMP} from '../../docs/resident.js';
 const source=name=>read(new URL(name+'.imp',import.meta.url),'utf8');
-const dir='build/boot55/';
+const withdrawal=process.argv.includes('--withdrawal');
+const demonsTrial=withdrawal||process.argv.includes('--demons');
+const inputTrial=process.argv.includes('--april-read');
+const april=demonsTrial||inputTrial||process.argv.includes('--april');
+if(demonsTrial&&inputTrial)throw Error('Select one experimental pack');
+const dir=withdrawal?'build/boot55/withdrawal/':demonsTrial?'build/boot55/demons/':inputTrial?'build/boot55/april-read/':april?'build/boot55/april/':'build/boot55/';
 mkdirSync(dir,{recursive:true});
 // Match each edit once. A changed upstream deck needs a fresh comparison.
 function edit(text){
@@ -83,6 +89,16 @@ p=p.replace(/^ *!.*$/gm,'')
    integer(55092)=integer(55092)+1
   %finish`);
 p=scheduling(p,source).replace(/^ *!.*$/gm,'').replace(/^ +/gm,'');
+// Report 1, Table 4. Keep the Report 4 grants and successor rows.
+if(demonsTrial)p=edit(p).replace('integer(daemon+120)=1',
+ 'integer(daemon+4)=2\ninteger(daemon+120)=1').text;
+// Adams, pp. 101–103. Carry the sampled reference through OUT to LEAVE.
+// Existing dirty/writeback bits and the overrun rule remain independent.
+if(withdrawal)p=edit(p)
+ .replace('integer(slot+12)=integer(slot+12)&2\nk=common',
+          'integer(slot+12)=integer(slot+12)&6\nk=common')
+ .replace('integer(slot+12)=integer(slot+12)!8 %unless reason=1',
+          'integer(slot+12)=integer(slot+12)!8 %if reason#1 %and %c\ninteger(slot+12)&4#0\ninteger(slot+12)=integer(slot+12)&10').text;
 write(dir+'p2.imp',p);
 const linker=new Scale(1,{trialP2:p});
 const B=4096,rdu=new Uint8Array(52*B),v=new DataView(rdu.buffer);
@@ -114,6 +130,16 @@ const link=job.slice(job.indexOf(' body=integer(perm+3072)'),job.indexOf(' %if p
    integer(q+4)=target
    integer(q+8)=r`);
 const gen=source('generate').replace('! LINK',link);
+const loader={base:source('../781a/loader')};
+if(april)adapt(loader);
+if(inputTrial){
+ const test='     ->unresolved %unless string(p+12)="I#PERM"';
+ loader.base=edit(loader.base).replace(test,`     %if string(p+12)="S#READ" %start
+      t=perm+2500
+     %finish %else %start
+${test}
+     %finish`).text;
+}
 const bci=edit(source('../781a/bci'))
  .replace(' ->bad %unless 1<=length(a)<=8 %and length(b)<=8',source('queue')+source('commands'))
  .replace(/login:[\s\S]*?%cycle\n output/,'%cycle\n output')
@@ -129,7 +155,7 @@ const bci=edit(source('../781a/bci'))
  .replace(' cmd=""',' %if line="DISCONNECT" %then service(21) %and ->next\n cmd=""')
  .replace(' cmd=""',' %if line="SYSGEN" %and batch=0 %then generate %and ->next\n cmd=""')
  .replace('    service(5)','    output(string(box+64))')
- .replace('>4063','>196592').replace('! LOADER',()=>source('../781a/loader')
+ .replace('>4063','>196592').replace('! LOADER',()=>loader.base
  .replace('%routine compile',source('workspace')+'%routine compile')
  .replace(' %integer k,d,p,x,y',' %integer k,d,p,x,y\n prepare')
  .replace(' *SVC_8',' dirty=1\n *SVC_8')
@@ -201,6 +227,12 @@ const dispatch=put(app,1850,` LA 2,7
 const print=assemble(read(new URL('string.uc',import.meta.url),'utf8')).bytes.subarray(1976);
 if(dispatch.bytes.length>50||!print.length||print.length>72)throw Error('Station IOCP overlap');
 app.set(print,1976);
+if(inputTrial){
+ const code=assemble(read(new URL('../residency/integer.uc',import.meta.url),'utf8')).bytes;
+ if(code.length<=2500||code.length>3000||app.subarray(2500,code.length).some(Boolean))
+  throw Error('S#READ would overlap the station PERM');
+ app.set(code.subarray(2500),2500);
+}
 for(const [n,page] of task.pages)if(n>=512&&page.some(Boolean))file(82000+n,page);
 const names=new Uint8Array(B);
 for(let j=0;j<55;j++){

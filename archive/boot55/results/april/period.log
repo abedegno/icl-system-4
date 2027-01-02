@@ -1,0 +1,6 @@
+TEST returned
+HANOI 3 7 moves 44 characters
+HANOI 7 127 moves 644 characters
+HANOI 9 511 moves 2564 characters
+PRIMES 99 25 primes
+PRIMES 251 53 primes

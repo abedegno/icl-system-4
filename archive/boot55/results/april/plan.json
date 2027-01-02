@@ -1,0 +1,13 @@
+{
+  "sessions": 136,
+  "commands": 1652,
+  "stations": 28,
+  "commandSeconds": 132481,
+  "activeTerminals": 18.40013888888889,
+  "unassignedSeconds": 69119,
+  "runCpuSeconds": 1848,
+  "runOutputSeconds": 34524,
+  "editTailMinutes": 18.12202380952381,
+  "meanStatements": 275,
+  "shortRuns": 96
+}

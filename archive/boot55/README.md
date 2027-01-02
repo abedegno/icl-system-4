@@ -18,6 +18,8 @@ For a single session, choose a station and enter its name (USER01 to USER55) and
     FLIST
     LOGOUT
 
+[Reconstructing the April 1974 workload](APRIL.md) compares the published command mix with trials on 28, 45 and 50 stations. The [full afternoon experiment](AFTERNOON.md) uses separate experimental discs and the 11/45 script task. [Tracing category changes](CATEGORIES.md) follows DEMONS and an IMP program from login to logout.
+
 ## What boots
 
 The [build](build.mjs) links a separate 52-page RDU and sparse file store. The [maintenance build](FIDELITY.md) supplies the translator, runtime and IPL. The target uses the station register settings from the [six-console pack](../cohort/README.md) with its own P2 root, global area and channel scratch space. The [browser machine](../../docs/781a/boot55.js) uses the same initial load, selector chain and page devices as Cold. Its runtime import graph needs no IMP compiler written in JavaScript, host object reader or second execution machine.

@@ -1,0 +1,20 @@
+{"sizes":[47],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[48],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[49],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[50],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[51],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[52],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[53],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[54],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[55],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[56],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[57],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
+{"sizes":[58],"result":"COMPILATION FAILED\n\n\n\n                    E.R.C.C. IMPS COMPILER RELEASE 9 VERSION 18\n\n\n  2047 32752\n     1    %BEGIN\n     2        PRINTSTRING(\"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\")\n*    2     SYNTAX   PRINTSTRING(\"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\"\n                                                                                            !\n\n     3        %ENDOFPROGRAM\n\nCODE     32 BYTES      GLAP 112+ 0 BYTES      DIAG TABLES   8 BYTES\nTOTAL   152 BYTES\n\rPROGRAM CONTAINS  1 FAULT\n\nCOMMAND:","state":1,"ran":false}
+{"sizes":[59],"result":"","state":88,"ran":false}
+{"sizes":[60],"result":"","state":88,"ran":false}
+{"sizes":[61],"result":"","state":88,"ran":false}
+{"sizes":[62],"result":"","state":88,"ran":false}
+{"sizes":[63],"result":"","state":88,"ran":false}
+{"sizes":[64],"result":"","state":88,"ran":false}
+{"sizes":[65],"result":"","state":88,"ran":false}
+{"sizes":[32,32],"result":"SAVED\nCOMMAND:","state":1,"ran":true}
